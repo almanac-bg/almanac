@@ -25,7 +25,11 @@ const { plan, batch, repo, bank, skill } = args ?? {}
 if (!plan?.categories?.length || !batch || !repo || !bank || !skill) {
   throw new Error('args: {plan, batch, repo, bank, skill}: the plan from `almanac bank plan -json` and absolute paths')
 }
-const where = `<skill> = ${skill}\n<repo> = ${repo}\n<bank> = ${bank}\n<batch> = ${batch}`
+// Each agent gets a folder of its own for scratch files: the session's scratchpad is shared by every agent of the run,
+// and in /fix-questions a fixer once ran another agent's build.py, left there under the same name.
+const where = (scratch) =>
+  `<skill> = ${skill}\n<repo> = ${repo}\n<bank> = ${bank}\n<batch> = ${batch}\n\n` +
+  `Keep every scratch file (scripts, downloaded pages, notes) in ${batch}/tmp/${scratch}/, never in the scratchpad or /tmp: other agents work beside you and use the same file names.`
 const focus = plan.focus ? `\n\nThe owner's focus for this batch: ${plan.focus}` : ''
 
 const WRITTEN = {
@@ -67,7 +71,7 @@ const categories = await pipeline(
   plan.categories,
   (c) =>
     agent(
-      `You write the "${c.id}" (${c.name}) part of a batch of new questions. Read ${skill}/WRITE.md and follow it exactly.\n\n${where}${focus}`,
+      `You write the "${c.id}" (${c.name}) part of a batch of new questions. Read ${skill}/WRITE.md and follow it exactly.\n\n${where(`write-${c.id}`)}${focus}`,
       { ...WRITER, label: `write:${c.id}`, phase: 'Write', schema: WRITTEN },
     ),
   (written, c) => {
@@ -76,7 +80,7 @@ const categories = await pipeline(
       ? `\n\nThe writer wasn't fully sure of: ${written.unconfirmed.join('; ')}. Treat those as unconfirmed until you've read a source.`
       : ''
     return agent(
-      `You check the "${c.id}" (${c.name}) part of a batch of new questions. Read ${skill}/VERIFY.md and follow it exactly.\n\n${where}${doubts}`,
+      `You check the "${c.id}" (${c.name}) part of a batch of new questions. Read ${skill}/VERIFY.md and follow it exactly.\n\n${where(`verify-${c.id}`)}${doubts}`,
       { ...CHECKER, label: `verify:${c.id}`, phase: 'Verify', schema: CHECKED },
     ).then((checked) => ({ id: c.id, written, checked }))
   },
@@ -115,7 +119,7 @@ if (answered.some((r) => !r)) {
 phase('Cross')
 const bankProblems = categories.flatMap((t) => t.written.bankProblems.map((p) => `${t.id}: ${p}`))
 const crossed = await agent(
-  `You make the final batch. Read ${skill}/CROSS.md and follow it exactly.\n\n${where}\n<fix> = ${fix}` +
+  `You make the final batch. Read ${skill}/CROSS.md and follow it exactly.\n\n${where('cross')}\n<fix> = ${fix}` +
     (bankProblems.length ? `\n\nThe writers found these in questions already in the bank:\n- ${bankProblems.join('\n- ')}` : ''),
   { ...CHECKER, label: 'cross', phase: 'Cross', schema: CROSSED },
 )
