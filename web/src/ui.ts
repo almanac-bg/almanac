@@ -642,7 +642,14 @@ export function nameWords(name: string, after: Child = null): Child {
       ? wholeWord(lastWord)
       : h("span", { class: "whole-word" }, w.slice(0, cut), h("span", { class: "name-end" }, w.slice(cut), after));
   // One span for the whole name: a link around it takes one rule, whatever its words (app.css, .name-words).
-  return h("span", { class: "name-words" }, ...words.flatMap((x) => [wholeWord(x), " "]), last);
+  // The words as one array child, not spread: CodeQL reads a spread into h's rest parameter as reaching its tag
+  // (js/xss-through-dom, alert 92).
+  return h(
+    "span",
+    { class: "name-words" },
+    words.flatMap((x) => [wholeWord(x), " "]),
+    last,
+  );
 }
 
 /** An email address as a narrow line holds it: broken after its @ or before a dot, never inside a word. */
