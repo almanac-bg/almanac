@@ -4140,12 +4140,6 @@
     margin: 0;
   }
 
-  /* A face beside a name and its ✓ or ✕ is centred on what the eye reads, the letters: Sofia Sans (and the signs'
-     own font) set them some 2px over the middle of their line. The face rises as much, with the text's size. */
-  :is(.duel-q-side, .friends-faces, .friends-chip) > .avatar.s {
-    translate: 0 -0.125rem;
-  }
-
   /* The day's questions gone over: how the player's friends who finished the day did with each, under how Bulgaria
      did (results.ts, friendsOn). Up to four, each by name as a duel's sides are; more, two rows, those who got it and
      those who didn't: a few faces one over another, each ringed in the card's colour, the first names and how
