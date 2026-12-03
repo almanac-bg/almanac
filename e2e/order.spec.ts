@@ -88,3 +88,23 @@ test("a tall row dragged to the foot: it goes all the way, and the rows it passe
   const n = await page.locator(".sortable-list > .option").count();
   await drag(page, 1, n - 1);
 });
+
+test("an order answered: its rows only show, so a pointer over one neither outlines nor presses it", async ({
+  page,
+}) => {
+  await anOrder(page, 0);
+  await page.getByRole("button", { name: "Готово" }).click();
+  await expect(page.getByText("Верният ред:")).toBeVisible();
+  const row = page.locator(".sortable-list > .option").first();
+  const look = () =>
+    row.evaluate((r) => {
+      const s = getComputedStyle(r);
+      return { cursor: s.cursor, border: s.borderColor, transform: s.transform };
+    });
+  const resting = await look();
+  expect(resting.cursor).not.toBe("pointer");
+  await row.hover();
+  await page.mouse.down();
+  await expect.poll(look).toEqual(resting);
+  await page.mouse.up();
+});

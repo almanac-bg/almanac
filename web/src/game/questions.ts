@@ -678,6 +678,7 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
         class: () => (picked() === item ? "option sortable chosen" : "option sortable"),
         role: "button",
         tabindex: 0,
+        "aria-disabled": locked,
         "aria-pressed": () => picked() === item,
         "aria-describedby": how,
       },
