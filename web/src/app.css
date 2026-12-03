@@ -3976,7 +3976,8 @@
     font-weight: 800;
   }
 
-  .duel-card-left {
+  /* An open duel's time left, a played one's day: quiet under what's above it. */
+  :is(.duel-card-left, .duel-card-when) {
     color: var(--ink-3);
     font: var(--t-fine);
   }

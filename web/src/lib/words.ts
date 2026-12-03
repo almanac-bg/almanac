@@ -1,5 +1,7 @@
 // Words as Bulgarian says and writes them: those that change with the word after them, and where a word may break.
 
+import { dayInBulgaria } from "./day.ts";
+
 /** „с“ or „със“ before a word, a name or a number: „със“ where it's read starting with an с or a з, in either
  * alphabet, past an opening quote („със Заек 817“, „с Мечка 12“, „със „Светило“…“), or a number read so („със 7“,
  * „със 100 дни“, „с 20 дни“). */
@@ -221,4 +223,17 @@ export function leftWords(until: number, now = Date.now()): string {
     return `още ${days} ${days === 1 ? "ден" : "дни"}`;
   }
   return hours === 1 ? "още 1 час" : `още ${hours} часа`;
+}
+
+/** When a duel ended, as its card says it under the result: „днес“, „вчера“, else its date short („28 ноем.“), with
+ * its year once it's another year's („28 ноем. 2026“). The day, never the hour: time never counts (DECISIONS.md),
+ * so nothing says how quickly the other side answered. Days are Bulgaria's. */
+export function endedWords(at: number, now = Date.now()): string {
+  const day = dayInBulgaria(new Date(at));
+  const today = dayInBulgaria(new Date(now));
+  if (day === today) return "днес";
+  const [y = 0, m = 1, d = 1] = today.split("-").map(Number);
+  if (day === new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10)) return "вчера";
+  const short = dateWords(day, true);
+  return day.slice(0, 4) === today.slice(0, 4) ? short : `${short}\u00a0${day.slice(0, 4)}`;
 }

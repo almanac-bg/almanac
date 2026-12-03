@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   dateWords,
+  endedWords,
   formatNumber,
   formatValue,
   found,
@@ -214,4 +215,20 @@ test("what a search found in a text: in any case, every place, across the soft h
   assert.deepEqual(found("Дунав", ["волга"]), []);
   // A number the line keeps whole (keepNumbers) is found by its digits.
   assert.equal(mark(keepNumbers("през 1878 г."), ["1878"]), "през [1878]\u00a0г.");
+});
+
+test("when a duel ended, by Bulgaria's day: today, yesterday, else its date, with its year once it's another's", () => {
+  const at = (y: number, m: number, d: number, h: number) => Date.UTC(y, m - 1, d, h);
+  const now = at(2026, 12, 3, 10); // 12:00 in Sofia
+  assert.equal(endedWords(at(2026, 12, 3, 0), now), "днес");
+  assert.equal(endedWords(at(2026, 12, 2, 22), now), "днес", "after midnight in Sofia, before it in UTC");
+  assert.equal(endedWords(at(2026, 12, 2, 21), now), "вчера");
+  assert.equal(endedWords(at(2026, 12, 1, 23), now), "вчера");
+  assert.equal(endedWords(at(2026, 11, 28, 12), now), "28\u00a0ноем.");
+  assert.equal(endedWords(at(2026, 12, 20, 12), at(2027, 1, 1, 10)), "20\u00a0дек.\u00a02026");
+  assert.equal(endedWords(at(2026, 12, 31, 12), at(2027, 1, 1, 10)), "вчера", "across the year");
+  // Just after the spring's short day (28 March 2027, 23 hours): a day back is still the day before, never two.
+  const spring = at(2027, 3, 28, 21) + 30 * 60_000; // 00:30 on 29 March in Sofia
+  assert.equal(endedWords(at(2027, 3, 27, 23), spring), "вчера");
+  assert.equal(endedWords(at(2027, 3, 27, 21), spring), "27\u00a0март");
 });

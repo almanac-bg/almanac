@@ -171,6 +171,8 @@ test("a duel with a friend: played first and sent, played back when they can, it
   await expect(chip).toHaveText({ won: "✓ Победа", lost: "Загуба", draw: "Равенство" }[end ?? ""] ?? "");
   const fill = await chip.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(fill === "rgba(0, 0, 0, 0)", `${end}'s chip filled: ${fill}`).toBe(end !== "won");
+  // Under it, the day it ended, never the hour (time never counts): just played, today (yesterday, past midnight).
+  await expect(done.locator(".duel-card-when")).toHaveText(/^(днес|вчера)$/);
   await lookedFor(a, () => a.goto("/"));
   await expect(aDot).not.toHaveClass(/news/);
 

@@ -16,7 +16,7 @@ import type { Reviewed } from "../game/types.ts";
 import { api, errorText } from "../lib/api.ts";
 import { type Child, h, signal } from "../lib/dom.ts";
 import type { SoundName } from "../lib/sound.ts";
-import { leftWords, withWord } from "../lib/words.ts";
+import { endedWords, leftWords, withWord } from "../lib/words.ts";
 import { avatar, formatNumber, type Look, mini, nameWords, sheet } from "../ui.ts";
 import type { DuelMark, Duels, DuelView, PlayedPage, Side } from "./duel.ts";
 
@@ -76,14 +76,17 @@ const cardSide = (name: string, look: Look, plainName: string): Child =>
 /** What stands between a card's two sides: an open duel's turn („Твой ред“, „Чакаш“) over how long is left; a played
  * one's score, a heavy numeral („8:6“: each side's a number of its own, for the landing to count up), over its end as
  * a chip, told apart at a glance: a win filled in ink with its ✓ (right is ink, filled), a loss outlined and quiet
- * (never red: a loss isn't punished), a draw outlined in ink; one that ran out, „Изтече“ alone. */
+ * (never red: a loss isn't punished), a draw outlined in ink; one that ran out, „Изтече“; under either, the day it
+ * ended („вчера“, „28 ноем.“: endedWords), so an old result is told from a new one. */
 function cardMiddle(d: DuelView): Child {
   if (d.state === "yours" || d.state === "theirs")
     return [
       h("strong", { class: "duel-card-state" }, d.state === "yours" ? "Твой ред" : "Чакаш"),
       h("span", { class: "duel-card-left" }, leftWords(d.until ?? 0)),
     ];
-  if (d.state === "expired") return h("strong", { class: "duel-card-state" }, "Изтече");
+  // When it ended, the day alone, quiet under its end as an open one's time left is under its turn.
+  const when = d.endedAt ? h("span", { class: "duel-card-when" }, endedWords(d.endedAt)) : null;
+  if (d.state === "expired") return [h("strong", { class: "duel-card-state" }, "Изтече"), when];
   const score = (n: number) => h("span", { class: "duel-score", "data-n": n }, formatNumber(n));
   return [
     d.opponent?.gone
@@ -94,6 +97,7 @@ function cardMiddle(d: DuelView): Child {
       { class: `duel-chip ${d.state}` },
       d.state === "won" ? "✓ Победа" : d.state === "lost" ? "Загуба" : "Равенство",
     ),
+    when,
   ];
 }
 
