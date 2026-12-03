@@ -2031,29 +2031,28 @@
     color: var(--ink);
     font: 800 1.125rem / 1.35 var(--font-sans);
     text-align: left;
-    cursor: pointer;
     transition:
       transform 120ms ease,
       border-color 160ms ease,
       background-color 160ms ease;
   }
 
-  /* An answer pressed gives under the finger; hovered (only where a pointer hovers), its line darkens. Once answered,
-     it stays put (aria-disabled keeps the focus on it, questions.ts). */
-  .option:active:not(:disabled, [aria-disabled="true"]) {
+  /* An answer that can still be given is a pointer's; pressed, it gives under the finger; hovered (only where a pointer
+     hovers), its line darkens. Once answered, it stays put (aria-disabled keeps the focus on it, questions.ts); a row
+     that only shows (an order's, a pair's or a group's answer, a review's) never moves. */
+  :is(button, [role="button"]).option:not(:disabled, [aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  :is(button, [role="button"]).option:active:not(:disabled, [aria-disabled="true"]) {
     border-color: var(--ink);
     transform: scale(0.985);
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .option:hover:not(:disabled, [aria-disabled="true"], :active) {
+    :is(button, [role="button"]).option:hover:not(:disabled, [aria-disabled="true"], :active) {
       border-color: var(--ink);
     }
-  }
-
-  .option:disabled,
-  .option[aria-disabled="true"] {
-    cursor: default;
   }
 
   .letter {
@@ -2555,7 +2554,6 @@
   }
 
   .option.sortable {
-    cursor: pointer;
     touch-action: pan-y;
     user-select: none;
     -webkit-touch-callout: none;
