@@ -96,7 +96,8 @@ packages' doc comments; this file holds only what must not drift.
     губиш 1“, by verbs so whose wins they are is never in doubt: 2026-11-23, the owner's go; „Още нямате дуели“), and „Дуел“ as a button at its end; not the friend's day, which is the day's board's
     (2026-11-22, the owner).
   - **A duel has no result page** (2026-11-22, the owner): everything about a duel is in Приятели: the two, the
-    score, the two rows of marks, one quiet line, and „Въпросите“, its questions in their dialog, on any day (2026-11-22, the owner: the other side plays when they can, so a duel's result often comes
+    score, the day a finished one ended („днес“, „вчера“, „28 ноем.“; the day, never the hour: 2026-12-03, the owner's
+    go), the two rows of marks, one quiet line, and „Въпросите“, its questions in their dialog, on any day (2026-11-22, the owner: the other side plays when they can, so a duel's result often comes
     on another day, and its questions are what the two talk over). Every duel is a card,
     „Чакащи дуели“ and „Завършени дуели“ (2026-11-22, the owner: the cards read better than compact rows): one the
     player's to play acts only by its „Играй“; every duel they have to play is in one stack, whoever sent it, the first
