@@ -351,3 +351,50 @@ func TestHarmlessBrowserWordsUntold(t *testing.T) {
 		t.Errorf("the real error wasn't told alone: %v", news)
 	}
 }
+
+// A place of the day running short is told once as it passes each stage, a restart and all, not daily while it stays
+// short; told again once it is forgotten. The sample bank is short everywhere.
+func TestRunwayShortToldOnce(t *testing.T) {
+	g := start(t)
+	runway := func(s *Server) int {
+		t.Helper()
+		s.checkRunway(t.Context())
+		news, _ := s.problems.take()
+		n := 0
+		for kind := range news {
+			if strings.Contains(kind, "time for a batch, /new-questions") {
+				n++
+			}
+		}
+		return n
+	}
+	if n := runway(g.srv); n == 0 {
+		t.Fatal("the sample bank's short places weren't told")
+	}
+	restart := func() *Server {
+		t.Helper()
+		s, err := New(Config{PublicURL: g.url}, Deps{DB: g.db, Accounts: g.srv.accounts, Outbox: g.outbox, Bank: g.srv.bank.Load()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { s.game.Settled(context.Background()) })
+		return s
+	}
+	if n := runway(restart()); n != 0 {
+		t.Fatalf("told %d places again after a restart, with nothing changed", n)
+	}
+	if _, err := g.db.Write.Exec(`DELETE FROM kv WHERE key = ?`, runwayWarned); err != nil {
+		t.Fatal(err)
+	}
+	if n := runway(restart()); n == 0 {
+		t.Fatal("a place forgotten wasn't told again")
+	}
+}
+
+func TestRunwayStages(t *testing.T) {
+	for cover, want := range map[int]int{play.RunwayWarn: 0, play.RunwayWarn - 1: 1, play.Ahead + 30: 1, play.Ahead + 29: 2, 0: 2} {
+		if got := runwayStage(cover); got != want {
+			t.Errorf("runwayStage(%d) = %d, want %d", cover, got, want)
+		}
+	}
+}

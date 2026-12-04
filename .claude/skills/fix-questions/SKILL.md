@@ -47,8 +47,8 @@ them names written the Russian way, so VERIFY.md §9 now asks a Bulgarian source
 
 ## The upkeep
 
-Every few weeks (the owner's call, or when the server mails about reports), what says a live question may have gone
-wrong is fixed the same way:
+With every batch (`/new-questions` step 10), or when the owner asks, what says a live question may have gone wrong is
+fixed the same way:
 
 1. From the server, as `bank used` in `/new-questions` (`systemd-run --pipe --wait --collect -p User=almanac -p
    EnvironmentFile=/etc/almanac/env /usr/local/bin/almanac …` over ssh): `bank reports > <work>/reports.jsonl` and
