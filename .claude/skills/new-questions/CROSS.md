@@ -51,7 +51,8 @@ In `<batch>/final/` (nothing else in it but these):
 - `REPORT.md`: first the blind answers (how many it answered, how many doubts, and for each: kept, fixed or dropped,
   and why); then per category the count added, its cells against the plan, what you dropped, restored or fixed and why;
   every pair you resolved; the problems the writers, the checkers and you found in questions already in the bank (id, what's
-  wrong, the source), for the owner's session to fix.
+  wrong, the source), for the owner's session to fix. Write it with Bash (`cat > <batch>/final/REPORT.md <<'EOF'`):
+  the Write tool refuses a report file from a subagent, and on 4 Dec 2026 the report was left only in a transcript.
 
 Check the whole batch against the real bank: it must pass (every rule of the bank holds for a new question: an error
 otherwise; a give-away across the ten categories too), with the categories within 2% of their mean after it:
