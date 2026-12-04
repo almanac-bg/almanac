@@ -80,7 +80,7 @@ never edit it), `<batch>` (this batch's folder) and your category.
   most often already shown in another question's fact next to the same subject, and the check refuses yours for it.
   A finding against one of the bank's old clues questions (never dealt, still read) is fixed like any other.
 - **Confirm from a source you have read in this session**: the answer, each wrong option being wrong, every number,
-  date and name, and the fact. Reliable: bg.wikipedia.org, en.wikipedia.org, Britannica, official and institutional
+  date and name, and the fact; a foreign name or title as Bulgarian pages write it (VERIFY.md, 9). Reliable: bg.wikipedia.org, en.wikipedia.org, Britannica, official and institutional
   sites, Wikimedia Commons file pages for pictures. Fetch the page itself with WebFetch: it's more reliable than search
   snippets and spares the search quota. WebSearch is rate-limited: when it fails, go on with WebFetch of the pages you
   need. **What you can't confirm, don't write**: write another question for the cell.
