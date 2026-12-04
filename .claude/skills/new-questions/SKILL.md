@@ -9,7 +9,8 @@ effort: high
 
 # A batch of new questions
 
-`/new-questions` adds a batch to the bank and puts it live: 30 questions a category by default (300 in all), or the number
+`/new-questions` adds a batch to the bank and puts it live, then looks after the bank (players' reports, a sample
+checked again: step 10): 30 questions a category by default (300 in all), or the number
 given first (`/new-questions 50`). Any words after it are the owner's focus for the writers („повече за България след
 2015“). Run it through without asking: the plan, the models and every check are fixed here, and the owner reads the
 report at the end. Stop and say why only when a step below says to.
@@ -93,10 +94,19 @@ and the lock removed. A lock left behind holds the next batch up for a day.
    or the server step fails, say so; the batch is safe in the commit. `almanac-bank` and a deploy of the game share one
    lock: if a deploy is under way it says so and waits for it, by itself. Let it wait; never reload the bank another
    way (a reload during a deploy's health watch sent a healthy release back, 23 Nov 2026).
-10. **Tell the owner,** in a few lines: how many went in, the runway before → after, how many the checks dropped and
-   the worst they caught, what was fixed in older questions, a handful of the new questions (question → answer), and
-   the report's path.
-11. **Clean up:** remove the lock and `<batch>` (its record is in the bank's commit now), and anything else of yours
+10. **Look after the bank, in the same run.** One command is all the owner keeps the bank with (the owner, 4 Dec 2026),
+   so a batch also does what keeps the questions already live good, by `/fix-questions`' SKILL.md (read it; its
+   scripts, models and steps, with `<work>` = `<batch>/fix`):
+   - **The players' reports:** its „The upkeep“, all three steps (the reports resolved on the server at the end). If
+     `bank reports` and `bank suspects` give nothing, there is nothing to do.
+   - **The batch's sample:** its „The sample“ on the batch just added: `sample.py draw … --since <the batch's added
+     date> --size 90 --seed <today as YYYYMMDD>`, then sample.js on its three sheets. A fault it finds is fixed like an
+     upkeep item (`--judge signals`), and goes into the batch's report with the count („90 от новите, проверени
+     наново: N грешни, M недостатъка“). More than one wrong in 90: say so first, and read the checkers' notes for why.
+11. **Tell the owner,** in a few lines: how many went in, the runway before → after, how many the checks dropped and
+   the worst they caught, what was fixed in older questions and how many players' reports, the sample's count, a
+   handful of the new questions (question → answer), and the report's path.
+12. **Clean up:** remove the lock and `<batch>` (its record is in the bank's commit now), and anything else of yours
     (CLAUDE.md, "Leave the machine as you found it").
 
 ## When it goes wrong

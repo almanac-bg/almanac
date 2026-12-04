@@ -1,7 +1,8 @@
 """The sample of /fix-questions: how many mistakes are left, as a number. Draws live questions at random into sheets
 of 30 for sample.js's checkers (who fix nothing), then counts their verdicts.
 
-  python3 -I sample.py draw <bank> <work> [--size 300] [--seed N] [--before YYYY-MM-DD]   # <work>/sample/sheets/<n>.json
+  python3 -I sample.py draw <bank> <work> [--size 300] [--seed N] [--before YYYY-MM-DD] [--since YYYY-MM-DD]
+                                                          # <work>/sample/sheets/<n>.json
   python3 -I sample.py count <work>                                                       # the verdicts, and each fault
 """
 import argparse
@@ -18,6 +19,7 @@ p.add_argument("work", nargs="?")
 p.add_argument("--size", type=int, default=300)
 p.add_argument("--seed", type=int, default=0)
 p.add_argument("--before", default="", help="only questions added before this day (leave out a batch just added)")
+p.add_argument("--since", default="", help="only questions added on this day or after (a batch just added)")
 a = p.parse_args()
 if a.do == "count":
     a.work = a.bank  # count takes only <work>
@@ -31,8 +33,10 @@ if a.do == "draw":
                 continue
             if a.before and q.get("added", "") >= a.before:
                 continue
+            if a.since and q.get("added", "") < a.since:
+                continue
             pool.append(q)
-    picked = random.Random(a.seed).sample(pool, a.size)
+    picked = random.Random(a.seed).sample(pool, min(a.size, len(pool)))
     os.makedirs(f"{out}/sheets", exist_ok=True)
     os.makedirs(f"{out}/verdicts", exist_ok=True)
     n = 0
