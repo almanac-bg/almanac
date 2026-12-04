@@ -32,7 +32,7 @@ For each question, from pages you open yourself (its own sources are a lead, not
 
 Verdict for each: "ok"; "wrong" (the key is wrong, another option is also right, or the fact says something false: a player would be told something untrue or marked wrong for a right answer); or "flaw" (nothing false, but a real defect a careful editor would fix: a fact claiming more than its source, an ambiguous wording, a misspelled name, a picture problem). Style preferences and things you merely would have written otherwise are "ok". When unsure whether something is wrong, look further before deciding; a doubt you cannot settle is "flaw" with why.
 
-Change no file in ${bank} and run no bank command that writes. Keep scratch files in ${work}/tmp/audit-${n}/. Write ${work}/sample/verdicts/${n}.json as you go (every 10 questions): {"<id>": {"verdict": "ok|wrong|flaw", "why": "<one or two lines, empty for ok>", "sources": ["<urls you read>"]}}, every id of the sheet, once. Read it back at the end and check.`
+Change no file in ${bank} and run no bank command that writes. Keep every scratch file in ${work}/tmp/audit-${n}/, never in the scratchpad or /tmp: other checkers work beside you and use the same file names. Write ${work}/sample/verdicts/${n}.json as you go (every 10 questions): {"<id>": {"verdict": "ok|wrong|flaw", "why": "<one or two lines, empty for ok>", "sources": ["<urls you read>"]}}, every id of the sheet, once. Read it back at the end and check.`
 const results = await parallel(
   sheets.map((n) => () =>
     agent(prompt(n), { ...CHECKER, label: `audit:${n}`, phase: 'Audit', schema: AUDITED }).then((r) => ({ sheet: n, ...r })),
