@@ -163,7 +163,7 @@ export interface Shown {
 
 export interface State {
   id: number;
-  kind: "day" | "chapter";
+  kind: "day" | "chapter" | "duel";
   day?: string;
   chapter?: string;
   total: number;

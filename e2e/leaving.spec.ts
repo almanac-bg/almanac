@@ -1,11 +1,14 @@
 // Leaving a game and coming back to it: back asks while a question's time runs (the browser's back too), a game
-// starts only after a tap, a reload goes back to the question it left, and back comes to a page where it was left.
+// starts only after a tap, a reload goes back to the question it left, and back comes to a page where it was left. A
+// chapter's game left for another page is over.
 
 import { kinds } from "./kinds.ts";
 import { answer, dealt, moveOn, openGame, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
 const asked = "Ако излезеш сега, въпросът остава без отговор.";
+/** A chapter's game asks so: left, it's over. */
+const over = "Ако излезеш сега, играта свършва.";
 
 test("the browser's back asks in the day's ten, opened from outside, and never leaves the game", async ({ page }) => {
   test.setTimeout(90_000);
@@ -40,10 +43,10 @@ test("Esc mid-question asks as the arrow out does, „Остани“ first; Esc
   await expect(page.locator(".question-head")).toContainText("1 от 10");
   await expect(page.locator("article.question .answering")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByText(asked)).toBeVisible();
+  await expect(page.getByText(over)).toBeVisible();
   await expect(page.getByRole("button", { name: "Остани" })).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page.getByText(asked)).toBeHidden();
+  await expect(page.getByText(over)).toBeHidden();
   await expect(page.locator(".question-head")).toContainText("1 от 10");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Излез" }).click();
@@ -75,10 +78,10 @@ test("while it asks, keys are the ask's: none answers the question behind it, of
   await expect(page.locator(".question-head")).toContainText("1 от 3");
   await page.keyboard.type("42");
   await page.keyboard.press("Escape");
-  await expect(page.getByText(asked)).toBeVisible();
+  await expect(page.getByText(over)).toBeVisible();
   await expect(stay).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByText(asked)).toBeHidden();
+  await expect(page.getByText(over)).toBeHidden();
   await unanswered(1);
   // Tab past „Излез“, out of the ask, then Enter: nothing behind it is pressed, and the focus is back on „Остани“.
   await page.keyboard.press("Escape");
@@ -87,11 +90,11 @@ test("while it asks, keys are the ask's: none answers the question behind it, of
   for (let i = 0; i < 3 && (await inAsk()); i++) await page.keyboard.press("Tab"); // WebKit's Tab skips buttons
   expect(await inAsk()).toBe(false);
   await page.keyboard.press("Enter");
-  await expect(page.getByText(asked)).toBeVisible();
+  await expect(page.getByText(over)).toBeVisible();
   await expect(stay).toBeFocused();
   await unanswered(1);
   await page.keyboard.press("Escape");
-  await expect(page.getByText(asked)).toBeHidden();
+  await expect(page.getByText(over)).toBeHidden();
   await page.keyboard.press("Enter");
   await expect(page.locator(".verdict")).toBeVisible();
   expect(sent).toHaveLength(1);
@@ -105,10 +108,10 @@ test("while it asks, keys are the ask's: none answers the question behind it, of
     await page.keyboard.press("Escape");
     await expect(stay).toBeFocused();
     await page.keyboard.press("1");
-    await expect(page.getByText(asked)).toBeVisible();
+    await expect(page.getByText(over)).toBeVisible();
     await unanswered(n);
     await page.keyboard.press("Escape");
-    await expect(page.getByText(asked)).toBeHidden();
+    await expect(page.getByText(over)).toBeHidden();
     await page.keyboard.press("1");
     await expect(page.locator(".verdict")).toBeVisible();
     expect(sent).toHaveLength(1);
@@ -127,14 +130,14 @@ test("the browser's back in a chapter asks, its address kept while it does; „�
   // Back once, then again while it asks: the game's address stays, the question with it.
   for (let i = 0; i < 2; i++) {
     await page.goBack();
-    await expect(page.getByText(asked)).toBeVisible();
+    await expect(page.getByText(over)).toBeVisible();
     await page.waitForTimeout(300);
     await expect(page).toHaveURL(/\/play\/history$/);
     await expect(page.locator(".question-head")).toContainText("1 от 10");
   }
   await page.getByRole("button", { name: "Излез" }).click();
   await expect(page).toHaveURL(/\/almanac\/history$/);
-  await expect(page.getByRole("link", { name: "Продължи играта" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Играй 10 въпроса" })).toBeVisible();
 });
 
 test("a chapter counts in only after a tap; a reload goes back to its question, and keeps its result", async ({
@@ -217,21 +220,23 @@ test("„Отказ“ on the count of a chapter opened from outside comes back 
   }
 });
 
-test("a chapter left half-way says so on its tile; another tab waits for „Продължи“", async ({ page, context }) => {
+test("a chapter's game goes on only in its own tab: another starts one of its own", async ({ page, context }) => {
   test.setTimeout(60_000);
   await openGame(page, "/play/history");
   await answer(page);
   await moveOn(page);
   await expect(page.locator(".question-head")).toContainText("2 от 10", { timeout: 10_000 });
-  // Another tab (another device, as far as the game knows): the question showing in the first isn't started here.
+  // Another tab (another device, as far as the game knows): the game under way in the first isn't offered here.
   const other = await context.newPage();
   await other.goto("/play/history");
-  await expect(other.getByRole("button", { name: "Продължи" })).toBeVisible();
-  // Its time running there, the line says so, counting down: „Продължи“ comes into a question with what time it has.
-  await expect(other.locator(".start-screen")).toContainText(/Времето на въпрос 2 тече: остав(а|ат) \d+\u00a0с\./);
+  await expect(other.getByRole("button", { name: "Започни", exact: true })).toBeVisible();
+  await expect(other.locator(".start-screen")).not.toContainText("Следва въпрос");
   await other.goto("/almanac/history");
-  await expect(other.locator(".chapter-play")).toContainText("Следва въпрос 2 от 10.");
+  await expect(other.locator(".chapter-play")).not.toContainText("Следва въпрос");
   await other.close();
+  // The first, reloaded, goes straight back to its question.
+  await page.reload();
+  await expect(page.locator(".question-head")).toContainText("2 от 10");
 });
 
 test("the ways back pop the history; back comes to a page and its board where they were", async ({ page }) => {
@@ -291,30 +296,34 @@ test("on a laptop the day's ten have the screen to themselves: the cross is the 
 
 test("a game's page left before it's ready holds nothing over the page come to", async ({ page }) => {
   await page.goto("/");
-  await page.evaluate(() => fetch("/api/guest", { method: "POST", body: "{}" }));
-  await page.reload();
-  await expect(page.locator(".issue")).toBeVisible();
-  // The chapter's start-up waits for the games left today; meanwhile the player goes back to Днес.
+  await dealt(page, "history", [kinds()[0].q.id]);
+  await page.goto("/almanac/history");
+  await expect(page.locator(".chapter")).toBeVisible();
+  await page.getByRole("link", { name: "Играй 10 въпроса" }).click();
+  await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/almanac\/history$/);
+  // Come back to the game's page without a tap, its start-up waits for this tab's game; meanwhile the player goes back.
   let free = () => {};
   const held = new Promise<void>((on) => {
     free = on;
   });
-  await page.route("**/api/runs/left", async (route) => {
+  await page.route(/\/api\/runs\/\d+$/, async (route) => {
     await held;
     await route.continue();
   });
-  await page.goto("/almanac/history");
-  await page.getByRole("link", { name: "Играй 10 въпроса" }).click();
+  await page.goForward();
   await expect(page).toHaveURL(/\/play\/history$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/almanac\/history$/);
-  const answered = page.waitForResponse("**/api/runs/left");
+  const answered = page.waitForResponse(/\/api\/runs\/\d+$/);
   free();
   // Its answer read, and what it would have started drawn: a frame or two after.
   await (await answered).finished();
   await page.evaluate(() => new Promise((on) => requestAnimationFrame(() => requestAnimationFrame(on))));
-  // The chapter's count never came: no game's entry over Днес, and the header and the places are there.
+  // Nothing of the game came: no game's entry over the chapter, and the header and the places are there.
   expect(await page.evaluate(() => history.state?.game)).toBeUndefined();
   await expect(page.getByRole("heading", { name: "Приготви се" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Продължи", exact: true })).toHaveCount(0);
   await expect(page.locator("nav.places-foot")).toBeVisible();
 });

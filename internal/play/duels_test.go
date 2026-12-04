@@ -361,7 +361,7 @@ func TestUnbegunDuelGoes(t *testing.T) {
 		t.Fatalf("played once gone: %v", err)
 	}
 
-	// Begun: its first question shown, then left. It stays, hers to play, and isn't a game of a chapter left.
+	// Begun: its first question shown, then left. It stays, hers to play.
 	begun, err := w.g.DuelFriend(ctx, ana, bo)
 	if err != nil {
 		t.Fatal(err)
@@ -372,9 +372,6 @@ func TestUnbegunDuelGoes(t *testing.T) {
 	settle()
 	if d, _ := w.g.DuelsOf(ctx, ana); len(d.Yours) != 1 || d.Yours[0].ID != begun || d.Yours[0].RunID != brun {
 		t.Fatalf("a begun duel: %+v", d)
-	}
-	if left, err := w.g.Left(ctx, ana); err != nil || len(left) != 0 {
-		t.Fatalf("a duel's run among the games left: %+v %v", left, err)
 	}
 	if n := h.take(); len(n) != 0 {
 		t.Fatalf("Bo told of a duel not sent: %+v", n)

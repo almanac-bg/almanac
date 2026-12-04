@@ -215,20 +215,6 @@ func (s *Server) runOf(r *http.Request) (int64, int64, error) {
 	return u.ID, id, nil
 }
 
-// left are the player's games of their own left unfinished today (play.Left): a chapter's tile says where each stopped,
-// and its screen goes on with it.
-func (s *Server) left(w http.ResponseWriter, r *http.Request) error {
-	u, err := s.mustUser(r)
-	if err != nil {
-		return err
-	}
-	runs, err := s.game.Left(r.Context(), u.ID)
-	if err != nil {
-		return err
-	}
-	return ok(w, map[string]any{"runs": runs})
-}
-
 func (s *Server) runState(w http.ResponseWriter, r *http.Request) error {
 	user, id, err := s.runOf(r)
 	if err != nil {

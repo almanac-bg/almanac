@@ -740,65 +740,37 @@ func TestChapters(t *testing.T) {
 	}
 }
 
-func TestChapterLeftHalfWay(t *testing.T) {
+// A chapter's game left is over: the chapter starts a new one, of questions the player hasn't answered, while the one
+// left still goes on by its id (a reload of the page that played it).
+func TestChapterLeftIsOver(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	u := w.user()
 	first, _ := w.g.StartChapter(ctx, u, "history")
 	w.play(u, first.ID, w.right, w.wrong, w.right)
-	// Left with the fourth showing, and back once its time is up: the same run, the fourth counted unanswered, the
-	// fifth next.
 	if _, err := w.g.Show(ctx, u, first.ID); err != nil {
 		t.Fatal(err)
 	}
-	w.wait(pastLimit)
-	back, err := w.g.StartChapter(ctx, u, "history")
-	if err != nil || back.ID != first.ID || back.At != 4 || len(back.Trail) != 4 || back.Question != nil {
-		t.Fatalf("back to the chapter: %+v %v", back, err)
+	again, err := w.g.StartChapter(ctx, u, "history")
+	if err != nil || again.ID == first.ID || again.At != 0 || len(again.Trail) != 0 {
+		t.Fatalf("the chapter again: %+v %v", again, err)
 	}
-	if m := back.Trail[3]; m.Right || m.Close {
-		t.Fatalf("the question left showing: %+v", m)
+	answered := map[string]bool{}
+	for _, p := range w.picks(first.ID)[:3] {
+		answered[p.ID] = true
 	}
-	// Another chapter is a run of its own.
-	other, _ := w.g.StartChapter(ctx, u, "science")
-	if other.ID == first.ID {
-		t.Fatal("another chapter went on with history's run")
-	}
-	// A game of every chapter, kept from before, is never one to come back to: no way plays it now.
-	mix, _ := w.g.startChapter(ctx, u, MixChapter)
-	if _, err := w.g.Show(ctx, u, other.ID); err != nil {
-		t.Fatal(err)
-	}
-	// The games left, to come back to: each chapter's latest, the latest first; one with its question showing is open.
-	left, err := w.g.Left(ctx, u)
-	if err != nil || len(left) != 2 {
-		t.Fatalf("left: %+v %v (a game of every chapter: %d)", left, err, mix.ID)
-	}
-	if l := left[0]; l.ID != other.ID || l.Chapter != "science" || l.At != 0 || l.Total != Length || !l.Open {
-		t.Errorf("science, left: %+v", l)
-	}
-	if l := left[1]; l.ID != first.ID || l.Chapter != "history" || l.At != 4 || l.Open {
-		t.Errorf("history, left: %+v", l)
-	}
-	// Finished, the next is new.
-	for n := 4; n < Length; n++ {
-		if _, err := w.g.Show(ctx, u, first.ID); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := w.g.Start(ctx, u, first.ID, n); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := w.g.Answer(ctx, u, first.ID, n, w.right(first.ID, n)); err != nil {
-			t.Fatalf("answer %d: %v", n, err)
+	for _, p := range w.picks(again.ID) {
+		if answered[p.ID] {
+			t.Fatalf("%s answered in the game left, and dealt again", p.ID)
 		}
 	}
-	if again, _ := w.g.StartChapter(ctx, u, "history"); again.ID == first.ID || again.At != 0 {
-		t.Fatalf("after the end: %+v", again)
+	// The page that played it, reloaded, has its question showing still, and answers it.
+	back, err := w.g.State(ctx, u, first.ID)
+	if err != nil || back.At != 3 || back.Question == nil || back.Done {
+		t.Fatalf("the game left, by its id: %+v %v", back, err)
 	}
-	// Left on an earlier day, it isn't taken up again.
-	w.wait(24 * time.Hour)
-	if next, _ := w.g.StartChapter(ctx, u, "history"); next.At != 0 {
-		t.Fatalf("a run of yesterday went on: %+v", next)
+	if _, err := w.g.Answer(ctx, u, first.ID, 3, w.right(first.ID, 3)); err != nil {
+		t.Fatalf("answered after the chapter began again: %v", err)
 	}
 }
 

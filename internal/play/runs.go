@@ -246,9 +246,9 @@ func (g *Game) SettleLeft(ctx context.Context, userID int64) error {
 // the player knows all the chapters, and counts toward each question's own chapter.
 const MixChapter = "mix"
 
-// StartChapter starts a run of one of the bank's chapters (a chapter's game), shaped by how well the player knows it;
-// or, if the player left a run of the chapter unfinished today, goes on with it where it stopped, as the day's ten do.
-// One left on an earlier day isn't taken up again: it was drawn before today's questions were kept from other games.
+// StartChapter starts a run of one of the bank's chapters (a chapter's game), shaped by how well the player knows it.
+// Always a new one: a chapter's game left is over (a reload goes back into it by its id, on the page that played it:
+// web/src/screens/play.ts), and its questions not answered are dealt again in time, as any never played.
 func (g *Game) StartChapter(ctx context.Context, userID int64, chapter string) (State, error) {
 	if !g.IsChapter(chapter) {
 		return State{}, ErrNoChapter
@@ -269,26 +269,7 @@ func (g *Game) startChapter(ctx context.Context, userID int64, chapter string) (
 		return State{}, err
 	}
 	var s State
-	var ended int64 // the run left unfinished, if its clock has just ended it
 	err = g.DB.Tx(ctx, func(tx *sql.Tx) error {
-		today, _ := time.ParseInLocation(time.DateOnly, g.Today(), Bulgaria)
-		left, err := scanRun(tx.QueryRow(`SELECT `+runColumns+` FROM runs WHERE user_id = ? AND kind = 'chapter'
-			AND chapter = ? AND finished_at IS NULL AND started_at >= ? ORDER BY id DESC LIMIT 1`,
-			userID, chapter, store.Ms(today)))
-		switch {
-		case err == nil:
-			done, err := g.settle(tx, left)
-			if err != nil {
-				return err
-			}
-			if !done {
-				s, err = g.state(tx, left)
-				return err
-			}
-			ended = left.id
-		case !errors.Is(err, ErrNoRun):
-			return err
-		}
 		bars, err := g.days(tx)
 		if err != nil {
 			return err
@@ -304,57 +285,7 @@ func (g *Game) startChapter(ctx context.Context, userID int64, chapter string) (
 		s, err = g.state(tx, r)
 		return err
 	})
-	if err == nil && ended != 0 {
-		g.finished(ctx, userID, ended)
-	}
 	return s, err
-}
-
-// LeftRun is a game of the player's own left unfinished, to come back to: a chapter's, today; how far it
-// got (At answered, of Total), and whether a question is showing now, its time running (Open).
-type LeftRun struct {
-	ID      int64  `json:"id"`
-	Chapter string `json:"chapter"`
-	At      int    `json:"at"`
-	Total   int    `json:"total"`
-	Open    bool   `json:"open,omitempty"`
-}
-
-// Left are the games of the player's own left unfinished that StartChapter would go on with: the latest of each
-// chapter, today's; the latest first. One whose clock has just run out on its last question ends now, as it would at
-// its next look, and isn't among them.
-func (g *Game) Left(ctx context.Context, userID int64) ([]LeftRun, error) {
-	today, _ := time.ParseInLocation(time.DateOnly, g.Today(), Bulgaria)
-	rows, err := g.DB.Read.QueryContext(ctx, `SELECT max(id) FROM runs WHERE user_id = ? AND finished_at IS NULL
-		AND kind = 'chapter' AND chapter <> ? AND started_at >= ? GROUP BY chapter ORDER BY 1 DESC`,
-		userID, MixChapter, store.Ms(today))
-	if err != nil {
-		return nil, err
-	}
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	left := []LeftRun{}
-	for _, id := range ids {
-		s, err := g.State(ctx, userID, id)
-		if err != nil {
-			return nil, err
-		}
-		if !s.Done {
-			left = append(left, LeftRun{ID: s.ID, Chapter: s.Chapter, At: s.At, Total: s.Total, Open: s.Question != nil})
-		}
-	}
-	return left, nil
 }
 
 // The streak is the days a player has played the day's issue, one after another (DECISIONS.md, „The direction“). It

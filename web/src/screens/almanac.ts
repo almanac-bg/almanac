@@ -80,13 +80,6 @@ const perPage = 30;
 /** How many facts a chapter has before it offers to search them: fewer are read at a glance. */
 const searchFrom = 10;
 
-/** A chapter's game left unfinished today (play.Left): where it stopped. */
-interface Left {
-  chapter: string;
-  at: number;
-  total: number;
-}
-
 /** The book's chapters, in the bank's order. */
 const chapterIds = () => chapters.map((t) => t.id);
 const nameOf = (id: string) => chapterName(id) || id;
@@ -99,12 +92,6 @@ export function almanac(): Child {
   // Come back to, the book as it was last shown, at once, and anew in place if it has changed (api.ts, lastOf).
   const page = signal<Page | null>(lastOf<Page>("/api/almanac") ?? null);
   const failed = signal<unknown>(null);
-  // The games of a chapter left half-way today: each with the way to go on (a game's cross comes back here).
-  const left = signal<Left[]>(lastOf<{ runs: Left[] }>("/api/runs/left")?.runs ?? []);
-  api<{ runs: Left[] }>("GET", "/api/runs/left").then(
-    (r) => setIfNew(left, r.runs),
-    () => {},
-  );
   const load = () => {
     failed.set(null);
     api<Page>("GET", "/api/almanac").then(
@@ -118,13 +105,12 @@ export function almanac(): Child {
   return () => {
     const p = page();
     if (!p) return failed() ? failure(failed(), load) : h("p", { class: "muted" }, "…");
-    return book(p, left);
+    return book(p);
   };
 }
 
-/** The book as a page: its head (with a game left half-way today, the way to go on), and its chapters, the one
- * in their numbers' order. */
-function book(p: Page, left: () => Left[] = () => []): Child {
+/** The book as a page: its head, and its chapters, in their numbers' order. */
+function book(p: Page): Child {
   const name = user.peek()?.name;
   const rankOf = (id: string) => p.ranks?.find((r) => r.chapter === id);
   // The chapters in their numbers' order (Глава 1, 2, …), always the same: a book's contents, never resorted. A row's
@@ -145,21 +131,6 @@ function book(p: Page, left: () => Left[] = () => []): Child {
           ? "С мастило са фактите от верните ти отговори в броя на деня. Всички други, които срещнеш, са в сиво."
           : "Всеки верен отговор в броя на деня вписва един факт с мастило в твоя Алманах.",
       ),
-      () =>
-        left().map((l) =>
-          h(
-            "p",
-            { class: `book-left ch-${l.chapter}` },
-            glyph(l.chapter, 32),
-            h(
-              "span",
-              { class: "book-left-words" },
-              h("b", null, nameOf(l.chapter)),
-              `Следва въпрос ${l.at + 1}\u00a0от\u00a0${l.total}.`,
-            ),
-            h("a", { class: "btn inline", href: `/play/${l.chapter}` }, "Продължи"),
-          ),
-        ),
     ),
     h(
       "ol",
@@ -313,15 +284,6 @@ export function chapter([id = ""]: string[]): Child {
     if (page.peek() || query.peek()) void loadFirst();
     load();
   }
-  // The chapter's game left half-way today: it goes on from where it stopped (play.Left).
-  const left = signal<{ at: number; total: number } | null>(
-    lastOf<{ runs: Left[] }>("/api/runs/left")?.runs.find((x) => x.chapter === id) ?? null,
-  );
-  if (user.peek())
-    api<{ runs: Left[] }>("GET", "/api/runs/left").then(
-      (r) => setIfNew(left, r.runs.find((x) => x.chapter === id) ?? null),
-      () => {},
-    );
   let typing = 0;
   onCleanup(() => clearTimeout(typing));
   const search = (text: string) => {
@@ -393,15 +355,7 @@ export function chapter([id = ""]: string[]): Child {
         ],
         "chapter-leaf",
       ),
-      h(
-        "div",
-        { class: "chapter-play" },
-        h("a", { class: "btn primary", href: `/play/${id}` }, () => (left() ? "Продължи играта" : "Играй 10 въпроса")),
-        () => {
-          const l = left();
-          return l ? h("p", { class: "small" }, `Следва въпрос ${l.at + 1}\u00a0от\u00a0${l.total}.`) : null;
-        },
-      ),
+      h("div", { class: "chapter-play" }, h("a", { class: "btn primary", href: `/play/${id}` }, "Играй 10 въпроса")),
     ),
     h(
       "section",

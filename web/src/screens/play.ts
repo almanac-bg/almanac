@@ -5,7 +5,7 @@
 
 import { news } from "../game/news.ts";
 import { summary } from "../game/results.ts";
-import { getReady, playRun, shownHere, starting, startScreen } from "../game/run.ts";
+import { getReady, playRun, starting, startScreen, tabRun } from "../game/run.ts";
 import type { State } from "../game/types.ts";
 import { api, errorText } from "../lib/api.ts";
 import { type Child, h, lifetime, signal, slot } from "../lib/dom.ts";
@@ -39,7 +39,6 @@ export function chapter([id = ""]: string[]) {
       ask();
       return s;
     },
-    left: (l) => l.chapter === id,
     finished: (s, again, just) =>
       h(
         "div",
@@ -89,25 +88,9 @@ async function dayWaits(): Promise<DayWaits | null> {
   return t.run?.done ? null : { streak: t.streak, spare: t.spare ?? true };
 }
 
-/** A game of a chapter the player left unfinished today (play.Left): how far it got, and whether its question is
- * showing, its time running. */
-export interface LeftRun {
-  id: number;
-  chapter: string;
-  at: number;
-  total: number;
-  open?: boolean;
-}
-
-/** The games the player left unfinished today (none for one who hasn't played). */
-export async function loadLeft(): Promise<LeftRun[]> {
-  if (!user.peek()) return [];
-  return (await api<{ runs: LeftRun[] }>("GET", "/api/runs/left")).runs;
-}
-
-/** A run of the player's own, as its screen plays it: what it's called and is (`name`, `lead`), how it starts
- * (`begin`: a new one, or the one left today), which of the games left today it is (`left`), and what its end draws
- * (`finished`: `again` plays another, `just` says it was played this moment, so its news is told). */
+/** A run of the player's own, as its screen plays it: what it's called and is (`name`, `lead`), how a new one starts
+ * (`begin`), and what its end draws (`finished`: `again` plays another, `just` says it was played this moment, so its
+ * news is told). */
 interface Run {
   name: string;
   /** The chapter it's of (Микс, България too): its start on the chapter's sheet. */
@@ -116,23 +99,22 @@ interface Run {
   /** Where „Отказ“ on the count goes back to, if not where the game was opened from: its chapter. */
   home: string;
   begin: () => Promise<State>;
-  left: (l: LeftRun) => boolean;
   finished: (s: State, again: () => void, just: boolean) => Child;
 }
 
-/** Plays a chapter's run. Opened by a tap, it starts after a short count, which the player can cut
- * short or back out of (back where they came from, or to its start come from outside); come to otherwise (a reload, back or forward, a link from outside),
- * nothing starts by itself: the screen says what it is, or where it was left, with „Започни“ or „Продължи“. A game
- * finished here shows its result again; one whose question this tab was showing goes straight back to it, its time
- * running (as one opened by a tap does). */
+/** Plays a chapter's run. Opened by a tap, a new one starts after a short count, which the player can cut short or
+ * back out of (back where they came from, or to its start come from outside); come to otherwise (a reload, back or
+ * forward, a link from outside), nothing starts by itself: the screen says what it is, with „Започни“. A game finished
+ * here shows its result again. The game this tab was playing, reloaded, goes on (tabRun): straight back to its
+ * question, its time running, or, between two, where it stopped, with „Продължи“. Any other left is over. */
 function run(r: Run): Child {
   const screen = slot(() => h("p", { class: "muted" }, "…"));
   // What „Отказ“ on the count comes back to in a game opened from outside (its own entry held over Днес): the
   // screen's start, in place (router.ts, backOut).
   let startHere = async () => {};
-  const ready = () => {
+  const ready = (go = start) => {
     hold();
-    screen.show(() => getReady(r.name, start, () => backOut(r.home, () => void startHere())));
+    screen.show(() => getReady(r.name, go, () => backOut(r.home, () => void startHere())));
   };
   // Another from a result starts at once: the player is ready.
   const again = () => {
@@ -170,23 +152,28 @@ function run(r: Run): Child {
       if (s?.done) return screen.show(() => r.finished(s, again, false));
       mark({ result: undefined });
     }
-    const left = (await loadLeft().catch(() => [])).find(r.left);
+    // Come to by a tap, a new game; else the one this tab was playing, if it's this chapter's and not over.
+    const id = tap ? null : tabRun();
+    const s = id ? await api<State>("GET", `/api/runs/${id}`).catch(() => null) : null;
     if (life.aborted) return;
-    // Its question showing, its time running: straight back in, where that tab was showing it or a tap asked.
-    if (left?.open && (tap || shownHere(left.id))) {
-      const s = await api<State>("GET", `/api/runs/${left.id}`).catch(() => null);
+    const left = s && !s.done && s.kind === "chapter" && s.chapter === r.chapter ? s : null;
+    if (left?.question) return play(left);
+    // Between two questions, the next opens after the count, as a new game's first does.
+    const goOn = async () => {
+      screen.show(starting);
+      const now = await api<State>("GET", `/api/runs/${left?.id}`).catch(() => null);
       if (life.aborted) return;
-      if (s && !s.done) return play(s);
-    }
+      if (now?.done) screen.show(() => r.finished(now, again, false));
+      else if (now) play(now);
+      else start();
+    };
     startHere = async () => {
-      const s = left ? await api<State>("GET", `/api/runs/${left.id}`).catch(() => null) : null;
-      if (life.aborted) return;
       screen.show(() =>
         startScreen(
           r.name,
           r.lead,
-          left ? { at: left.at, total: left.total, marks: s?.trail, leftMs: s?.question?.leftMs } : null,
-          () => (left?.open ? start() : ready()),
+          left ? { at: left.at, total: left.total, marks: left.trail } : null,
+          () => (left ? ready(goOn) : ready()),
           undefined,
           r.chapter,
         ),
