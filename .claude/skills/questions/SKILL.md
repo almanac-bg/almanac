@@ -326,7 +326,9 @@ By type:
   title) by itself, and, where the bank lets it, none the week before had (`play.Recent`).
 - **Bulgarian, as the bank writes it:**
   - „…“ quotes, a spaced dash —, „г.“ after a year (`bank fmt` holds it to the year with a no-break space);
-  - established spellings (Нидерландия, not Холандия), one way for one name: `names.json`;
+  - established spellings (Нидерландия, not Холандия), one way for one name: `names.json`; a foreign name or title,
+    wherever it stands in the question, as Bulgarian sources write it (a film by its Bulgarian release title), never
+    transliterated by ear or from Russian;
   - text that speaks to the player says „ти“ and is gender-neutral.
 - **Numbers:** something worth estimating (a year, or more than 20 steps) with one accepted value. Pin the source
   where sources differ („според измерването от 2020 г.“). The tolerance is the formula's.

@@ -59,7 +59,12 @@ Your prompt gives you: `<skill>` (this folder), `<repo>` (the game's code), `<ba
    mainly about: fix a wrong one (it's a label, never a reason to drop).
 9. **Bulgarian:** standard literary Bulgarian; „…“ quotes, spaced dash —, „г.“ after a year; Bulgarian words, not
    Russian ones or loanwords (check the ones you're unsure of in rechnik.chitanka.info or the РБЕ); gender-neutral to
-   the player.
+   the player. **Every foreign name and title, anywhere in the question** (text, answer, options, items, pairs, fact),
+   as Bulgarian sources write it: a film, book or song by its Bulgarian release title; a person, character, animal or
+   word as bg.wikipedia, the Bulgarian dub or translation writes it, never transliterated by ear or from Russian. The
+   random sample after the audit of 24 Nov 2026 found its only faults here: „канна“ (кана), „Килмонгер“ (Килмонгър),
+   „Джъмба“ (Джамба), „латте“ (лате), „Лондон под обсада“ (released as „Код: Лондон“). The bank writes one name one
+   way: grep it, and add a new one to `internal/bank/names.json`.
 
 Fetch pages with WebFetch (bg/en Wikipedia, Britannica, official sites, Commons file pages); WebSearch is
 rate-limited, so when it fails go on with WebFetch. **Anything you cannot confirm from a page you've read is a DROP.**

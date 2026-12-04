@@ -33,6 +33,18 @@ any rule:
 3. `python3 -I <skill>/blind.py compare <bank> <work>` writes `<work>/blind/disagree.json`; then the steps below
    from 3, with `--judge blind` (what lint flags joins in).
 
+## The sample
+
+What a pass leaves is measured, not guessed: after a big pass or batch (and when the owner asks how good the bank
+is), 300 live questions drawn at random are judged again from sources by checkers on the pinned model, who fix
+nothing. Its count is the bank's error rate; a fault it finds is a lead for the next round (`--judge signals`), and a
+kind of fault it finds more than once is a rule to sharpen (the 4 Dec 2026 sample: 0 wrong of 300, 7 flaws, five of
+them names written the Russian way, so VERIFY.md §9 now asks a Bulgarian source for every name and title).
+
+1. `python3 -I <skill>/sample.py draw <bank> <work> --seed <today as YYYYMMDD> [--before <the batch's day>]`.
+2. `Workflow({scriptPath: "<skill>/sample.js", args: {sheets: [1, …, 10], work, repo, bank}})`; resume if `done: false`.
+3. `python3 -I <skill>/sample.py count <work>`; the count and each fault go into the pass's report.
+
 ## The upkeep
 
 Every few weeks (the owner's call, or when the server mails about reports), what says a live question may have gone
