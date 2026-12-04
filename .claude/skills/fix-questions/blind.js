@@ -20,7 +20,8 @@ const ANSWERED = {
 const results = await parallel(
   sheets.map((n) => () =>
     agent(
-      `Answer the sheet ${work}/blind/sheets/${n}.json into ${work}/blind/answers/${n}.json. Read ${skill}/ANSWER.md and follow it exactly.`,
+      `Answer the sheet ${work}/blind/sheets/${n}.json into ${work}/blind/answers/${n}.json. Read ${skill}/ANSWER.md and follow it exactly.\n\n` +
+        `Keep every scratch file (a script that writes your answers, notes) in ${work}/tmp/answer-${n}/, never in the scratchpad or /tmp: other answerers work beside you and use the same file names.`,
       { ...ANSWERER, label: `answer:${n}`, phase: 'Answer', schema: ANSWERED },
     ).then((r) => ({ sheet: n, ...r })),
   ),
