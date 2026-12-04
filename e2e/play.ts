@@ -201,18 +201,19 @@ export async function daysPlayed(page: Page, ...back: number[]): Promise<void> {
 }
 
 /** Deals the player (a guest, made now if there's none) a game of a chapter with these questions, in this order,
- * straight in the test server's database: started now and not finished, it's the game the chapter's next start goes on
- * with (play/runs.go, StartChapter). */
+ * straight in the test server's database, as this tab's game: started now and not finished, /play/<chapter> come to
+ * without a tap offers to go on with it („Продължи“), as after a reload (screens/play.ts, tabRun). */
 export async function dealt(page: Page, chapter: string, ids: string[]): Promise<void> {
+  let run = 0;
   await inDB(page, (db, id) => {
     const picks = JSON.stringify(ids.map((q, i) => ({ id: q, seed: i + 1 })));
-    db.prepare("INSERT INTO runs (user_id, kind, chapter, questions, started_at) VALUES (?, 'chapter', ?, ?, ?)").run(
-      id,
-      chapter,
-      picks,
-      Date.now(),
+    run = Number(
+      db
+        .prepare("INSERT INTO runs (user_id, kind, chapter, questions, started_at) VALUES (?, 'chapter', ?, ?, ?)")
+        .run(id, chapter, picks, Date.now()).lastInsertRowid,
     );
   });
+  await page.evaluate((run) => sessionStorage.setItem("almanac.showing", String(run)), run);
 }
 
 /** Makes the player's finished games ones that ended `days` days ago, straight in the test server's database: games

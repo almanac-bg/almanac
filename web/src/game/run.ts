@@ -6,7 +6,8 @@
 // none behind it in the app (router.ts, hold), so that back comes to the question's guard; at its end the entry goes
 // and the page keeps its result (a reload or a back to it shows the result again, not a new count). A question's time
 // runs on the server: come back to it on the device that showed it (a reload), the run goes straight back in; on
-// another device (or tab), the screen waits for „Продължи“.
+// another device (or tab), the screen waits for „Продължи“. A chapter's game goes on only in the tab that played it
+// (tabRun): left for another page, it's over, and the chapter starts a new one.
 // A question given up by leaving shows its answer and fact once the run comes back, on this device, before the
 // next one: what the player missed, without points.
 
@@ -54,6 +55,15 @@ export function shownHere(run: number): boolean {
     return sessionStorage.getItem(showingKey) === String(run);
   } catch {
     return false;
+  }
+}
+
+/** The run whose question this tab showed last, if any: a chapter's game the page reloaded comes back to. */
+export function tabRun(): number | null {
+  try {
+    return Number(sessionStorage.getItem(showingKey)) || null;
+  } catch {
+    return null;
   }
 }
 
@@ -133,6 +143,14 @@ export function playRun(
   onCleanup(() => {
     gone = true;
     if (seen) document.removeEventListener("visibilitychange", seen);
+    // A chapter's game left for another page is over: no longer this tab's to come back to (a reload never gets here).
+    if (initial.kind === "chapter" && tabRun() === initial.id) {
+      try {
+        sessionStorage.removeItem(showingKey);
+      } catch {
+        // no storage here: nothing kept to come back to
+      }
+    }
   });
   // Under way until its end shows.
   const over = signal(initial.done);
@@ -832,9 +850,11 @@ function question(
 
   // Leaving while the question's time runs would cost it, as the time runs on the server: a way out (the arrow, back,
   // a place in the header) asks first. Leaving gives the question up, so the run waits between two questions, where
-  // the player comes back to it („Продължи“). Once the answer is in, leaving costs nothing and asks nothing.
+  // the player comes back to it („Продължи“). Once the answer is in, leaving costs nothing and asks nothing. A
+  // chapter's game left is over (tabRun): the ask says so, and nothing is given up, as nothing comes back to it.
+  const chapter = s.kind === "chapter";
   const leaveAsk = guardLeaving(
-    "Ако излезеш сега, въпросът остава без отговор.",
+    chapter ? "Ако излезеш сега, играта свършва." : "Ако излезеш сега, въпросът остава без отговор.",
     // A run that can't go on (its day or its duel over: wayOut) costs nothing to leave: its way out just goes.
     () => {
       const p = ans.problem();
@@ -842,6 +862,7 @@ function question(
     },
     async (on) => {
       leaving = true;
+      if (chapter) return on();
       // Given up (unless an answer is on its way or in): its time runs out on the server all the same if this
       // doesn't get through.
       const res = await ans.send(null);

@@ -262,34 +262,28 @@ test("the day left after its third question waits on Днес, and goes on from 
   expect(questions.every((q: { given: unknown }) => q.given !== null)).toBe(true);
 });
 
-test("a question left while its time runs: asked first, given up, and the chapter goes on after it", async ({
+test("a question of the day's ten left while its time runs: asked first, given up, and the day goes on after it", async ({
   page,
 }) => {
   test.setTimeout(60_000);
-  await openGame(page, "/play/history");
+  await page.goto("/");
+  await startDay(page);
   await expect(page.locator(".question-head")).toContainText("1 от 10");
   await answer(page);
   await moveOn(page);
   await expect(page.locator(".question-head")).toContainText("2 от 10", { timeout: 10_000 });
-  // Leaving would cost the question: the arrow asks first, and „Остани“ plays on.
-  // A chapter's game is left to the Алманах, where it's played from.
-  const leave = page.getByRole("link", { name: "Към Алманаха", exact: true });
+  // Leaving would cost the question: back asks first, and „Остани“ plays on.
   const asked = page.getByText("Ако излезеш сега, въпросът остава без отговор.");
-  await leave.click();
+  await page.goBack();
   await expect(asked).toBeVisible();
   await page.getByRole("button", { name: "Остани" }).click();
   await expect(asked).toBeHidden();
   await expect(page.locator(".question-head")).toContainText("2 от 10");
-  await leave.click();
+  await page.goBack();
   await page.getByRole("button", { name: "Излез" }).click();
-  await expect(page).toHaveURL(/\/almanac$/);
-  // The book shows the game left half-way, and the way to go on with it: the same game, the question left counted
-  // unanswered, the third next.
-  const left = page.locator(".book-left");
-  await expect(left).toContainText("История");
-  await expect(left).toContainText(/Следва въпрос \d+\u00a0от\u00a010\./);
-  await left.getByRole("link", { name: "Продължи" }).click();
-  await page.getByRole("button", { name: "Веднага" }).click();
+  // Днес has the day where it stopped: the same game, the question left counted unanswered, the third next.
+  await expect(page.locator(".issue")).toContainText("Следва въпрос 3 от 10.");
+  await startDay(page, "Продължи");
   // First, once, what the question given up was: its answer, without points; then on.
   const missed = page.locator(".given-up");
   await expect(missed).toContainText("Въпрос 2 от 10");
@@ -299,6 +293,33 @@ test("a question left while its time runs: asked first, given up, and the chapte
   await expect(page.locator(".question-head")).toContainText("3 от 10");
   await expect(page.locator("article.question .trail li:is(.right, .partial, .wrong)")).toHaveCount(2);
   await expect(page.locator("article.question .trail li").nth(1)).toHaveClass("wrong");
+});
+
+test("a chapter's game left is over: asked first mid-question, and the chapter starts a new one", async ({ page }) => {
+  test.setTimeout(60_000);
+  await openGame(page, "/play/history");
+  await expect(page.locator(".question-head")).toContainText("1 от 10");
+  await answer(page);
+  await moveOn(page);
+  await expect(page.locator(".question-head")).toContainText("2 от 10", { timeout: 10_000 });
+  // A chapter's game is left to the Алманах, where it's played from; mid-question the arrow asks first.
+  const leave = page.getByRole("link", { name: "Към Алманаха", exact: true });
+  const asked = page.getByText("Ако излезеш сега, играта свършва.");
+  await leave.click();
+  await expect(asked).toBeVisible();
+  await page.getByRole("button", { name: "Остани" }).click();
+  await expect(asked).toBeHidden();
+  await expect(page.locator(".question-head")).toContainText("2 от 10");
+  await leave.click();
+  await page.getByRole("button", { name: "Излез" }).click();
+  await expect(page).toHaveURL(/\/almanac$/);
+  // Nothing waits for it: the chapter's way in is a new game, from its first question.
+  await expect(page.getByText(/Следва въпрос/)).toHaveCount(0);
+  await page.goto("/almanac/history");
+  await page.getByRole("link", { name: "Играй 10 въпроса" }).click();
+  await page.getByRole("button", { name: "Веднага" }).click();
+  await expect(page.locator(".question-head")).toContainText("1 от 10");
+  await expect(page.locator("article.question .trail li:is(.right, .partial, .wrong)")).toHaveCount(0);
 });
 
 test("the day left at its last question comes back done, with what it earned told under it, once", async ({ page }) => {

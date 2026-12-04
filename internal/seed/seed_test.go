@@ -151,7 +151,7 @@ func TestSeededGame(t *testing.T) {
 		return res.StatusCode, v
 	}
 	screens := []string{"/api/me", "/api/me/stats",
-		"POST /api/me/news", "/api/day", "/api/runs/left",
+		"POST /api/me/news", "/api/day",
 		"/api/duels",
 		"/api/almanac", "/api/friends",
 		"/api/friends/news", "/api/push/prefs", "/api/mail/prefs"}

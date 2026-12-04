@@ -483,13 +483,6 @@ func TestPlayingOverHTTP(t *testing.T) {
 		t.Fatalf("start: %d %v", status, run)
 	}
 	id := strconv.Itoa(int(run["id"].(float64)))
-	// A chapter left with its question showing, to come back to (the day is no such game: Днес has it).
-	_, chapter := p.call("POST", "/api/chapter", map[string]any{"chapter": "history"})
-	p.call("POST", "/api/runs/"+strconv.Itoa(int(chapter["id"].(float64)))+"/show", map[string]any{})
-	if status, out := p.call("GET", "/api/runs/left", nil); status != 200 || len(out["runs"].([]any)) != 1 ||
-		out["runs"].([]any)[0].(map[string]any)["chapter"] != "history" || out["runs"].([]any)[0].(map[string]any)["open"] != true {
-		t.Fatalf("left: %d %v", status, out)
-	}
 	for n := range 10 {
 		_, st := p.call("POST", "/api/runs/"+id+"/show", map[string]any{})
 		if st["question"].(map[string]any)["startsMs"] != nil { // its pictures in

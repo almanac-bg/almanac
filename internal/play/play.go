@@ -16,8 +16,8 @@
 // the version of it that showed, whatever the bank has become meanwhile (versions.go); the day's ten hold still for their day, and one found wrong during it counts for nobody that day (day.go). Everything a
 // run does goes through the database, so a refresh, a second tab or a restart of the server changes nothing. A run left
 // half-way goes on where it stopped: the day's when the player comes back to it that day (a run of the day's questions
-// ends with its day, DayGrace after: dayOver), a chapter's when they start the same chapter again that day
-// (StartChapter). A game played quicker than a person plays counts for its player alone (fair.go).
+// ends with its day, DayGrace after: dayOver); a chapter's only on the page that played it, by its id (a reload): left
+// for another page, it's over, and the chapter starts anew (StartChapter). A game played quicker than a person plays counts for its player alone (fair.go).
 //
 // No game deals a player again what they've played, in any game, while the bank has questions they haven't: a
 // chapter's, a duel's are drawn for all their players, those none of them has seen first, then those the fewest have

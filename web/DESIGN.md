@@ -163,8 +163,9 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   over its bar, empty, and „още 1 до „Бележка““ under it (never a blank block of colour), as tall as the row it stands
   in, the foot at the card's foot.
   Two across on a phone, five on a big screen (the page's whole width, the head a reading width).
-  The chapters in their numbers' order (Глава 1, 2, …), always: a book's contents, never resorted. A chapter's game left
-  half-way today shows under the head, where it stopped, with „Продължи“ (its cross comes back here).
+  The chapters in their numbers' order (Глава 1, 2, …), always: a book's contents, never resorted. A chapter's game
+  left is over: nothing waits here for it (a reload of its page alone goes back into it); mid-question, the way out
+  asks „Ако излезеш сега, играта свършва.“
 - **A chapter:** its head on its sheet (glyph, name, the seal, its ink, and under them as wide as the head its bar,
   the rank and „още 16 до „Книга““ under it: `standing()`), „Играй 10 въпроса“, then its facts, the latest first, each as tall as it holds:
   ink black on a white card, a straight bar of ink down its left edge; facts met in grey (a hairline, `--line`, lighter

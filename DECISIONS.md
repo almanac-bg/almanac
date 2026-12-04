@@ -178,6 +178,10 @@ packages' doc comments; this file holds only what must not drift.
   Алманах's head): no „Играй от всички теми“, no „Играй за България“. The book's head says whose book it is and what
   ink means, and its chapters are the ways to play; a duel still draws from every chapter. Past games of „България“ are
   kept as games of every chapter.
+- **A chapter's game left is over** (owner, 2026-12-04: „не виждам смисъл“ in going on with one): it has no stake (no
+  ink, no points, nobody waiting), so nothing keeps it for later and the Алманах offers no „Продължи“. Only a reload
+  of the tab that played it goes back in, so an accident costs nothing. The day's issue and a duel still go on where
+  they stopped: the day is asked once, and a friend waits on a duel.
 - **Accessibility for special needs comes later, not now.** No new work for screen readers, extra time, pausing the
   pace or similar needs until the owner calls for it; what the game already has (contrast, labels, the axe checks)
   stays and isn't broken. Layout that breaks for ordinary players (large system text, small tap targets) is not this:
