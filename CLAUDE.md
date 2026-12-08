@@ -21,7 +21,8 @@ day's board), Алманах (the player's book: a chapter per subject, ink from
 per chapter named for the book), Приятели (friends, and duels with them on one's own time, on one
 page). The streak is the habit and forgives two missed days a week. The score is the number right; nothing
 else adds up but ink and the streak. DECISIONS.md, „The direction“, is final: it lists the player's nouns and the rule
-every later change passes.
+every later change passes. Apart from all this, at `/arena` and linked from none of it, is the Арена: a live match of
+twenty where speed counts, an exception the owner made (DECISIONS.md, „The Арена is a world of its own“).
 
 ## Direction
 
@@ -36,13 +37,13 @@ most). A change is judged by whether players come back: the retention numbers in
 | --- | --- |
 | `cmd/almanac` | The program: `serve`, the bank's tools, backups, a player's deletion; `almanac` with no arguments lists every command (its doc comment says what each does) |
 | `cmd/build` | Builds the client into `internal/assets/dist` (esbuild; precompressed; the first screen's budget, which is the player's whole client, and the fonts' ceiling) |
-| `internal/play` | The game's rules and data: runs and their scores (`play.go`, `board.go`), the streak (`runs.go`), the Алманах, its ink and seals (`almanac.go`, `ink.go`, `rank.go`), duels on one's own time (`duels.go`: a friend's, challenged directly), friends |
+| `internal/play` | The game's rules and data: runs and their scores (`play.go`, `board.go`), the streak (`runs.go`), the Алманах, its ink and seals (`almanac.go`, `ink.go`, `rank.go`), duels on one's own time (`duels.go`: a friend's, challenged directly), friends; the Арена's matches and опит (`arena*.go`) |
 | `internal/server` | HTTP: the API (`api.go` maps errors to Bulgarian messages), routes (`server.go`), pages (`pages.go`: the paths it sends the app for, the client's router's list again; a test holds them equal) |
 | `internal/store` | SQLite; migrations in `internal/store/migrations`, applied once each by name |
 | `internal/bank` | Question types, the bank on disk, its checks |
 | `internal/card` | The game's icons (`icon.go`: drawn, never by hand) and the pictures a link shows (1200 × 630 PNG): a shared day's card, which the browser also shares as the day's picture (`/card/<issue>-<shape>.png`), and the site's own (`/og.png`); drawn in Go with the game's fonts (static cuts made by `web/src/fonts/subset.sh`) and the chapters' glyphs (`glyphs.json`, from `art/pictures.ts`) |
 | `internal/account`, `mail`, `push`, `backup` | Players and sign-in, email, Web Push, backups to R2 (each checked before it's sent, encrypted to a key kept off the server, one brought back daily) |
-| `web/src` | The client, plain TypeScript, no framework: `lib/` (DOM, signals, router), `game/` (questions, a run), `screens/` (one file per page), `ui.ts`, `app.css` |
+| `web/src` | The client, plain TypeScript, no framework: `lib/` (DOM, signals, router), `game/` (questions, a run), `screens/` (one file per page), `ui.ts`, `app.css`; `arena/`, the Арена's page of its own (`/arena`) |
 | `web/DESIGN.md` | How it looks and speaks: tokens, components, copy rules. Follow it for any UI |
 | `e2e` | The game in real browsers (Playwright) |
 | `bank/sample` | A public sample of the questions; the real bank is private (`private/`, the `questions` skill) |

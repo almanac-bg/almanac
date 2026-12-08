@@ -1,0 +1,1940 @@
+/* АРЕНА, the match, fourteenth version: one moment at a time.
+   QUESTION: the round's faces, dim until they answer; a bar of time that melts from green to red; the question on a
+   white slab, the answers on dark ones under it.
+   ANSWER: the right one lights; each shows how many chose it, the player's face on their own; the verdict, big, where
+   the jokers were.
+   STANDING: everyone in the round, the line, the points counting up, the rows sliding to their new places. On a phone
+   it takes the screen for a moment; on a computer it stays beside the question.
+   Nothing slants, nothing overshoots: things fade and slide a few pixels, on the one easing. */
+
+.match {
+  gap: 12px;
+  padding-top: 10px;
+  padding-bottom: 20px;
+}
+
+@keyframes mIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- the top line ---------- */
+
+.mbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+}
+
+.mbar .leave {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--panel);
+}
+
+.mbar-l {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mbar-l b {
+  font: italic 900 24px / 1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.mbar-l small {
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.pips {
+  display: flex;
+  gap: 4px;
+}
+
+/* out: the live dot and „Гледаш“ in the marks' place */
+.mbar-watch {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: italic 900 15px / 1 var(--display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.mbar-watch .live-dot {
+  flex: none;
+  box-shadow: 0 0 8px var(--red);
+}
+
+/* round 3's ground is red-orange: there the dot is white, or it is lost */
+:where(body[data-heat="3"]) .mbar-watch .live-dot {
+  background: #fff;
+  box-shadow: 0 0 8px #fff;
+}
+
+.pips i {
+  width: 18px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.24);
+  transition: background-color 0.3s;
+}
+
+.pips i.done {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.pips i.now {
+  background: #fff;
+}
+
+/* the place: the bar's own height, and its place kept while it is empty (the waiting room, the final), so nothing in
+   the bar or under it moves when it comes or goes */
+.mbar-r {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+  width: 68px;
+  height: 46px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  text-box: trim-both cap alphabetic;
+  border-radius: 12px;
+  background: var(--panel);
+  line-height: 1;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+
+.mbar-r:empty {
+  visibility: hidden;
+}
+
+.mbar-r b {
+  font: italic 900 26px / 0.9 var(--display);
+}
+
+.mbar-r small {
+  margin-top: 2px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.mbar-r.under {
+  background: var(--black);
+  color: #ff6b80;
+}
+
+/* out: the place, and the way to the result while the game goes on to be watched */
+.mbar-r.out {
+  width: auto;
+  padding: 0;
+  background: none;
+}
+
+.see-result {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+  height: 46px;
+  padding: 0 12px;
+  text-box: trim-both cap alphabetic;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--black);
+  line-height: 1;
+}
+
+.see-result small {
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 1;
+}
+
+/* ---------- the moments: on a phone one at a time ---------- */
+
+.mstage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* on a phone the answers sit low, under the thumb, and the question floats between them and the time */
+.mstage > .q {
+  margin: auto 0;
+}
+
+.mstage > .opts {
+  margin-top: 4px;
+}
+
+.mstage > .rcard {
+  margin: auto 0;
+}
+
+/* the twenty places float between the count above and the course below */
+.mstage > .guests {
+  margin: auto 0;
+}
+
+.match .board {
+  display: none;
+}
+
+.match[data-phase="rank"] .mstage,
+.match[data-phase="cut"] .mstage {
+  display: none;
+}
+
+.match[data-phase="rank"] .board,
+.match[data-phase="cut"] .board {
+  display: flex;
+  animation: mIn 0.3s var(--ease) backwards;
+}
+
+/* ---------- the question ---------- */
+
+.crowd {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  justify-items: center;
+  gap: 6px 4px;
+}
+
+.crowd-f {
+  position: relative;
+  width: 100%;
+  max-width: 46px;
+  aspect-ratio: 1;
+}
+
+.crowd-f .face {
+  --size: 100%;
+  width: 100%;
+  height: 100%;
+  opacity: 0.3;
+  filter: saturate(0.35); /* dimmed, never grey: two faces alike but for colour stay apart */
+  transition:
+    opacity 0.25s,
+    filter 0.25s;
+}
+
+.crowd-f.lit .face,
+.crowd-f.ok .face {
+  opacity: 1;
+  filter: none;
+}
+
+.crowd-f.no .face {
+  opacity: 0.22;
+  filter: saturate(0.35); /* dimmed, never grey: two faces alike but for colour stay apart */
+}
+
+.meter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 24px;
+  margin-bottom: -4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.meter span {
+  opacity: 0.88;
+}
+
+.meter b {
+  min-width: 26px;
+  padding: 2px 6px 0;
+  border-radius: 6px;
+  font: italic 900 22px / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.meter b:empty {
+  display: none;
+}
+
+.meter.hurry b {
+  background: var(--red);
+  color: #fff;
+}
+
+.timebar {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.24);
+  overflow: hidden;
+}
+
+.timebar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--lime);
+  transform-origin: left;
+  animation:
+    drain var(--s) linear forwards,
+    melt var(--s) linear forwards;
+}
+
+.timebar.stop i {
+  animation-play-state: paused;
+}
+
+@keyframes drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes melt {
+  0%,
+  50% {
+    background: var(--lime);
+  }
+  72% {
+    background: #ffe500;
+  }
+  88%,
+  100% {
+    background: var(--red);
+  }
+}
+
+.q {
+  padding: 16px 18px 18px;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--black);
+  box-shadow: 0 12px 30px -16px rgba(0, 0, 0, 0.5);
+  animation: mIn 0.3s var(--ease) backwards;
+}
+
+.q-cat {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 7px;
+  color: var(--bg);
+  font: italic 900 15px / 1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: color 0.9s;
+}
+
+/* which question of the round, beside its subject */
+.q-cat small {
+  flex: none;
+  color: var(--black);
+  font:
+    700 13px / 1 "Sofia Sans",
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.55;
+}
+
+.q-text {
+  margin: 0;
+  font:
+    800 23px / 1.24 "Sofia Sans",
+    sans-serif;
+  text-wrap: balance;
+}
+
+.opts {
+  display: grid;
+  gap: 9px;
+}
+
+/* on a phone true and false stack like the other answers, so the count has room beside the word */
+.opts.tf {
+  grid-template-columns: 1fr;
+}
+
+.opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 76px 8px 10px;
+  border-radius: 14px;
+  background: var(--deep);
+  color: #fff;
+  font:
+    700 17px / 1.2 "Sofia Sans",
+    sans-serif;
+  text-align: left;
+  overflow: hidden;
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    opacity 0.25s,
+    transform 0.1s;
+  animation: mIn 0.3s var(--ease) backwards;
+}
+
+.opt:nth-child(2) {
+  animation-delay: 0.04s;
+}
+.opt:nth-child(3) {
+  animation-delay: 0.08s;
+}
+.opt:nth-child(4) {
+  animation-delay: 0.12s;
+}
+
+.opt:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.opt:disabled {
+  cursor: default;
+}
+
+.opt > :not(.share) {
+  position: relative;
+  z-index: 1;
+}
+
+.key {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.13);
+  font: italic 900 19px / 1 var(--display);
+  font-style: normal;
+  transition:
+    background-color 0.25s,
+    color 0.25s;
+}
+
+.opt-t {
+  flex: 1;
+  min-width: 0;
+}
+
+.opts.tf .opt {
+  justify-content: center;
+  min-height: 72px;
+  text-align: center;
+  font: italic 900 30px / 1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.opts.tf .opt-t {
+  flex: none;
+}
+
+/* the player's choice is theirs: yellow, as everything of theirs */
+.opt.mine {
+  background: var(--you);
+  color: var(--black);
+}
+
+.opt.mine .key {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+:where(body[data-heat="final"]) .opt {
+  background: #1f1f27;
+}
+
+.opts.locked .opt:not(.mine) {
+  opacity: 0.55;
+}
+
+/* a half's two: gone for good, whatever the options do after (as specific as the locked and the revealed, and after
+   them; never the player's, as it can't be picked) */
+.opts .opt.gone:not(.mine) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* the answer: the right one lit, the player's wrong one red, the rest dim; each with how many chose it */
+.opts.reveal .opt {
+  opacity: 0.5;
+}
+
+.opts.reveal .opt.right,
+.opts.reveal .opt.wrong {
+  opacity: 1;
+}
+
+.opts.reveal .opt.right {
+  background: var(--lime);
+  color: var(--black);
+}
+
+.opts.reveal .opt.right .key {
+  background: var(--black);
+  color: var(--lime);
+}
+
+.opts.reveal .opt.wrong {
+  background: var(--red);
+  color: #fff;
+}
+
+.opts.reveal .opt.wrong .key {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.share {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: rgba(255, 255, 255, 0.13);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.7s var(--ease) 0.1s;
+}
+
+.opts.reveal .share {
+  transform: scaleX(var(--w, 0));
+}
+
+.opts.reveal .opt.right .share,
+.opts.reveal .opt.wrong .share,
+.opt.mine .share {
+  background: rgba(0, 0, 0, 0.13);
+}
+
+.opt > .tally {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 0.3s 0.15s;
+}
+
+.tally:empty {
+  display: none;
+}
+
+.opts.reveal .tally {
+  opacity: 1;
+}
+
+.tally b {
+  min-width: 2ch;
+  font: italic 900 22px / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.opts.tf .opt {
+  padding: 8px 76px;
+}
+
+/* ---------- under the answers: the jokers, then the verdict ---------- */
+
+.foot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 88px;
+}
+
+/* what was under the answers fades where it stood as the verdict comes */
+.f-out {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+  animation: jOut 0.2s ease-in forwards;
+}
+
+/* the stage's furniture comes in with its question, not in one frame before it */
+.crowd,
+.meter,
+.timebar,
+.jokers,
+.mduel {
+  animation: mIn 0.3s var(--ease) backwards;
+}
+
+.jokers {
+  position: relative;
+  display: flex;
+  gap: 9px;
+}
+
+@keyframes jOut {
+  to {
+    opacity: 0;
+  }
+}
+
+.joker {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 9px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: left;
+  transition:
+    opacity 0.25s,
+    background-color 0.25s,
+    color 0.25s;
+}
+
+.joker .ico {
+  grid-row: span 2;
+}
+
+.joker span:not(.ico) {
+  font: italic 900 18px / 1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.joker small {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.joker:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.joker.on {
+  background: var(--you);
+  color: var(--black);
+  opacity: 1;
+}
+
+.verdict {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 12px;
+  height: 100%;
+  box-sizing: border-box;
+  align-content: center;
+  padding: 0 18px;
+  border-radius: 16px;
+  animation: mIn 0.3s var(--ease) backwards;
+}
+
+.verdict b {
+  padding-right: 0.14em;
+  font: italic 900 38px / 0.9 var(--display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.verdict em {
+  font: italic 900 42px / 0.9 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.verdict small {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.verdict small:empty {
+  display: none;
+}
+
+.verdict.good {
+  background: var(--lime);
+  color: var(--black);
+}
+
+.verdict.bad,
+.verdict.late {
+  background: var(--black);
+  color: #fff;
+}
+
+.verdict.bad b {
+  color: #ff5a72;
+}
+
+.verdict.watch {
+  background: var(--panel);
+}
+
+.verdict.gold {
+  background: var(--gold);
+  color: var(--black);
+}
+
+/* ---------- the standing ---------- */
+
+.board {
+  flex-direction: column;
+  gap: 10px;
+}
+
+.board-h {
+  display: grid;
+  grid-template-rows: 16px auto 20px;
+  justify-items: start;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px;
+}
+
+.board-h small {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  opacity: 0.82;
+  white-space: nowrap;
+}
+
+/* the title is always a tag: of the panel's colour, lime above the line, black under it */
+.board-h b {
+  max-width: 100%;
+  padding: 8px 10px;
+  text-box: trim-both cap alphabetic;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--panel);
+  font: italic 900 34px / 0.95 var(--display);
+  letter-spacing: 0.03em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+
+.board-h.good b {
+  background: var(--lime);
+  color: var(--black);
+}
+
+.board-h.bad b {
+  background: var(--black);
+  color: #ff5a72;
+}
+
+.board-h span {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+/* all of the table's motion runs on one even curve, starting and stopping gently */
+.rows {
+  --glide: cubic-bezier(0.45, 0, 0.25, 1);
+  --rh: 30px;
+  --rf: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows[data-size="m"] {
+  --rh: 40px;
+  --rf: 32px;
+}
+
+.rows[data-size="l"] {
+  --rh: 54px;
+  --rf: 42px;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  /* the move and the gain have places of their own, so neither shoves anything when it shows */
+  grid-template-columns: 24px calc(var(--rf) + 8px) minmax(0, 1fr) 46px 50px 46px;
+  align-items: center;
+  height: var(--rh);
+  padding: 0 10px 0 4px;
+  border-radius: 9px;
+  transition:
+    height 0.6s var(--glide),
+    grid-template-columns 0.6s var(--glide),
+    background-color 0.3s,
+    color 0.3s;
+}
+
+/* every part on the one line, whatever its order in the row */
+.row > * {
+  grid-row: 1;
+}
+
+.r-n {
+  grid-column: 1;
+  font: italic 900 17px / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  opacity: 0.7;
+}
+
+.row .face {
+  --size: var(--rf);
+  grid-column: 2;
+  margin-left: 8px;
+  transition:
+    width 0.6s var(--glide),
+    height 0.6s var(--glide),
+    opacity 0.25s,
+    filter 0.25s;
+}
+
+.r-name {
+  grid-column: 3;
+  padding-left: 10px;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.r-move {
+  grid-column: 4;
+  justify-self: end;
+}
+
+.r-move:not(:empty) {
+  padding: 4px 6px;
+  text-box: trim-both cap alphabetic;
+  border-radius: 6px;
+  background: var(--black);
+  color: var(--lime);
+  font: italic 900 16px / 1 var(--display);
+}
+
+.row.down .r-move {
+  color: #ff6b80;
+}
+
+.row.moved .r-move {
+  animation: mIn 0.3s var(--ease) backwards;
+}
+
+.r-gain {
+  grid-column: 5;
+  justify-self: end;
+  color: var(--lime);
+  font: italic 900 16px / 1 var(--display);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.row.gained .r-gain {
+  opacity: 1;
+}
+
+.r-pts {
+  grid-column: 6;
+  font: italic 900 20px / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.row.you {
+  background: var(--you);
+  color: var(--black);
+}
+
+.row.you .r-n {
+  opacity: 0.6;
+}
+
+.row.you .r-gain {
+  color: #2c6a00;
+}
+
+.row.under:not(.you) {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.row.going:not(.you) {
+  background: rgba(0, 0, 0, 0.42);
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.row.going .face {
+  filter: saturate(0.35); /* dimmed, never grey: two faces alike but for colour stay apart */
+  opacity: 0.6;
+}
+
+.row.going.you {
+  background: var(--red);
+  color: #fff;
+}
+
+.cut-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  flex: none;
+  animation: mIn 0.35s var(--ease) backwards;
+}
+
+.cut-row::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--red);
+}
+
+.cut-row span {
+  position: relative;
+  padding: 4px 10px;
+  text-box: trim-both cap alphabetic;
+  border-radius: 6px;
+  background: var(--red);
+  color: #fff;
+  font: italic 900 13px / 1 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* while a question runs (on a computer, where the standing stays): the faces light as they answer */
+.board.asking .row .face {
+  opacity: 0.32;
+  filter: saturate(0.35); /* dimmed, never grey: two faces alike but for colour stay apart */
+}
+
+.board.asking .row.lit .face,
+.board.asking .row.ok .face {
+  opacity: 1;
+  filter: none;
+}
+
+.board.asking .row.no .face {
+  opacity: 0.22;
+}
+
+/* ---------- the final: face to face ---------- */
+
+.mduel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 2px;
+}
+
+.side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.side .face {
+  --size: 76px;
+  opacity: 0.45;
+  filter: saturate(0.35); /* dimmed, never grey: two faces alike but for colour stay apart */
+  transition:
+    opacity 0.25s,
+    filter 0.25s;
+}
+
+.side.lit .face,
+.side.ok .face,
+.side.champ .face {
+  opacity: 1;
+  filter: none;
+}
+
+.side.no .face,
+.side.lost .face {
+  opacity: 0.3;
+  filter: saturate(0.35); /* dimmed, never grey: two faces alike but for colour stay apart */
+}
+
+.side.champ .disc {
+  box-shadow: 0 0 34px 6px rgba(255, 196, 0, 0.55);
+}
+
+.side > b {
+  max-width: 100%;
+  padding: 0 0.14em;
+  overflow: hidden;
+  font: italic 900 20px / 1 var(--display);
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dots {
+  display: flex;
+  gap: 5px;
+}
+
+.dots i {
+  width: 22px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.2);
+  transition: background-color 0.3s;
+}
+
+.dots i.on {
+  background: var(--gold);
+}
+
+.mduel-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.mduel-score {
+  color: var(--gold);
+  font: italic 900 56px / 0.9 var(--display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mduel-score.bump {
+  animation: lift 0.45s var(--ease);
+}
+
+@keyframes lift {
+  from {
+    opacity: 0.25;
+  }
+}
+
+/* ---------- between the questions ---------- */
+
+.rcard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 12px 12px;
+  text-align: center;
+  animation: mIn 0.35s var(--ease) backwards;
+}
+
+.rcard small {
+  font: italic 900 18px / 1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.rcard strong {
+  font: italic 900 76px / 0.9 var(--display);
+  text-transform: uppercase;
+}
+
+.rcard p {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.rcard .rcard-sub {
+  font-weight: 500;
+  opacity: 0.82;
+}
+
+.rcard-n {
+  height: 150px;
+  margin-top: 16px;
+  font: italic 900 150px / 1 var(--display);
+}
+
+.rcard-n.tick {
+  animation: count 0.5s var(--ease) both;
+}
+
+@keyframes count {
+  from {
+    opacity: 0;
+  }
+}
+
+/* the waiting room: a count that fills, twenty places, the course of the game. Nothing in it moves: a place's dot
+   gives way to its face, a mark lights, a number changes. */
+.lobby-head {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 6px 0 2px;
+}
+
+.lobby-count {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  line-height: 1;
+}
+
+/* a box as wide as two digits, so the words beside it stay put as the count grows */
+.lobby-n {
+  flex: none;
+  width: 2.2ch;
+  font: italic 900 84px / 0.8 var(--display);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.lobby-count span {
+  font: italic 900 26px / 1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.lobby-marks {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: 3px;
+  width: 100%;
+}
+
+.lobby-marks i {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.22);
+  transition: background-color 0.3s;
+}
+
+.lobby-marks i.on {
+  background: #fff;
+}
+
+.lobby-head.full .lobby-marks i {
+  background: var(--lime);
+}
+
+.lobby-note {
+  height: 20px;
+  margin: 0;
+  overflow-x: clip;
+  font-size: 15px;
+  line-height: 20px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lobby-note .medal {
+  vertical-align: -2px;
+}
+
+.guests {
+  --g: 48px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  justify-items: center;
+  gap: 12px 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guest {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.guest .face {
+  --size: var(--g);
+  animation: mIn 0.35s var(--ease) backwards;
+}
+
+/* an empty place: a small dot where the face will be */
+.guest .hole {
+  position: relative;
+  display: block;
+  width: var(--g);
+  height: var(--g);
+}
+
+.guest .hole::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 3px);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.guest-n,
+.guest-r {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: mIn 0.35s var(--ease) backwards;
+}
+
+.guest-n {
+  height: 16px;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.guest-r {
+  height: 14px;
+  padding: 0 0.14em;
+  font: italic 900 13px / 14px var(--display);
+  opacity: 0.6;
+}
+
+.guest.empty .guest-n,
+.guest.empty .guest-r {
+  animation: none;
+}
+
+.guest.you .guest-n {
+  color: var(--you);
+}
+
+/* the course: how the twenty become one */
+.course {
+  display: grid;
+  gap: 10px;
+  padding: 14px 14px 12px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.course-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-s {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.course-s + .course-s::before {
+  content: "›";
+  position: absolute;
+  top: 0;
+  left: -6px;
+  font: italic 900 28px / 36px var(--display);
+  opacity: 0.45;
+}
+
+.course-s b {
+  font: italic 900 40px / 0.9 var(--display);
+}
+
+.course-s small {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.course-s.gold b {
+  color: var(--gold);
+}
+
+.course p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  opacity: 0.85;
+}
+
+.start-now {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4);
+  font: italic 900 16px / 1 var(--display);
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  text-transform: uppercase;
+  opacity: 0.85;
+  transition: opacity 0.3s;
+}
+
+.lobby-head.full ~ .start-now {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* the final's banner, level and calm: it opens from its middle and fades */
+.slam-bar {
+  transform: none;
+  box-shadow:
+    inset 0 4px var(--gold),
+    inset 0 -4px var(--gold);
+  animation: slamIn 0.45s var(--ease) both;
+}
+
+.slam.leave .slam-bar {
+  animation: slamOff 0.3s ease-in forwards;
+}
+
+@keyframes slamIn {
+  from {
+    clip-path: inset(50% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes slamOff {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---------- on a computer: the standing stays beside the question ---------- */
+
+@media (min-width: 960px) {
+  #app:has(> .match) {
+    max-width: 1180px;
+  }
+
+  .screen.match {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-rows: auto 1fr;
+    align-content: start;
+    column-gap: 32px;
+    row-gap: 18px;
+    padding-top: 18px;
+  }
+
+  .mbar {
+    grid-column: 1 / -1;
+  }
+
+  .match .mstage,
+  .match[data-phase="rank"] .mstage,
+  .match[data-phase="cut"] .mstage {
+    display: flex;
+    align-self: start;
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  /* the stage's spacing belongs to the window, never to the phase: set by a phase's selector it outweighed the short
+     window's own (10 px) the moment the points came, and the whole stage dropped 4 px a gap and rose again */
+  .match .mstage {
+    gap: 14px;
+  }
+
+  .match .board,
+  .match[data-phase="rank"] .board,
+  .match[data-phase="cut"] .board {
+    display: flex;
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+    padding: 18px 14px 14px;
+    border-radius: 20px;
+    background: var(--panel);
+    animation: none;
+  }
+
+  .match[data-phase="queue"] .board,
+  .match[data-phase="final"] .board {
+    display: none;
+  }
+
+  .match[data-phase="queue"] .mstage,
+  .match[data-phase="final"] .mstage {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: min(100%, 780px);
+  }
+
+  /* on a computer the room stands in the middle of the screen, not at its top */
+  .match[data-phase="queue"] .mstage {
+    justify-content: center;
+    gap: 28px;
+    padding-bottom: 64px;
+  }
+
+  .mstage > .guests {
+    margin: 0;
+  }
+
+  .crowd {
+    display: none;
+  }
+
+  .mstage > .q {
+    margin: 0;
+  }
+
+  .mbar-l b {
+    font-size: 28px;
+  }
+
+  .q {
+    padding: 24px 28px 26px;
+    border-radius: 22px;
+  }
+
+  .q-cat {
+    font-size: 17px;
+  }
+
+  .q-text {
+    font-size: 30px;
+  }
+
+  .opts,
+  .opts.tf {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .opts.tf .opt {
+    padding: 12px 84px;
+  }
+
+  .opt {
+    min-height: 84px;
+    padding: 12px 84px 12px 14px;
+    font-size: 19px;
+  }
+
+  .foot {
+    height: 104px;
+  }
+
+  .key {
+    width: 38px;
+    height: 38px;
+    font-size: 22px;
+  }
+
+  .opts.tf .opt {
+    min-height: 96px;
+    font-size: 40px;
+  }
+
+  .verdict b {
+    font-size: 48px;
+  }
+
+  .verdict em {
+    font-size: 52px;
+  }
+
+  .verdict small {
+    font-size: 16px;
+  }
+
+  /* the standing beside the question fits the window's height, twenty rows or twelve */
+  .rows {
+    --rh: clamp(18px, calc((100dvh - 290px) / 20), 32px);
+    --rf: clamp(16px, calc(var(--rh) - 4px), 24px);
+  }
+
+  .rows[data-size="m"] {
+    --rh: clamp(24px, calc((100dvh - 290px) / 12), 40px);
+    --rf: clamp(18px, calc(var(--rh) - 8px), 32px);
+  }
+
+  .board-h b {
+    font-size: 30px;
+  }
+
+  .side .face {
+    --size: 112px;
+  }
+
+  .side > b {
+    font-size: 26px;
+  }
+
+  .mduel-score {
+    font-size: 84px;
+  }
+
+  .rcard strong {
+    font-size: 110px;
+  }
+
+  .rcard-n {
+    height: 190px;
+    font-size: 190px;
+  }
+
+  .guests {
+    --g: 58px;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+
+  .lobby-n {
+    font-size: 110px;
+  }
+
+  .course-s b {
+    font-size: 52px;
+  }
+}
+
+/* a phone: the twenty rows always fit the screen, down to the last (it may be the player's) */
+@media (max-width: 959px) {
+  .rows[data-size="s"] {
+    --rh: clamp(16px, calc((100dvh - 244px) / 20), 30px);
+    --rf: clamp(14px, calc(var(--rh) - 6px), 24px);
+  }
+}
+
+/* a short phone: the standing's rows closer, the faces above the question smaller */
+@media (max-width: 959px) and (max-height: 740px) {
+  .rows,
+  .rows[data-size] {
+    --rh: 22px;
+    --rf: 18px;
+  }
+
+  .rows[data-size="l"] {
+    --rh: 40px;
+    --rf: 32px;
+  }
+
+  .rows[data-size="s"] {
+    --rh: clamp(16px, calc((100dvh - 236px) / 20), 22px);
+    --rf: clamp(14px, calc(var(--rh) - 4px), 18px);
+  }
+
+  .r-name {
+    font-size: 14px;
+  }
+
+  .board-h b {
+    font-size: 26px;
+  }
+
+  .crowd {
+    gap: 4px 3px;
+  }
+
+  .crowd-f {
+    max-width: 28px;
+  }
+
+  .mstage {
+    gap: 9px;
+  }
+
+  .opt {
+    min-height: 46px;
+  }
+
+  .match {
+    padding-bottom: 12px;
+  }
+
+  .guests {
+    --g: 40px;
+    gap: 8px 4px;
+  }
+
+  .guest-r {
+    display: none;
+  }
+
+  .lobby-n {
+    font-size: 64px;
+  }
+
+  .side .face {
+    --size: 56px;
+  }
+}
+
+/* the fire round: lime and red do not read on its orange, so the gains go white and the line's tag black */
+:where(body[data-heat="3"]) .row:not(.you) .r-gain {
+  color: #fff;
+}
+
+:where(body[data-heat="3"]) .cut-row span,
+:where(body[data-heat="3"]) .cut-row::before {
+  background: var(--black);
+}
+
+/* ---------- twenty-ninth version ---------- */
+
+/* the sound in the match too, beside the result */
+.mbar > .icon-btn {
+  width: 44px;
+  height: 44px;
+}
+
+/* out and watching: the options are to look at, not to press */
+.opts.seen:not(.reveal) .opt,
+.opts.seen.reveal .opt:not(.right) {
+  opacity: 0.55;
+}
+
+/* a narrow phone: the bar keeps the round's name (out, „● Гледаш“ in its place: both don't fit); its marks and the final's „до 3 точки“ are said on the question too */
+@media (max-width: 359px) {
+  .mbar {
+    gap: 10px;
+  }
+  .mbar-l b {
+    font-size: 20px;
+  }
+  .mbar-l .pips,
+  .mbar-l small,
+  .mbar-l:has(.mbar-watch) > b {
+    display: none;
+  }
+}
+
+/* while „Напусни?“ asks, it has the bar to itself but the sound: one line, opening over the round's name and the place
+   from where the × stands. Its track stays the circle's 44 px, so nothing else in the bar moves as it opens or closes */
+.mbar {
+  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+}
+/* the × is a circle that never changes. Asking, „Напусни?“ is a red pill that unrolls from under it to the right and
+   rolls back into it: the pill is always there, its size never changes, only how much of it shows (a clip that starts
+   and ends as the circle), so neither the × nor anything beside it moves */
+.mbar .leave {
+  position: relative;
+  z-index: 2; /* over the bar's other cells: the pill opens over them, and all of it is the button */
+  isolation: isolate;
+}
+.mbar .leave > .x-i {
+  position: relative;
+  z-index: 1;
+}
+.mbar .leave > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  box-sizing: border-box;
+  height: 44px;
+  /* the capitals in the middle of the 44 px, as the × is */
+  padding: calc((44px - 1cap) / 2) 16px 0 44px;
+  text-box: trim-both cap alphabetic;
+  border-radius: 22px;
+  background: var(--red);
+  font: italic 900 16px / 1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  clip-path: inset(0 calc(100% - 44px) 0 0 round 22px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path 0.24s var(--ease),
+    opacity 0.12s 0.12s;
+}
+.mbar .leave.ask > span {
+  clip-path: inset(0 0 0 0 round 22px);
+  opacity: 1;
+  pointer-events: auto;
+  transition:
+    clip-path 0.24s var(--ease),
+    opacity 0.1s;
+}
+.mbar-l {
+  transition: opacity 0.2s;
+}
+.mbar-r {
+  transition:
+    opacity 0.2s,
+    background-color 0.3s,
+    color 0.3s;
+}
+.mbar:has(.leave.ask) .mbar-l,
+.mbar:has(.leave.ask) .mbar-r {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* the shortest phones, the iPhone SE's 667 among them: the verdict under the answers stays on the screen, in the final too */
+@media (max-width: 959px) and (max-height: 700px) {
+  .mstage {
+    gap: 7px;
+  }
+  .side .face {
+    --size: 54px;
+  }
+  .mduel {
+    padding: 0;
+  }
+  .q {
+    padding: 12px 14px 14px;
+  }
+  .q-text {
+    font-size: 20px;
+  }
+  .opt {
+    min-height: 42px;
+    font-size: 16px;
+  }
+  .foot {
+    height: 76px;
+  }
+}
+
+/* the round buttons: a fixed square with no padding of the browser's own (Safari's is 2px over, 3px under), so the
+   circle and its sign are true whatever the engine; × and the sound drawn alike */
+.mbar .leave,
+.mbar > .icon-btn,
+.top .icon-btn,
+.page .close {
+  padding: 0;
+}
+.mbar .leave {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 65%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 14px 30px -18px rgba(0, 0, 0, 0.6);
+}
+
+.verdict b.with-face {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+/* a mouse: what can be pressed answers the pointer */
+@media (hover: hover) and (pointer: fine) {
+  .joker:hover:not(:disabled),
+  .see-result:hover,
+  .mbar .leave:hover,
+  .mbar > .icon-btn:hover,
+  .start-now:hover {
+    filter: brightness(1.15);
+  }
+}
+
+/* a laptop's short window (1366 × 768 leaves about 650): the final and its verdict on the screen, without scrolling */
+@media (min-width: 960px) and (max-height: 800px) {
+  .match .mstage {
+    gap: 10px;
+  }
+  .side .face {
+    --size: 72px;
+  }
+  .side > b {
+    font-size: 22px;
+  }
+  .mduel-score {
+    font-size: 60px;
+  }
+  .q {
+    padding: 14px 18px 16px;
+  }
+  .opt {
+    min-height: 62px;
+  }
+  .opts.tf .opt {
+    min-height: 72px;
+  }
+  .foot {
+    height: 92px;
+  }
+}
+
+/* on a computer the final stands in the middle of the screen, as the room does: each of its screens comes in by a fade */
+@media (min-width: 960px) {
+  /* auto margins, not centring: taller than the window, it starts at the top instead of spilling over both edges */
+  .match[data-phase="final"] .mstage {
+    margin-block: auto;
+  }
+}
+
+/* a big screen (1920 × 1080): the game grows to it, not a small game in its top left */
+@media (min-width: 1600px) and (min-height: 950px) {
+  #app:has(> .match) {
+    max-width: 1440px;
+  }
+  .screen.match {
+    grid-template-columns: minmax(0, 1fr) 440px;
+  }
+  .match .mstage {
+    gap: 18px;
+  }
+  .match[data-phase="final"] .mstage {
+    width: min(100%, 920px);
+    padding-bottom: 40px;
+  }
+  .q {
+    padding: 30px 34px 32px;
+  }
+  .q-text {
+    font-size: 36px;
+  }
+  .opt {
+    min-height: 104px;
+    font-size: 23px;
+  }
+  .rows {
+    --rh: clamp(18px, calc((100dvh - 300px) / 20), 38px);
+    --rf: clamp(16px, calc(var(--rh) - 6px), 30px);
+  }
+  .r-name {
+    font-size: 18px;
+  }
+}
+
+/* the verdict is the moment the question is for: where the screen is too short for all of it, it stays at the screen's
+   foot, over the last answer, rather than below the fold */
+.foot:has(> .verdict) {
+  position: sticky;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 2;
+}
+
+@media (max-width: 359px) {
+  .verdict b {
+    font-size: 32px;
+  }
+}
+
+/* the score's italic leans past its box: room for it, so the last figure is never under the other face */
+.mduel-score {
+  padding: 0 0.1em;
+}
+
+/* the smallest phones (320 × 640): the final's head and the jokers a little smaller, so its answers and jokers fit */
+@media (max-width: 959px) and (max-height: 660px) {
+  .side .face {
+    --size: 44px;
+  }
+  .mduel-score {
+    font-size: 44px;
+  }
+  .joker {
+    padding-block: 6px;
+  }
+}
+
+/* out: the place and „Резултат ›“ take the counter's room by a fade, not by a box that moves wider in one frame */
+.mbar-r.out {
+  animation: colsIn 0.35s ease-out;
+}
+
+/* a short phone (an iPhone SE in Safari, 375 × 548; a phone on its side): the faces in one row of small discs, the
+   question and its answers closer, so the answers and the jokers are all on the screen without scrolling */
+@media (max-width: 959px) and (max-height: 600px) {
+  .match {
+    padding-top: 6px;
+    padding-bottom: 8px;
+    gap: 8px;
+  }
+  .crowd {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .crowd-f {
+    max-width: 22px;
+  }
+  .mstage {
+    gap: 6px;
+  }
+  .q {
+    padding: 10px 14px 12px;
+  }
+  .q-text {
+    font-size: 18px;
+  }
+  .opts {
+    gap: 6px;
+  }
+  .opt {
+    min-height: 40px;
+    padding-block: 6px;
+    font-size: 15px;
+  }
+  .opts.tf .opt {
+    min-height: 56px;
+  }
+  .foot {
+    height: 64px;
+  }
+  .joker {
+    padding-block: 5px;
+  }
+}
+
+/* on its side: the answers two by two */
+@media (max-width: 959px) and (max-height: 480px) and (min-width: 560px) {
+  .opts {
+    grid-template-columns: 1fr 1fr;
+  }
+  .q-text {
+    font-size: 17px;
+  }
+}

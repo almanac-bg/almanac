@@ -298,9 +298,11 @@ func (g *Game) drawFor(tx *sql.Tx, p past) ([]Pick, error) {
 	return picks, nil
 }
 
-// seenBy adds the questions a player has answered to seen.
+// seenBy adds the questions a player has answered to seen: in their games, and those the Арена served them (arena.go).
 func seenBy(ctx context.Context, db querier, userID int64, seen map[string]bool) error {
-	rows, err := db.QueryContext(ctx, `SELECT a.question_id FROM answers a JOIN runs r ON r.id = a.run_id WHERE r.user_id = ?`, userID)
+	rows, err := db.QueryContext(ctx, `SELECT a.question_id FROM answers a JOIN runs r ON r.id = a.run_id WHERE r.user_id = ?1
+		UNION ALL SELECT x.question_id FROM arena_matches m JOIN arena_answers x ON x.match_id = m.id WHERE m.user_id = ?1`,
+		userID)
 	if err != nil {
 		return err
 	}

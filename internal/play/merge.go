@@ -88,6 +88,14 @@ var mergeSteps = []mergeStep{
 	// The links the guest has asked by (AskSharer), still asked by: asking again by one takes no more of it.
 	{carries: []string{"share_asks.from_id"}, sql: `UPDATE OR IGNORE share_asks SET from_id = ?1 WHERE from_id = ?2`},
 	{sql: `DELETE FROM share_asks WHERE from_id = ?2`},
+	// The Арена: the row with more matches is the player's (its face, опит, numbers and line), the other goes with its
+	// face (a guest who has only opened it has one, and none played: the account's, if it has one); every match comes
+	// along, with the questions it served (arena_answers, by its match), still seen.
+	{sql: `DELETE FROM arena_log WHERE user_id = CASE WHEN ` + guestArenaKept + ` THEN ?1 ELSE ?2 END`},
+	{carries: []string{"arena_log.user_id"}, sql: `UPDATE arena_log SET user_id = ?1 WHERE user_id = ?2`},
+	{sql: `DELETE FROM arena_players WHERE user_id = CASE WHEN ` + guestArenaKept + ` THEN ?1 ELSE ?2 END`},
+	{carries: []string{"arena_players.user_id"}, sql: `UPDATE arena_players SET user_id = ?1 WHERE user_id = ?2`},
+	{carries: []string{"arena_matches.user_id"}, sql: `UPDATE arena_matches SET user_id = ?1 WHERE user_id = ?2`},
 	// The questions the guest reported, still theirs.
 	{carries: []string{"reports.user_id"}, sql: `UPDATE reports SET user_id = ?1 WHERE user_id = ?2`},
 	// What the guest has been told of their streak, so that it isn't told twice.
@@ -103,6 +111,11 @@ var mergeSteps = []mergeStep{
 			friends_seen_at = max(users.friends_seen_at, g.friends_seen_at)
 		FROM (SELECT created_at, seen_at, friends_seen_at FROM users WHERE id = ?2) g WHERE users.id = ?1`},
 }
+
+// guestArenaKept is, in Merge's SQL, whether the guest's Арена is the one kept: they have one, with more matches than
+// the account's, or the account has none.
+const guestArenaKept = `EXISTS (SELECT 1 FROM arena_players g WHERE g.user_id = ?2
+	AND g.games > coalesce((SELECT a.games FROM arena_players a WHERE a.user_id = ?1), -1))`
 
 // mergeLeft are the references to a player that Merge leaves with the guest, to go with them, and why.
 var mergeLeft = map[string]string{

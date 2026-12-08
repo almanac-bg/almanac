@@ -25,6 +25,7 @@ var freshFor = map[string]string{
 	"startChapter": "a chapter",
 	"Draw":         "a chapter",
 	"DuelFriend":   "a friend's duel",
+	"drawArena":    "the Арена",
 	// By design:
 	"StartDay": "by design: the day's ten are the same for everyone",
 	"drawDay":  "by design: the day's ten are the same for everyone",
@@ -73,6 +74,9 @@ func TestNothingPlayedAgain(t *testing.T) {
 			f.w.playSide(f.ana, id, repeat(f.w.right, Length))
 			f.w.playSide(f.bo, id, repeat(f.w.wrong, Length))
 		}},
+		{"the Арена", func(f *fresh) {
+			f.w.arenaWatch(f.ana, f.w.arenaStart(f.ana))
+		}},
 	}
 
 	// The games held to the rule: what each deals the player, of which questions (pool), drawn for whom (players).
@@ -96,6 +100,13 @@ func TestNothingPlayedAgain(t *testing.T) {
 			id, err := f.w.g.DuelFriend(f.ctx(), f.ana, f.bo)
 			f.must(err)
 			return f.w.picks(f.w.playSide(f.ana, id, nil)), anyQuestion, []int64{f.ana, f.bo}
+		}},
+		{"the Арена", func(f *fresh) ([]Pick, func(bank.Question) bool, []int64) {
+			var picks []Pick
+			for _, c := range f.w.arena(f.w.arenaStart(f.ana)).Deck {
+				picks = append(picks, Pick{ID: c.ID})
+			}
+			return picks, arenaPlayable, []int64{f.ana}
 		}},
 	}
 	for name, game := range freshFor {
@@ -203,12 +214,14 @@ func (f *fresh) must(err error) {
 	}
 }
 
-// seen are the questions a player has answered, in any game, as of now (kept in seenBy).
+// seen are the questions a player has answered, in any game (and those the Арена served them), as of now (kept in
+// seenBy).
 func (f *fresh) seen(u int64) map[string]bool {
 	f.t.Helper()
 	out := map[string]bool{}
-	rows, err := f.w.db.Read.Query(`SELECT DISTINCT a.question_id FROM answers a JOIN runs r ON r.id = a.run_id
-		WHERE r.user_id = ?`, u)
+	rows, err := f.w.db.Read.Query(`SELECT a.question_id FROM answers a JOIN runs r ON r.id = a.run_id
+		WHERE r.user_id = ?1 UNION SELECT x.question_id FROM arena_matches m JOIN arena_answers x ON x.match_id = m.id
+		WHERE m.user_id = ?1`, u)
 	f.must(err)
 	defer rows.Close()
 	for rows.Next() {

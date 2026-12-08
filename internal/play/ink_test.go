@@ -65,13 +65,21 @@ func TestHistoryQueriesGoByThePlayer(t *testing.T) {
 			!strings.Contains(p, byKey) {
 			t.Errorf("%s: metBefore goes by everyone's answers to a question:\n%s", stats, p)
 		}
+		// The Арена's part of both goes from the player's matches to what each served, by its key.
+		for name, p := range map[string]string{"metBefore": plan(metBeforeSQL, "his-001", 1, 0, 0, 1),
+			"arenaMetRule": plan(arenaMetRule, 1)} {
+			if strings.Contains(p, "arena_answers_question") || !strings.Contains(p, "SEARCH x USING PRIMARY KEY (match_id=?)") {
+				t.Errorf("%s: %s goes by everyone's Арена answers to a question:\n%s", stats, name, p)
+			}
+		}
 	}
 	check("no statistics")
 	for _, s := range []string{
 		`ANALYZE`,
 		`DELETE FROM sqlite_stat1`,
 		`INSERT INTO sqlite_stat1 (tbl, idx, stat) VALUES ('answers', 'answers', '1000000 10 1'),
-			('answers', 'answers_question', '1000000 1 1'), ('runs', 'runs_user', '100000 100 1')`,
+			('answers', 'answers_question', '1000000 1 1'), ('runs', 'runs_user', '100000 100 1'),
+			('arena_answers', 'arena_answers_question', '1000000 1'), ('arena_matches', 'arena_matches_user', '100000 100 1')`,
 		`ANALYZE sqlite_schema`, // read again
 	} {
 		if _, err := db.Exec(s); err != nil {
