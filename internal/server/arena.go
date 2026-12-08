@@ -100,7 +100,8 @@ func (s *Server) arenaFace(w http.ResponseWriter, r *http.Request) error {
 	return ok(w, map[string]int{"face": *in.Face})
 }
 
-// arenaStart starts a match ({"seated": [names]}, or no body: the names the front page showed by the player).
+// arenaStart starts a match ({"seated": [names], "faces": [their faces]}, or no body: the names the front page showed
+// by the player, and the faces it showed them by).
 func (s *Server) arenaStart(w http.ResponseWriter, r *http.Request) error {
 	u, err := s.arenaUser(r)
 	if err != nil {
@@ -108,6 +109,7 @@ func (s *Server) arenaStart(w http.ResponseWriter, r *http.Request) error {
 	}
 	var in struct {
 		Seated []string `json:"seated"`
+		Faces  []int    `json:"faces"`
 	}
 	if r.ContentLength != 0 || r.Header.Get("Content-Type") != "" {
 		if err := readJSON(r, &in); err != nil {
@@ -118,7 +120,7 @@ func (s *Server) arenaStart(w http.ResponseWriter, r *http.Request) error {
 		!s.allowFrom(r, "arena", arenaStartsNet, arenaStartsSite, time.Hour) {
 		return errTooMany
 	}
-	room, err := s.game.ArenaStart(r.Context(), u.ID, in.Seated)
+	room, err := s.game.ArenaStart(r.Context(), u.ID, in.Seated, in.Faces)
 	if err != nil {
 		return err
 	}

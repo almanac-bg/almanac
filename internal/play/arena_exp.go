@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"math/rand/v2"
 	"strconv"
 	"time"
 
@@ -415,14 +416,19 @@ type ArenaMe struct {
 }
 
 // ArenaFront is the Арена's front page and the player's profile: the player, their numbers, how many are in the
-// Арена now (a question served to them in the last ArenaIdle, the player too), and the room gathering (nil: none),
-// which pressing ИГРАЙ joins.
+// Арена now (a question served to them in the last ArenaIdle, or waiting in a room for its first; the player too),
+// the room gathering (nil: none), which pressing ИГРАЙ joins, and faces no player has, for the others its ring shows
+// (they come into the room by them).
 type ArenaFront struct {
 	Me     ArenaMe    `json:"me"`
 	Stats  ArenaStats `json:"stats"`
 	Online int        `json:"online"`
 	Room   *ArenaOpen `json:"room"`
+	Faces  []int      `json:"faces"`
 }
+
+// arenaRingFaces is how many faces the front page gets for its ring: as many as it has names.
+const arenaRingFaces = 24
 
 // ArenaOpen is the room gathering as the front page shows it: how many seats are taken, and the people in it.
 type ArenaOpen struct {
@@ -521,10 +527,17 @@ func (g *Game) arenaFront(tx *sql.Tx, userID int64, now time.Time, out *ArenaFro
 		return err
 	}
 	out.Stats.Log = line
-	if err := tx.QueryRow(`SELECT count(DISTINCT user_id) FROM arena_matches WHERE served_at > ?`,
-		store.Ms(now.Add(-ArenaIdle))).Scan(&out.Online); err != nil {
+	// in the Арена now: served a question lately, or waiting in a room for its first
+	if err := tx.QueryRow(`SELECT count(*) FROM (SELECT user_id FROM arena_matches WHERE served_at > ?
+		UNION SELECT m.user_id FROM arena_rooms r JOIN arena_matches m ON m.room_id = r.id
+		WHERE r.started = 0 AND m.ended IS NULL)`, store.Ms(now.Add(-ArenaIdle))).Scan(&out.Online); err != nil {
 		return err
 	}
+	faces, err := arenaFreeFaces(tx, arenaRingFaces, nil, rand.New(rand.NewPCG(newSeed(), newSeed())))
+	if err != nil {
+		return err
+	}
+	out.Faces = faces
 	r, err := arenaJoinable(tx, now)
 	if err != nil || r == nil {
 		return err
