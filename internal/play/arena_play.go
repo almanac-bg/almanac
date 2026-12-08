@@ -5,9 +5,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/almanac-bg/almanac/internal/bank"
@@ -40,16 +42,16 @@ const (
 	arenaFalse = "Невярно"
 )
 
-// arenaOpponent is a simulated seat near the player's опит (the mockup's opponent): within 150 either way, a skill
-// spread as the mockup's, and a speed of its own. The mockup made the skill of the опит shown; here it's of another
-// draw just as wide, so that the опит shown says nothing of how a seat will play (a room drawn again and again, for
-// the weakest-looking, gains nothing).
+// arenaOpponent is a simulated seat near the player's опит: within 150 either way; knowing a little more or less
+// than most players (edge), and reading at a pace of their own, from a slow reader's to a quick one's (about 180 to
+// 260 words a minute). Neither comes of the опит shown, so that it says nothing of how a seat will play (a room drawn
+// again and again, for the weakest-looking, gains nothing).
 func arenaOpponent(name string, exp int, r *rand.Rand) arenaSeat {
 	return arenaSeat{
-		Name:  name,
-		Exp:   max(0, int(jsRound(float64(exp)+between(r, -150, 150)))),
-		Skill: min(0.88, max(0.58, 0.7+between(r, -150, 150)/1200+between(r, -0.1, 0.1))),
-		Speed: between(r, 0.75, 1.15),
+		Name: name,
+		Exp:  max(0, int(jsRound(float64(exp)+between(r, -150, 150)))),
+		Edge: between(r, -0.12, 0.12),
+		WPS:  between(r, 3, 4.4),
 	}
 }
 
@@ -249,14 +251,20 @@ type ArenaNext struct {
 // ArenaNextQuestion serves the match's next question and starts its clock; while one is showing (not revealed yet),
 // that one again, its clock as it was.
 func (g *Game) ArenaNextQuestion(ctx context.Context, userID, id int64) (ArenaNext, error) {
+	// how hard each question is for the game's players, which the simulated seats answer by: kept, read before the
+	// writer is taken
+	hard, err := g.hardness(ctx)
+	if err != nil {
+		return ArenaNext{}, err
+	}
 	var out ArenaNext
-	err := g.arenaStep(ctx, userID, id, func(tx *sql.Tx, m *arenaMatch, now time.Time) (bool, error) {
+	err = g.arenaStep(ctx, userID, id, func(tx *sql.Tx, m *arenaMatch, now time.Time) (bool, error) {
 		if m.Over {
 			out = ArenaNext{Over: true}
 			return false, nil
 		}
 		if m.Ask == nil || m.Ask.Revealed {
-			if err := g.arenaDeal(ctx, tx, userID, id, m, now); err != nil {
+			if err := g.arenaDeal(ctx, tx, hard, userID, id, m, now); err != nil {
 				return false, err
 			}
 		}
@@ -275,7 +283,8 @@ func (g *Game) ArenaNextQuestion(ctx context.Context, userID, id int64) (ArenaNe
 // arenaDeal serves the deck's question for now: its options shuffled, the others' plans, kept as seen by the player.
 // One gone from the bank since the match started, or drawn since for a day (KeepDays may draw one mid-match: the
 // days' questions are never the Арена's), is replaced by another, drawn as the deck was.
-func (g *Game) arenaDeal(ctx context.Context, tx *sql.Tx, userID, id int64, m *arenaMatch, now time.Time) error {
+func (g *Game) arenaDeal(ctx context.Context, tx *sql.Tx, hard *hardnesses, userID, id int64, m *arenaMatch,
+	now time.Time) error {
 	b := g.Bank()
 	r := rand.New(rand.NewPCG(newSeed(), newSeed()))
 	c := m.Deck[m.card()]
@@ -328,7 +337,12 @@ func (g *Game) arenaDeal(ctx context.Context, tx *sql.Tx, userID, id int64, m *a
 			ask.Right = 1
 		}
 	}
-	ask.Plans = m.plans(c.D, len(ask.Options), ask.Right, r)
+	words := len(strings.Fields(ask.Text))
+	for _, o := range ask.Options {
+		words += len(strings.Fields(o))
+	}
+	known := 1 / (1 + math.Exp(hard.of(q)))
+	ask.Plans = m.plans(arenaQ{D: c.D, TF: ask.TF, Words: words, Known: known}, len(ask.Options), ask.Right, r)
 	m.Ask = ask
 	m.N++
 	_, err = tx.Exec(`INSERT INTO arena_answers (match_id, n, question_id, at) VALUES (?, ?, ?, ?)`,
