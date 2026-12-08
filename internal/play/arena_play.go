@@ -62,15 +62,16 @@ const (
 	arenaFalse = "Невярно"
 )
 
-// arenaOpponent is a simulated seat near the player's опит: within 150 either way; knowing a little more or less
-// than most players (edge), and reading at a pace of their own, from a slow reader's to a quick one's (about 180 to
+// arenaOpponent is a simulated seat near the player's опит: within 150 either way; knowing a little more or, more
+// often, less than most players (edge: a little under the average person, for a match that a person who knows as much
+// as most comes through more often than not), and reading at a pace of their own, from a slow reader's to a quick one's (about 180 to
 // 260 words a minute). Neither comes of the опит shown, so that it says nothing of how a seat will play (a room drawn
 // again and again, for the weakest-looking, gains nothing).
 func arenaOpponent(name string, exp int, r *rand.Rand) arenaSeat {
 	return arenaSeat{
 		Name: name,
 		Exp:  max(0, int(jsRound(float64(exp)+between(r, -150, 150)))),
-		Edge: between(r, -0.12, 0.12),
+		Edge: between(r, -0.16, 0.06),
 		WPS:  between(r, 3, 4.4),
 	}
 }
@@ -144,9 +145,11 @@ func arenaPlayable(q bank.Question) bool {
 // drawArena deals a match's deck: a question for each of its difficulties (slots), of the Арена's kinds, never one
 // barred (the days ahead's: DayQuestions), none twice (nor one in taken): those the player has seen least first
 // (seen: seenAmong), then of a difficulty that fits, then one somebody has met (met), which the days to come won't
-// take (Draw does the same).
+// take (Draw does the same). A slot for the easiest (arenaVeryEasy) takes an easy one among the third of them the
+// most players know (hard: how hard each is, nil before the game has counted it: any easy one), and with none of
+// those left, any easy one.
 func drawArena(b *bank.Bank, slots []bank.Difficulty, seen map[string]int, barred, met, taken map[string]bool,
-	r *rand.Rand) []arenaCard {
+	hard *hardnesses, r *rand.Rand) []arenaCard {
 	var pool []bank.Question
 	for _, q := range b.Live("", "") {
 		if arenaPlayable(q) {
@@ -158,10 +161,38 @@ func drawArena(b *bank.Bank, slots []bank.Difficulty, seen map[string]int, barre
 		id := q.Base().ID
 		return !dealt[id] && !taken[id] && !barred[id]
 	}
+	// the easiest third of the easy ones as counted: those counted easier than the cut; where the cut falls on the
+	// label's own (questions not yet answered all sit there), only those counted easier than the label
+	var easiest func(bank.Question) bool
+	if hard != nil && slices.Contains(slots, arenaVeryEasy) {
+		var hs []float64
+		for _, q := range pool {
+			if q.Base().Difficulty == bank.Easy {
+				hs = append(hs, hard.of(q))
+			}
+		}
+		if len(hs) > 0 {
+			slices.Sort(hs)
+			cut := hs[len(hs)/3]
+			prior := hardnessOf(labelKnown[bank.Easy])
+			easiest = func(q bank.Question) bool {
+				h := hard.of(q)
+				return q.Base().Difficulty == bank.Easy && h <= cut && (cut < prior || h < prior)
+			}
+		}
+	}
 	var deck []arenaCard
 	for _, d := range slots {
 		// No type asked: a choice or a true-or-not, of the difficulty if any is left (choose's fit by difficulty).
-		q := choose(pool, slot{difficulty: d}, allowed, seenCount(seen), metFirst(nil, met), r)
+		// The easiest are a wish among those seen least: never one seen again while an easy one unseen is left.
+		prefer := metFirst(nil, met)
+		if d == arenaVeryEasy {
+			d = bank.Easy
+			if easiest != nil {
+				prefer = metFirst([]func(bank.Question) bool{easiest}, met)
+			}
+		}
+		q := choose(pool, slot{difficulty: d}, allowed, seenCount(seen), prefer, r)
 		if q == nil {
 			return deck
 		}
@@ -613,8 +644,13 @@ func (g *Game) arenaBegin(ctx context.Context, tx *sql.Tx, r *arenaRoom, now tim
 		return err
 	}
 	rnd := rand.New(rand.NewPCG(newSeed(), newSeed()))
-	slots := arenaSlots(rnd)
-	deck := drawArena(g.Bank(), slots, stale, bars.all, bars.met, nil, rnd)
+	slots := arenaSlots()
+	// how hard each question is, as last counted (never waited for here, in the writer: nil before the first count)
+	var hard *hardnesses
+	if last := g.hard.peek(now, g.Bank(), g.hardCounter()); last != nil {
+		hard = last.v
+	}
+	deck := drawArena(g.Bank(), slots, stale, bars.all, bars.met, nil, hard, rnd)
 	if len(deck) < len(slots) {
 		return ErrNoQuestion
 	}
@@ -809,7 +845,7 @@ func (g *Game) arenaDeal(ctx context.Context, tx *sql.Tx, hard *hardnesses, r *a
 		for _, d := range m.Deck {
 			taken[d.ID] = true
 		}
-		more := drawArena(b, []bank.Difficulty{c.D}, stale, bars.all, bars.met, taken, rnd)
+		more := drawArena(b, []bank.Difficulty{c.D}, stale, bars.all, bars.met, taken, hard, rnd)
 		if len(more) == 0 {
 			return ErrNoQuestion
 		}

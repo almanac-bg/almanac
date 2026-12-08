@@ -944,7 +944,7 @@ func TestArenaSeats(t *testing.T) {
 			if slices.Contains(arenaNames, s.Name) {
 				people++
 			}
-			if s.Exp < 350 || s.Exp > 650 || s.Edge < -0.12 || s.Edge > 0.12 || s.WPS < 3 || s.WPS > 4.4 {
+			if s.Exp < 350 || s.Exp > 650 || s.Edge < -0.16 || s.Edge > 0.06 || s.WPS < 3 || s.WPS > 4.4 {
 				t.Fatalf("a seat: %+v", s)
 			}
 			exps, edges = append(exps, float64(s.Exp)), append(edges, s.Edge)
@@ -1200,8 +1200,10 @@ func TestArenaOpenMatchesCountInOrder(t *testing.T) {
 }
 
 // The simulated seats answer as people do: after reading the question and its options at a person's pace, so never
-// before a player could have read it; slower on a hard question, and right about as often as players are on it (its
-// hardness as the game counts it, its label's until its answers say).
+// before a player could have read it; slower on a hard question, and right a little less often than players are on it
+// in the game's other places, on a more generous clock (its hardness as the game counts it, its label's until its answers say): the clock takes
+// some of it (arenaClockKnown), and the seats are a little under the average person (their edge), so that a person
+// who knows as much as most comes through the first round more often than not.
 func TestArenaSeatsAnswerAsPeople(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
 	seats := make([]arenaSeat, 2000)
@@ -1226,7 +1228,8 @@ func TestArenaSeatsAnswerAsPeople(t *testing.T) {
 	}
 	// a short easy question (ten words and four one-word options): read in about four seconds
 	med, fast, right := play(arenaQ{D: bank.Easy, Words: 14, Known: labelKnown[bank.Easy]})
-	if med < 5 || med > 8 || fast < 3.5 || right < 0.72 || right > 0.88 {
+	// a quarter by guessing, what most know of it under the clock, the seats' edge (−0.05 on average): about 71 %
+	if med < 5 || med > 8 || fast < 3.5 || right < 0.65 || right > 0.77 {
 		t.Fatalf("easy: median %.1f s, fastest %.1f s, right %.2f", med, fast, right)
 	}
 	t.Logf("easy, 14 words: median %.1f s, fastest %.1f s, right %.0f %%", med, fast, right*100)
@@ -1236,7 +1239,7 @@ func TestArenaSeatsAnswerAsPeople(t *testing.T) {
 	t.Logf("medium, 18 words: median %.1f s, right %.0f %%", medMed, medRight*100)
 	tfMed, _, tfRight := play(arenaQ{D: bank.Medium, TF: true, Words: 14, Known: labelKnown[bank.Medium]})
 	t.Logf("medium true-or-false, 14 words: median %.1f s, right %.0f %%", tfMed, tfRight*100)
-	if hardMed <= med+1 || hardRight > 0.5 || hardRight < 0.3 {
+	if hardMed <= med+1 || hardRight > 0.4 || hardRight < 0.26 {
 		t.Fatalf("hard: median %.1f s (easy %.1f), right %.2f", hardMed, med, hardRight)
 	}
 	// a longer question takes longer to read
@@ -1857,5 +1860,61 @@ func TestArenaLeaveAfterCounted(t *testing.T) {
 	}
 	if got := w.arena(ids[0]).Seats[boSeat]; got.Place != place || got.Out != m.Seats[boSeat].Out {
 		t.Fatalf("Бо's seat after the leave: %+v, was %+v", got, m.Seats[boSeat])
+	}
+}
+
+// The first round's easiest (arenaVeryEasy) are easy questions among the third of them the most players know, as the
+// game counts it; before it has counted, any easy one. The card dealt says easy.
+func TestArenaVeryEasy(t *testing.T) {
+	w := setup(t)
+	b := w.g.Bank()
+	r := rand.New(rand.NewPCG(3, 4))
+	var easy []bank.Question
+	for _, q := range b.Live("", "") {
+		if arenaPlayable(q) && q.Base().Difficulty == bank.Easy {
+			easy = append(easy, q)
+		}
+	}
+	if len(easy) < 9 {
+		t.Fatalf("the sample has %d easy questions for the Арена", len(easy))
+	}
+	// counted: each easy one a hardness of its own round the label's, the first third of them the easiest
+	hard := &hardnesses{byID: map[string]float64{}}
+	prior := hardnessOf(labelKnown[bank.Easy])
+	at := func(i int) float64 { return prior - 1 + 0.01*float64(i) }
+	for i, q := range easy {
+		hard.byID[q.Base().ID] = at(i)
+	}
+	cut := at(len(easy) / 3)
+	slots := []bank.Difficulty{arenaVeryEasy, arenaVeryEasy, arenaVeryEasy}
+	for range 20 {
+		for _, c := range drawArena(b, slots, nil, nil, nil, nil, hard, r) {
+			q, _ := b.Get(c.ID)
+			if c.D != bank.Easy || q.Base().Difficulty != bank.Easy || hard.of(q) > cut {
+				t.Fatalf("an easiest card: %+v, its hardness %v (the easiest third: up to %v)", c, hard.of(q), cut)
+			}
+		}
+	}
+	// every one of the easiest seen already: an easy one not seen, never one seen again while those are left
+	seen := map[string]int{}
+	for _, q := range easy[:len(easy)/3+1] {
+		seen[q.Base().ID] = 1
+	}
+	for range 20 {
+		for _, c := range drawArena(b, slots, seen, nil, nil, nil, hard, r) {
+			if seen[c.ID] > 0 {
+				t.Fatalf("an easiest card seen again, unseen easy ones left: %+v", c)
+			}
+		}
+	}
+	// not counted yet: easy ones
+	for _, c := range drawArena(b, slots, nil, nil, nil, nil, nil, r) {
+		if q, _ := b.Get(c.ID); c.D != bank.Easy || q.Base().Difficulty != bank.Easy {
+			t.Fatalf("an easiest card, nothing counted: %+v", c)
+		}
+	}
+	// the rounds start with three of the easiest, and the final is medium
+	if s := arenaSlots(); s[0] != arenaVeryEasy || s[3] != bank.Easy || s[len(s)-1] != bank.Medium {
+		t.Fatalf("the slots: %v", s)
 	}
 }

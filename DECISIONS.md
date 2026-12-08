@@ -216,7 +216,11 @@ packages' doc comments; this file holds only what must not drift.
   веднага“); with someone else about, 25 s, 5 s more for each person who joins, never past 40 s. The front page's
   ring of faces stays alive, the people waiting among them. The questions
   are the bank's choice and true-or-false ones without pictures, never the days ahead's; the server deals them, times
-  and checks the answers. опит moves by the place (+50 for a win down to −15 for the last) and falls 2 % a day after
+  and checks the answers. It is for fun, not to find a genius (owner, 8 Dec): the rounds start with the easiest of the
+  easy (the third of them most players know) and grow harder (round 1 three of those and an easy one, round 2 two easy
+  and a medium, round 3 two medium and a hard, the final medium), and the server's players are a little under the
+  average person against the clock, so one who knows as much as most comes through the first round more often than
+  not. опит moves by the place (+50 for a win down to −15 for the last) and falls 2 % a day after
   two days away; leaving a started match counts as the last place of those still in. A player's face is a number no
   other player has. Declined there: a crown, levels, leagues, a collection, sharing, a tutorial, a weekly board,
   friends playing now, reactions, music under a question.
