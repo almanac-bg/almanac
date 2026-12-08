@@ -401,9 +401,13 @@ function ring(tk: number) {
   });
   const who: (string | null)[] = Array(SEATS).fill(null);
   const n = h("b", null, "0");
-  const state = h("span", { class: "next-state" }, h("span", null, "Следващият мач"), h("span", null, "Тръгва!"));
   // the line is as wide as its count: it centres itself again as the ring fills (the owner's call, 7 Dec)
-  const caption = h("p", { class: "next" }, state, h("span", { class: "next-n" }, n, ` от ${SEATS}`));
+  const caption = h(
+    "p",
+    { class: "next" },
+    h("span", null, "Следващият мач"),
+    h("span", { class: "next-n" }, n, ` от ${SEATS}`),
+  );
   // how many are in the Арена now, as the server counts them: kept in its place when there is nobody, so nothing moves
   const live = h("b", null, String(online));
   const count = () => who.filter(Boolean).length;
@@ -448,7 +452,8 @@ function ring(tk: number) {
       const i = pick(free());
       if (name && i !== undefined) put(i, name);
       if (count() < SEATS) continue;
-      // full: „Тръгва! 20 от 20“ while the twenty leave the ring; then, in one change, the next room with its first few
+      // full: „20 от 20“ while the twenty leave the ring (no word that it starts: the owner, 8 Dec, „ясно е, че
+      // тръгва“); then, in one change, the next room with its first few
       caption.classList.add("go");
       await sleep(1600);
       if (going()) return;

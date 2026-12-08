@@ -2070,32 +2070,6 @@ body[data-heat="win"]::before {
   font-size: 28px;
 }
 
-.lobby .next-state {
-  display: grid;
-  justify-items: end;
-}
-
-/* one word goes, then the other comes: crossed, the two stood over each other for a moment */
-.lobby .next-state > span {
-  grid-area: 1 / 1;
-  transition: opacity 0.15s;
-}
-
-.lobby .next:not(.go) .next-state > span:first-child,
-.lobby .next.go .next-state > span + span {
-  transition-delay: 0.15s;
-}
-
-.lobby .next-state > span + span,
-.lobby .next.go .next-state > span:first-child {
-  opacity: 0;
-}
-
-.lobby .next.go .next-state > span + span {
-  opacity: 1;
-  color: var(--lime);
-}
-
 .lobby .online {
   display: flex;
   align-items: center;

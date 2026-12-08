@@ -109,13 +109,14 @@ var (
 	ErrNoFace       = errors.New("no such face")
 )
 
-// arenaSeat is a seat of a match: a simulated player (their skill and speed: plan) or the player (You).
+// arenaSeat is a seat of a match: a simulated player (how much more or less than most they know, and how fast they
+// read: arenaPlanOf) or the player (You).
 type arenaSeat struct {
-	Name  string  `json:"name"`
-	Exp   int     `json:"exp"`
-	You   bool    `json:"you,omitempty"`
-	Skill float64 `json:"skill,omitempty"`
-	Speed float64 `json:"speed,omitempty"`
+	Name string  `json:"name"`
+	Exp  int     `json:"exp"`
+	You  bool    `json:"you,omitempty"`
+	Edge float64 `json:"edge,omitempty"` // added to a question's share right: −0.12 to 0.12
+	WPS  float64 `json:"wps,omitempty"`  // words read a second
 	// Out is the round they went out in (1–3; 4: lost the final), 0 while in; Place their place once decided.
 	Out   int `json:"out,omitempty"`
 	Place int `json:"place,omitempty"`
@@ -312,33 +313,62 @@ func arenaSlots(r *rand.Rand) []bank.Difficulty {
 	return out
 }
 
-// arenaPlanOf is when a simulated seat answers a question of a difficulty, and whether right (the mockup's plan): two
-// and a half seconds at the quickest, well before the clock, right as often as their skill says, a little more on an
-// easy question and less on a hard one. A wrong one picks one of the wrong options.
-func arenaPlanOf(s arenaSeat, seat int, d bank.Difficulty, options, right int, r *rand.Rand) arenaPlan {
-	mod := 0.0
-	switch d {
-	case bank.Easy:
-		mod = 0.14
-	case bank.Hard:
-		mod = -0.04
+// arenaQ is what a simulated seat's answer goes by: the question's difficulty and kind, how many words there are to
+// read (the question and its options), and how many players know it, above what guessing gets right (the game's
+// count of its hardness: hardnesses.of, its label's until its answers say).
+type arenaQ struct {
+	D     bank.Difficulty
+	TF    bool
+	Words int
+	Known float64
+}
+
+// arenaThink is the median seconds a seat thinks after reading, by difficulty (a wrong answer a third longer).
+var arenaThink = map[bank.Difficulty]float64{bank.Easy: 1.5, bank.Medium: 2.2, bank.Hard: 2.9}
+
+// arenaPlanOf is when a simulated seat answers and whether right, as a person would: right as often as players are
+// on that question (what they know of it, and a guess at the rest), give or take the seat's edge; and in the time it
+// takes to read the question and its options at the seat's pace, then think, longer on a hard question and on a
+// wrong answer. The slowest answer in the last two seconds, spread over them (bunched at one moment, twenty answers
+// came in at once). A wrong one picks one of the wrong options.
+func arenaPlanOf(s arenaSeat, seat int, q arenaQ, options, right int, r *rand.Rand) arenaPlan {
+	chance := 0.25
+	if q.TF {
+		chance = 0.5
 	}
-	p := arenaPlan{Seat: seat, At: ms((2.5 + math.Pow(r.Float64(), 1.7)*6) * s.Speed), OK: r.Float64() < s.Skill+mod, Pick: right}
-	if !p.OK && options > 1 {
-		p.Pick = r.IntN(options - 1)
-		if p.Pick >= right {
-			p.Pick++
+	p := chance + q.Known*(1-chance) + s.Edge
+	if math.Abs(s.Edge) < 1 { // an edge of ±1: a test's seat that always (never) knows
+		p = min(0.93, max(0.05, p))
+	}
+	ok := r.Float64() < p
+	wps := s.WPS
+	if wps <= 0 {
+		wps = 3.6
+	}
+	think := arenaThink[q.D] * math.Exp(r.NormFloat64()*0.4)
+	if !ok {
+		think *= 4.0 / 3
+	}
+	at := 0.5 + float64(max(q.Words, 4))/wps + think
+	if late := ArenaClock.Seconds() - 2; at > late {
+		at = late + 1.6*r.Float64()
+	}
+	plan := arenaPlan{Seat: seat, At: ms(at), OK: ok, Pick: right}
+	if !plan.OK && options > 1 {
+		plan.Pick = r.IntN(options - 1)
+		if plan.Pick >= right {
+			plan.Pick++
 		}
 	}
-	return p
+	return plan
 }
 
 // plans are the simulated seats' plans for the question now: every seat still in but the player.
-func (m *arenaMatch) plans(d bank.Difficulty, options, right int, r *rand.Rand) []arenaPlan {
+func (m *arenaMatch) plans(q arenaQ, options, right int, r *rand.Rand) []arenaPlan {
 	var out []arenaPlan
 	for _, i := range m.alive() {
 		if !m.Seats[i].You {
-			out = append(out, arenaPlanOf(m.Seats[i], i, d, options, right, r))
+			out = append(out, arenaPlanOf(m.Seats[i], i, q, options, right, r))
 		}
 	}
 	return out
@@ -606,8 +636,10 @@ func (m *arenaMatch) playOut(r *rand.Rand) {
 		m.reveal()
 	}
 	for !m.Over && m.card() < len(m.Deck) {
+		// a question of the deck's difficulty, of a usual length, as most answer it
 		d := m.Deck[m.card()].D
-		m.Ask = &arenaAsk{Options: make([]string, bank.ChoiceOptions), Plans: m.plans(d, bank.ChoiceOptions, 0, r)}
+		q := arenaQ{D: d, Words: 16, Known: labelKnown[d]}
+		m.Ask = &arenaAsk{Options: make([]string, bank.ChoiceOptions), Plans: m.plans(q, bank.ChoiceOptions, 0, r)}
 		m.reveal()
 	}
 }
