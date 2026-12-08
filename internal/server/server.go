@@ -351,10 +351,9 @@ func (s *Server) Run(ctx context.Context, grace time.Duration) error {
 		if err := s.game.SettleLeft(ctx, 0); err != nil && ctx.Err() == nil {
 			slog.Error("settling the day's runs", "err", err)
 		}
-		// The Арена's matches left open, counted on their own day, and its fall of time away as a day turns, before
-		// anyone asks (play.Game.ArenaFall).
-		if err := s.game.ArenaFall(ctx); err != nil && ctx.Err() == nil {
-			slog.Error("the Арена's matches left open and fall", "err", err)
+		// The Арена's matches left open, counted on their own day, and its rooms done with (play.Game.ArenaTidy).
+		if err := s.game.ArenaTidy(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("the Арена's matches left open and rooms", "err", err)
 		}
 	})
 	go safe.Every(ctx, "after the runs", time.Minute, func() {

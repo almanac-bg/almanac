@@ -39,12 +39,11 @@ import (
 // in, and the seat stays, answering nothing; left before it, it's free (the seat another's while the room gathers,
 // still theirs, left, once it has started). With one seat or none left in, the match ends (settle). A match
 // left open (no call for ArenaIdle) is counted as left on the day of its last call: by the server within a minute
-// after (ArenaFall), or as the player opens the Арена or starts another, whichever comes first, and always before the
-// next day's fall of time away. The simulated seats' опит is drawn near the room's first person's, and how well they
-// play apart from it (arenaOpponent).
+// after (ArenaTidy), or as the player opens the Арена or starts another, whichever comes first. A simulated seat's
+// опит says how well it plays (arenaOpponent).
 //
-// Опит (arena_exp.go) moves by the place (ExpByPlace), never under nought, and falls with time away; the board ranks by
-// it as it is today, for a player who looks and one who doesn't alike.
+// Опит (arena_exp.go) is a rating: a match is nineteen meetings, one with each other seat, and moves it by how they
+// went against how they were expected to.
 
 const (
 	// ArenaSeats are a match's seats: its people and the simulated others.
@@ -89,17 +88,6 @@ const (
 	ArenaWait = 250 * time.Millisecond
 )
 
-// ExpByPlace is what a match does to опит, by its place: +50 for a win, down by steps to −15 for the last.
-var ExpByPlace = [ArenaSeats]int{50, 30, 18, 15, 12, 10, 7, 5, 4, 3, 2, 1, 0, -2, -4, -6, -8, -10, -12, -15}
-
-// expMove is ExpByPlace for a place.
-func expMove(place int) int {
-	if place < 1 || place > ArenaSeats {
-		return ExpByPlace[ArenaSeats-1]
-	}
-	return ExpByPlace[place-1]
-}
-
 // arenaRound is a round: its questions, how many go on, and each question's difficulty.
 type arenaRound struct {
 	q, keep int
@@ -141,10 +129,12 @@ var (
 
 // arenaSeat is a seat of a match: a simulated player (its name, how much more or less than most they know, and how
 // fast they read: arenaPlanOf) or a person (Match: their part, arena_matches; their name is theirs, never kept here),
-// and when it sat down, in ms after the room opened (a simulated seat's may be ahead: it sits then).
+// and when it sat down, in ms after the room opened (a simulated seat's may be ahead: it sits then). Exp is its опит
+// as the match began (a person's: theirs then; New: in their first ArenaNewGames matches).
 type arenaSeat struct {
 	Name  string  `json:"name,omitempty"`
 	Exp   int     `json:"exp"`
+	New   bool    `json:"new,omitempty"`
 	Match int64   `json:"match,omitempty"`
 	Sat   int64   `json:"sat"`
 	Edge  float64 `json:"edge,omitempty"` // added to a question's share right: −0.16 to 0.06
@@ -268,12 +258,13 @@ type arenaPart struct {
 // ArenaDone is what a match came to for a person, as counted: their place, what it did to their опит (from, to,
 // and the move: never under nought), and their place in Bulgaria after it and before (nil: none).
 type ArenaDone struct {
-	Place    int  `json:"place"`
-	Move     int  `json:"move"`
-	From     int  `json:"from"`
-	Exp      int  `json:"exp"`
-	Rank     *int `json:"rank"`
-	RankFrom *int `json:"rankFrom"`
+	Place    int     `json:"place"`
+	Move     int     `json:"move"`
+	From     int     `json:"from"`
+	Exp      int     `json:"exp"`
+	Rating   float64 `json:"rating"`
+	Rank     *int    `json:"rank"`
+	RankFrom *int    `json:"rankFrom"`
 }
 
 // ArenaPick is a seat's answer, revealed: its pick (nil: none), whether right, when (nil: none), and the points.

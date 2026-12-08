@@ -51,7 +51,7 @@ CREATE TABLE arena_matches (
 CREATE INDEX arena_matches_user ON arena_matches (user_id, ended);
 -- Who is in the Арена now: a question served in the last minutes.
 CREATE INDEX arena_matches_served ON arena_matches (served_at) WHERE served_at IS NOT NULL;
--- The matches still open, by their last call: those left open, counted each minute (play.ArenaFall).
+-- The matches still open, by their last call: those left open, counted each minute (play.ArenaTidy).
 CREATE INDEX arena_matches_open ON arena_matches (touched) WHERE ended IS NULL;
 
 -- The questions a match served the player, and what they answered (pick NULL: none, or watching): what they've seen,

@@ -4,8 +4,8 @@
 // places, the опит, the boards; the page only shows them. A step of a match is tried again while the line is down for
 // a moment, and a reveal asked for before the question's time is over for everyone waits and asks again.
 
-/** A point on the опит line: when (ms), how much after it, the place in the match (0: a day away took some), what it
- * moved, and the place in Bulgaria it was worth then. */
+/** A point on the опит line: when (ms), how much after it, the place in the match, what it moved, and the place in
+ * Bulgaria it was worth then. */
 export interface Played {
   at: number;
   exp: number;
@@ -37,6 +37,9 @@ export interface Me {
   name: string;
   face: number;
   exp: number;
+  /** The опит as counted (exp is it whole), and whether in the first matches, when it moves twice as fast. */
+  rating: number;
+  new: boolean;
   /** The place in Bulgaria; null before the first match. */
   place: number | null;
   players: number;
@@ -44,8 +47,6 @@ export interface Me {
   wins: number;
   finals: number;
   best: number;
-  /** Time away, said once: the days, and the опит it took. */
-  away: [number, number] | null;
   /** What leaving a match cost, said on the front page until the next match. */
   note: string | null;
 }
@@ -62,6 +63,8 @@ export interface Seat {
   seat: number;
   name: string;
   exp: number;
+  /** A person in their first matches. */
+  new?: boolean;
   you?: boolean;
   /** A person's face (the server's players have none: theirs is drawn from the name). */
   face?: number;
@@ -107,6 +110,8 @@ export interface Done {
   move: number;
   from: number;
   exp: number;
+  /** The опит as counted after it (exp is it whole). */
+  rating: number;
   rank: number | null;
   rankFrom: number | null;
 }

@@ -53,7 +53,7 @@ func TestPrivacyQuotesTheCode(t *testing.T) {
 		{"play.Forgives", play.Forgives, 2, "до два пропуснати дни в седмицата"},
 		{"play.LateGrace", play.LateGrace, 15 * time.Second, "до 15 секунди след времето на въпроса"},
 		{"play.BoardTop", play.BoardTop, 20, "за първите 20"},
-		{"play.ArenaFallFree", play.ArenaFallFree, 2, "намалява от третия ден след последния ти мач"},
+		{"play.ArenaActiveDays", play.ArenaActiveDays, 30, "Ако не играеш 30 дни, не се виждаш в класацията"},
 		{"play.SharerAsks", play.SharerAsks, 20, "по една връзка най-много 20 души"},
 		{"backup.DaysKept", backup.DaysKept, 30 * day, "Резервните копия на базата данни се пазят до месец"},
 		{"store.CopiesKept", store.CopiesKept, 30 * day, "от резервните копия — до месец"},
