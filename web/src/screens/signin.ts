@@ -39,11 +39,14 @@ export const noEmailLine = "Тук не може да се влиза с име�
 /** The sign-in page (`/signin`: „Вход“, in the bar and on the cover): under the bar's mark alone (app.ts: no places,
  * no „Вход“), the way back to where the visitor came from (else Днес), and the form, nothing else. Signed in, back
  * there, what came of it said where that page says such things (Днес, Профил: notice). A player signed in already has
- * nothing to do here: Профил. */
+ * nothing to do here: Профил. Sent from the Арена (`?to=arena`, a page of its own): back there, signed in. */
 export function signInPage(): Child {
   title("Вход");
+  // come from the Арена (/arena, a page of its own, for players with a profile): back there once signed in
+  const arena = new URLSearchParams(location.search).get("to") === "arena";
   if (user.peek()?.email) {
-    go("/me", true);
+    if (arena) location.replace("/arena");
+    else go("/me", true);
     return null;
   }
   const from = entry().from ?? "/";
@@ -55,6 +58,11 @@ export function signInPage(): Child {
       form: "signin",
       focus: true,
       done: (said) => {
+        if (arena) {
+          // in place of this page: Back from the Арена never comes to a form already used
+          location.replace("/arena");
+          return;
+        }
         if (/^\/(me)?([?#]|$)/.test(from)) notice.set(said);
         // Once the player is set (signIn sets them after this), so that the page come back to draws them as they are.
         queueMicrotask(() => leave(from));

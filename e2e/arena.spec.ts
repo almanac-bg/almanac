@@ -1,6 +1,7 @@
-// The Арена (/arena): its own page beside the game's. A guest comes in, sits down to a match the server deals, answers
-// a question against the clock, sees the answer, and leaves; the front page then says what leaving cost, and the
-// player's page and the board count the match.
+// The Арена (/arena): its own page beside the game's, for players with a profile. One signs in on the way, sits down to
+// a match the server deals, answers a question against the clock, sees the answer, and leaves; the front page then
+// says what leaving cost, and the player's page and the board count the match.
+import { mailedCode } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 // People who come at once share a room: the specs here take turns, or one's match would take in another's player (the
@@ -12,13 +13,40 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("arena-sound", "off"));
 });
 
+let made = 0;
+/** The page's browser signed in to a profile of its own (a new email). */
+async function signedIn(page: Page) {
+  const email = `arena-${test.info().project.name}-${Date.now()}-${made++}@example.com`;
+  await page.request.post("/api/auth/code", { data: { email } });
+  await expect.poll(() => mailedCode(email)).not.toBe("");
+  const r = await page.request.post("/api/auth/verify", { data: { email, code: mailedCode(email) } });
+  expect(r.ok()).toBe(true);
+}
+
 async function front(page: Page) {
+  await signedIn(page);
   await page.goto("/arena");
   await expect(page.locator(".lobby .brand")).toHaveText("АРЕНА");
   await expect(page.getByRole("button", { name: "ИГРАЙ" })).toBeVisible();
 }
 
-test("the front page: the arena's own, with the player a guest of the game", async ({ page }) => {
+test("only with a profile: one without is sent to sign in, and comes back to the Арена signed in", async ({ page }) => {
+  await page.goto("/arena");
+  await expect(page).toHaveURL(/\/signin\?to=arena$/);
+  // a guest of the day's issue is no player of the Арена's either
+  await page.request.post("/api/guest");
+  expect((await page.request.get("/api/arena")).status()).toBe(403);
+  const email = `arena-in-${test.info().project.name}-${Date.now()}@example.com`;
+  await page.getByLabel("Имейл").fill(email);
+  await page.getByRole("button", { name: "Прати ми код" }).click();
+  await expect.poll(() => mailedCode(email)).not.toBe("");
+  await page.getByLabel("Код").fill(mailedCode(email));
+  await page.getByRole("button", { name: "Потвърди" }).click();
+  await expect(page).toHaveURL(/\/arena$/);
+  await expect(page.getByRole("button", { name: "ИГРАЙ" })).toBeVisible();
+});
+
+test("the front page: the arena's own, with the player the game's", async ({ page }) => {
   await front(page);
   await expect(page).toHaveTitle("Арена · Алманах");
   // nobody else has played in the last minutes: the line that would count them keeps its place, unseen

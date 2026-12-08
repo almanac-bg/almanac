@@ -33,7 +33,9 @@ var (
 	errNotFound   = &apiError{http.StatusNotFound, "not_found", "Не намираме това, което търсиш."}
 	errBadRequest = &apiError{http.StatusBadRequest, "bad_request", "Нещо се обърка. Опитай пак."}
 	errSignedOut  = &apiError{http.StatusUnauthorized, "signed_out", "Първо влез в профила си."}
-	errTooMany    = &apiError{http.StatusTooManyRequests, "too_many", "Твърде много опити. Опитай пак малко по-късно."}
+	// The Арена is for players with a profile (arenaUser).
+	errArenaProfile = &apiError{http.StatusForbidden, "profile_needed", "Арената е за играчи с профил. Влез в профила си."}
+	errTooMany      = &apiError{http.StatusTooManyRequests, "too_many", "Твърде много опити. Опитай пак малко по-късно."}
 )
 
 // playerErrors are the errors a player may cause, as the API answers them.

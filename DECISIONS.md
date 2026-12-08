@@ -207,6 +207,8 @@ packages' doc comments; this file holds only what must not drift.
   Алманах, its ink, ranks and seals, the streak and Приятели are untouched by it, and none of it is brought into them,
   but for one thing: a question the Арена served counts as met everywhere (not dealt again while others remain, and
   never ink later), as any question played does.
+  Only for players with a profile (owner, 8 Dec): without one, no game but the day's issue; /arena sends a visitor
+  signed out, or a guest of the day, to sign in, and back.
   How it plays: twenty in a match, the last going after each round (20 → 12 → 6 → a final of two, first to three).
   People come first (owner, 8 Dec): those who press ИГРАЙ near the same time share a room and play one match, and
   the seats nobody takes are players the server plays itself, with names and faces like players', sitting down over

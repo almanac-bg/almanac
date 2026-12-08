@@ -1,5 +1,5 @@
 // The Арена's server: JSON in, JSON out, the player from the session cookie, the same player as the rest of the game's
-// (a guest is made at once for a browser that has none, as the game's own pages do). The server keeps everything that
+// (one with a profile: anyone else is sent to sign in). The server keeps everything that
 // counts (internal/play, the Арена's files): the match's questions and clock, the others' answers, the points, the
 // places, the опит, the boards; the page only shows them. A step of a match is tried again while the line is down for
 // a moment, and a reveal asked for before the question's time is over for everyone waits and asks again.
@@ -195,16 +195,17 @@ async function once<T>(method: string, path: string, body?: unknown): Promise<T>
   return data as T;
 }
 
-/** A call, with a guest made first when the browser has no player yet, and tried again while the line is down for a
- * moment (`tries`): only for what the server takes twice as once. */
+/** A call, tried again while the line is down for a moment (`tries`): only for what the server takes twice as once.
+ * The Арена is for players with a profile: one signed out (or a guest of the day's issue) goes to sign in, and comes
+ * back here. */
 async function call<T>(method: string, path: string, body?: unknown, tries = 1): Promise<T> {
   for (let i = 0; ; i++) {
     try {
       return await once<T>(method, path, body);
     } catch (e) {
-      if (e instanceof ArenaError && e.status === 401 && i === 0) {
-        await once("POST", "/api/guest");
-        continue;
+      if (e instanceof ArenaError && (e.status === 401 || e.code === "profile_needed")) {
+        location.replace("/signin?to=arena");
+        throw e;
       }
       const down = e instanceof ArenaError && (e.status === 0 || e.status >= 500);
       if (!down || i + 1 >= tries) throw e;

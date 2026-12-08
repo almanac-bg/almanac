@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"html/template"
+	"log/slog"
 	"math"
 	"net/http"
 	"strconv"
 	"time"
 
+	"github.com/almanac-bg/almanac/internal/account"
 	"github.com/almanac-bg/almanac/internal/assets"
 	"github.com/almanac-bg/almanac/internal/play"
 )
@@ -17,7 +19,7 @@ import (
 // document apart from the app's, which its router doesn't claim), and its API under /api/arena: the front page and
 // the profile in one, the boards, the face, a room as it gathers, and a match call by call against the server's
 // clock. The player is the
-// session's, a guest made first as the app does (POST /api/guest).
+// session's, and one with a profile only: a guest (who may play the day's issue) is sent to sign in (arenaUser).
 //
 // Limits: a match deals its questions as it starts, so starts are counted, by player (arenaStartsPlayer) and by
 // network and site (arenaStartsNet, arenaStartsSite): enough for a person playing match after match, and for a
@@ -35,11 +37,21 @@ const (
 	arenaFacesSite    = 5000
 )
 
+// arenaUser is the player of an Арена call: one with a profile (signed in by email). A guest, who may play the day's
+// issue, isn't one of the Арена's (the owner, 8 Dec 2026): the page sends them to sign in.
+func (s *Server) arenaUser(r *http.Request) (*account.User, error) {
+	u, err := s.mustUser(r)
+	if err == nil && u.Guest() {
+		err = errArenaProfile
+	}
+	return u, err
+}
+
 // arenaFront is the front page and the player's profile (play.ArenaFrontOf): it makes them one of the Арена's, and
 // closes a match they left open. ?look=1: the page is being looked at (shown, or shown again), not refreshed behind,
 // so a room opening now waits for them.
 func (s *Server) arenaFront(w http.ResponseWriter, r *http.Request) error {
-	u, err := s.mustUser(r)
+	u, err := s.arenaUser(r)
 	if err != nil {
 		return err
 	}
@@ -52,7 +64,7 @@ func (s *Server) arenaFront(w http.ResponseWriter, r *http.Request) error {
 
 // arenaBoard is the boards (play.ArenaBoardOf).
 func (s *Server) arenaBoard(w http.ResponseWriter, r *http.Request) error {
-	u, err := s.mustUser(r)
+	u, err := s.arenaUser(r)
 	if err != nil {
 		return err
 	}
@@ -65,7 +77,7 @@ func (s *Server) arenaBoard(w http.ResponseWriter, r *http.Request) error {
 
 // arenaFace gives the player another face ({"face": n}), if nobody has it (409: the client tries another).
 func (s *Server) arenaFace(w http.ResponseWriter, r *http.Request) error {
-	u, err := s.mustUser(r)
+	u, err := s.arenaUser(r)
 	if err != nil {
 		return err
 	}
@@ -90,7 +102,7 @@ func (s *Server) arenaFace(w http.ResponseWriter, r *http.Request) error {
 
 // arenaStart starts a match ({"seated": [names]}, or no body: the names the front page showed by the player).
 func (s *Server) arenaStart(w http.ResponseWriter, r *http.Request) error {
-	u, err := s.mustUser(r)
+	u, err := s.arenaUser(r)
 	if err != nil {
 		return err
 	}
@@ -162,7 +174,7 @@ func (s *Server) arenaAnswered(w http.ResponseWriter, r *http.Request) error {
 
 // matchOf is the player and the match a match's route names.
 func (s *Server) matchOf(r *http.Request) (int64, int64, error) {
-	u, err := s.mustUser(r)
+	u, err := s.arenaUser(r)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -334,6 +346,21 @@ func arenaFiles(m map[string]string) files {
 func (s *Server) arenaPage(w http.ResponseWriter, r *http.Request) {
 	if !s.mayCall(r) {
 		http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
+		return
+	}
+	// only for a player with a profile: anyone else signs in first, and comes back here
+	u, err := s.user(r)
+	if err != nil {
+		if r.Context().Err() == nil {
+			slog.Error("arena page", "err", err)
+			http.Error(w, "Нещо се обърка при нас. Опитай пак след малко.", http.StatusInternalServerError)
+		}
+		return
+	}
+	if u == nil || u.Guest() {
+		w.Header().Set("Cache-Control", private)
+		w.Header().Set("Vary", "Cookie")
+		http.Redirect(w, r, "/signin?to=arena", http.StatusSeeOther)
 		return
 	}
 	f := arenaFiles(s.files())
