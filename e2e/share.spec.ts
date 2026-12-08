@@ -19,7 +19,9 @@ async function standIn(page: Page, sheet: boolean): Promise<void> {
   }, sheet);
 }
 
-const shape = /^АЛМАНАХ · Брой \d+ · (\d+)\/10( · \d+ дни)?\n[■◩□]{10}\nhttps?:\/\/\S+(\/d\/\d+-[a-z2-9]{8})$/;
+// On a national day its date and name come after the issue (any test day may be one: 8 декември was).
+const shape =
+  /^АЛМАНАХ · Брой \d+(?: · \d{1,2} [а-я]+ · [^·\n]+)? · (\d+)\/10( · серия \d+ дни)?\n[■◩□]{10}\nhttps?:\/\/\S+(\/d\/\d+-[a-z2-9]{8})$/;
 
 test("the day shared: its score and shape and a link, which brings another to the same ten", async ({
   page,
