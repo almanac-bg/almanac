@@ -208,7 +208,11 @@ packages' doc comments; this file holds only what must not drift.
   but for one thing: a question the Арена served counts as met everywhere (not dealt again while others remain, and
   never ink later), as any question played does.
   How it plays: twenty in a match, the last going after each round (20 → 12 → 6 → a final of two, first to three).
-  The other nineteen are always players the server plays itself, with names and faces like players'; the questions
+  People come first (owner, 8 Dec): those who press ИГРАЙ near the same time share a room and play one match, and
+  the seats nobody takes are players the server plays itself, with names and faces like players', sitting down over
+  the wait so the room is full as it starts. Nobody waits long: alone, the room starts in 6 s (or at once, „Почни
+  веднага“); with someone else about, 25 s, 5 s more for each person who joins, never past 40 s. The front page's
+  ring of faces stays alive, the people waiting among them. The questions
   are the bank's choice and true-or-false ones without pictures, never the days ahead's; the server deals them, times
   and checks the answers. опит moves by the place (+50 for a win down to −15 for the last) and falls 2 % a day after
   two days away; leaving a started match counts as the last place of those still in. A player's face is a number no

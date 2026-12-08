@@ -27,6 +27,7 @@ import {
   type Next,
   type Played,
   type Reveal,
+  type Room,
   type Seat,
   type Stats,
 } from "./server.ts";
@@ -183,7 +184,8 @@ const face = (name: string, size?: number) => faceN(otherFace(name), name, size)
 /** The player's own face. */
 const myFace = (size?: number) => faceN(me.face, me.name, size);
 /** A player in a match: the player's own face, or theirs. */
-const pface = (p: { name: string; you: boolean }, size?: number) => (p.you ? myFace(size) : face(p.name, size));
+const pface = (p: { name: string; you: boolean; face?: number }, size?: number) =>
+  p.you ? myFace(size) : p.face === undefined ? face(p.name, size) : faceN(p.face, p.name, size);
 
 /** The arena's seats. */
 const SEATS = 20;
@@ -244,13 +246,21 @@ let online = 0;
 
 /** The player, their numbers and who is in the Арена, from the server. */
 let fetched = 0;
-async function refresh(): Promise<void> {
-  const got = await arena.home();
+/** When the front page last asked (answered or not), and when it last said the player has it open. */
+let asked = 0;
+let looked = 0;
+async function refresh(look = false): Promise<void> {
+  asked = Date.now();
+  const got = await arena.home(look);
   fetched = Date.now();
+  if (look) looked = fetched;
   me = got.me;
   stats = got.stats;
   online = got.online;
+  waiting = (got.room?.people ?? []).filter((p) => p.name !== me.name || p.face !== me.face);
 }
+/** The people in the room gathering now, as the server last said: the front page's ring seats them among its faces. */
+let waiting: { name: string; face: number; exp: number }[] = [];
 
 // ---------- the twenty ----------
 
@@ -270,6 +280,7 @@ interface Player {
   name: string;
   exp: number;
   you: boolean;
+  face?: number; // a person's own face (the server's players have theirs from the name)
   out: number; // the round they went out in, 0 while in
   place: number;
   answered: boolean;
@@ -286,7 +297,8 @@ const player = (s: Seat): Player => ({
   id: s.seat,
   name: s.you ? me.name : s.name,
   exp: s.you ? me.exp : s.exp,
-  you: s.you,
+  you: !!s.you,
+  face: s.you ? undefined : s.face,
   out: 0,
   place: 0,
   answered: false,
@@ -297,6 +309,9 @@ const player = (s: Seat): Player => ({
   time: 0,
   pts: 0,
 });
+
+/** Seats in the front page's ring the people the server last said are waiting (the ring on the page sets it). */
+let seatRing: (() => void) | null = null;
 
 /** The names the front page's ring seats, as the server names the people in a room: whoever sat by the player there
  * comes into the room with them. */
@@ -415,9 +430,12 @@ function ring(tk: number) {
     // while a full room goes, its „20 от 20“ stands: the seats emptying are the twenty leaving
     if (!caption.classList.contains("go")) n.textContent = String(count());
   };
-  const put = (i: number, name: string) => {
+  // the people waiting in the room that is gathering, by name: they stay in the ring while they wait, and joining
+  // puts the player in that very room
+  const people = new Map<string, number>();
+  const put = (i: number, name: string, n?: number) => {
     who[i] = name;
-    const f = face(name);
+    const f = n === undefined ? face(name) : faceN(n, name);
     f.classList.add("seated");
     (seats[i] as HTMLElement).append(f);
     show();
@@ -431,11 +449,32 @@ function ring(tk: number) {
   };
   const free = () => who.flatMap((w, i) => (w ? [] : [i]));
   const newcomers = () => shuffle(names24.filter((x) => x !== me.name && !who.includes(x)));
+  /** The ring again with the people the server says are waiting: a new one sits (in the place of one of the made-up
+   * faces of the same name, if there is one), one gone leaves. */
+  const seatPeople = () => {
+    const now = new Map(waiting.map((p) => [p.name, p.face]));
+    for (const [i, w] of who.entries())
+      if (w && people.has(w) && people.get(w) !== now.get(w)) {
+        people.delete(w);
+        take(i);
+      }
+    for (const [name, n] of now) {
+      if (people.has(name)) continue;
+      const at = who.indexOf(name);
+      if (at >= 0) take(at);
+      const i = pick(free());
+      if (i === undefined) continue;
+      people.set(name, n);
+      put(i, name, n);
+    }
+  };
+  seatRing = seatPeople;
   // a room half full to begin with, seated in a few places round the ring
   for (const [i, name] of newcomers()
     .slice(0, 6 + Math.floor(Math.random() * 7))
     .entries())
     put(pick(free()) ?? i, name);
+  seatPeople();
   let joining = false;
   const going = () => tk !== leaving || joining;
   (async () => {
@@ -444,10 +483,15 @@ function ring(tk: number) {
       if (going()) return;
       if (document.hidden) continue;
       const c = count();
+      // the numbers again now and then: people who came to wait show, people who went go
+      if (Date.now() - asked > 5000) void freshen(tk);
       if (c > 3 && Math.random() < 0.12) {
-        take(pick(who.flatMap((w, i) => (w ? [i] : []))));
+        const i = pick(who.flatMap((w, i) => (w && !people.has(w) ? [i] : [])));
+        if (i !== undefined) take(i);
         continue;
       }
+      // while people wait, the made-up faces leave them a seat: a room never seems to go without them
+      if (people.size && c >= SEATS - 1) continue;
       const name = newcomers()[0];
       const i = pick(free());
       if (name && i !== undefined) put(i, name);
@@ -458,6 +502,7 @@ function ring(tk: number) {
       await sleep(1600);
       if (going()) return;
       for (const [i, w] of who.entries()) if (w) take(i);
+      people.clear();
       await sleep(700);
       if (going()) return;
       for (const name of newcomers().slice(0, 2 + Math.floor(Math.random() * 3))) put(pick(free()), name);
@@ -475,7 +520,8 @@ function ring(tk: number) {
         sfx.go();
         joining = true;
         // at once: the room opens with the player and whoever sat in the ring already in it
-        const seated = caption.classList.contains("go") ? [] : (who.filter(Boolean) as string[]);
+        // (the people waiting are in the room already, in their own seats)
+        const seated = caption.classList.contains("go") ? [] : (who.filter((w) => w && !people.has(w)) as string[]);
         startGame(seated);
       },
     },
@@ -537,18 +583,26 @@ function myMatches(): HTMLElement {
 }
 
 /** The front page's numbers again, from the server, in their places: the ring goes on as it was. */
-async function freshen(tk: number): Promise<void> {
+let freshening = false;
+async function freshen(tk: number, look = false): Promise<void> {
   const seen = () => JSON.stringify([me, stats.places.slice(0, 5), online > 0, trouble]);
   const was = seen();
-  // the front page drawn just after the numbers came (the first one, or the end of a match) has them already
-  if (Date.now() - fetched < 3000 && !trouble) return;
+  // the front page drawn just after the numbers came (the first one, or the end of a match) has them already; one ask
+  // at a time, however slow the line
+  look &&= Date.now() - looked > 10000;
+  if (freshening || (!look && Date.now() - fetched < 3000 && !trouble)) return;
+  freshening = true;
   try {
-    await refresh();
+    await refresh(look);
     trouble = null;
   } catch (e) {
     trouble = e instanceof ArenaError ? e.message : "Нещо се обърка. Опитай пак.";
+  } finally {
+    freshening = false;
   }
-  if (tk !== leaving || seen() === was) return;
+  if (tk !== leaving) return;
+  seatRing?.();
+  if (seen() === was) return;
   const lob = app.querySelector(".lobby");
   if (!lob) return;
   if (!document.body.classList.contains("paged")) lob.querySelector(":scope > .top")?.replaceWith(top());
@@ -596,7 +650,7 @@ function lobby(): void {
       myMatches(),
     ),
   );
-  void freshen(tk);
+  void freshen(tk, true);
 }
 
 // ---------- the player's own page and the boards: pages over the lobby ----------
@@ -1647,6 +1701,8 @@ function quit(g: Game): void {
 /** A match from its first moment: the room, at once, while the server seats it. */
 async function startGame(seated: string[] = []): Promise<void> {
   lost = null;
+  // who waited then is not who waits when the player comes back
+  waiting = [];
   me.note = null;
   noteSaid = null;
   me.away = null;
@@ -1803,9 +1859,9 @@ async function startGame(seated: string[] = []): Promise<void> {
   }
 }
 
-/** The queue: twenty places fill, the people first, a few a second, then the rest at once (the server has seated
- * them; the room shows them coming). Nothing moves: a place's dot gives way to its face, the count and its twenty marks
- * fill. */
+/** The queue: the room the server keeps, as it fills. People who join sit as they come; the server's players fill the
+ * rest over the wait, so the room is full as it starts. Alone, „Почни веднага“ starts it at once. Nothing moves: a
+ * place's dot gives way to its face, the count and its twenty marks fill. */
 async function queue(g: Game, live: () => boolean, seated: string[] = []): Promise<boolean> {
   phase(g, "queue");
   music("room");
@@ -1823,6 +1879,27 @@ async function queue(g: Game, live: () => boolean, seated: string[] = []): Promi
   const step = (n: Kid, what: string, cls = "") =>
     h("li", { class: `course-s ${cls}` }, h("b", null, n), h("small", null, what));
   let go = false;
+  const now = h(
+    "button",
+    {
+      class: "link-btn start-now",
+      onclick: () => {
+        if (go || !g.id) return;
+        go = true;
+        now.setAttribute("disabled", "");
+        arena.startNow(g.id).then(
+          (r) => live() && take(r),
+          // another person came in as it was tapped (or the line failed): the room goes on, and the button with it
+          () => {
+            go = false;
+            now.removeAttribute("disabled");
+          },
+        );
+      },
+    },
+    "Почни веднага",
+  );
+  now.classList.add("off");
   g.bar.querySelector(".mbar-l")?.replaceChildren(h("b", null, "Събираме играчи"));
   g.bar.querySelector(".mbar-r")?.replaceChildren();
   g.stage.replaceChildren(
@@ -1848,25 +1925,64 @@ async function queue(g: Game, live: () => boolean, seated: string[] = []): Promi
       h(
         "p",
         null,
-        "След всеки рунд последните отпадат. Верен отговор: 100 т. и до 100 за бързина. При равни точки решава по-бързият верен отговор.",
+        "След всеки рунд последните отпадат. Верен отговор: 100 т. и до 100 за бързина. При равни точки решава по-бързият верен отговор.",
       ),
     ),
-    h("button", { class: "link-btn start-now", onclick: () => (go = true) }, "Почни веднага"),
+    now,
   );
-  const sit = (p: Player, quiet = false) => {
-    const i = g.players.length;
-    g.players.push(p);
-    const s = seats[i];
-    if (s) {
-      s.className = p.you ? "guest you" : "guest";
-      (s.querySelector(".hole") as HTMLElement).replaceWith(pface(p));
-      (s.querySelector(".guest-n") as HTMLElement).textContent = p.you ? "Ти" : p.name;
-      (s.querySelector(".guest-r") as HTMLElement).textContent = fmt(p.exp);
+  /** The places as the room has them: who sits in each, in the order they came; one who left gives theirs up. */
+  const show = (i: number, p: Player | undefined) => {
+    const s = seats[i] as HTMLElement;
+    const hole = s.querySelector(".hole, .face") as HTMLElement;
+    s.className = p ? (p.you ? "guest you" : "guest") : "guest empty";
+    hole.replaceWith(p ? pface(p) : h("i", { class: "hole" }));
+    (s.querySelector(".guest-n") as HTMLElement).textContent = p ? (p.you ? "Ти" : p.name) : "";
+    (s.querySelector(".guest-r") as HTMLElement).textContent = p ? fmt(p.exp) : "";
+    marks[i]?.classList.toggle("on", !!p);
+  };
+  let first = true;
+  /** When the last of a room's arrivals shows: many at once (the room started at a tap) come in a quick run. */
+  let shownBy = 0;
+  let drawn: (Player | undefined)[] = [];
+  const take = (r: Room) => {
+    const by = new Map(r.seats.map((x) => [x.seat, x]));
+    // gone: their places close up, the rest keep the order they came in (a seat that is someone else's now is new:
+    // one who left as the room started gives theirs to one of the server's players)
+    const kept = g.players.filter((p) => {
+      const x = by.get(p.id);
+      return x && (p.you || (x.name === p.name && x.face === p.face));
+    });
+    const had = new Set(kept.map((p) => p.id));
+    const came = [...r.seats].filter((x) => !had.has(x.seat)).sort((a, b) => a.at - b.at);
+    g.players = [...kept, ...came.map(player)];
+    const target = [...g.players];
+    // a sound for each who comes, not for the room as the player finds it; many at once come in a quick run
+    const run = !first && came.length > 2;
+    const quiet = first;
+    let k = 0;
+    for (let i = 0; i < SEATS; i++) {
+      const p = target[i];
+      if (p === drawn[i]) continue;
+      if (run && p && i >= kept.length)
+        setTimeout(() => {
+          // (a later word from the room may have put another in this place since)
+          if (!live() || drawn[i] !== p) return;
+          show(i, p);
+          count.textContent = String(Math.max(i + 1, Number(count.textContent)));
+          sfx.join(i + 1);
+        }, 90 * k++);
+      else {
+        show(i, p);
+        if (p && !quiet && i >= kept.length) sfx.join(i + 1);
+      }
     }
-    marks[i]?.classList.add("on");
-    count.textContent = String(g.players.length);
+    drawn = target;
+    shownBy = Math.max(shownBy, performance.now() + 90 * k);
+    // while a run of arrivals shows, its own steps count them
+    if (performance.now() >= shownBy) count.textContent = String(target.length);
     roomLevel(g.players.length / SEATS);
-    if (!quiet) sfx.join(g.players.length);
+    first = false;
+    now.classList.toggle("off", !r.alone);
   };
   const m = await arena.start(seated.slice(0, SEATS - 1));
   g.id = m.id;
@@ -1875,22 +1991,20 @@ async function queue(g: Game, live: () => boolean, seated: string[] = []): Promi
     arena.leave(m.id).catch(() => arena.leaveAsGone(m.id));
     return false;
   }
-  const all = m.seats.map(player);
-  const mine = all.findIndex((p) => p.you);
-  // whoever sat by the player on the front page comes in with them, already seated
-  for (const p of all.slice(0, mine + 1)) sit(p, !p.you);
-  const rest = all.slice(mine + 1);
-  const people = 14 + Math.floor(Math.random() * 4);
-  while (rest.length && g.players.length < 1 + people && !go && live()) {
-    await wait(rand(160, 460));
-    if (Math.random() < 0.8) sit(rest.shift() as Player);
+  take(m);
+  // the room, until the server starts it: everyone in it sees the same seats fill
+  let r: Room = m;
+  while (!r.started && live()) {
+    await sleep(r.startsIn < 500 ? Math.max(50, r.startsIn) : 500);
+    if (!live()) return false;
+    r = await arena.room(g.id);
+    if (!live()) return false;
+    take(r);
   }
   if (!live()) return false;
-  while (rest.length && live()) {
-    sit(rest.shift() as Player);
-    await wait(90);
-  }
+  await sleep(Math.max(0, shownBy - performance.now()));
   if (!live()) return false;
+  count.textContent = String(g.players.length);
   roomFull();
   g.stage.querySelector(".lobby-head")?.classList.add("full");
   g.bar.querySelector(".mbar-l")?.replaceChildren(h("b", null, "Започваме"));
@@ -2132,11 +2246,24 @@ function setFoot(foot: Element, el: HTMLElement): void {
  * the answer, with how many chose each option and the player's verdict; then the standing, moving. */
 async function ask(g: Game, live: () => boolean): Promise<void> {
   g.qi++;
-  // the question, from the server: its clock starts there, as the last one fades here
-  const n: Next = await arena.next(g.id);
+  // the question, from the server, once every person in the match has come to it (the server waits a few seconds at
+  // most for one who hasn't); its clock starts at the same moment for all of them
+  let n: Next = await arena.next(g.id);
+  for (let i = 0; n.wait && live(); i++) {
+    // a few asks a second at most: a room of a school behind one address stays under its limits
+    await sleep(Math.min(n.wait * 1.25 ** i, 400));
+    if (live()) n = await arena.next(g.id);
+  }
   if (!live()) return;
-  // the server closed the match (left open too long: a phone locked, a tab away): the front page says what it cost
-  if (n.over) throw new ArenaError("over", "", 410);
+  const startAt = performance.now() + (n.startsIn ?? 0);
+  // the match is over before its end here: the other finalist left (the player won), the last one still in went to
+  // the result while the player watched, or the server closed it (left too long: a phone locked): the result says it
+  if (n.over) return skipToResult(g);
+  // a page that missed a whole question (a phone asleep): the match went on without it; watching, its result shows
+  if (n.n !== g.qi) {
+    if (you(g).out) return skipToResult(g);
+    throw new ArenaError("behind", "Мачът продължи без теб.", 409);
+  }
   g.asked = true;
   const final = n.final;
   const round = rounds[g.round];
@@ -2185,7 +2312,7 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
           disabled: !playing,
           onclick: (e: Event) => {
             // past the clock the server takes no answer; while a half is on its way, the option may be one of its two
-            if (chosen !== null || !playing || now() >= seconds || halving) return;
+            if (chosen !== null || !playing || now() >= seconds || halving || performance.now() < started) return;
             chosen = i;
             y.at = now();
             y.answered = true;
@@ -2194,7 +2321,7 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
             answer(y);
             sfx.lock();
             for (const b of jokers.querySelectorAll("button")) b.setAttribute("disabled", "");
-            sent = arena.answer(g.id, i, Math.round(y.at * 1000) / 1000, g.doubleOn).catch(() => undefined);
+            sent = arena.answer(g.id, n.n, i, Math.round(y.at * 1000) / 1000, g.doubleOn).catch(() => undefined);
           },
         },
         // А to Г everywhere (the owner, v43); a keyboard still answers with 1 to 4 as well as with the letters
@@ -2241,7 +2368,7 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
           sfx.whoosh();
           // the two wrong ones are the server's to say: they go as soon as it has, and no answer is taken till then
           halving = true;
-          arena.half(g.id).then(
+          arena.half(g.id, n.n).then(
             ({ gone }) => {
               halving = false;
               if (chosen !== null || !live()) return;
@@ -2271,6 +2398,9 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
   // the last question showed again for a moment on a phone, where the standing had stood over it
   const back = await fadeAway(g.stage, ...(wide.matches ? [] : [g.board]));
   if (!live()) return back();
+  // with others, the question shows on every page at the moment its clock starts: the same time to read for all
+  if (n.startsIn) await sleep(startAt - performance.now());
+  if (!live()) return back();
   phase(g, final ? "final" : "ask");
   topBar(g, false);
   g.stage.replaceChildren(
@@ -2287,7 +2417,11 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
     foot,
   );
   back();
-  started = performance.now();
+  // the clock runs from the moment the server set for everyone: a page that came late finds it running already
+  // (alone, from when the question shows, as it always was)
+  started = n.startsIn ? startAt : Math.max(startAt, performance.now());
+  // the bar drains with the number: from the same moment, running already for a page that came late
+  (time.firstElementChild as HTMLElement).style.animationDelay = `${(started - performance.now()) / 1000 / pace}s`;
   // a round's first question: its start signal, as it shows
   if (g.k === 0 && !final) sfx.start();
   g.board.classList.add("asking");
@@ -2303,6 +2437,34 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
     const p = bySeat.get(pl.seat);
     return p && !p.you && !p.out ? [{ p, at: pl.at }] : [];
   });
+  // the other people: their answers light as the server hears them (never what they chose)
+  let people = ps.filter((p) => !p.you && p.face !== undefined);
+  let heard = 0;
+  let hearing = false;
+  /** The clock has stopped: an answer heard late says nothing now. */
+  let over = false;
+  const hear = () => {
+    hearing = true;
+    heard = performance.now();
+    arena.answered(g.id).then(
+      ({ seats, gone }) => {
+        hearing = false;
+        if (!live() || over) return;
+        const by = new Set(seats);
+        // one who left answers nothing more: the question doesn't wait for them
+        if (gone?.length) people = people.filter((p) => !gone.includes(p.id));
+        for (const p of people)
+          if (!p.answered && by.has(p.id)) {
+            p.answered = true;
+            answer(p);
+            sfx.pip();
+          }
+      },
+      () => {
+        hearing = false;
+      },
+    );
+  };
   let ticked = seconds - 3;
   while (live()) {
     const t = now();
@@ -2313,15 +2475,21 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
         answer(pl.p);
         sfx.pip();
       }
+    if (people.some((p) => !p.answered) && !hearing && performance.now() - heard > 500 && t > 0) hear();
     if (t >= ticked && t < seconds) {
       if (playing && chosen === null) sfx.tick(); // the clock is heard only by one still to answer
       ticked++;
       num.parentElement?.classList.add("hurry");
     }
-    if (t >= seconds || ((chosen !== null || !playing) && plans.every((pl) => pl.p.answered))) break;
+    if (
+      t >= seconds ||
+      ((chosen !== null || !playing) && plans.every((pl) => pl.p.answered) && people.every((p) => p.answered))
+    )
+      break;
     await sleep(40);
   }
   if (!live()) return;
+  over = true;
   // a beat of silence
   time.classList.add("stop");
   num.parentElement?.classList.remove("hurry");
@@ -2332,8 +2500,18 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
   said.textContent = playing && chosen === null ? "Времето изтече" : "Отговорът е…";
   riser(0.7 / pace);
   // the answer: the server's, once its clock is over for everyone; the beat of silence waits for it too
-  const [r] = await Promise.all([sent.then(() => arena.reveal(g.id)), wait(850)]);
+  const [r] = await Promise.all([
+    sent.then(() =>
+      arena.reveal(g.id, n.n).catch((e: unknown) => {
+        // watching, and the match played out or gone on without this page: its result, not an error
+        if (you(g).out && e instanceof ArenaError && (e.code === "not_now" || e.code === "behind")) return null;
+        throw e;
+      }),
+    ),
+    wait(850),
+  ]);
   if (!live()) return;
+  if (!r) return skipToResult(g);
   takeReveal(g, r);
   const right = options[r.right] ?? "";
   const picks = new Map(r.picks.map((x) => [x.seat, x]));
@@ -2431,12 +2609,27 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
     );
   await wait(1900);
   if (!live()) return;
-  await rank(g, live, ps, turn);
+  // (one who left as it was asked is not on the standing any more)
+  await rank(
+    g,
+    live,
+    ps.filter((p) => !p.out),
+    turn,
+  );
 }
 
 /** What a reveal says beyond the question: the cut to come, the final's two, its winner, and what the server counted
  * for the player once their place was decided. */
 function takeReveal(g: Game, r: Reveal): void {
+  // the people who left: out, at the places the server gave them, so that every page counts the same ones in
+  for (const l of r.left ?? []) {
+    const p = g.players.find((x) => x.id === l.seat);
+    if (!p || p.you || p.out) continue;
+    p.out = Math.min(g.round + 1, rounds.length + 1);
+    p.place = l.place;
+    g.rows.get(p.id)?.remove();
+    g.rows.delete(p.id);
+  }
   if (r.cut) g.cut = r.cut;
   if (r.duel) g.duelSeats = r.duel;
   if (r.winner !== null && r.winner !== undefined) g.winner = r.winner;
@@ -2590,8 +2783,11 @@ function skipToResult(g: Game): void {
     (f) => {
       if (tk !== leaving) return;
       counted(g, f.done);
-      const places = new Map(f.places.map((x) => [x.seat, x.place]));
+      const places = new Map((f.places ?? []).map((x) => [x.seat, x.place]));
       for (const p of g.players) p.place = places.get(p.id) ?? p.place;
+      // the player's own place is what the server counted (closed as left while asleep: no places of the others)
+      const y = you(g);
+      if (!y.place && f.done) y.place = f.done.place;
       result(g);
     },
     () => tk === leaving && result(g),
@@ -2867,14 +3063,14 @@ addEventListener("keydown", () => wake(), { capture: true });
 addEventListener("touchend", () => wake(), { capture: true });
 // the front page is drawn once the server has said who the player is (a guest made on the way, the first time): a
 // moment of the lights alone, rather than a front page without a name that changes under the eye
-void refresh()
+void refresh(true)
   .catch((e: unknown) => {
     trouble = e instanceof ArenaError ? e.message : "Нещо се обърка. Опитай пак.";
   })
   .then(lobby);
 // a tab left open for days: the numbers are asked again when it is looked at, on the front page
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && app.querySelector(".lobby")) void freshen(leaving);
+  if (!document.hidden && app.querySelector(".lobby")) void freshen(leaving, true);
 });
 // the audio opens while nothing else happens, so the first tap does not wait for it
 setTimeout(prepare, 500);

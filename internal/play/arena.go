@@ -11,40 +11,43 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// The Арена (almanac.bg/arena) is a match of twenty: the player and nineteen others the server plays, three rounds
-// from nought and a final of two, every question on a 15-second clock (ArenaClock). It counts apart from the rest of
-// the game: it writes nothing in the Алманах, and adds nothing to the day, its board, the streak, the chapters or the
+// The Арена (almanac.bg/arena) is a match of twenty: the people in its room and, in the seats nobody took, others the
+// server plays, three rounds from nought and a final of two, every question on a 15-second clock (ArenaClock). It
+// counts apart from the rest of the game: it writes nothing in the Алманах, and adds nothing to the day, its board, the streak, the chapters or the
 // duels. What it keeps is the player's опит (experience), their numbers, and the questions it served them
 // (arena_answers, answered or watched). Those are met, as a question played anywhere is: no game deals them to the
 // player again while the bank has others (seenBy; the days ahead prefer questions nobody met there: ahead.go), and
 // one met there and later right in a day's issue is grey, never ink (metBefore, arenaMetRule: ink.go). It never
 // deals a question of today or the days ahead.
 //
-// A match (arena_matches, its state as JSON) is played against the server's clock, call by call: next serves a
-// question and starts its clock, with when each simulated seat will answer (their plans: when, nothing else); the
-// player's answer is taken at the time their screen says, within the line's delay of the server's (ArenaClamp), and
+// A match (arena_rooms, its state as JSON; each person's part of it, arena_matches: arena_play.go) gathers its room,
+// then is played against the server's clock, call by call, one question at a time for everyone in it: next serves a
+// question and starts its clock, with when each simulated seat will answer (their plans: when, nothing else); a
+// person's answer is taken at the time their screen says, within the line's delay of the server's (ArenaClamp), and
 // none past the clock and play.Grace; reveal says the outcome once nobody can still answer, and after a round's last
-// question who goes out (the cut), with their places. Everything that decides a number (the others' answers, the
-// points, the standing, the cut, the final's points) is the server's; the client draws it.
+// question who goes out (the cut), with their places. Everything that decides a number (the answers, the points, the
+// standing, the cut, the final's points) is the server's; the client draws it.
 //
 // The rules are the approved mockup's (макет 46, its main.ts), ported: four questions, the best 12 go on; three, the
 // best 6; three, the best 2; then a final, first to three points (ArenaFinalTo), each question's point to the faster
 // right answer, capped at ArenaFinalMost questions. A right answer in a round earns 100 and up to 100 more for speed
-// (arenaPoints); „Двойно“ doubles the player's gain on one question (once a match, not in the final), „50 на 50“ takes
-// two wrong options off a choice (once a match). The standing in a round is the points, then the less time over the
-// round's right answers (each `at` as sent, in milliseconds), then the seat. A player's place is decided the moment
-// they go out (at a cut) or the final ends, and the match is counted then, once (arena_play.go): what they watch after
-// changes nothing for them. A match left after its first question counts at the last place of those still in; in the
-// room before it, it's free, and the match is deleted (nothing of it kept). A match left open (no call for ArenaIdle)
-// is counted as left on the day of its last call: by the server within a minute after (ArenaFall), or as the player
-// opens the Арена or starts another, whichever comes first, and always before the next day's fall of time away. The seats
-// are simulated: their опит is drawn near the player's, and how well they play apart from it (arenaOpponent).
+// (arenaPoints); „Двойно“ doubles a person's gain on one question (once a match, not in the final), „50 на 50“ takes
+// two wrong options off a choice (once a match), each person's own. The standing in a round is the points, then the less time over the
+// round's right answers (each `at` as sent, in milliseconds), then the seat. A person's place is decided the moment
+// they go out (at a cut) or the final ends, and the match is counted for them then, once (arena_play.go): what they
+// watch after changes nothing for them. A match left after its first question counts at the last place of those still
+// in, and the seat stays, answering nothing; left before it, it's free (the seat another's while the room gathers,
+// still theirs, left, once it has started). With one seat or none left in, the match ends (settle). A match
+// left open (no call for ArenaIdle) is counted as left on the day of its last call: by the server within a minute
+// after (ArenaFall), or as the player opens the Арена or starts another, whichever comes first, and always before the
+// next day's fall of time away. The simulated seats' опит is drawn near the room's first person's, and how well they
+// play apart from it (arenaOpponent).
 //
 // Опит (arena_exp.go) moves by the place (ExpByPlace), never under nought, and falls with time away; the board ranks by
 // it as it is today, for a player who looks and one who doesn't alike.
 
 const (
-	// ArenaSeats are a match's seats: the player and the others.
+	// ArenaSeats are a match's seats: its people and the simulated others.
 	ArenaSeats = 20
 	// ArenaClock is every question's time.
 	ArenaClock = 15 * time.Second
@@ -67,6 +70,23 @@ const (
 	arenaSlack = 500 * time.Millisecond
 	// FaceCount is how many faces there are (the client's avatar.ts draws face n of them).
 	FaceCount = 62400
+
+	// A room (arena_play.go) starts ArenaAlone after it opens when its first person is alone and nobody else is about
+	// (looking at the front page in the last ArenaAbout, not in a match); with others about, ArenaGather, and ArenaJoined more
+	// for each person in it, ArenaGatherMost at most; full of people, at once. Nobody joins it in its last ArenaLast,
+	// and its simulated seats have all sat down by then.
+	ArenaAlone      = 6 * time.Second
+	ArenaGather     = 20 * time.Second
+	ArenaJoined     = 5 * time.Second
+	ArenaGatherMost = 40 * time.Second
+	ArenaAbout      = 30 * time.Second
+	ArenaLast       = time.Second
+	// A question is served once every person in the match has asked for it, or ArenaSync after the first did; its
+	// clock starts ArenaLead after, the same moment for everyone (at once for one person alone). A page asked to wait
+	// asks again after ArenaWait.
+	ArenaSync = 6 * time.Second
+	ArenaLead = 700 * time.Millisecond
+	ArenaWait = 250 * time.Millisecond
 )
 
 // ExpByPlace is what a match does to опит, by its place: +50 for a win, down by steps to −15 for the last.
@@ -105,18 +125,30 @@ var (
 	ErrArenaOut     = errors.New("out of the match")
 	ErrArenaStillIn = errors.New("still in the match")
 	ErrJoker        = errors.New("the joker can't be used now")
+	ErrNotAlone     = errors.New("others are in the room")
+	ErrBehind       = errors.New("the match went on without the player")
 	ErrFaceTaken    = errors.New("someone has that face")
 	ErrNoFace       = errors.New("no such face")
 )
 
-// arenaSeat is a seat of a match: a simulated player (how much more or less than most they know, and how fast they
-// read: arenaPlanOf) or the player (You).
+// arenaSeat is a seat of a match: a simulated player (its name, how much more or less than most they know, and how
+// fast they read: arenaPlanOf) or a person (Match: their part, arena_matches; their name is theirs, never kept here),
+// and when it sat down, in ms after the room opened (a simulated seat's may be ahead: it sits then).
 type arenaSeat struct {
-	Name string  `json:"name"`
-	Exp  int     `json:"exp"`
-	You  bool    `json:"you,omitempty"`
-	Edge float64 `json:"edge,omitempty"` // added to a question's share right: −0.12 to 0.12
-	WPS  float64 `json:"wps,omitempty"`  // words read a second
+	Name  string  `json:"name,omitempty"`
+	Exp   int     `json:"exp"`
+	Match int64   `json:"match,omitempty"`
+	Sat   int64   `json:"sat"`
+	Edge  float64 `json:"edge,omitempty"` // added to a question's share right: −0.12 to 0.12
+	WPS   float64 `json:"wps,omitempty"`  // words read a second
+	// A person's: no longer in the match (left, closed, done watching); left it while in (Left: counted as left, or,
+	// before its first question, free); the question they've asked for (next: the number it will be); their jokers
+	// spent.
+	Gone    bool `json:"gone,omitempty"`
+	Left    bool `json:"left,omitempty"`
+	Want    int  `json:"want,omitempty"`
+	Doubled bool `json:"doubled,omitempty"`
+	Halved  bool `json:"halved,omitempty"`
 	// Out is the round they went out in (1–3; 4: lost the final), 0 while in; Place their place once decided.
 	Out   int `json:"out,omitempty"`
 	Place int `json:"place,omitempty"`
@@ -143,30 +175,43 @@ type arenaPlan struct {
 	Pick int     `json:"pick"`
 }
 
-// arenaAsk is the question showing: as served (its options shuffled, the right one's index), when, the others'
-// plans, and the player's answer and jokers on it.
+// arenaAsk is the question showing: as served (its options shuffled, the right one's index), when its clock starts
+// (Served: for everyone at once, a moment after it's served), the simulated seats' plans, the people's answers by seat,
+// and once revealed, what the reveal said (Shown: said again to a reveal asked again, a reply lost on the line, and to
+// each person who asks).
 type arenaAsk struct {
-	ID       string      `json:"id"`
-	Cat      string      `json:"cat"`
-	Text     string      `json:"text"`
-	Options  []string    `json:"options"`
-	Right    int         `json:"right"`
-	TF       bool        `json:"tf,omitempty"`
-	Served   int64       `json:"served"`
-	Plans    []arenaPlan `json:"plans"`
-	Answered bool        `json:"answered,omitempty"` // the player's answer came (Pick nil: past the clock, no answer)
-	Pick     *int        `json:"pick,omitempty"`
-	At       float64     `json:"at,omitempty"`
-	Double   bool        `json:"double,omitempty"`
-	Gone     []int       `json:"gone,omitempty"`
-	Revealed bool        `json:"revealed,omitempty"`
-	// Given is what the player sent (Pick, or none, may differ: past the clock), so that the same sent again is taken
-	// as once; Shown, the reveal said, said again to a reveal asked again (a reply lost on the line).
-	Given *int         `json:"given,omitempty"`
-	Shown *ArenaReveal `json:"shown,omitempty"`
+	ID       string               `json:"id"`
+	Cat      string               `json:"cat"`
+	Text     string               `json:"text"`
+	Options  []string             `json:"options"`
+	Right    int                  `json:"right"`
+	TF       bool                 `json:"tf,omitempty"`
+	Served   int64                `json:"served"`
+	Plans    []arenaPlan          `json:"plans"`
+	Answers  map[int]*arenaAnswer `json:"answers,omitempty"`
+	Revealed bool                 `json:"revealed,omitempty"`
+	Shown    *arenaShown          `json:"shown,omitempty"`
 }
 
-// arenaTurn is a question as the player played it (while in), for their numbers (count).
+// arenaAnswer is a person's answer to the question showing, and their „50 на 50“ on it: Answered once it came (Pick
+// nil: past the clock, no answer); Given, what they sent, so that the same sent again is taken as once.
+type arenaAnswer struct {
+	Answered bool    `json:"answered,omitempty"`
+	Given    *int    `json:"given,omitempty"`
+	Pick     *int    `json:"pick,omitempty"`
+	At       float64 `json:"at,omitempty"`
+	Double   bool    `json:"double,omitempty"`
+	Gone     []int   `json:"gone,omitempty"`
+}
+
+// arenaShown is a reveal as everyone's (view makes it a person's: their First, their Done, the final's two with them
+// first), and the seats it placed.
+type arenaShown struct {
+	ArenaReveal
+	Placed []int `json:"placed,omitempty"`
+}
+
+// arenaTurn is a question as a person played it (while in), for their numbers (count).
 type arenaTurn struct {
 	Round  int      `json:"round"` // 0–2, or 3 for the final
 	Cat    string   `json:"cat"`
@@ -179,30 +224,40 @@ type arenaTurn struct {
 	Point  bool     `json:"point,omitempty"`
 }
 
-// arenaMatch is a match as it stands.
+// arenaMatch is a match as it stands: its room (when it opened and when it starts, in ms; Started once it has), its
+// twenty seats, the deck (dealt as it starts), where it is, and when the first person asked for the next question
+// (Pending: those still in are waited for, ArenaSync at most).
 type arenaMatch struct {
-	Seats []arenaSeat `json:"seats"`
-	Deck  []arenaCard `json:"deck"`
+	Opened  int64       `json:"opened"`
+	Starts  int64       `json:"starts"`
+	Started bool        `json:"started,omitempty"`
+	Seats   []arenaSeat `json:"seats"`
+	Deck    []arenaCard `json:"deck,omitempty"`
 	// Round (0–2, finalRound) and K, the question within it; N, the questions served.
-	Round int       `json:"round"`
-	K     int       `json:"k"`
-	N     int       `json:"n"`
-	Ask   *arenaAsk `json:"ask,omitempty"`
-	// The jokers spent.
-	Doubled bool `json:"doubled,omitempty"`
-	Halved  bool `json:"halved,omitempty"`
-	// Duel is the final's two seats (the player first, if in it), and Lead the one ahead of the other after round 3:
-	// the final's last tie-break.
-	Duel  []int       `json:"duel,omitempty"`
-	Lead  int         `json:"lead,omitempty"`
-	Turns []arenaTurn `json:"turns,omitempty"`
-	// Over: the final has ended. Done: the player's place counted (arena_play.go). Left: they left it.
-	Over bool       `json:"over,omitempty"`
-	Done *ArenaDone `json:"done,omitempty"`
-	Left bool       `json:"left,omitempty"`
+	Round   int       `json:"round"`
+	K       int       `json:"k"`
+	N       int       `json:"n"`
+	Ask     *arenaAsk `json:"ask,omitempty"`
+	Pending int64     `json:"pending,omitempty"`
+	// Prev is the reveal of the question before the one showing: said again to a person a question behind (their
+	// reveal asked as the others moved on).
+	Prev *arenaShown `json:"prev,omitempty"`
+	// Duel is the final's two seats, the one ahead after round 3 first (Lead: the final's last tie-break).
+	Duel []int `json:"duel,omitempty"`
+	Lead int   `json:"lead,omitempty"`
+	// Over: the final has ended.
+	Over bool `json:"over,omitempty"`
 }
 
-// ArenaDone is what a match came to for the player, as counted: their place, what it did to their опит (from, to,
+// arenaPart is what of a match is a person's alone (arena_matches.state): their turns (for their numbers), their
+// count once their place is decided, and whether they left it while in.
+type arenaPart struct {
+	Turns []arenaTurn `json:"turns,omitempty"`
+	Done  *ArenaDone  `json:"done,omitempty"`
+	Left  bool        `json:"left,omitempty"`
+}
+
+// ArenaDone is what a match came to for a person, as counted: their place, what it did to their опит (from, to,
 // and the move: never under nought), and their place in Bulgaria after it and before (nil: none).
 type ArenaDone struct {
 	Place    int  `json:"place"`
@@ -228,20 +283,22 @@ type ArenaOut struct {
 	Place int `json:"place"`
 }
 
-// ArenaReveal is a question's outcome (reveal).
+// ArenaReveal is a question's outcome (reveal), as a person sees it.
 type ArenaReveal struct {
 	Right int         `json:"right"`
 	Picks []ArenaPick `json:"picks"`
-	// First: the player was the fastest right answer of all.
+	// First: the person was the fastest right answer of all.
 	First bool `json:"first"`
 	// The final's: the seat that won the point (nil: nobody's), the two's points in the order of Duel, Duel itself
-	// (from the reveal that ends round 3), and the winner once it ends.
+	// (from the reveal that ends round 3; the person first, if one of the two), and the winner once it ends.
 	Point  *int       `json:"point"`
 	Pts    []int      `json:"pts,omitempty"`
 	Duel   []int      `json:"duel,omitempty"`
 	Cut    []ArenaOut `json:"cut"`
 	Winner *int       `json:"winner"`
-	// Done is the player's count, in the reveal that decides their place.
+	// Left: every person's seat that has left the match while in so far (or been closed as left), with its place.
+	Left []ArenaOut `json:"left"`
+	// Done is the person's count, in the reveal that decides their place.
 	Done *ArenaDone `json:"done"`
 }
 
@@ -256,13 +313,21 @@ func jsRound(x float64) float64 { return math.Floor(x + 0.5) }
 // ms rounds seconds to the millisecond, as they're sent (`at`): what the standing compares is what the client adds up.
 func ms(s float64) float64 { return math.Round(s*1000) / 1000 }
 
-// you is the player's seat.
-func (m *arenaMatch) you() int {
-	return slices.IndexFunc(m.Seats, func(s arenaSeat) bool { return s.You })
+// seatOf is a person's seat, by their part (match); -1 for none.
+func (m *arenaMatch) seatOf(match int64) int {
+	return slices.IndexFunc(m.Seats, func(s arenaSeat) bool { return s.Match == match })
 }
 
-// playing is whether the player is still in.
-func (m *arenaMatch) playing() bool { return m.Seats[m.you()].Out == 0 }
+// persons are the seats of the people still in the match or watching it (not Gone), in seat order.
+func (m *arenaMatch) persons() []int {
+	var out []int
+	for i, s := range m.Seats {
+		if s.Match != 0 && !s.Gone {
+			out = append(out, i)
+		}
+	}
+	return out
+}
 
 // alive are the seats still in, in seat order.
 func (m *arenaMatch) alive() []int {
@@ -363,41 +428,50 @@ func arenaPlanOf(s arenaSeat, seat int, q arenaQ, options, right int, r *rand.Ra
 	return plan
 }
 
-// plans are the simulated seats' plans for the question now: every seat still in but the player.
+// plans are the simulated seats' plans for the question now: every seat still in but the people's.
 func (m *arenaMatch) plans(q arenaQ, options, right int, r *rand.Rand) []arenaPlan {
 	var out []arenaPlan
 	for _, i := range m.alive() {
-		if !m.Seats[i].You {
+		if m.Seats[i].Match == 0 {
 			out = append(out, arenaPlanOf(m.Seats[i], i, q, options, right, r))
 		}
 	}
 	return out
 }
 
-// answer takes the player's answer to the question showing, `elapsed` after it was served: given at `at` by their
-// screen, taken no later than the server's clock and no earlier than ArenaClamp before it; none past the clock and
-// Grace. Once a question; „Двойно“ once a match, not in the final.
-func (m *arenaMatch) answer(elapsed time.Duration, pick int, at float64, double bool) error {
+// answer takes a person's (seat's) answer to the question showing, `elapsed` after its clock started: given at `at`
+// by their screen, taken no later than the server's clock and no earlier than ArenaClamp before it; none past the
+// clock and Grace. Once a question; „Двойно“ once a match, not in the final.
+func (m *arenaMatch) answer(seat int, elapsed time.Duration, pick int, at float64, double bool) error {
 	ask := m.Ask
 	if ask == nil || ask.Revealed {
 		return ErrArenaStep
 	}
-	if !m.playing() {
+	s := &m.Seats[seat]
+	if s.Out != 0 || s.Gone {
 		return ErrArenaOut
 	}
-	if ask.Answered {
-		if ask.Given != nil && *ask.Given == pick {
+	a := ask.Answers[seat]
+	if a != nil && a.Answered {
+		if a.Given != nil && *a.Given == pick {
 			return nil // the same answer again: a retry
 		}
 		return ErrAnswered
 	}
-	if double && (m.Doubled || m.Round >= finalRound) {
+	if double && (s.Doubled || m.Round >= finalRound) {
 		return ErrJoker
 	}
-	if pick < 0 || pick >= len(ask.Options) || slices.Contains(ask.Gone, pick) {
+	if pick < 0 || pick >= len(ask.Options) || a != nil && slices.Contains(a.Gone, pick) {
 		return ErrBadAnswer
 	}
-	ask.Answered, ask.Given = true, &pick
+	if a == nil {
+		a = &arenaAnswer{}
+		if ask.Answers == nil {
+			ask.Answers = map[int]*arenaAnswer{}
+		}
+		ask.Answers[seat] = a
+	}
+	a.Answered, a.Given = true, &pick
 	if elapsed > ArenaClock+Grace {
 		return nil // past the clock: no answer
 	}
@@ -410,27 +484,29 @@ func (m *arenaMatch) answer(elapsed time.Duration, pick int, at float64, double 
 	if taken > ArenaClock.Seconds() {
 		return nil
 	}
-	ask.Pick, ask.At = &pick, ms(taken)
+	a.Pick, a.At = &pick, ms(taken)
 	if double {
-		ask.Double, m.Doubled = true, true
+		a.Double, s.Doubled = true, true
 	}
 	return nil
 }
 
-// half takes two wrong options off the question showing („50 на 50“): once a match, a choice's only, before the
-// player answers.
-func (m *arenaMatch) half(elapsed time.Duration, r *rand.Rand) ([]int, error) {
+// half takes two wrong options off the question showing for a person („50 на 50“): once a match, a choice's only,
+// before they answer.
+func (m *arenaMatch) half(seat int, elapsed time.Duration, r *rand.Rand) ([]int, error) {
 	ask := m.Ask
 	if ask == nil || ask.Revealed {
 		return nil, ErrArenaStep
 	}
-	if !m.playing() {
+	s := &m.Seats[seat]
+	if s.Out != 0 || s.Gone {
 		return nil, ErrArenaOut
 	}
-	if len(ask.Gone) > 0 {
-		return ask.Gone, nil // asked again: a retry
+	a := ask.Answers[seat]
+	if a != nil && len(a.Gone) > 0 {
+		return a.Gone, nil // asked again: a retry
 	}
-	if m.Halved || ask.TF || ask.Answered || elapsed > ArenaClock+Grace || len(ask.Options) < 3 {
+	if s.Halved || ask.TF || a != nil && a.Answered || elapsed > ArenaClock+Grace || len(ask.Options) < 3 {
 		return nil, ErrJoker
 	}
 	var wrong []int
@@ -440,13 +516,21 @@ func (m *arenaMatch) half(elapsed time.Duration, r *rand.Rand) ([]int, error) {
 		}
 	}
 	r.Shuffle(len(wrong), func(i, j int) { wrong[i], wrong[j] = wrong[j], wrong[i] })
-	ask.Gone = slices.Sorted(slices.Values(wrong[:2]))
-	m.Halved = true
-	return ask.Gone, nil
+	if a == nil {
+		a = &arenaAnswer{}
+		if ask.Answers == nil {
+			ask.Answers = map[int]*arenaAnswer{}
+		}
+		ask.Answers[seat] = a
+	}
+	a.Gone = slices.Sorted(slices.Values(wrong[:2]))
+	s.Halved = true
+	return a.Gone, nil
 }
 
-// open is whether the question showing is still open for anyone `elapsed` after it was served: a simulated seat's
-// answer still due, or the player's, while in and the clock runs (arenaSlack allowed for the clocks).
+// open is whether the question showing is still open for anyone `elapsed` after its clock started: a simulated
+// seat's answer still due (arenaSlack allowed for the clocks), or a person's, while they're in and an answer sent as
+// the clock ran out may still be on its way (ArenaClamp: a slower line's).
 func (m *arenaMatch) open(elapsed time.Duration) bool {
 	ask := m.Ask
 	last := 0.0
@@ -454,18 +538,39 @@ func (m *arenaMatch) open(elapsed time.Duration) bool {
 		last = max(last, p.At)
 	}
 	e := (elapsed + arenaSlack).Seconds()
-	return e < last || m.playing() && !ask.Answered && e < ArenaClock.Seconds()
+	if e < last {
+		return true
+	}
+	for _, i := range m.persons() {
+		if a := ask.Answers[i]; m.Seats[i].Out == 0 && (a == nil || !a.Answered) && elapsed < ArenaClock+ArenaClamp {
+			return true
+		}
+	}
+	return false
 }
 
-// reveal settles the question showing: the answers and their points, the standing; after a round's last question,
-// the cut; in the final, the point, and the winner once it's decided. It says whether it decided the player's place
-// (placed: out at the cut, or the final's end), which the caller counts.
-func (m *arenaMatch) reveal() (out ArenaReveal, placed bool) {
+// firstOf is whether a seat was the fastest right answer of all: right, and every other right one slower.
+func firstOf(picks []ArenaPick, seat int) bool {
+	i := slices.IndexFunc(picks, func(p ArenaPick) bool { return p.Seat == seat })
+	if i < 0 || !picks[i].Right {
+		return false
+	}
+	for _, p := range picks {
+		if p.Seat != seat && p.Right && *p.At <= *picks[i].At {
+			return false
+		}
+	}
+	return true
+}
+
+// reveal settles the question showing, the same for everyone: the answers and their points, the standing; after a
+// round's last question, the cut; in the final, the point, and the winner once it's decided; and the match's end as
+// soon as one seat or none is left in (settle). Each person still in gets their turn (parts: their parts by seat).
+// Placed are the seats whose place it decided, which the caller counts.
+func (m *arenaMatch) reveal(parts map[int]*arenaPart) arenaShown {
 	ask := m.Ask
 	ask.Revealed = true
 	ps := m.alive()
-	y := m.you()
-	playing := m.playing()
 	final := m.Round >= finalRound
 	type outcome struct {
 		right bool
@@ -476,23 +581,18 @@ func (m *arenaMatch) reveal() (out ArenaReveal, placed bool) {
 	for _, p := range ask.Plans {
 		got[p.Seat] = outcome{p.OK, p.At, &p.Pick}
 	}
-	if playing {
-		got[y] = outcome{ask.Pick != nil && *ask.Pick == ask.Right, ask.At, ask.Pick}
-	}
-	first := playing && got[y].right
 	for _, i := range ps {
-		if o := got[i]; i != y && o.right && first && o.at <= got[y].at {
-			first = false
+		if a := ask.Answers[i]; m.Seats[i].Match != 0 && a != nil && a.Pick != nil {
+			got[i] = outcome{*a.Pick == ask.Right, a.At, a.Pick}
 		}
 	}
-	out = ArenaReveal{Right: ask.Right, First: first, Picks: []ArenaPick{}}
+	out := arenaShown{ArenaReveal: ArenaReveal{Right: ask.Right, Picks: []ArenaPick{}}}
 	gains := map[int]int{}
 	if !final {
 		for _, i := range ps {
-			o := got[i]
-			if o.right {
+			if o := got[i]; o.right {
 				gains[i] = arenaPoints(o.at)
-				if i == y && ask.Double {
+				if a := ask.Answers[i]; a != nil && a.Double {
 					gains[i] *= 2
 				}
 				m.Seats[i].Score += gains[i]
@@ -508,84 +608,137 @@ func (m *arenaMatch) reveal() (out ArenaReveal, placed bool) {
 		}
 		out.Picks = append(out.Picks, p)
 	}
-	var turn *arenaTurn
-	if playing {
-		turn = &arenaTurn{Round: m.Round, Cat: ask.Cat, Right: got[y].right, Gain: gains[y], First: first,
-			Double: ask.Double, Half: len(ask.Gone) > 0}
-		if ask.Pick != nil {
-			at := ask.At
-			turn.At = &at
-		}
-	}
+	point := -1
 	if final {
-		w := -1
 		for _, i := range ps { // the faster right answer; on the same time, the seat first
 			if o := got[i]; o.right {
 				m.Seats[i].FinalTime += o.at
-				if w < 0 || o.at < got[w].at {
-					w = i
+				if point < 0 || o.at < got[point].at {
+					point = i
 				}
 			}
 		}
-		if w >= 0 {
-			m.Seats[w].Pts++
-			out.Point = &w
+		if point >= 0 {
+			m.Seats[point].Pts++
+			out.Point = &point
 		}
-		if turn != nil {
-			turn.Point = w == y
-			m.Turns = append(m.Turns, *turn)
-		}
-		m.K++
-		if m.Seats[m.Duel[0]].Pts >= ArenaFinalTo || m.Seats[m.Duel[1]].Pts >= ArenaFinalTo || m.K >= ArenaFinalMost {
-			win, lose := m.finalOrder()
-			m.Seats[win].Place = 1
-			m.Seats[lose].Place, m.Seats[lose].Out = 2, finalRound+1
-			m.Over = true
-			out.Winner = &win
-			placed = playing
-		}
-		out.Duel, out.Pts = m.Duel, m.pts()
-		return out, placed
 	}
-	if turn != nil {
-		m.Turns = append(m.Turns, *turn)
+	turns := map[int]*arenaTurn{}
+	for _, i := range ps {
+		if parts[i] == nil {
+			continue
+		}
+		a := ask.Answers[i]
+		if a == nil {
+			a = &arenaAnswer{}
+		}
+		t := arenaTurn{Round: m.Round, Cat: ask.Cat, Right: got[i].right, Gain: gains[i], First: firstOf(out.Picks, i),
+			Double: a.Double, Half: len(a.Gone) > 0, Point: final && point == i}
+		if a.Pick != nil {
+			at := a.At
+			t.At = &at
+		}
+		turns[i] = &t
+	}
+	for _, i := range ps {
+		if t := turns[i]; t != nil {
+			parts[i].Turns = append(parts[i].Turns, *t)
+		}
 	}
 	m.K++
-	if m.K < arenaRounds[m.Round].q {
-		return out, false
+	if final {
+		if len(m.alive()) >= 2 {
+			a, b := m.Duel[0], m.Duel[1]
+			if m.Seats[a].Pts >= ArenaFinalTo || m.Seats[b].Pts >= ArenaFinalTo || m.K >= ArenaFinalMost {
+				win, lose := m.finalOrder()
+				m.Seats[lose].Place, m.Seats[lose].Out = 2, finalRound+1
+				m.Seats[win].Place = 1
+				out.Placed = append(out.Placed, lose, win)
+				m.Over = true
+				out.Winner = &win
+			}
+		}
+	} else if m.K >= arenaRounds[m.Round].q {
+		out.Cut = m.cut()
+		for _, c := range out.Cut {
+			out.Placed = append(out.Placed, c.Seat)
+		}
 	}
-	cut, placed := m.cut()
-	out.Cut = cut
+	placed, win := m.settle()
+	out.Placed = append(out.Placed, placed...)
+	if win != nil {
+		out.Winner = win
+	}
 	if m.Round >= finalRound {
 		out.Duel, out.Pts = m.Duel, m.pts()
 	}
-	return out, placed
+	out.Left = m.leftSeats()
+	return out
+}
+
+// settle ends a match with one seat or none still in (the rest gone out, or left): the one, if any, first.
+func (m *arenaMatch) settle() (placed []int, winner *int) {
+	alive := m.alive()
+	if m.Over || len(alive) > 1 {
+		return nil, nil
+	}
+	m.Over = true
+	if len(alive) == 0 {
+		return nil, nil
+	}
+	w := alive[0]
+	m.Seats[w].Place = 1
+	return []int{w}, &w
+}
+
+// leftSeats are the people's seats that have left the match while in, with their places, in seat order.
+func (m *arenaMatch) leftSeats() []ArenaOut {
+	out := []ArenaOut{}
+	for i, s := range m.Seats {
+		if s.Left {
+			out = append(out, ArenaOut{Seat: i, Place: s.Place})
+		}
+	}
+	return out
+}
+
+// view is a reveal as a person (seat, their part) sees it: whether they were first, their count if it placed them,
+// and the final's two with them first.
+func (s arenaShown) view(seat int, part *arenaPart) ArenaReveal {
+	out := s.ArenaReveal
+	out.First = firstOf(out.Picks, seat)
+	if part != nil && slices.Contains(s.Placed, seat) {
+		out.Done = part.Done
+	}
+	if len(out.Duel) == 2 && out.Duel[1] == seat {
+		out.Duel = []int{out.Duel[1], out.Duel[0]}
+		if len(out.Pts) == 2 {
+			out.Pts = []int{out.Pts[1], out.Pts[0]}
+		}
+	}
+	return out
 }
 
 // cut ends a round: the seats under the line go out, their places counted from the bottom of those still in, in the
-// standing's order; the rest start the next round from nought. After round 3, the final's two. placed: the player went.
-func (m *arenaMatch) cut() (going []ArenaOut, placed bool) {
+// standing's order; the rest start the next round from nought. After round 3, the final's two, the one ahead first.
+func (m *arenaMatch) cut() (going []ArenaOut) {
 	round := arenaRounds[m.Round]
 	order := m.standing(m.alive())
 	for n, i := range order[min(round.keep, len(order)):] {
 		m.Seats[i].Out, m.Seats[i].Place = m.Round+1, round.keep+n+1
 		going = append(going, ArenaOut{Seat: i, Place: m.Seats[i].Place})
-		placed = placed || m.Seats[i].You
 	}
 	for _, i := range m.alive() {
 		m.Seats[i].Score, m.Seats[i].Time = 0, 0
 	}
 	m.Round++
 	m.K = 0
-	if m.Round == finalRound {
+	if m.Round == finalRound && len(order) > 0 {
 		two := order[:min(2, len(order))]
 		m.Lead = two[0]
 		m.Duel = slices.Clone(two)
-		if len(m.Duel) == 2 && m.Seats[m.Duel[1]].You {
-			m.Duel[0], m.Duel[1] = m.Duel[1], m.Duel[0]
-		}
 	}
-	return going, placed
+	return going
 }
 
 // finalOrder is the final's winner and loser: more points; level (at the cap), less time over their right answers in
@@ -619,36 +772,42 @@ func (m *arenaMatch) pts() []int {
 	return out
 }
 
-// leave puts the player out at the last place of those still in, and says it.
-func (m *arenaMatch) leave() int {
-	y := m.you()
-	place := len(m.alive())
-	m.Seats[y].Place, m.Seats[y].Out = place, min(m.Round+1, finalRound+1)
-	m.Left = true
-	return place
+// leave puts a person's seat out at the last place of those still in, and says it; its seat stays, answering
+// nothing. Between questions, one seat or none left in ends the match at once (settle: placed, the one left in,
+// whom the caller counts); during one, its reveal does.
+func (m *arenaMatch) leave(seat int) (place int, placed []int) {
+	place = len(m.alive())
+	s := &m.Seats[seat]
+	s.Place, s.Out, s.Left = place, min(m.Round+1, finalRound+1), true
+	if m.Ask == nil || m.Ask.Revealed {
+		placed, _ = m.settle()
+	}
+	return place, placed
 }
 
 // playOut plays the rest of the match at once, from where it is (the mockup's simulateRest, which began the round
 // under way again; here its questions asked go on counting): the question showing is settled as it would have been,
-// then every question left, its plans drawn as next would. The player is out of it: nothing here moves them.
+// then every question left, its plans drawn as next would. No person is in it: nothing here moves anyone's count.
 func (m *arenaMatch) playOut(r *rand.Rand) {
 	if m.Ask != nil && !m.Ask.Revealed {
-		m.reveal()
+		m.reveal(nil)
 	}
 	for !m.Over && m.card() < len(m.Deck) {
 		// a question of the deck's difficulty, of a usual length, as most answer it
 		d := m.Deck[m.card()].D
 		q := arenaQ{D: d, Words: 16, Known: labelKnown[d]}
 		m.Ask = &arenaAsk{Options: make([]string, bank.ChoiceOptions), Plans: m.plans(q, bank.ChoiceOptions, 0, r)}
-		m.reveal()
+		m.reveal(nil)
 	}
 }
 
-// places are every seat's place, once all are decided.
+// places are the seats' places decided so far (every seat's, once the match is over), in seat order.
 func (m *arenaMatch) places() []ArenaOut {
-	out := make([]ArenaOut, len(m.Seats))
+	out := []ArenaOut{}
 	for i, s := range m.Seats {
-		out[i] = ArenaOut{Seat: i, Place: s.Place}
+		if s.Place > 0 {
+			out = append(out, ArenaOut{Seat: i, Place: s.Place})
+		}
 	}
 	return out
 }

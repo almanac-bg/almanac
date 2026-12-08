@@ -70,6 +70,8 @@ var playerErrors = map[error]*apiError{
 	play.ErrArenaOut:       {http.StatusConflict, "out", "Вече не си в мача."},
 	play.ErrArenaStillIn:   {http.StatusConflict, "still_in", "Още си в мача."},
 	play.ErrJoker:          {http.StatusConflict, "joker", "Жокерът не може да се използва сега."},
+	play.ErrNotAlone:       {http.StatusConflict, "not_alone", "В стаята има и други играчи."},
+	play.ErrBehind:         {http.StatusConflict, "behind", "Мачът продължи без теб."},
 	play.ErrFaceTaken:      {http.StatusConflict, "face_taken", "Това лице вече е на друг играч."},
 	play.ErrNoFace:         {http.StatusBadRequest, "no_face", "Няма такова лице."},
 	account.ErrBadEmail:    {http.StatusBadRequest, "bad_email", "Това не прилича на имейл."},

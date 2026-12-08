@@ -1322,6 +1322,7 @@
   transition: opacity 0.3s;
 }
 
+.start-now.off,
 .lobby-head.full ~ .start-now {
   opacity: 0;
   pointer-events: none;

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"strconv"
 	"sync"
 	"time"
@@ -229,10 +230,11 @@ func (g *Game) arenaFallDue(ctx context.Context) error {
 // that's due. The server calls it each minute, so that a match left open counts minutes after its last call, on its
 // own day, and a new day's falls are applied before anyone asks. With nothing left open, it writes nothing.
 func (g *Game) ArenaFall(ctx context.Context) error {
-	var open bool
+	var open, done bool
 	if err := g.read(ctx, func(tx *sql.Tx) error {
-		return tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM arena_matches WHERE ended IS NULL AND touched < ?)`,
-			store.Ms(g.Now().Add(-ArenaIdle))).Scan(&open)
+		return tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM arena_matches WHERE ended IS NULL AND touched < ?1),
+			EXISTS (SELECT 1 FROM arena_rooms r WHERE r.starts < ?2 AND `+arenaRoomDone+`)`,
+			store.Ms(g.Now().Add(-ArenaIdle)), store.Ms(g.Now().Add(-arenaRoomKept))).Scan(&open, &done)
 	}); err != nil {
 		return err
 	}
@@ -241,7 +243,31 @@ func (g *Game) ArenaFall(ctx context.Context) error {
 			return err
 		}
 	}
+	if done {
+		if err := g.DB.Tx(ctx, func(tx *sql.Tx) error { return arenaDropRooms(tx, g.Now()) }); err != nil {
+			return err
+		}
+	}
 	return g.arenaFallDue(ctx)
+}
+
+// A room is kept arenaRoomKept after it starts, while anyone may still call it; then, once its match has ended for
+// every person in it (arenaRoomDone, in SQL of a room r), it goes: each person's part stays (their count, and the
+// questions it served them, still seen), a match from before rooms as far as a call is concerned.
+const (
+	arenaRoomKept = time.Hour
+	arenaRoomDone = `NOT EXISTS (SELECT 1 FROM arena_matches m WHERE m.room_id = r.id AND m.ended IS NULL)`
+)
+
+// arenaDropRooms drops the rooms done with (arenaRoomKept, arenaRoomDone).
+func arenaDropRooms(tx *sql.Tx, now time.Time) error {
+	const done = `SELECT id FROM arena_rooms r WHERE r.starts < ? AND ` + arenaRoomDone
+	before := store.Ms(now.Add(-arenaRoomKept))
+	if _, err := tx.Exec(`UPDATE arena_matches SET room_id = NULL WHERE room_id IN (`+done+`)`, before); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`DELETE FROM arena_rooms WHERE id IN (`+done+`)`, before)
+	return err
 }
 
 // arenaCloseIdle counts every match left open past ArenaIdle, everyone's, as left (arenaClose).
@@ -354,10 +380,10 @@ func arenaRank(q rowQuerier, userID int64, exp int) (int, error) {
 	return n, err
 }
 
-// arenaCount counts a match for the player, ended in place at a moment (now; a match left open, closed later: its
-// last call, as time belongs to the match, and it's closed before any fall after it: arenaFallDue): its опит (the
-// fall due before it first), their numbers, a point on their line, and what it came to (m.Done).
-func (g *Game) arenaCount(tx *sql.Tx, userID int64, m *arenaMatch, place int, now time.Time) error {
+// arenaCount counts a match for a person (their part), ended in place at a moment (now; a match left open, closed
+// later: its last call, as time belongs to the match, and it's closed before any fall after it: arenaFallDue): their
+// опит (the fall due before it first), their numbers, a point on their line, and what it came to (part.Done).
+func (g *Game) arenaCount(tx *sql.Tx, userID int64, part *arenaPart, place int, now time.Time) error {
 	today := bgDay(now)
 	lost, err := arenaFallOne(tx, userID, today, now)
 	if err != nil {
@@ -386,7 +412,7 @@ func (g *Game) arenaCount(tx *sql.Tx, userID int64, m *arenaMatch, place int, no
 	if err := json.Unmarshal([]byte(stats), &n); err != nil {
 		return err
 	}
-	n.count(m.Turns, place)
+	n.count(part.Turns, place)
 	counted, err := json.Marshal(n)
 	if err != nil {
 		return err
@@ -404,7 +430,7 @@ func (g *Game) arenaCount(tx *sql.Tx, userID int64, m *arenaMatch, place int, no
 		return err
 	}
 	done.Rank = &r
-	m.Done = &done
+	part.Done = &done
 	return arenaLogAdd(tx, userID, ArenaPoint{At: store.Ms(now), Exp: done.Exp, Place: place, D: done.Move, Rank: &r})
 }
 
@@ -457,34 +483,58 @@ type ArenaMe struct {
 	Note    *string `json:"note"`
 }
 
-// ArenaFront is the Арена's front page and the player's profile: the player, their numbers, and how many are in the
-// Арена now (a question served to them in the last ArenaIdle, the player too).
+// ArenaFront is the Арена's front page and the player's profile: the player, their numbers, how many are in the
+// Арена now (a question served to them in the last ArenaIdle, the player too), and the room gathering (nil: none),
+// which pressing ИГРАЙ joins.
 type ArenaFront struct {
 	Me     ArenaMe    `json:"me"`
 	Stats  ArenaStats `json:"stats"`
 	Online int        `json:"online"`
+	Room   *ArenaOpen `json:"room"`
 }
 
-// ArenaFrontOf is the player's front page. Opening it makes them one of the Арена's (a face), and closes a match they
-// left open (counted as left), both in the one writer; read alone, with neither to do, it waits on no write.
-func (g *Game) ArenaFrontOf(ctx context.Context, userID int64) (ArenaFront, error) {
+// ArenaOpen is the room gathering as the front page shows it: how many seats are taken, and the people in it.
+type ArenaOpen struct {
+	N      int           `json:"n"`
+	People []ArenaPerson `json:"people"`
+}
+
+// ArenaPerson is a person in a room, as others see them.
+type ArenaPerson struct {
+	Name string `json:"name"`
+	Face int    `json:"face"`
+	Exp  int    `json:"exp"`
+}
+
+// arenaLooked is how stale the moment a player last opened the front page (arena_players.looked: whether a room
+// waits for them, ArenaAbout) may grow before it's written again: so that opening it isn't a write each time.
+const arenaLooked = 10 * time.Second
+
+// ArenaFrontOf is the player's front page. Opening it makes them one of the Арена's (a face), closes a match they
+// left open (counted as left), and, as they look at it (look: the page shown, not refreshed behind), keeps when (a
+// room starting waits for those about), in the one writer; read alone, with none of it to do, it waits on no write.
+func (g *Game) ArenaFrontOf(ctx context.Context, userID int64, look bool) (ArenaFront, error) {
 	if err := g.arenaFallDue(ctx); err != nil {
 		return ArenaFront{}, err
 	}
 	var out ArenaFront
 	now := g.Now()
 	write := false
+	since := int64(math.MinInt64) // not looking: one of the Арена's already is enough
+	if look {
+		since = store.Ms(now.Add(-arenaLooked))
+	}
 	err := g.read(ctx, func(tx *sql.Tx) error {
 		var joined, left bool
-		if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM arena_players WHERE user_id = ?1),
+		if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM arena_players WHERE user_id = ?1 AND looked >= ?3),
 			EXISTS (SELECT 1 FROM arena_matches WHERE user_id = ?1 AND ended IS NULL AND touched < ?2)`,
-			userID, store.Ms(now.Add(-ArenaIdle))).Scan(&joined, &left); err != nil {
+			userID, store.Ms(now.Add(-ArenaIdle)), since).Scan(&joined, &left); err != nil {
 			return err
 		}
 		if write = !joined || left; write {
 			return nil
 		}
-		return arenaFront(tx, userID, now, &out)
+		return g.arenaFront(tx, userID, now, &out)
 	})
 	if err != nil || !write {
 		return out, err
@@ -494,16 +544,21 @@ func (g *Game) ArenaFrontOf(ctx context.Context, userID int64) (ArenaFront, erro
 		if err := g.arenaJoin(tx, userID); err != nil {
 			return err
 		}
+		if look {
+			if _, err := tx.Exec(`UPDATE arena_players SET looked = ? WHERE user_id = ?`, store.Ms(now), userID); err != nil {
+				return err
+			}
+		}
 		if err := g.arenaClose(tx, userID, now, true); err != nil {
 			return err
 		}
-		return arenaFront(tx, userID, now, &out)
+		return g.arenaFront(tx, userID, now, &out)
 	})
 	return out, err
 }
 
 // arenaFront reads the player's front page (ArenaFrontOf), one of the Арена's already.
-func arenaFront(tx *sql.Tx, userID int64, now time.Time, out *ArenaFront) error {
+func (g *Game) arenaFront(tx *sql.Tx, userID int64, now time.Time, out *ArenaFront) error {
 	me := &out.Me
 	var away, note sql.NullString
 	var stats string
@@ -540,8 +595,30 @@ func arenaFront(tx *sql.Tx, userID int64, now time.Time, out *ArenaFront) error 
 		return err
 	}
 	out.Stats.Log = line
-	return tx.QueryRow(`SELECT count(DISTINCT user_id) FROM arena_matches WHERE served_at > ?`,
-		store.Ms(now.Add(-ArenaIdle))).Scan(&out.Online)
+	if err := tx.QueryRow(`SELECT count(DISTINCT user_id) FROM arena_matches WHERE served_at > ?`,
+		store.Ms(now.Add(-ArenaIdle))).Scan(&out.Online); err != nil {
+		return err
+	}
+	r, err := arenaJoinable(tx, now)
+	if err != nil || r == nil {
+		return err
+	}
+	open := &ArenaOpen{People: []ArenaPerson{}}
+	at := store.Ms(now) - r.m.Opened
+	for i, s := range r.m.Seats {
+		if s.Sat <= at {
+			open.N++
+		}
+		if pe := r.people[i]; pe != nil && !s.Gone {
+			name, face, err := arenaWho(tx, pe.user)
+			if err != nil {
+				return err
+			}
+			open.People = append(open.People, ArenaPerson{Name: name, Face: face, Exp: s.Exp})
+		}
+	}
+	out.Room = open
+	return nil
 }
 
 // arenaLine is a player's опит line, oldest first.

@@ -3,6 +3,10 @@
 // player's page and the board count the match.
 import { expect, type Page, test } from "./test.ts";
 
+// People who come at once share a room: the specs here take turns, or one's match would take in another's player (the
+// engines run them each against a server of their own on CI; run them one engine at a time here too).
+test.describe.configure({ mode: "serial" });
+
 // The Арена plays music and sounds; WebKit has no switch to keep them off the speakers, so the page's own is used.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("arena-sound", "off"));
@@ -31,7 +35,10 @@ test("a match: a question answered against the clock, its answer, and leaving it
   await front(page);
   await page.getByRole("button", { name: "ИГРАЙ" }).click();
   await expect(page.locator(".mbar-l")).toContainText(/Събираме играчи|Започваме/);
-  await page.getByRole("button", { name: "Почни веднага" }).click();
+  // alone, the player starts it (with another engine's test in the room, it starts by itself a little later)
+  const now = page.getByRole("button", { name: "Почни веднага" });
+  await expect(now).not.toHaveClass(/off/);
+  await now.click();
   await expect(page.locator(".guests .guest:not(.empty)")).toHaveCount(20, { timeout: 15_000 });
   // the first question, four answers or true and false
   const opts = page.locator(".opts .opt");
@@ -58,4 +65,49 @@ test("a match: a question answered against the clock, its answer, and leaving it
   // and the board has the player on it
   await page.getByRole("button", { name: "Класация" }).click();
   await expect(page.locator(".page .pod-you")).toContainText("Ти");
+});
+
+test("two people: one waits in the ring, the other joins the same room, and both play the same question", async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const open = async () => {
+    const ctx = await browser.newContext();
+    await ctx.addInitScript(() => localStorage.setItem("arena-sound", "off"));
+    const page = await ctx.newPage();
+    await front(page);
+    const home = await (await page.request.get("/api/arena")).json();
+    return { ctx, page, name: home.me.name as string };
+  };
+  const a = await open();
+  const b = await open();
+  try {
+    await a.page.getByRole("button", { name: "ИГРАЙ" }).click();
+    await expect(a.page.locator(".mbar-l")).toContainText("Събираме играчи");
+    // alone in the room for now: it may start at once
+    await expect(a.page.getByRole("button", { name: "Почни веднага" })).not.toHaveClass(/off/);
+    // the other's front page seats the one waiting in its ring, among its faces
+    await expect(b.page.locator(`.ring-seats .face[title="${a.name}"]`)).toHaveCount(1, { timeout: 15_000 });
+    await b.page.getByRole("button", { name: "ИГРАЙ" }).click();
+    // one room: each sees the other in it, and neither may start it for the other
+    await expect(a.page.locator(".guests .guest-n", { hasText: b.name })).toHaveCount(1, { timeout: 5_000 });
+    await expect(b.page.locator(".guests .guest-n", { hasText: a.name })).toHaveCount(1);
+    // (the button keeps its place, unseen, so nothing in the room moves)
+    await expect(a.page.getByRole("button", { name: "Почни веднага" })).toHaveClass(/off/);
+    await expect(b.page.getByRole("button", { name: "Почни веднага" })).toHaveClass(/off/);
+    // it starts full, by itself, without a long wait; the same question for both
+    const q = (p: Page) => p.locator(".q-text");
+    await expect(q(a.page)).toBeVisible({ timeout: 60_000 });
+    await expect(q(b.page)).toBeVisible({ timeout: 10_000 });
+    expect(await q(b.page).textContent()).toBe(await q(a.page).textContent());
+    // one answers: the other sees that they did (never what)
+    await a.page.locator(".opts .opt").first().click();
+    await expect(b.page.locator(`.crowd-f.lit .face[title="${a.name}"]`)).toHaveCount(1, { timeout: 5_000 });
+    await b.page.locator(".opts .opt").last().click();
+    await expect(a.page.locator(".opts.reveal")).toBeVisible({ timeout: 25_000 });
+    await expect(b.page.locator(".opts.reveal")).toBeVisible({ timeout: 5_000 });
+  } finally {
+    await a.ctx.close();
+    await b.ctx.close();
+  }
 });

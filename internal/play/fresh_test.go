@@ -108,6 +108,13 @@ func TestNothingPlayedAgain(t *testing.T) {
 			}
 			return picks, arenaPlayable, []int64{f.ana}
 		}},
+		{"the Арена of two", func(f *fresh) ([]Pick, func(bank.Question) bool, []int64) {
+			var picks []Pick
+			for _, c := range f.w.arena(f.w.arenaTogether(f.ana, f.bo)[0]).Deck {
+				picks = append(picks, Pick{ID: c.ID})
+			}
+			return picks, arenaPlayable, []int64{f.ana, f.bo}
+		}},
 	}
 	for name, game := range freshFor {
 		if !strings.HasPrefix(game, "by design") && !slices.ContainsFunc(nexts, func(n next) bool { return n.name == game }) {
