@@ -62,28 +62,20 @@ const (
 	arenaFalse = "Невярно"
 )
 
-// arenaOpponent is a simulated seat: knowing a little more or, more often, less than most players (edge: a little
-// under the average person, for a match that a person who knows as much as most comes through more often than not),
-// and reading at a pace of their own, from a slow reader's to a quick one's (about 180 to 260 words a minute). Its опит
-// is what it knows, honestly: ArenaFirst for the middle of the edges, arenaBotSpread more for each whole share right
-// more, so that a room says how strong it is, and a match is counted against what its seats are (arenaMove).
+// arenaOpponent is a simulated seat: its ability drawn round arenaMid (a little under the average person, so that a
+// person who knows as much as most comes through more often than not), reading at a pace of its own, from a slow
+// reader's to a quick one's (about 180 to 260 words a minute). Its опит is what it knows, honestly: ArenaFirst for the
+// middle, arenaBotScale more for each step of ability more, so that a room says how strong it is, and a match is
+// counted against what its seats are (arenaMove).
 func arenaOpponent(name string, r *rand.Rand) arenaSeat {
-	edge := between(r, arenaEdgeLow, arenaEdgeHigh)
+	theta := arenaMid + arenaWide*r.NormFloat64()
 	return arenaSeat{
-		Name: name,
-		Exp:  int(jsRound(ArenaFirst + arenaBotSpread*(edge-(arenaEdgeLow+arenaEdgeHigh)/2))),
-		Edge: edge,
-		WPS:  between(r, 3, 4.4),
+		Name:  name,
+		Exp:   int(jsRound(ArenaFirst + arenaBotScale*(theta-arenaMid))),
+		Theta: theta,
+		WPS:   between(r, 3, 4.4),
 	}
 }
-
-// The simulated seats' edges (arenaOpponent), and how much опит a whole share right more is worth: about ±165 over
-// the edges, the bots' spread.
-const (
-	arenaEdgeLow   = -0.16
-	arenaEdgeHigh  = 0.06
-	arenaBotSpread = 1500.0
-)
 
 func between(r *rand.Rand, a, b float64) float64 { return a + r.Float64()*(b-a) }
 
@@ -92,10 +84,10 @@ func between(r *rand.Rand, a, b float64) float64 { return a + r.Float64()*(b-a) 
 // atOnce of them, then the person (you: their seat), then the rest of those shown, then people's names until 14 to 17
 // of them are in, then nicknames to the twenty. Those after the person are the simulated seats still to come, each a
 // seat a person who joins may take.
-func arenaSeatsFor(name string, exp int, seated []string, atOnce int, r *rand.Rand) (seats []arenaSeat, you int) {
+func arenaSeatsFor(name string, exp int, seated []string, faces []int, atOnce int, r *rand.Rand) (seats []arenaSeat, you int) {
 	used := map[string]bool{name: true}
 	you = -1
-	for _, n := range seated {
+	for k, n := range seated {
 		if len(seats) == ArenaSeats-1 {
 			break
 		}
@@ -105,7 +97,11 @@ func arenaSeatsFor(name string, exp int, seated []string, atOnce int, r *rand.Ra
 				seats = append(seats, arenaSeat{Exp: exp})
 			}
 			used[n] = true
-			seats = append(seats, arenaOpponent(n, r))
+			bot := arenaOpponent(n, r)
+			if k < len(faces) {
+				bot.Face = &faces[k]
+			}
+			seats = append(seats, bot)
 		}
 	}
 	if you < 0 {
@@ -142,6 +138,98 @@ func arenaSeatsFor(name string, exp int, seated []string, atOnce int, r *rand.Ra
 		seats = append(seats, arenaOpponent(n, r))
 	}
 	return seats, you
+}
+
+// arenaHeld are those of faces some player has, in one query.
+func arenaHeld(tx *sql.Tx, faces []int) (map[int]bool, error) {
+	held := map[int]bool{}
+	if len(faces) == 0 {
+		return held, nil
+	}
+	args := make([]any, len(faces))
+	for i, f := range faces {
+		args[i] = f
+	}
+	rows, err := tx.Query(`SELECT face FROM arena_players WHERE face IN (?`+strings.Repeat(", ?", len(faces)-1)+`)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var f int
+		if err := rows.Scan(&f); err != nil {
+			return nil, err
+		}
+		held[f] = true
+	}
+	return held, rows.Err()
+}
+
+// arenaFreeFaces are n faces for simulated seats, none a player's (theirs is theirs alone: ArenaSetFace) nor one of
+// avoid, drawn at random (a player may later take one a seat has: rare by chance, and only that player's to see).
+func arenaFreeFaces(tx *sql.Tx, n int, avoid map[int]bool, r *rand.Rand) ([]int, error) {
+	var out []int
+	for range 5 {
+		if len(out) >= n {
+			break
+		}
+		var draw []int
+		for len(draw) < n-len(out)+8 {
+			f := r.IntN(FaceCount)
+			if !avoid[f] && !slices.Contains(out, f) && !slices.Contains(draw, f) {
+				draw = append(draw, f)
+			}
+		}
+		held, err := arenaHeld(tx, draw)
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range draw {
+			if !held[f] && len(out) < n {
+				out = append(out, f)
+			}
+		}
+	}
+	return out, nil
+}
+
+// faceBots gives each simulated seat a face of its own (but `you`'s, a person's to be): the one it came with (the
+// front page showed it by that face), while no player has it and no other seat does, else one drawn
+// (arenaFreeFaces).
+func (m *arenaMatch) faceBots(tx *sql.Tx, you int, r *rand.Rand) error {
+	var bots, had []int
+	for i, s := range m.Seats {
+		if s.Match == 0 && i != you {
+			bots = append(bots, i)
+			if s.Face != nil {
+				had = append(had, *s.Face)
+			}
+		}
+	}
+	held, err := arenaHeld(tx, had)
+	if err != nil {
+		return err
+	}
+	used := map[int]bool{}
+	var need []int
+	for _, i := range bots {
+		if f := m.Seats[i].Face; f != nil && *f >= 0 && *f < FaceCount && !used[*f] && !held[*f] {
+			used[*f] = true
+			continue
+		}
+		need = append(need, i)
+	}
+	faces, err := arenaFreeFaces(tx, len(need), used, r)
+	if err != nil {
+		return err
+	}
+	for k, i := range need {
+		m.Seats[i].Face = nil
+		if k < len(faces) {
+			m.Seats[i].Face = &faces[k]
+		}
+	}
+	return nil
 }
 
 // arenaPlayable is whether the Арена can ask a question: a choice without pictures (none over it, none as options),
@@ -474,16 +562,17 @@ func arenaWho(tx *sql.Tx, userID int64) (name string, face int, err error) {
 }
 
 // ArenaSeat is a seat as the room shows it: its name and опит (New: a person in their first ArenaNewGames matches),
-// a person's face (a simulated seat's is the client's to draw), whether it's the player's, and when it sat down (ms
-// after the room opened).
+// its face (nil: a simulated seat of a room from before they had one, the client's to draw), whether it's a person's
+// and the player's, and when it sat down (ms after the room opened).
 type ArenaSeat struct {
-	Seat int    `json:"seat"`
-	Name string `json:"name"`
-	Exp  int    `json:"exp"`
-	New  bool   `json:"new,omitempty"`
-	Face *int   `json:"face,omitempty"`
-	You  bool   `json:"you,omitempty"`
-	At   int64  `json:"at"`
+	Seat   int    `json:"seat"`
+	Name   string `json:"name"`
+	Exp    int    `json:"exp"`
+	New    bool   `json:"new,omitempty"`
+	Face   *int   `json:"face,omitempty"`
+	Person bool   `json:"person,omitempty"`
+	You    bool   `json:"you,omitempty"`
+	At     int64  `json:"at"`
 }
 
 // ArenaRoom is a room as a person in it sees it: their match (ID: theirs, to call it by), their seat, the seats taken
@@ -511,9 +600,9 @@ func (r *arenaRoom) view(tx *sql.Tx, seat int, now time.Time) (ArenaRoom, error)
 		if s.Sat > at && !m.Started {
 			continue
 		}
-		v := ArenaSeat{Seat: i, Name: s.Name, Exp: s.Exp, New: s.New, You: i == seat, At: s.Sat}
+		v := ArenaSeat{Seat: i, Name: s.Name, Exp: s.Exp, New: s.New, Face: s.Face, You: i == seat, At: s.Sat}
 		if s.Match != 0 {
-			v.Name = "Играч" // a player gone from the game
+			v.Name, v.Face, v.Person = "Играч", nil, true // a player gone from the game
 			if pe := r.people[i]; pe != nil {
 				name, face, err := arenaWho(tx, pe.user)
 				if err != nil {
@@ -531,10 +620,10 @@ func (r *arenaRoom) view(tx *sql.Tx, seat int, now time.Time) (ArenaRoom, error)
 }
 
 // ArenaStart takes the player into the room gathering, or opens one (seated: the names the front page showed by the
-// player, who sit first in a room it opens), and says the room. Their seat in a room still gathering is theirs again
+// player, who sit first in a room it opens, and their faces there), and says the room. Their seat in a room still gathering is theirs again
 // (a second tab); a match they have open is closed first, as left, and what the front page said of leaving is said
 // no more.
-func (g *Game) ArenaStart(ctx context.Context, userID int64, seated []string) (ArenaRoom, error) {
+func (g *Game) ArenaStart(ctx context.Context, userID int64, seated []string, faces []int) (ArenaRoom, error) {
 	rnd := rand.New(rand.NewPCG(newSeed(), newSeed()))
 	var out ArenaRoom
 	err := g.DB.Tx(ctx, func(tx *sql.Tx) error {
@@ -599,7 +688,10 @@ func (g *Game) ArenaStart(ctx context.Context, userID int64, seated []string) (A
 			if about {
 				atOnce = ArenaSeats / 2
 			}
-			r.m.Seats, seat = arenaSeatsFor(name, exp, seated, atOnce, rnd)
+			r.m.Seats, seat = arenaSeatsFor(name, exp, seated, faces, atOnce, rnd)
+			if err := r.m.faceBots(tx, seat, rnd); err != nil {
+				return err
+			}
 			for i := seat + 1; i < len(r.m.Seats); i++ {
 				r.m.Seats[i].Sat = math.MaxInt32 // to come
 			}
@@ -763,10 +855,11 @@ type ArenaQuestion struct {
 	TF      bool     `json:"tf"`
 }
 
-// ArenaPlan is when a simulated seat answers the question: nothing else of it shows before the reveal.
+// ArenaPlan is when a simulated seat answers the question (nil: it lets the clock run out): nothing else of it shows
+// before the reveal.
 type ArenaPlan struct {
-	Seat int     `json:"seat"`
-	At   float64 `json:"at"`
+	Seat int      `json:"seat"`
+	At   *float64 `json:"at"`
 }
 
 // ArenaNext is the question now (next): its number in the match (N: its answer, its „50 на 50“ and its reveal name
@@ -852,7 +945,11 @@ func (g *Game) ArenaNextQuestion(ctx context.Context, userID, id int64) (ArenaNe
 			Q:     &ArenaQuestion{Cat: ask.Cat, Text: ask.Text, Options: ask.Options, TF: ask.TF},
 			Plans: []ArenaPlan{}, StartsIn: ask.Served - store.Ms(now)}
 		for _, p := range ask.Plans {
-			out.Plans = append(out.Plans, ArenaPlan{Seat: p.Seat, At: p.At})
+			plan := ArenaPlan{Seat: p.Seat}
+			if !p.None {
+				plan.At = &p.At
+			}
+			out.Plans = append(out.Plans, plan)
 		}
 		return nil
 	})
@@ -905,15 +1002,23 @@ func (g *Game) arenaDeal(ctx context.Context, tx *sql.Tx, hard *hardnesses, r *a
 			ask.Cat = cat.Name
 		}
 	}
+	// how the players who got it wrong spread over its options, as shown (the right one's nought)
+	var wrong []float64
+	crowd := g.Crowd(q)
 	switch q := q.(type) {
 	case *bank.Choice:
 		ask.Options = append([]string{q.Answer}, q.Wrong...)
 		order := rnd.Perm(len(ask.Options))
 		shown := make([]string, len(order))
+		if crowd != nil && len(crowd.Picks) == len(order) {
+			wrong = make([]float64, len(order))
+		}
 		for i, o := range order {
 			shown[i] = ask.Options[o]
 			if o == 0 {
 				ask.Right = i
+			} else if wrong != nil {
+				wrong[i] = crowd.Picks[o] * float64(crowd.Answers)
 			}
 		}
 		ask.Options = shown
@@ -927,8 +1032,8 @@ func (g *Game) arenaDeal(ctx context.Context, tx *sql.Tx, hard *hardnesses, r *a
 	for _, o := range ask.Options {
 		words += len(strings.Fields(o))
 	}
-	known := 1 / (1 + math.Exp(hard.of(q)))
-	ask.Plans = m.plans(arenaQ{D: c.D, TF: ask.TF, Words: words, Known: known}, len(ask.Options), ask.Right, rnd)
+	ask.Plans = m.plans(arenaQ{D: c.D, TF: ask.TF, Words: words, Hard: hard.of(q), Final: m.Round >= finalRound,
+		Wrong: wrong}, len(ask.Options), ask.Right, rnd)
 	m.Ask = ask
 	m.N++
 	for _, i := range people {
@@ -979,7 +1084,7 @@ func (g *Game) ArenaAnsweredOf(ctx context.Context, userID, id int64) (ArenaAnsw
 			}
 		}
 		for _, p := range ask.Plans {
-			if int64(math.Round(p.At*1000)) <= e {
+			if !p.None && int64(math.Round(p.At*1000)) <= e {
 				out.Seats = append(out.Seats, p.Seat)
 			}
 		}
@@ -1165,6 +1270,9 @@ func (g *Game) arenaQuit(tx *sql.Tx, r *arenaRoom, seat int, me *arenaPeer, at, 
 			rnd := rand.New(rand.NewPCG(newSeed(), newSeed()))
 			m.Seats[seat] = arenaOpponent(m.name(rnd), rnd)
 			m.Seats[seat].Sat = math.MaxInt32
+			if err := m.faceBots(tx, -1, rnd); err != nil {
+				return err
+			}
 			m.respread(store.Ms(now) - m.Opened)
 			return r.save(tx)
 		}

@@ -134,17 +134,24 @@ const heat = (k: string) => {
 
 // ---------- faces ----------
 
-/** The faces of the others in a match, by name: a long step through the numbers from far away from the ones the server
- * hands its players (the lowest free first), so that a room's twenty differ, and none is the player's. */
+/** The faces of the others the page shows by name (the ring's, and the server's players in a room): the server's, once
+ * it has said one; else one of the faces it said no player has; else (it hasn't said yet) a long step through the
+ * numbers from far away from the ones it hands its players (the lowest free first). None twice. */
 const faceOf = new Map<string, number>();
+/** Faces no player has, as the server last said: the ring's others take theirs from them. */
+let freeFaces: number[] = [];
 let nextOther = 31337;
 function otherFace(name: string): number {
   let n = faceOf.get(name);
   if (n !== undefined) return n;
-  const all = faceCount();
-  do nextOther = (nextOther + 4099) % all;
-  while (nextOther === me.face);
-  n = nextOther;
+  const used = new Set([...faceOf.values(), me.face]);
+  n = freeFaces.find((f) => !used.has(f));
+  if (n === undefined) {
+    const all = faceCount();
+    do nextOther = (nextOther + 4099) % all;
+    while (used.has(nextOther));
+    n = nextOther;
+  }
   faceOf.set(name, n);
   return n;
 }
@@ -204,7 +211,7 @@ function leaveRating(g: Game): number {
   for (const p of g.players) {
     if (p.you) continue;
     const won = p.out || going.has(p.id) ? 1 : 0;
-    const k = me.new && (p.face === undefined || p.isNew) ? K_NEW : K;
+    const k = me.new && (!p.person || p.isNew) ? K_NEW : K;
     d += (k / (g.players.length - 1)) * (won - expect(me.rating, p.exp));
   }
   return Math.max(0, me.rating + d);
@@ -272,6 +279,7 @@ async function refresh(look = false): Promise<void> {
   me = got.me;
   stats = got.stats;
   online = got.online;
+  freeFaces = got.faces ?? [];
   waiting = (got.room?.people ?? []).filter((p) => p.name !== me.name || p.face !== me.face);
 }
 /** The people in the room gathering now, as the server last said: the front page's ring seats them among its faces. */
@@ -296,7 +304,8 @@ interface Player {
   exp: number;
   isNew: boolean; // a person in their first matches
   you: boolean;
-  face?: number; // a person's own face (the server's players have theirs from the name)
+  face?: number; // as the server said it (none: one of the server's players drawn from the name)
+  person: boolean; // a person, not one of the server's players
   out: number; // the round they went out in, 0 while in
   place: number;
   answered: boolean;
@@ -309,23 +318,28 @@ interface Player {
 }
 
 /** A seat the server gave, as the match keeps it. */
-const player = (s: Seat): Player => ({
-  id: s.seat,
-  name: s.you ? me.name : s.name,
-  exp: s.you ? me.exp : s.exp,
-  isNew: !!s.new,
-  you: !!s.you,
-  face: s.you ? undefined : s.face,
-  out: 0,
-  place: 0,
-  answered: false,
-  right: false,
-  at: 99,
-  gain: 0,
-  score: 0,
-  time: 0,
-  pts: 0,
-});
+const player = (s: Seat): Player => {
+  // one of the server's players by the face the server gave it: the page draws it by that face from now on
+  if (!s.you && !s.person && s.face !== undefined) faceOf.set(s.name, s.face);
+  return {
+    id: s.seat,
+    name: s.you ? me.name : s.name,
+    exp: s.you ? me.exp : s.exp,
+    isNew: !!s.new,
+    you: !!s.you,
+    face: s.you ? undefined : s.face,
+    person: !!s.person,
+    out: 0,
+    place: 0,
+    answered: false,
+    right: false,
+    at: 99,
+    gain: 0,
+    score: 0,
+    time: 0,
+    pts: 0,
+  };
+};
 
 /** Seats in the front page's ring the people the server last said are waiting (the ring on the page sets it). */
 let seatRing: (() => void) | null = null;
@@ -500,8 +514,9 @@ function ring(tk: number) {
       if (going()) return;
       if (document.hidden) continue;
       const c = count();
-      // the numbers again now and then: people who came to wait show, people who went go
-      if (Date.now() - asked > 5000) void freshen(tk);
+      // the numbers again now and then: people who came to wait show, people who went go; and the server hears the
+      // page is looked at (a room opening waits for one about), so long as it is
+      if (Date.now() - asked > 5000) void freshen(tk, true);
       if (c > 3 && Math.random() < 0.12) {
         const i = pick(who.flatMap((w, i) => (w && !people.has(w) ? [i] : [])));
         if (i !== undefined) take(i);
@@ -976,7 +991,8 @@ async function newFace(host: HTMLElement): Promise<void> {
   try {
     shownLately.push(faceSpec(me.face).c);
     if (shownLately.length > 8) shownLately.shift();
-    const taken = new Set<number>([me.face]);
+    // nor one of the others the page shows has: theirs stays theirs
+    const taken = new Set<number>([me.face, ...faceOf.values()]);
     for (let i = 0; i < 8; i++) {
       const n = anotherFace(me.face, taken);
       try {
@@ -1992,7 +2008,11 @@ async function queue(g: Game, live: () => boolean, seated: string[] = []): Promi
     first = false;
     now.classList.toggle("off", !r.alone);
   };
-  const m = await arena.start(seated.slice(0, SEATS - 1));
+  const shown = seated.slice(0, SEATS - 1);
+  const m = await arena.start(
+    shown,
+    shown.map((n) => otherFace(n)),
+  );
   g.id = m.id;
   if (!live()) {
     // left while the server seated the room: free
@@ -2445,10 +2465,11 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
   const bySeat = new Map(g.players.map((p) => [p.id, p]));
   const plans = n.plans.flatMap((pl) => {
     const p = bySeat.get(pl.seat);
-    return p && !p.you && !p.out ? [{ p, at: pl.at }] : [];
+    // one that lets the clock run out never answers: the question waits for the clock, as for a person
+    return p && !p.you && !p.out ? [{ p, at: pl.at ?? Number.POSITIVE_INFINITY }] : [];
   });
   // the other people: their answers light as the server hears them (never what they chose)
-  let people = ps.filter((p) => !p.you && p.face !== undefined);
+  let people = ps.filter((p) => !p.you && p.person);
   let heard = 0;
   let hearing = false;
   /** The clock has stopped: an answer heard late says nothing now. */

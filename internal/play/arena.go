@@ -78,7 +78,7 @@ const (
 	ArenaGather     = 20 * time.Second
 	ArenaJoined     = 5 * time.Second
 	ArenaGatherMost = 40 * time.Second
-	ArenaAbout      = 30 * time.Second
+	ArenaAbout      = 20 * time.Second
 	ArenaLast       = time.Second
 	// A question is served once every person in the match has asked for it, or ArenaSync after the first did; its
 	// clock starts ArenaLead after, the same moment for everyone (at once for one person alone). A page asked to wait
@@ -137,8 +137,9 @@ type arenaSeat struct {
 	New   bool    `json:"new,omitempty"`
 	Match int64   `json:"match,omitempty"`
 	Sat   int64   `json:"sat"`
-	Edge  float64 `json:"edge,omitempty"` // added to a question's share right: −0.16 to 0.06
-	WPS   float64 `json:"wps,omitempty"`  // words read a second
+	Theta float64 `json:"theta,omitempty"` // what it knows: its ability, on the game's scale (mastery.go)
+	WPS   float64 `json:"wps,omitempty"`   // words read a second
+	Face  *int    `json:"face,omitempty"`  // its face: one no player had as it sat (a person's is theirs, never kept here)
 	// A person's: no longer in the match (left, closed, done watching); left it while in (Left: counted as left, or,
 	// before its first question, free); the question they've asked for (next: the number it will be); their jokers
 	// spent.
@@ -165,12 +166,14 @@ type arenaCard struct {
 	D  bank.Difficulty `json:"d"`
 }
 
-// arenaPlan is when a simulated seat answers a question, whether right, and what it picks.
+// arenaPlan is when a simulated seat answers a question, whether right, and what it picks; None: it lets the clock run
+// out.
 type arenaPlan struct {
 	Seat int     `json:"seat"`
 	At   float64 `json:"at"`
 	OK   bool    `json:"ok"`
 	Pick int     `json:"pick"`
+	None bool    `json:"none,omitempty"`
 }
 
 // arenaAsk is the question showing: as served (its options shuffled, the right one's index), when its clock starts
@@ -377,62 +380,137 @@ func arenaSlots() []bank.Difficulty {
 	return out
 }
 
-// arenaClockKnown is the share of what players know of a question that they get right against the Арена's clock: the
-// count of how many know it comes from the game's other places, whose clocks are generous (20 seconds for a true or
-// false, 35 for a choice), and fifteen seconds lose some of it. The simulated seats answer by it, so that a person under the clock is a match for them.
-const arenaClockKnown = 0.85
+// The simulated seats know and answer as people do (arenaPlanOf), on the game's own scale of what players know
+// (mastery.go: an ability against a question's hardness, nought for the average player): a seat's ability is drawn
+// round arenaMid, a little under the average person, arenaWide either way, and its опит says it (arenaOpponent).
+const (
+	// arenaClockKnown is the share of what one knows of a question that comes through against the Арена's clock: the
+	// hardness is counted in the game's other places, whose clocks are generous (20 seconds for a true or false, 35 for
+	// a choice), and fifteen seconds lose some of it.
+	arenaClockKnown = 0.85
+	// arenaMid and arenaWide are the seats' abilities: their middle and how far they spread (one standard deviation),
+	// fitted (TestArenaSeatsAsHard) so that a person who knows as much as the average player comes through the first
+	// round, to the final and to a win as often as against the seats before them (the owner's easing, 8 Dec 2026), at
+	// a quick, a usual or a slow pace, and the seats differ as much as those did.
+	arenaMid  = -0.45
+	arenaWide = 0.6
+	// arenaBotScale is how much опит a whole step of ability is worth, fitted (TestArenaSeatsShowTheirOpit) so that a
+	// seat's опит says how it plays: two seats a gap apart place one above the other as often as the rating expects.
+	arenaBotScale = 250.0
+	// arenaSure is an ability a test gives a seat that always knows (or, below nought, never does, and answers wrong).
+	arenaSure = 50
+	// arenaGuessing is the median seconds a seat that doesn't know a question takes after reading it, before it
+	// guesses: longer than one that knows an easy or a medium one thinks (on a hard one, about as long), and the
+	// slowest still in the last two seconds (as all are), so that a question of nineteen seats ends well before its
+	// clock as a rule.
+	arenaGuessing = 2.5
+	// arenaSilentFinal is how many of the seats that don't know a question of the final let it go unanswered.
+	arenaSilentFinal = 0.01
+)
 
 // arenaQ is what a simulated seat's answer goes by: the question's difficulty and kind, how many words there are to
-// read (the question and its options), and how many players know it, above what guessing gets right (the game's
-// count of its hardness: hardnesses.of, its label's until its answers say).
+// read (the question and its options), how hard it is (the game's count: hardnesses.of, its label's until its answers
+// say), whether it is the final's, and how players who got it wrong spread over its options as shown (nil: none
+// counted; the right one's is nought).
 type arenaQ struct {
 	D     bank.Difficulty
 	TF    bool
 	Words int
-	Known float64
+	Hard  float64
+	Final bool
+	Wrong []float64
 }
 
-// arenaThink is the median seconds a seat thinks after reading, by difficulty (a wrong answer a third longer).
+// arenaThink is the median seconds a seat that knows thinks after reading, by difficulty.
 var arenaThink = map[bank.Difficulty]float64{bank.Easy: 1.5, bank.Medium: 2.2, bank.Hard: 2.9}
 
-// arenaPlanOf is when a simulated seat answers and whether right, as a person would: right as often as players are
-// on that question (what they know of it, and a guess at the rest), give or take the seat's edge; and in the time it
-// takes to read the question and its options at the seat's pace, then think, longer on a hard question and on a
-// wrong answer. The slowest answer in the last two seconds, spread over them (bunched at one moment, twenty answers
-// came in at once). A wrong one picks one of the wrong options.
+// arenaSilent is how many of the seats that don't know a question let the clock run out, by difficulty: few, as each
+// holds the question for everyone to its end.
+var arenaSilent = map[bank.Difficulty]float64{bank.Easy: 0.005, bank.Medium: 0.01, bank.Hard: 0.02}
+
+// arenaPlanOf is when a simulated seat answers and what, as a person would. It knows the question as often as its
+// ability over the question's hardness says (and the clock takes some of that): then it answers once it has read the
+// question and its options at its own pace, and thought, longer on a harder question. Not knowing it, it lets the
+// clock run out now and then (None), and else guesses (later, but on a hard question), right as often as a guess is, and wrong where the
+// players who got it wrong went most. The slowest answer in the last two seconds, spread over them (twenty answers
+// at one moment came in at once).
 func arenaPlanOf(s arenaSeat, seat int, q arenaQ, options, right int, r *rand.Rand) arenaPlan {
-	chance := 0.25
-	if q.TF {
-		chance = 0.5
-	}
-	p := chance + q.Known*arenaClockKnown*(1-chance) + s.Edge
-	if math.Abs(s.Edge) < 1 { // an edge of ±1: a test's seat that always (never) knows
-		p = min(0.93, max(0.05, p))
-	}
-	ok := r.Float64() < p
 	wps := s.WPS
 	if wps <= 0 {
 		wps = 3.6
 	}
-	think := arenaThink[q.D] * math.Exp(r.NormFloat64()*0.4)
-	if !ok {
-		think *= 4.0 / 3
+	read := 0.4 + float64(max(q.Words, 4))/wps
+	plan := arenaPlan{Seat: seat, Pick: right}
+	var knows bool
+	switch {
+	case s.Theta >= arenaSure:
+		knows = true
+	case s.Theta <= -arenaSure:
+		knows = false
+	default:
+		knows = r.Float64() < sigmoid(s.Theta-q.Hard)*arenaClockKnown
 	}
-	at := 0.5 + float64(max(q.Words, 4))/wps + think
-	if late := ArenaClock.Seconds() - 2; at > late {
-		at = late + 1.6*r.Float64()
-	}
-	plan := arenaPlan{Seat: seat, At: ms(at), OK: ok, Pick: right}
-	if !plan.OK && options > 1 {
-		plan.Pick = r.IntN(options - 1)
-		if plan.Pick >= right {
-			plan.Pick++
+	late := func(at float64) float64 {
+		if last := ArenaClock.Seconds() - 2; at > last {
+			at = last + 1.6*r.Float64()
 		}
+		return ms(at)
 	}
+	if knows {
+		plan.OK = true
+		plan.At = late(read + arenaThink[q.D]*math.Exp(r.NormFloat64()*0.35))
+		return plan
+	}
+	silent := arenaSilent[q.D]
+	if q.Final {
+		silent = arenaSilentFinal
+	}
+	if s.Theta > -arenaSure && r.Float64() < silent {
+		plan.None = true
+		return plan
+	}
+	plan.At = late(read + arenaGuessing*math.Exp(r.NormFloat64()*0.4))
+	if s.Theta > -arenaSure && r.IntN(max(options, 2)) == 0 {
+		plan.OK = true // a lucky guess
+		return plan
+	}
+	plan.Pick = arenaWrongPick(q.Wrong, options, right, r)
 	return plan
 }
 
-// plans are the simulated seats' plans for the question now: every seat still in but the people's.
+// arenaWrongPick is a wrong option, as players who got the question wrong went (each option counted one more, so
+// that none is never picked), or any wrong one alike with none counted.
+func arenaWrongPick(wrong []float64, options, right int, r *rand.Rand) int {
+	if options < 2 {
+		return right
+	}
+	sum := 0.0
+	if len(wrong) == options {
+		for i, w := range wrong {
+			if i != right {
+				sum += w + 1
+			}
+		}
+		x := r.Float64() * sum
+		for i, w := range wrong {
+			if i == right {
+				continue
+			}
+			if x -= w + 1; x < 0 {
+				return i
+			}
+		}
+	}
+	pick := r.IntN(options - 1)
+	if pick >= right {
+		pick++
+	}
+	return pick
+}
+
+// plans are the simulated seats' plans for the question now: every seat still in but the people's. They take no
+// joker: „Двойно“ taken by them made the first round harder for everyone who didn't take theirs at once (a model of
+// it, 8 Dec 2026), against the owner's easing.
 func (m *arenaMatch) plans(q arenaQ, options, right int, r *rand.Rand) []arenaPlan {
 	var out []arenaPlan
 	for _, i := range m.alive() {
@@ -540,7 +618,9 @@ func (m *arenaMatch) open(elapsed time.Duration) bool {
 	ask := m.Ask
 	last := 0.0
 	for _, p := range ask.Plans {
-		last = max(last, p.At)
+		if !p.None {
+			last = max(last, p.At)
+		}
 	}
 	e := (elapsed + arenaSlack).Seconds()
 	if e < last {
@@ -578,17 +658,20 @@ func (m *arenaMatch) reveal(parts map[int]*arenaPart) arenaShown {
 	ps := m.alive()
 	final := m.Round >= finalRound
 	type outcome struct {
-		right bool
-		at    float64
-		pick  *int
+		right  bool
+		at     float64
+		pick   *int
+		double bool
 	}
 	got := map[int]outcome{}
 	for _, p := range ask.Plans {
-		got[p.Seat] = outcome{p.OK, p.At, &p.Pick}
+		if !p.None {
+			got[p.Seat] = outcome{p.OK, p.At, &p.Pick, false}
+		}
 	}
 	for _, i := range ps {
 		if a := ask.Answers[i]; m.Seats[i].Match != 0 && a != nil && a.Pick != nil {
-			got[i] = outcome{*a.Pick == ask.Right, a.At, a.Pick}
+			got[i] = outcome{*a.Pick == ask.Right, a.At, a.Pick, a.Double}
 		}
 	}
 	out := arenaShown{ArenaReveal: ArenaReveal{Right: ask.Right, Picks: []ArenaPick{}}}
@@ -597,7 +680,7 @@ func (m *arenaMatch) reveal(parts map[int]*arenaPart) arenaShown {
 		for _, i := range ps {
 			if o := got[i]; o.right {
 				gains[i] = arenaPoints(o.at)
-				if a := ask.Answers[i]; a != nil && a.Double {
+				if o.double {
 					gains[i] *= 2
 				}
 				m.Seats[i].Score += gains[i]
@@ -800,7 +883,7 @@ func (m *arenaMatch) playOut(r *rand.Rand) {
 	for !m.Over && m.card() < len(m.Deck) {
 		// a question of the deck's difficulty, of a usual length, as most answer it
 		d := m.Deck[m.card()].D
-		q := arenaQ{D: d, Words: 16, Known: labelKnown[d]}
+		q := arenaQ{D: d, Words: 16, Hard: hardnessOf(labelKnown[d]), Final: m.Round >= finalRound}
 		m.Ask = &arenaAsk{Options: make([]string, bank.ChoiceOptions), Plans: m.plans(q, bank.ChoiceOptions, 0, r)}
 		m.reveal(nil)
 	}

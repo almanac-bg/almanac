@@ -17,7 +17,7 @@ import (
 // arenaJoin takes a player into the room gathering (or opens one), and says it.
 func (w *world) arenaJoin(user int64) ArenaRoom {
 	w.t.Helper()
-	r, err := w.g.ArenaStart(w.t.Context(), user, nil)
+	r, err := w.g.ArenaStart(w.t.Context(), user, nil, nil)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -79,6 +79,11 @@ func (w *world) part(id int64) arenaPart {
 	return p
 }
 
+// samePlan is whether two plans sent say the same.
+func samePlan(a, b ArenaPlan) bool {
+	return a.Seat == b.Seat && (a.At == nil) == (b.At == nil) && (a.At == nil || *a.At == *b.At)
+}
+
 // arenaRig changes a match as it stands (what the others know, say).
 func (w *world) arenaRig(id int64, change func(*arenaMatch)) {
 	w.t.Helper()
@@ -95,7 +100,7 @@ func sure(edge float64) func(*arenaMatch) {
 	return func(m *arenaMatch) {
 		for i := range m.Seats {
 			if m.Seats[i].Match == 0 {
-				m.Seats[i].Edge = edge
+				m.Seats[i].Theta = edge * arenaSure
 			}
 		}
 	}
@@ -115,7 +120,7 @@ func (w *world) arenaPlay(user, id int64, answer func(m arenaMatch) (int, float6
 		if n.Over {
 			return out
 		}
-		w.wait(10 * time.Second) // past every other seat's answer (8,5 s × 1,15 at most)
+		w.wait(10 * time.Second) // past most others' answers (those who guess may come up to 14.6 s)
 		if m := w.arena(id); m.Seats[m.seatOf(id)].Out == 0 {
 			if pick, at := answer(m); pick >= 0 {
 				if err := w.g.ArenaAnswer(ctx, user, id, w.arenaN(id), pick, at, false); err != nil {
@@ -575,14 +580,16 @@ func TestArenaClock(t *testing.T) {
 	}
 	last := 0.0
 	for _, p := range n.Plans {
-		last = max(last, p.At)
+		if p.At != nil {
+			last = max(last, *p.At)
+		}
 	}
 	// in whole milliseconds, as the server keeps a question's time: a clock left between two would make 3 s read 3,001
 	w.wait(time.Duration(math.Ceil(last*1000)) * time.Millisecond)
 	if _, err := w.g.ArenaRevealed(ctx, ana, id, w.arenaN(id)); !errors.Is(err, ErrTooEarly) {
 		t.Fatalf("a reveal while the player's clock runs: %v", err)
 	}
-	if again, _ := w.g.ArenaNextQuestion(ctx, ana, id); again.Q.Text != n.Q.Text || !slices.Equal(again.Plans, n.Plans) ||
+	if again, _ := w.g.ArenaNextQuestion(ctx, ana, id); again.Q.Text != n.Q.Text || !slices.EqualFunc(again.Plans, n.Plans, samePlan) ||
 		again.StartsIn != -int64(math.Ceil(last*1000)) {
 		t.Fatalf("next again: another question, %+v", again)
 	}
@@ -981,12 +988,139 @@ func TestArenaFaces(t *testing.T) {
 	}
 }
 
+// The server's players show faces no player has: the front page's ring gets such faces, and those it showed come
+// into the room by the faces it showed them by, unless a player has one now (or another seat does), when another is
+// drawn; the rest are drawn too, none twice in a room.
+func TestArenaBotFaces(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo := w.user(), w.user()
+	for _, u := range []int64{ana, bo} { // faces 0 and 1, then Бо's 7
+		if _, err := w.g.ArenaFrontOf(ctx, u, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.g.ArenaSetFace(ctx, bo, 7); err != nil {
+		t.Fatal(err)
+	}
+	held := map[int]bool{0: true, 7: true}
+	f, err := w.g.ArenaFrontOf(ctx, ana, false)
+	if err != nil || len(f.Faces) != arenaRingFaces {
+		t.Fatalf("the ring's faces: %+v %v", f.Faces, err)
+	}
+	for _, n := range f.Faces {
+		if held[n] || n < 0 || n >= FaceCount {
+			t.Fatalf("a ring face a player has, or none: %d", n)
+		}
+	}
+	// Деси by a free face, Ники by Бо's, Краси by Деси's again
+	r, err := w.g.ArenaStart(ctx, ana, []string{"Деси", "Ники", "Краси"}, []int{f.Faces[0], 7, f.Faces[0]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[int]bool{}
+	for _, s := range r.Seats {
+		if s.You {
+			continue
+		}
+		if s.Face == nil || held[*s.Face] || seen[*s.Face] || s.Person {
+			t.Fatalf("a seat of the server's: %+v", s)
+		}
+		seen[*s.Face] = true
+		if s.Name == "Деси" && *s.Face != f.Faces[0] {
+			t.Fatalf("Деси came by another face: %d, shown %d", *s.Face, f.Faces[0])
+		}
+	}
+	if len(seen) != len(r.Seats)-1 {
+		t.Fatalf("faces: %d of %d seats", len(seen), len(r.Seats))
+	}
+	// Бо comes and goes before the start: one of the server's takes his seat, by a face of its own
+	b := w.arenaJoin(bo)
+	if _, err := w.g.ArenaLeave(ctx, bo, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	w.wait(ArenaGatherMost)
+	if r, err = w.g.ArenaRoomOf(ctx, ana, r.ID); err != nil || !r.Started {
+		t.Fatalf("started: %+v %v", r, err)
+	}
+	seen = map[int]bool{}
+	for _, s := range r.Seats {
+		if !s.You && (s.Face == nil || held[*s.Face] || seen[*s.Face] || s.Person) {
+			t.Fatalf("a seat of the server's, Бо gone: %+v", s)
+		}
+		if !s.You {
+			seen[*s.Face] = true
+		}
+	}
+	if m := w.arena(r.ID); m.Seats[r.Seat].Face != nil {
+		t.Fatalf("a face kept for the person's seat: %d", *m.Seats[r.Seat].Face)
+	}
+}
+
+// How many are in the Арена now counts those waiting in a room for its first question too.
+func TestArenaOnlineCountsTheWaiting(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo := w.user(), w.user()
+	if f, _ := w.g.ArenaFrontOf(ctx, bo, true); f.Online != 0 {
+		t.Fatalf("nobody: %d", f.Online)
+	}
+	w.arenaJoin(ana)
+	if f, _ := w.g.ArenaFrontOf(ctx, bo, false); f.Online != 1 {
+		t.Fatalf("Ана waiting: %d", f.Online)
+	}
+}
+
+// A seat of the server's that lets the clock run out answers nothing, and the question waits for it no more than for
+// the clock: its plan says no time (nil), nobody hears it answer, and the reveal shows it without an answer.
+func TestArenaSeatLetsTheClockRun(t *testing.T) {
+	m := arenaMatch{Seats: make([]arenaSeat, 3)}
+	m.Ask = &arenaAsk{Options: make([]string, 4), Right: 0, Plans: []arenaPlan{
+		{Seat: 0, At: 3, OK: true}, {Seat: 1, None: true}, {Seat: 2, At: 9, Pick: 2},
+	}}
+	if !m.open(8*time.Second) || m.open(9*time.Second) {
+		t.Fatal("open: till the last answer due, never for one that lets the clock run out")
+	}
+	r := m.reveal(nil)
+	for _, p := range r.Picks {
+		if p.Seat == 1 && (p.Pick != nil || p.At != nil || p.Right) {
+			t.Fatalf("the silent seat: %+v", p)
+		}
+	}
+	w := setup(t)
+	ctx := t.Context()
+	ana := w.user()
+	id := w.arenaStart(ana)
+	if _, err := w.g.ArenaNextQuestion(ctx, ana, id); err != nil {
+		t.Fatal(err)
+	}
+	w.arenaRig(id, func(m *arenaMatch) {
+		m.Ask.Plans[0].None, m.Ask.Plans[0].At = true, 0.5
+		m.Ask.Plans[1].None, m.Ask.Plans[1].At = false, 3
+	})
+	n, err := w.g.ArenaNextQuestion(ctx, ana, id)
+	if err != nil || n.Plans[0].At != nil || n.Plans[1].At == nil {
+		t.Fatalf("the plans sent: %+v %v", n.Plans, err)
+	}
+	w.wait(ArenaClock)
+	a, err := w.g.ArenaAnsweredOf(ctx, ana, id)
+	answering := 0
+	for _, p := range n.Plans {
+		if p.At != nil {
+			answering++
+		}
+	}
+	if err != nil || slices.Contains(a.Seats, n.Plans[0].Seat) || len(a.Seats) != answering {
+		t.Fatalf("heard: %+v %v", a, err)
+	}
+}
+
 // The seats: those the front page showed first (people's names only, none twice), then the player, then people to 14–17,
 // then nicknames; twenty, no two alike, each showing the опит it plays at.
 func TestArenaSeats(t *testing.T) {
 	for seed := range uint64(50) {
 		r := rand.New(rand.NewPCG(seed, 7))
-		seats, you := arenaSeatsFor("Мария", 500, []string{"Деси", "Енигма", "Деси", "Мария", "Ники"}, ArenaSeats-1, r)
+		seats, you := arenaSeatsFor("Мария", 500, []string{"Деси", "Енигма", "Деси", "Мария", "Ники"}, nil, ArenaSeats-1, r)
 		if len(seats) != ArenaSeats || seats[0].Name != "Деси" || seats[1].Name != "Ники" || you != 2 ||
 			seats[2].Name != "" || seats[2].Exp != 500 {
 			t.Fatalf("seats: %+v, the person's %d", seats[:3], you)
@@ -1004,8 +1138,8 @@ func TestArenaSeats(t *testing.T) {
 			if slices.Contains(arenaNames, s.Name) {
 				people++
 			}
-			if s.Exp != int(jsRound(ArenaFirst+arenaBotSpread*(s.Edge+0.05))) || s.Exp < 1330 || s.Exp > 1670 ||
-				s.Edge < -0.16 || s.Edge > 0.06 || s.WPS < 3 || s.WPS > 4.4 {
+			if s.Exp != int(jsRound(ArenaFirst+arenaBotScale*(s.Theta-arenaMid))) || s.Theta < arenaMid-5*arenaWide ||
+				s.Theta > arenaMid+5*arenaWide || s.WPS < 3 || s.WPS > 4.4 {
 				t.Fatalf("a seat: %+v", s)
 			}
 		}
@@ -1018,7 +1152,7 @@ func TestArenaSeats(t *testing.T) {
 			}
 		}
 		// no more than atOnce of those shown before the person, the rest just after
-		seats, you = arenaSeatsFor("Мария", 500, []string{"Деси", "Енигма", "Ники", "Деси", arenaNames[0]}, 1, r)
+		seats, you = arenaSeatsFor("Мария", 500, []string{"Деси", "Енигма", "Ники", "Деси", arenaNames[0]}, nil, 1, r)
 		if you != 1 || seats[0].Name != "Деси" || seats[1].Name != "" || seats[2].Name != "Ники" ||
 			seats[3].Name != arenaNames[0] || len(seats) != ArenaSeats {
 			t.Fatalf("one at once: %+v, the person's %d", seats[:4], you)
@@ -1246,75 +1380,114 @@ func TestArenaOpenMatchesCountInOrder(t *testing.T) {
 	}
 }
 
-// The simulated seats answer as people do: after reading the question and its options at a person's pace, so never
-// before a player could have read it; slower on a hard question, and right a little less often than players are on it
-// in the game's other places, on a more generous clock (its hardness as the game counts it, its label's until its answers say): the clock takes
-// some of it (arenaClockKnown), and the seats are a little under the average person (their edge), so that a person
-// who knows as much as most comes through the first round more often than not.
+// The simulated seats answer as people do. One that knows the question answers once it has read it and its options at
+// a person's pace, and thought, longer on a harder one; one that doesn't guesses late, or now and then lets the clock
+// run out, and goes wrong where the players who got it wrong went. How often they know it is their ability over its
+// hardness as the game counts it (its label's until its answers say), less what the clock takes.
 func TestArenaSeatsAnswerAsPeople(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
-	seats := make([]arenaSeat, 2000)
+	seats := make([]arenaSeat, 4000)
 	for i := range seats {
 		seats[i] = arenaOpponent("Иво", r)
 	}
-	play := func(q arenaQ) (median, fastest, right float64) {
-		var ats []float64
-		ok := 0
+	type tally struct{ median, fastest, right, none, rightMedian, wrongMedian float64 }
+	play := func(q arenaQ) tally {
+		var ats, rights, wrongs []float64
+		ok, none := 0, 0
 		for i, s := range seats {
 			p := arenaPlanOf(s, i, q, 4, 0, r)
+			if p.None {
+				none++
+				continue
+			}
 			ats = append(ats, p.At)
 			if p.OK {
 				ok++
+				rights = append(rights, p.At)
+			} else {
+				wrongs = append(wrongs, p.At)
 			}
 			if p.At >= ArenaClock.Seconds() {
 				t.Fatalf("an answer past the clock: %v", p.At)
 			}
 		}
-		slices.Sort(ats)
-		return ats[len(ats)/2], ats[0], float64(ok) / float64(len(seats))
+		for _, x := range [][]float64{ats, rights, wrongs} {
+			slices.Sort(x)
+		}
+		n := float64(len(seats))
+		return tally{ats[len(ats)/2], ats[0], float64(ok) / n, float64(none) / n, rights[len(rights)/2], wrongs[len(wrongs)/2]}
 	}
-	// a short easy question (ten words and four one-word options): read in about four seconds
-	med, fast, right := play(arenaQ{D: bank.Easy, Words: 14, Known: labelKnown[bank.Easy]})
-	// a quarter by guessing, what most know of it under the clock, the seats' edge (−0.05 on average): about 71 %
-	if med < 5 || med > 8 || fast < 3.5 || right < 0.65 || right > 0.77 {
-		t.Fatalf("easy: median %.1f s, fastest %.1f s, right %.2f", med, fast, right)
+	easy := play(arenaQ{D: bank.Easy, Words: 14, Hard: hardnessOf(labelKnown[bank.Easy])})
+	t.Logf("easy, 14 words: %+v", easy)
+	// a short easy question (ten words and four one-word options): those who know it read it in about four seconds;
+	// most know it, the clock takes some, a quarter of the rest guess it right
+	if easy.rightMedian < 4.5 || easy.rightMedian > 7.5 || easy.fastest < 3.5 || easy.right < 0.6 || easy.right > 0.8 ||
+		easy.wrongMedian < easy.rightMedian+0.5 || easy.none > 0.01 {
+		t.Fatalf("easy: %+v", easy)
 	}
-	t.Logf("easy, 14 words: median %.1f s, fastest %.1f s, right %.0f %%", med, fast, right*100)
-	hardMed, hardFast, hardRight := play(arenaQ{D: bank.Hard, Words: 14, Known: labelKnown[bank.Hard]})
-	t.Logf("hard, 14 words: median %.1f s, fastest %.1f s, right %.0f %%", hardMed, hardFast, hardRight*100)
-	medMed, _, medRight := play(arenaQ{D: bank.Medium, Words: 18, Known: labelKnown[bank.Medium]})
-	t.Logf("medium, 18 words: median %.1f s, right %.0f %%", medMed, medRight*100)
-	tfMed, _, tfRight := play(arenaQ{D: bank.Medium, TF: true, Words: 14, Known: labelKnown[bank.Medium]})
-	t.Logf("medium true-or-false, 14 words: median %.1f s, right %.0f %%", tfMed, tfRight*100)
-	if hardMed <= med+1 || hardRight > 0.4 || hardRight < 0.26 {
-		t.Fatalf("hard: median %.1f s (easy %.1f), right %.2f", hardMed, med, hardRight)
+	hard := play(arenaQ{D: bank.Hard, Words: 14, Hard: hardnessOf(labelKnown[bank.Hard])})
+	t.Logf("hard, 14 words: %+v", hard)
+	if hard.rightMedian <= easy.rightMedian || hard.right > 0.45 || hard.right < 0.2 || hard.none < 0.005 || hard.none > 0.03 {
+		t.Fatalf("hard: %+v (easy %+v)", hard, easy)
 	}
+	tf := play(arenaQ{D: bank.Medium, TF: true, Words: 14, Hard: hardnessOf(labelKnown[bank.Medium])})
+	t.Logf("medium true-or-false, 14 words: %+v", tf)
 	// a longer question takes longer to read
-	if longMed, _, _ := play(arenaQ{D: bank.Easy, Words: 30, Known: labelKnown[bank.Easy]}); longMed < med+3 {
-		t.Fatalf("thirty words: median %.1f s, fourteen: %.1f s", longMed, med)
+	if long := play(arenaQ{D: bank.Easy, Words: 30, Hard: hardnessOf(labelKnown[bank.Easy])}); long.rightMedian < easy.rightMedian+3 {
+		t.Fatalf("thirty words: %+v, fourteen: %+v", long, easy)
 	}
-	// a question lasts till the last of the nineteen answers: for a usual one, well before the clock
+	// a question lasts till the last of the nineteen answers: as a rule, well before the clock
 	last := func(q arenaQ) float64 {
 		var lasts []float64
 		for range 400 {
 			slow := 0.0
 			for i := range 19 {
-				slow = max(slow, arenaPlanOf(seats[r.IntN(len(seats))], i, q, 4, 0, r).At)
+				p := arenaPlanOf(seats[r.IntN(len(seats))], i, q, 4, 0, r)
+				slow = max(slow, p.At)
+				if p.None {
+					slow = ArenaClock.Seconds()
+				}
 			}
 			lasts = append(lasts, slow)
 		}
 		slices.Sort(lasts)
 		return lasts[len(lasts)/2]
 	}
-	easyLast, hardLast := last(arenaQ{D: bank.Easy, Words: 14, Known: labelKnown[bank.Easy]}),
-		last(arenaQ{D: bank.Hard, Words: 18, Known: labelKnown[bank.Hard]})
+	easyLast := last(arenaQ{D: bank.Easy, Words: 14, Hard: hardnessOf(labelKnown[bank.Easy])})
+	hardLast := last(arenaQ{D: bank.Hard, Words: 18, Hard: hardnessOf(labelKnown[bank.Hard])})
 	t.Logf("the last of nineteen: easy, 14 words, %.1f s; hard, 18 words, %.1f s", easyLast, hardLast)
 	if easyLast > 11 || hardLast > 13.5 {
 		t.Fatalf("the last of nineteen: easy %.1f s, hard %.1f s", easyLast, hardLast)
 	}
 	// what players did with the question counts over its label
-	if _, _, known := play(arenaQ{D: bank.Easy, Words: 14, Known: 0.07}); known > 0.4 {
-		t.Fatalf("an easy-labelled question three in ten get right: %.2f right", known)
+	if known := play(arenaQ{D: bank.Easy, Words: 14, Hard: hardnessOf(0.07)}); known.right > 0.4 {
+		t.Fatalf("an easy-labelled question few know: %+v", known)
+	}
+	// a wrong answer goes where the players' wrong answers went: the trap most
+	trap := [4]int{}
+	for i := range 3000 {
+		p := arenaPlanOf(arenaSeat{Theta: -arenaSure}, i, arenaQ{D: bank.Easy, Words: 14}, 4, 2, r)
+		trap[p.Pick]++
+	}
+	if trap[2] != 0 || trap[0] < 700 || trap[1] < 700 || trap[3] < 700 {
+		t.Fatalf("wrong picks with none counted, alike: %v", trap)
+	}
+	trap = [4]int{}
+	for i := range 3000 {
+		p := arenaPlanOf(arenaSeat{Theta: -arenaSure}, i, arenaQ{D: bank.Easy, Words: 14, Wrong: []float64{90, 8, 0, 0}}, 4, 2, r)
+		trap[p.Pick]++
+	}
+	if trap[2] != 0 || trap[0] < 2400 || trap[3] < 10 {
+		t.Fatalf("wrong picks where players went (90, 8, right, 0): %v", trap)
+	}
+	// a seat sure of everything is always right; one sure of nothing always answers, wrong
+	for i := range 200 {
+		if p := arenaPlanOf(arenaSeat{Theta: arenaSure}, i, arenaQ{D: bank.Hard, Words: 14, Hard: 5}, 4, 0, r); !p.OK || p.None {
+			t.Fatalf("a sure seat: %+v", p)
+		}
+		if p := arenaPlanOf(arenaSeat{Theta: -arenaSure}, i, arenaQ{D: bank.Easy, Words: 14, Hard: -5}, 4, 0, r); p.OK || p.None {
+			t.Fatalf("a seat sure of nothing: %+v", p)
+		}
 	}
 }
 
@@ -1444,7 +1617,7 @@ func TestArenaRoomMakesRoom(t *testing.T) {
 	ana, bo, cy, dee := w.user(), w.user(), w.user(), w.user()
 	shown := arenaNames[:ArenaSeats-1]
 
-	a, err := w.g.ArenaStart(ctx, ana, shown)
+	a, err := w.g.ArenaStart(ctx, ana, shown, nil)
 	if err != nil || len(a.Seats) != ArenaSeats || !a.Alone || a.StartsIn != ArenaAlone.Milliseconds() {
 		t.Fatalf("alone, nobody about, the ring sat: %+v %v", a, err)
 	}
@@ -1462,7 +1635,7 @@ func TestArenaRoomMakesRoom(t *testing.T) {
 	}
 	a, err = w.g.ArenaRoomOf(ctx, ana, a.ID)
 	if err != nil || a.Alone || len(a.Seats) != ArenaSeats || !slices.ContainsFunc(a.Seats, func(s ArenaSeat) bool {
-		return s.Seat == b.Seat && s.Face != nil && !s.You
+		return s.Seat == b.Seat && s.Person && s.Face != nil && !s.You
 	}) || a.StartsIn != (ArenaAlone-2*time.Second).Milliseconds() {
 		t.Fatalf("Ана sees Бо in the place of one of the server's, the start as it was: %+v %v", a, err)
 	}
@@ -1485,7 +1658,7 @@ func TestArenaRoomMakesRoom(t *testing.T) {
 	if _, err := w.g.ArenaFrontOf(ctx, dee, true); err != nil {
 		t.Fatal(err)
 	}
-	c, err := w.g.ArenaStart(ctx, cy, shown)
+	c, err := w.g.ArenaStart(ctx, cy, shown, nil)
 	if err != nil || w.roomOf(c.ID) == w.roomOf(a.ID) || c.Seat != ArenaSeats/2 || len(c.Seats) != ArenaSeats/2+1 ||
 		c.StartsIn != (ArenaGather+ArenaJoined).Milliseconds() {
 		t.Fatalf("Цв, Дея about: %+v %v", c, err)
@@ -2032,5 +2205,129 @@ func TestArenaVeryEasy(t *testing.T) {
 	// the rounds start with three of the easiest, and the final is medium
 	if s := arenaSlots(); s[0] != arenaVeryEasy || s[3] != bank.Easy || s[len(s)-1] != bank.Medium {
 		t.Fatalf("the slots: %v", s)
+	}
+}
+
+// arenaModelQ is a question of a match's slot as a model of a match draws it: its hardness spread round its label's
+// (the easiest slots' among the easiest third of the easy), a quarter of them true or false, of 12 to 24 words.
+func arenaModelQ(d bank.Difficulty, final bool, r *rand.Rand) (arenaQ, int) {
+	veryEasy := d == arenaVeryEasy
+	if veryEasy { // an easy question, as the deal makes it (drawArena)
+		d = bank.Easy
+	}
+	base := hardnessOf(labelKnown[d])
+	h := base + 0.8*r.NormFloat64()
+	for veryEasy && h > base-0.8*0.43 {
+		h = base + 0.8*r.NormFloat64()
+	}
+	q := arenaQ{D: d, TF: r.Float64() < 0.25, Words: 12 + r.IntN(13), Hard: h, Final: final}
+	if q.TF {
+		return q, 2
+	}
+	return q, 4
+}
+
+// arenaModelMatch plays a model of a match through: twenty simulated seats of the server's abilities but seat 0, a
+// person who knows as much as the average player (knows a question as a seat of ability nought, what the clock takes
+// taken, and answers it in about `median` seconds; else guesses between 6 and 14.5 s) and takes no joker; median 0:
+// seat 0 is a simulated seat too.
+func arenaModelMatch(median float64, r *rand.Rand) arenaMatch {
+	m := arenaMatch{}
+	for range ArenaSeats {
+		m.Seats = append(m.Seats, arenaOpponent("", r))
+	}
+	for _, d := range arenaSlots() {
+		m.Deck = append(m.Deck, arenaCard{D: d})
+	}
+	for !m.Over && m.card() < len(m.Deck) {
+		q, options := arenaModelQ(m.Deck[m.card()].D, m.Round >= finalRound, r)
+		plans := m.plans(q, options, 0, r)
+		if median > 0 && m.Seats[0].Out == 0 {
+			plans = slices.DeleteFunc(plans, func(p arenaPlan) bool { return p.Seat == 0 })
+			p := arenaPlan{Seat: 0, Pick: 1}
+			if r.Float64() < sigmoid(-q.Hard)*arenaClockKnown {
+				p.OK, p.At = true, ms(min(14.9, median*math.Exp(0.4*r.NormFloat64())))
+			} else {
+				p.At = ms(6 + 8.5*r.Float64())
+				p.OK = r.IntN(options) == 0
+			}
+			plans = append(plans, p)
+		}
+		m.Ask = &arenaAsk{Options: make([]string, options), Plans: plans}
+		m.reveal(nil)
+	}
+	return m
+}
+
+// The simulated seats are as hard to come through as they were before they knew questions as people do (the owner's
+// easing, 8 Dec 2026): a model of an average person, at a quick, a usual and a slow pace, comes through the first round,
+// to the final and to a win as often as against the seats before (their own model's numbers on this model of a match,
+// measured then), and the seats differ as much as those did.
+func TestArenaSeatsAsHard(t *testing.T) {
+	// and they differ as much as those did: their опит, as it says how they play, spread about 159 either way then
+	if sd := arenaBotScale * arenaWide; math.Abs(sd-159) > 16 {
+		t.Errorf("the seats' опит spreads %.0f either way, those before %d", sd, 159)
+	}
+	r := rand.New(rand.NewPCG(3, 4))
+	for _, c := range []struct{ median, round1, final, win float64 }{
+		{3, 0.834, 0.273, 0.200},
+		{4.5, 0.792, 0.224, 0.150},
+		{6.5, 0.657, 0.121, 0.062},
+	} {
+		const n = 20000
+		var round1, final, win float64
+		for range n {
+			s := arenaModelMatch(c.median, r).Seats[0]
+			if s.Out == 0 || s.Out > 1 {
+				round1++
+			}
+			if s.Place <= 2 {
+				final++
+			}
+			if s.Place == 1 {
+				win++
+			}
+		}
+		round1, final, win = round1/n, final/n, win/n
+		t.Logf("%.1f s: through round 1 %.3f (before %.3f), to the final %.3f (%.3f), a win %.3f (%.3f)",
+			c.median, round1, c.round1, final, c.final, win, c.win)
+		if math.Abs(round1-c.round1) > 0.015 || math.Abs(final-c.final) > 0.012 || math.Abs(win-c.win) > 0.01 {
+			t.Errorf("%.1f s: %.3f, %.3f, %.3f against %+v", c.median, round1, final, win, c)
+		}
+	}
+}
+
+// A simulated seat's опит says how it plays: of two seats a gap of опит apart, the one above places above the other as
+// often as the rating expects of the gap (arenaExpect), so that a match against them is counted fairly.
+func TestArenaSeatsShowTheirOpit(t *testing.T) {
+	r := rand.New(rand.NewPCG(5, 6))
+	type bin struct{ n, above, expect float64 }
+	bins := make([]bin, 6)
+	for range 4000 {
+		m := arenaModelMatch(0, r)
+		for i, a := range m.Seats {
+			for _, b := range m.Seats[i+1:] {
+				hi, lo := a, b
+				if b.Exp > a.Exp {
+					hi, lo = b, a
+				}
+				k := (hi.Exp - lo.Exp) / 50
+				if k >= len(bins) {
+					continue
+				}
+				bins[k].n++
+				bins[k].expect += arenaExpect(float64(hi.Exp), float64(lo.Exp))
+				if hi.Place < lo.Place {
+					bins[k].above++
+				}
+			}
+		}
+	}
+	for k, b := range bins {
+		above, expect := b.above/b.n, b.expect/b.n
+		t.Logf("a gap of %d–%d: above %.3f, expected %.3f (%.0f pairs)", k*50, k*50+49, above, expect, b.n)
+		if b.n > 5000 && math.Abs(above-expect) > 0.012 {
+			t.Errorf("a gap of %d–%d: above %.3f, the rating expects %.3f", k*50, k*50+49, above, expect)
+		}
 	}
 }

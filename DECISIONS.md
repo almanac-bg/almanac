@@ -222,7 +222,12 @@ packages' doc comments; this file holds only what must not drift.
   easy (the third of them most players know) and grow harder (round 1 three of those and an easy one, round 2 two easy
   and a medium, round 3 two medium and a hard, the final medium), and the server's players are a little under the
   average person against the clock, so one who knows as much as most comes through the first round more often than
-  not. опит is a rating, as chess has (owner, 8 Dec): a match is a meeting with each of the nineteen others, won against
+  not. They play as people do (with an expert, 8 Dec): a question the game's players mostly know they mostly know, and
+  answer once they have read it; one they don't, they guess, mostly later, or now and then let the clock run out, and go wrong
+  where people went wrong. They take no joker, have faces of their own (none a player had as they sat down), and come into rooms by the faces the ring
+  showed them by. The room waits only for someone on the front page in the last 20 s, and „в Арената сега“ counts
+  the people waiting in a room too. Not done: the same server's players from match to match, matching people by опит
+  (only once two rooms gather at once most evenings). опит is a rating, as chess has (owner, 8 Dec): a match is a meeting with each of the nineteen others, won against
   those placed below, and moves опит by how they went against how they were expected to by the two's опит (a gap of
   1000: ten to one), at most 100 a match (200 in the first 12); the server's players show the опит they play at, 1500
   in the middle. Everyone starts at 1500 (all started again then); coming where one is expected to holds it, so it

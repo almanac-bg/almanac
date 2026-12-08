@@ -142,7 +142,8 @@ func TestArenaOverHTTP(t *testing.T) {
 	if status, out := g.player().call("GET", "/api/arena", nil); status != 401 {
 		t.Fatalf("nobody's: %d %v", status, out)
 	}
-	status, m := p.call("POST", "/api/arena/matches", map[string]any{"seated": []string{"Деси", "Никой", "Деси"}})
+	status, m := p.call("POST", "/api/arena/matches", map[string]any{"seated": []string{"Деси", "Никой", "Деси"},
+		"faces": []int{4242, 1, 2}})
 	seats, _ := m["seats"].([]any)
 	id, _ := m["id"].(string)
 	if status != 200 || len(seats) != 2 || id == "" || m["seat"] != float64(1) || m["startsIn"] != float64(6000) ||
@@ -150,7 +151,8 @@ func TestArenaOverHTTP(t *testing.T) {
 		t.Fatalf("a room: %d %v", status, m)
 	}
 	if first := seats[0].(map[string]any); first["name"] != "Деси" || first["you"] != nil || first["seat"] != float64(0) ||
-		first["face"] != nil || first["at"] != float64(0) || seats[1].(map[string]any)["you"] != true ||
+		first["face"] != float64(4242) || first["person"] != nil || first["at"] != float64(0) ||
+		seats[1].(map[string]any)["you"] != true || seats[1].(map[string]any)["person"] != true ||
 		seats[1].(map[string]any)["face"] != float64(0) {
 		t.Fatalf("the seats: %v", seats)
 	}
@@ -214,7 +216,7 @@ func TestArenaOverHTTP(t *testing.T) {
 		out["error"] != "answered" {
 		t.Fatalf("another answer: %d %v", status, out)
 	}
-	clock.wait(10 * time.Second)
+	clock.wait(12 * time.Second) // past the clock: one of the server's players guessing may answer as late as 14.6 s
 	status, r := p.call("POST", base+"/reveal", map[string]any{"n": 1})
 	picks, _ := r["picks"].([]any)
 	if status != 200 || len(picks) != 20 || r["done"] != nil || r["cut"] != nil || r["point"] != nil {

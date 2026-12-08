@@ -57,6 +57,8 @@ export interface Home {
   online: number;
   /** The room gathering now: its seats taken, and the people in it (not the server's players); null with none open. */
   room: { n: number; people: { name: string; face: number; exp: number }[] } | null;
+  /** Faces no player has, for the others the front page's ring shows (they come into the room by them). */
+  faces: number[];
 }
 
 export interface Seat {
@@ -66,8 +68,10 @@ export interface Seat {
   /** A person in their first matches. */
   new?: boolean;
   you?: boolean;
-  /** A person's face (the server's players have none: theirs is drawn from the name). */
+  /** Its face (none: one of the server's players in a room from before they had faces, drawn from the name). */
   face?: number;
+  /** A person's seat, not one of the server's players. */
+  person?: boolean;
   /** When it sat down, in ms since the room opened. */
   at: number;
 }
@@ -102,7 +106,8 @@ export interface Next {
   k: number;
   final: boolean;
   q: Question;
-  plans: { seat: number; at: number }[];
+  /** When each of the server's players answers (null: it lets the clock run out). */
+  plans: { seat: number; at: number | null }[];
 }
 
 export interface Done {
@@ -225,7 +230,7 @@ export const arena = {
     look ? call<Home>("GET", "/api/arena?look=1", undefined, 3) : call<Home>("GET", "/api/arena", undefined, 3),
   board: () => call<Board>("GET", "/api/arena/board", undefined, 3),
   face: (face: number) => call<{ face: number }>("POST", "/api/arena/face", { face }),
-  start: (seated: string[]) => call<Room>("POST", "/api/arena/matches", { seated }),
+  start: (seated: string[], faces: number[]) => call<Room>("POST", "/api/arena/matches", { seated, faces }),
   room: (id: string) => call<Room>("GET", `/api/arena/matches/${encodeURIComponent(id)}/room`, undefined, 3),
   startNow: (id: string) => call<Room>("POST", `/api/arena/matches/${encodeURIComponent(id)}/start`, {}, 2),
   answered: (id: string) =>
