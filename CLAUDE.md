@@ -22,7 +22,7 @@ per chapter named for the book), Приятели (friends, and duels with them 
 page). The streak is the habit and forgives two missed days a week. The score is the number right; nothing
 else adds up but ink and the streak. DECISIONS.md, „The direction“, is final: it lists the player's nouns and the rule
 every later change passes. Apart from all this, at `/arena` and linked from none of it, is the Арена: a live match of
-twenty where speed counts, an exception the owner made (DECISIONS.md, „The Арена is a world of its own“).
+twenty where speed counts, for players with a profile, an exception the owner made (DECISIONS.md, „The Арена is a world of its own“).
 
 ## Direction
 

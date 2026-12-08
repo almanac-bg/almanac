@@ -3061,7 +3061,7 @@ addEventListener("pointerdown", () => wake(), { capture: true });
 addEventListener("keydown", () => wake(), { capture: true });
 // (iOS lets sound start only at a touch's end)
 addEventListener("touchend", () => wake(), { capture: true });
-// the front page is drawn once the server has said who the player is (a guest made on the way, the first time): a
+// the front page is drawn once the server has said who the player is (signed out: sent to sign in, and back): a
 // moment of the lights alone, rather than a front page without a name that changes under the eye
 void refresh(true)
   .catch((e: unknown) => {

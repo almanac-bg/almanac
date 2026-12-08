@@ -30,13 +30,59 @@ func (c *testClock) wait(d time.Duration) {
 	c.t = c.t.Add(d)
 }
 
+// profiled is a new player with a profile (an email), as the Арена takes only those; with their id.
+func (g *game) profiled() (*player, int64) {
+	p, id := g.guest()
+	if _, err := g.db.Write.Exec(`UPDATE users SET email = ? WHERE id = ?`, fmt.Sprintf("arena-%d@example.com", id), id); err != nil {
+		g.t.Fatal(err)
+	}
+	return p, id
+}
+
+// The Арена is for players with a profile: one signed out, or a guest of the day's issue, is sent from its page to
+// sign in (and back after), and its API refuses them.
+func TestArenaNeedsAProfile(t *testing.T) {
+	g := start(t)
+	g.srv.client = fstest.MapFS{"manifest.json": {Data: []byte(`{"arena.js": "assets/arena-J.js", "arena.css": "assets/arena-C.css"}`)}}
+	visit := func(p *player) *http.Response {
+		req, _ := http.NewRequest("GET", g.url+"/arena", nil)
+		c := *p.client
+		c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		res, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res
+	}
+	guest, _ := g.guest()
+	for name, p := range map[string]*player{"signed out": g.player(), "a guest": guest} {
+		if res := visit(p); res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/signin?to=arena" ||
+			res.Header.Get("Cache-Control") != private {
+			t.Errorf("%s, the page: %d %v", name, res.StatusCode, res.Header)
+		}
+	}
+	if status, out := guest.call("GET", "/api/arena", nil); status != 403 || out["error"] != "profile_needed" {
+		t.Errorf("a guest, the front page: %d %v", status, out)
+	}
+	if status, out := guest.call("POST", "/api/arena/matches", map[string]any{}); status != 403 || out["error"] != "profile_needed" {
+		t.Errorf("a guest, a match: %d %v", status, out)
+	}
+	p, _ := g.profiled()
+	if res := visit(p); res.StatusCode != http.StatusOK {
+		t.Errorf("with a profile, the page: %d", res.StatusCode)
+	}
+}
+
 // The Арена's page is its own document: its style and script from the build (arena.css, arena.js), the first fonts
 // asked for at once, in Bulgarian, private to the browser and kept from search engines; the app's router doesn't
 // claim it. Until the build has its entry, the page says so.
 func TestArenaPage(t *testing.T) {
 	g := start(t)
+	// as a player with a profile, whom it is for (TestArenaNeedsAProfile)
 	get := func(path string) (*http.Response, string) {
-		res, err := http.Get(g.url + path)
+		p, _ := g.profiled()
+		res, err := p.client.Get(g.url + path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -87,7 +133,7 @@ func TestArenaOverHTTP(t *testing.T) {
 	g := start(t)
 	clock := &testClock{t: time.Now()}
 	g.srv.game.Now = clock.now
-	p, _ := g.guest()
+	p, _ := g.profiled()
 	status, front := p.call("GET", "/api/arena?look=1", nil)
 	me, _ := front["me"].(map[string]any)
 	if status != 200 || me["place"] != nil || me["face"] != float64(0) || front["stats"] == nil || front["online"] != float64(0) {
@@ -218,7 +264,7 @@ func TestArenaOverHTTP(t *testing.T) {
 	if status, out := p.call("POST", "/api/arena/face", map[string]int{"face": 77}); status != 200 || out["face"] != float64(77) {
 		t.Fatalf("another face: %d %v", status, out)
 	}
-	other, _ := g.guest()
+	other, _ := g.profiled()
 	if status, out := other.call("POST", "/api/arena/face", map[string]int{"face": 77}); status != 409 || out["error"] != "face_taken" {
 		t.Fatalf("a face taken: %d %v", status, out)
 	}
@@ -233,8 +279,8 @@ func TestArenaRoomOverHTTP(t *testing.T) {
 	g := start(t)
 	clock := &testClock{t: time.Now()}
 	g.srv.game.Now = clock.now
-	ana, _ := g.guest()
-	bo, _ := g.guest()
+	ana, _ := g.profiled()
+	bo, _ := g.profiled()
 	_, a := ana.call("POST", "/api/arena/matches", nil)
 	_, b := bo.call("POST", "/api/arena/matches", map[string]any{"seated": []string{}})
 	if a["alone"] != true || b["alone"] != false || b["seat"] == a["seat"] || b["startsIn"] != float64(30000) {
@@ -287,7 +333,7 @@ func TestArenaStartsLimited(t *testing.T) {
 	g := start(t)
 	var players []*player
 	for range arenaStartsNet/arenaStartsPlayer + 1 {
-		p, _ := g.guest()
+		p, _ := g.profiled()
 		players = append(players, p)
 	}
 	for i, p := range players[:len(players)-1] {
