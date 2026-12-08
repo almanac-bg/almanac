@@ -124,6 +124,9 @@ packages' doc comments; this file holds only what must not drift.
     friends' board, duels and the push naming a friend never began for them; this rides on the link already shared,
     with no new link, page or noun. The personal invite link was removed (21 Nov): little use, much machinery, a
     separate link to make and send.
+  - **A player's name is theirs alone** (owner, 9 Dec 2026: ten „Ицо Иванов“ are fakes): two names that differ only in
+    case, spaces and dashes, or Latin letters drawn as Cyrillic ones are one name, and the second is told „Това име е заето“. Names
+    two players had before were kept for the first; the later got a number („Ицо Иванов 2“), or a drawn name another.
   - **Приятели's dot is news since the player last looked there** (2026-11-21), on any device: a friend request, a
     duel sent to them, a result of one of their duels (played back or run out). Opening Приятели clears it. It isn't
     a to-do count: as „a duel waits for you“ it stayed lit up to a week after its news was read (the owner hit it), and
@@ -211,8 +214,8 @@ packages' doc comments; this file holds only what must not drift.
   signed out, or a guest of the day, to sign in, and back.
   How it plays: twenty in a match, the last going after each round (20 → 12 → 6 → a final of two, first to three).
   People come first (owner, 8 Dec): those who press ИГРАЙ near the same time share a room and play one match, and
-  the seats nobody takes are players the server plays itself, with names and faces like players', sitting down over
-  the wait so the room is full as it starts; they give way to a person who comes, so a room is open until twenty
+  the seats nobody takes are players the server plays itself, with faces like players' and abstract names, never a
+  person's nor any player's („Енигма“, „Призма“, „Вихър“: owner, 9 Dec), sitting down over the wait so the room is full as it starts; they give way to a person who comes, so a room is open until twenty
   people are in it, and one waiting for someone about fills as it waits, never full from the start. Nobody waits long: alone, the room starts in 6 s (or at once, „Почни
   веднага“); with someone else about, 25 s, 5 s more for each person who joins, never past 40 s. The front page's
   ring of faces stays alive, the people waiting among them. The questions

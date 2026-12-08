@@ -142,7 +142,7 @@ func TestArenaOverHTTP(t *testing.T) {
 	if status, out := g.player().call("GET", "/api/arena", nil); status != 401 {
 		t.Fatalf("nobody's: %d %v", status, out)
 	}
-	status, m := p.call("POST", "/api/arena/matches", map[string]any{"seated": []string{"Деси", "Никой", "Деси"},
+	status, m := p.call("POST", "/api/arena/matches", map[string]any{"seated": []string{"Енигма", "Никой", "Енигма"},
 		"faces": []int{4242, 1, 2}})
 	seats, _ := m["seats"].([]any)
 	id, _ := m["id"].(string)
@@ -150,7 +150,7 @@ func TestArenaOverHTTP(t *testing.T) {
 		m["alone"] != true || m["started"] != nil {
 		t.Fatalf("a room: %d %v", status, m)
 	}
-	if first := seats[0].(map[string]any); first["name"] != "Деси" || first["you"] != nil || first["seat"] != float64(0) ||
+	if first := seats[0].(map[string]any); first["name"] != "Енигма" || first["you"] != nil || first["seat"] != float64(0) ||
 		first["face"] != float64(4242) || first["person"] != nil || first["at"] != float64(0) ||
 		seats[1].(map[string]any)["you"] != true || seats[1].(map[string]any)["person"] != true ||
 		seats[1].(map[string]any)["face"] != float64(0) {

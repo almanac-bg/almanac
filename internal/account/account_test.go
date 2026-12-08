@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -164,6 +165,11 @@ func TestSignInKeepsTheChosenName(t *testing.T) {
 		{"the account drawn, the guest chose its tag", "", "", "", "petya_only", "account", "guest"},
 	} {
 		email := fmt.Sprintf("player%d@example.com", i)
+		for _, n := range []*string{&c.accountName, &c.guestName} { // a name is one player's: each case its own
+			if *n != "" {
+				*n += fmt.Sprint(" ", i)
+			}
+		}
 		owner, _, err := a.Verify(ctx, code(t, a, out, in, email), "")
 		if err != nil || !owner.Drawn() || !owner.TagDrawn() {
 			t.Fatalf("a new account: %+v %v", owner, err)
@@ -582,9 +588,32 @@ func TestNames(t *testing.T) {
 	if name, _, err := a.Rename(ctx, one.ID, new("  Иван   Петров "), nil); err != nil || name != "Иван Петров" {
 		t.Fatalf("%q %v", name, err)
 	}
-	// Names may repeat: the tag tells players apart.
-	if _, _, err := a.Rename(ctx, two.ID, new("Иван Петров"), nil); err != nil {
-		t.Fatalf("a name someone else has: %v", err)
+	// A name is one player's (the owner, 9 Dec 2026): another's, in any case, spacing or look-alike letters, is taken;
+	// one's own again, as it likes
+	for _, same := range []string{"Иван Петров", "иван петров", "Иван-Петров", "ИванПетров", "Ивaн Пeтрoв"} {
+		if _, _, err := a.Rename(ctx, two.ID, new(same), nil); !errors.Is(err, ErrNameTaken) && !errors.Is(err, ErrNameScripts) {
+			t.Fatalf("%q, someone else's: %v", same, err)
+		}
+	}
+	if name, _, err := a.Rename(ctx, one.ID, new("иван петров"), nil); err != nil || name != "иван петров" {
+		t.Fatalf("one's own name again: %q %v", name, err)
+	}
+	// a word in Latin letters drawn as Cyrillic ones is the Cyrillic word; letters that only resemble are not
+	three, _, _ := a.Guest(ctx)
+	for _, c := range []struct {
+		who  User
+		name string
+		want error
+	}{
+		{two, "Мария Кос", nil}, {three, "Мария Koc", ErrNameTaken},
+		{two, "Цвета Петрова", nil}, {three, "Ивета Петрова", nil}, {one, "Шопов", nil}, {two, "Щопов", nil},
+	} {
+		if _, _, err := a.Rename(ctx, c.who.ID, new(c.name), nil); !errors.Is(err, c.want) {
+			t.Fatalf("%q: %v, want %v", c.name, err, c.want)
+		}
+	}
+	if _, _, err := a.Rename(ctx, two.ID, new("Иван Петров 2"), nil); err != nil {
+		t.Fatalf("another name: %v", err)
 	}
 	for _, bad := range []string{"А", "123", "<script>", "Иван!", "абвгдежзийклмнопрстуфхцчшщъьюяю",
 		strings.Repeat("ﷺ", 3), "Ꙭꙮꙮ", "名前です", "Ἀλέξανδρος", "Иван​Петров"} {
@@ -1090,5 +1119,69 @@ func TestCleanUpReports(t *testing.T) {
 	}
 	if strings.Join(left, ",") != "q2,q3" {
 		t.Fatalf("reports left: %v", left)
+	}
+}
+
+// The names kept from before each was one player's are keyed as the server starts, the oldest player first: a name an
+// older player has is drawn again for a younger one who had it drawn, and given the lowest free number after it for
+// one who chose it, cut to fit; a name nobody else has is kept as it is. Run again, it changes nothing.
+func TestKeyNames(t *testing.T) {
+	a, db, _, _ := setup(t)
+	ctx := t.Context()
+	var us []User
+	for range 7 {
+		u, _, err := a.Guest(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		us = append(us, u)
+	}
+	long := strings.Repeat("Я", NameMax)
+	drawn := AnimalOf(us[3].ID).Name + " 123"
+	before := []string{"Ицо Иванов", "ицо-иванов", drawn, drawn, long, long, "Мария"}
+	// as they were kept before names were keyed: us[2] chose the name us[3] had drawn, and keeps it, younger or not
+	for i, u := range us {
+		if _, err := db.Write.Exec(`UPDATE users SET name = ?, name_key = NULL WHERE id = ?`, before[i], u.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// a younger player chose the name the older one's number would make: it stays theirs
+	if _, err := db.Write.Exec(`UPDATE users SET name = 'Ицо Иванов 2' WHERE id = ?`, us[6].ID); err != nil {
+		t.Fatal(err)
+	}
+	before[6] = "Ицо Иванов 2"
+	if err := a.KeyNames(ctx); err != nil {
+		t.Fatal(err)
+	}
+	names := func() []string {
+		var out []string
+		for _, u := range us {
+			var name string
+			var key sql.NullString
+			if err := db.Read.QueryRow(`SELECT name, name_key FROM users WHERE id = ?`, u.ID).Scan(&name, &key); err != nil {
+				t.Fatal(err)
+			}
+			if key.String != NameKey(name) {
+				t.Fatalf("%q keyed %q", name, key.String)
+			}
+			out = append(out, name)
+		}
+		return out
+	}
+	after := names()
+	want := []string{"Ицо Иванов", "ицо-иванов 3", drawn, "", long, strings.Repeat("Я", NameMax-2) + " 2", "Ицо Иванов 2"}
+	for i, w := range want {
+		if i == 3 {
+			if after[i] == drawn || !(User{ID: us[i].ID, Name: after[i]}).Drawn() {
+				t.Fatalf("a drawn name an older player had: %q", after[i])
+			}
+			continue
+		}
+		if after[i] != w {
+			t.Fatalf("names: %q, want %q", after, want)
+		}
+	}
+	if err := a.KeyNames(ctx); err != nil || !slices.Equal(names(), after) {
+		t.Fatalf("again: %q %v", names(), err)
 	}
 }

@@ -417,18 +417,26 @@ type ArenaMe struct {
 
 // ArenaFront is the Арена's front page and the player's profile: the player, their numbers, how many are in the
 // Арена now (a question served to them in the last ArenaIdle, or waiting in a room for its first; the player too),
-// the room gathering (nil: none), which pressing ИГРАЙ joins, and faces no player has, for the others its ring shows
-// (they come into the room by them).
+// the room gathering (nil: none), which pressing ИГРАЙ joins, and the others its ring shows: names and faces no
+// player has (they come into the room by them).
 type ArenaFront struct {
-	Me     ArenaMe    `json:"me"`
-	Stats  ArenaStats `json:"stats"`
-	Online int        `json:"online"`
-	Room   *ArenaOpen `json:"room"`
-	Faces  []int      `json:"faces"`
+	Me     ArenaMe     `json:"me"`
+	Stats  ArenaStats  `json:"stats"`
+	Online int         `json:"online"`
+	Room   *ArenaOpen  `json:"room"`
+	Ring   []ArenaRing `json:"ring"`
 }
 
-// arenaRingFaces is how many faces the front page gets for its ring: as many as it has names.
-const arenaRingFaces = 24
+// ArenaRing is one of the others the front page's ring shows: a name of the server's players' (arenaFreeNames) and a
+// face no player has.
+type ArenaRing struct {
+	Name string `json:"name"`
+	Face int    `json:"face"`
+}
+
+// arenaRingSize is how many others the front page gets for its ring: more than its twenty seats, so that those who
+// come and go are not always the same.
+const arenaRingSize = 24
 
 // ArenaOpen is the room gathering as the front page shows it: how many seats are taken, and the people in it.
 type ArenaOpen struct {
@@ -533,11 +541,20 @@ func (g *Game) arenaFront(tx *sql.Tx, userID int64, now time.Time, out *ArenaFro
 		WHERE r.started = 0 AND m.ended IS NULL)`, store.Ms(now.Add(-ArenaIdle))).Scan(&out.Online); err != nil {
 		return err
 	}
-	faces, err := arenaFreeFaces(tx, arenaRingFaces, nil, rand.New(rand.NewPCG(newSeed(), newSeed())))
+	rnd := rand.New(rand.NewPCG(newSeed(), newSeed()))
+	names, err := arenaFreeNames(tx)
 	if err != nil {
 		return err
 	}
-	out.Faces = faces
+	faces, err := arenaFreeFaces(tx, arenaRingSize, nil, rnd)
+	if err != nil {
+		return err
+	}
+	out.Ring = []ArenaRing{}
+	used := map[string]bool{}
+	for _, f := range faces {
+		out.Ring = append(out.Ring, ArenaRing{Name: arenaName(names, used, rnd), Face: f})
+	}
 	r, err := arenaJoinable(tx, now)
 	if err != nil || r == nil {
 		return err

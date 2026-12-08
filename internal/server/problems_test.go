@@ -215,14 +215,14 @@ func TestProblemsMail(t *testing.T) {
 	}
 }
 
-// Reports are limited by player, not by name (names repeat), and whoever runs the game hears of them as one kind,
+// Reports are limited by player, not by name (a name changes), and whoever runs the game hears of them as one kind,
 // whatever the question.
 func TestReportsLimitedByPlayer(t *testing.T) {
 	g := start(t)
 	ana, bo := g.player(), g.player()
-	for _, p := range []*player{ana, bo} {
+	for i, p := range []*player{ana, bo} {
 		p.call("POST", "/api/guest", map[string]any{})
-		if status, _ := p.call("PATCH", "/api/me", map[string]string{"name": "Иван"}); status != 200 {
+		if status, _ := p.call("PATCH", "/api/me", map[string]string{"name": fmt.Sprint("Иван ", i)}); status != 200 {
 			t.Fatalf("rename: %d", status)
 		}
 	}

@@ -167,6 +167,10 @@ func serve([]string) error {
 	outbox := mail.NewOutbox(db, sender, env("MAIL_FROM", "АЛМАНАХ <no-reply@almanac.bg>"))
 	accounts := server.NewAccounts(db, outbox, key[:])
 	accounts.Unlimited = dev
+	// the names kept from before each was one player's: keyed before anyone can take one
+	if err := accounts.KeyNames(context.Background()); err != nil {
+		return fmt.Errorf("keying the names: %w", err)
+	}
 	if pub, priv := os.Getenv("PUSH_PUBLIC_KEY"), os.Getenv("PUSH_PRIVATE_KEY"); pub != "" || priv != "" {
 		keys, err := push.ParseKeys(pub, priv)
 		if err != nil {

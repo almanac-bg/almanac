@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { mailedCode, openGame } from "./play.ts";
+import { mailedCode, openGame, own } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 /** Plays a chapter's first question in, which makes the page a guest. */
@@ -131,7 +131,8 @@ test("past ten wrong codes for an address its code is longer, and still signs in
 test("a name changed in Настройки is kept on leaving, and a deleted profile ends on Днес", async ({ page }) => {
   await becomeGuest(page);
   await page.goto("/settings");
-  await page.getByLabel("Име", { exact: true }).fill("Светулка");
+  const name = own("Светулка");
+  await page.getByLabel("Име", { exact: true }).fill(name);
   // Left without „Запази“: kept all the same. Saved as the press takes the field's focus, and the name back before the
   // press is let go (a slow tap, a mouse): the link pressed is still there to be followed.
   const box = await page.locator(".bar-me").boundingBox();
@@ -141,12 +142,29 @@ test("a name changed in Настройки is kept on leaving, and a deleted pro
   await page.mouse.down();
   await saved;
   await page.mouse.up();
-  await expect(page.getByRole("heading", { level: 1, name: "Светулка" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   await page.goto("/settings");
   await page.getByRole("button", { name: "Изтрий профила" }).click();
   await page.getByRole("button", { name: "Изтрий профила" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("status").filter({ hasText: "Профилът е изтрит." })).toBeVisible();
+});
+
+test("a name another player has is refused in words, in another case and spacing too", async ({ page, browser }) => {
+  const other = await (await browser.newContext()).newPage();
+  await becomeGuest(other);
+  const name = own("Ива Петрова");
+  expect((await other.request.patch("/api/me", { data: { name } })).ok()).toBe(true);
+  await becomeGuest(page);
+  const was = await page.evaluate(async () => (await (await fetch("/api/me")).json()).user.name as string);
+  await page.goto("/settings");
+  await page.getByLabel("Име", { exact: true }).fill(name.toUpperCase().replace(" ", "  "));
+  await page.getByRole("button", { name: "Запази" }).click();
+  await expect(page.getByRole("alert")).toContainText("Това име е заето. Избери друго.");
+  await expect(page.getByLabel("Име", { exact: true })).toBeFocused();
+  const now = await page.evaluate(async () => (await (await fetch("/api/me")).json()).user.name as string);
+  expect(now).toBe(was);
+  await other.context().close();
 });
 
 test("a name longer than the rule is refused in words, never cut short and saved", async ({ page }) => {

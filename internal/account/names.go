@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -36,6 +37,8 @@ var (
 	ErrNameRude = errors.New("a rude name")
 	ErrBadTag   = errors.New("bad tag")
 	ErrTagTaken = errors.New("tag taken")
+	// ErrNameTaken is a name another player has (NameKey).
+	ErrNameTaken = errors.New("name taken")
 )
 
 const (
@@ -46,8 +49,9 @@ const (
 )
 
 // Rename gives a player a new name, a new tag, or both (nil: that one as it is): all of it, or nothing if any of it is
-// refused (a tag taken, a name rude), so that no answer of no leaves half saved. A name may be anyone's (names
-// repeat: the tag tells players apart); a tag only if it's free. It gives the name and tag as kept ("": not given).
+// refused (a name or tag taken, a name rude), so that no answer of no leaves half saved. A name only if no other
+// player has it (NameKey: the owner, 9 Dec 2026), a tag only if it's free. It gives the name and tag as kept ("": not
+// given).
 func (a *Accounts) Rename(ctx context.Context, userID int64, name, tag *string) (string, string, error) {
 	if name == nil && tag == nil {
 		return "", "", nil
@@ -77,13 +81,17 @@ func (a *Accounts) Rename(ctx context.Context, userID int64, name, tag *string) 
 	}
 	err = a.DB.Tx(ctx, func(tx *sql.Tx) error {
 		if name != nil {
-			if _, err := tx.Exec(`UPDATE users SET name = ? WHERE id = ?`, newName, userID); err != nil {
+			_, err := tx.Exec(`UPDATE users SET name = ?, name_key = ? WHERE id = ?`, newName, NameKey(newName), userID)
+			if taken(err, "name_key") {
+				return ErrNameTaken
+			}
+			if err != nil {
 				return err
 			}
 		}
 		if tag != nil {
 			_, err := tx.Exec(`UPDATE users SET tag = ? WHERE id = ?`, newTag, userID)
-			if err != nil && strings.Contains(err.Error(), "UNIQUE") {
+			if taken(err, "tag") {
 				return ErrTagTaken
 			}
 			return err
@@ -94,6 +102,102 @@ func (a *Accounts) Rename(ctx context.Context, userID int64, name, tag *string) 
 		return "", "", err
 	}
 	return newName, newTag, nil
+}
+
+// taken is whether err is a write refused for a value of users' column another player has.
+func taken(err error, column string) bool {
+	return err != nil && strings.Contains(err.Error(), "UNIQUE") && strings.Contains(err.Error(), "users."+column)
+}
+
+// NameKey is a name as two names are told apart: two with the same key are one name, which only one player may have.
+// Case, what isn't a letter or digit (spaces, dashes, dots), and Latin letters drawn as Cyrillic ones are (twins: a
+// Latin „H“ and „Н“) are set aside, so that „Ицо Иванов“, „ицо иванов“ and „Ицо-Иванов“ are one; letters that only
+// resemble each other stay apart („Цвета“ and „Ивета“ are two names: looks, for the checks of words, folds far more).
+func NameKey(name string) string {
+	var b strings.Builder
+	for _, r := range name {
+		if c, ok := twins[r]; ok {
+			r = c
+		}
+		if r = unicode.ToLower(r); unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// twins are the Latin letters drawn as Cyrillic ones are, each to its Cyrillic twin.
+var twins = map[rune]rune{
+	'A': 'А', 'B': 'В', 'C': 'С', 'E': 'Е', 'H': 'Н', 'K': 'К', 'M': 'М', 'O': 'О', 'P': 'Р', 'T': 'Т', 'X': 'Х', 'Y': 'У',
+	'a': 'а', 'c': 'с', 'e': 'е', 'o': 'о', 'p': 'р', 'x': 'х', 'y': 'у',
+}
+
+// KeyNames keys the names kept from before names were each one player's (name_key NULL), as the server starts. First
+// every name that is still free, the chosen ones before the drawn, the oldest player first, so that a name stays the
+// one's who chose it; then the rest: drawn again, if drawn, or given the lowest number after it that's free („Ицо
+// Иванов 2“).
+func (a *Accounts) KeyNames(ctx context.Context) error {
+	return a.DB.Tx(ctx, func(tx *sql.Tx) error {
+		rows, err := tx.Query(`SELECT id, name FROM users WHERE name_key IS NULL AND name <> '' ORDER BY id`)
+		if err != nil {
+			return err
+		}
+		var all []User
+		for rows.Next() {
+			var u User
+			if err := rows.Scan(&u.ID, &u.Name); err != nil {
+				rows.Close()
+				return err
+			}
+			all = append(all, u)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		slices.SortStableFunc(all, func(x, y User) int {
+			if x.Drawn() == y.Drawn() {
+				return 0
+			}
+			if x.Drawn() {
+				return 1
+			}
+			return -1
+		})
+		var clash []User
+		for _, u := range all {
+			_, err := tx.Exec(`UPDATE users SET name_key = ? WHERE id = ?`, NameKey(u.Name), u.ID)
+			if taken(err, "name_key") {
+				clash = append(clash, u)
+			} else if err != nil {
+				return err
+			}
+		}
+		for _, u := range clash {
+			if u.Drawn() {
+				if _, err := drawName(tx, u.ID); err != nil {
+					return err
+				}
+				continue
+			}
+			for n := 2; ; n++ {
+				end := " " + strconv.Itoa(n)
+				base := []rune(u.Name)
+				if len(base)+len(end) > NameMax {
+					base = []rune(strings.TrimSpace(string(base[:NameMax-len(end)])))
+				}
+				name := string(base) + end
+				_, err := tx.Exec(`UPDATE users SET name = ?, name_key = ? WHERE id = ?`, name, NameKey(name), u.ID)
+				if !taken(err, "name_key") {
+					if err != nil {
+						return err
+					}
+					break
+				}
+			}
+		}
+		return nil
+	})
 }
 
 // unlessAdmin is ErrNameReserved, unless the player keeps the game.

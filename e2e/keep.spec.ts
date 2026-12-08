@@ -3,7 +3,7 @@
 // test server has no keys for them), by the reminder by mail, which asks for the email from the first day; on
 // Профил from the first game; and the way in for a player with a profile elsewhere.
 
-import { daysPlayed, mailedCode, playRun, startDay } from "./play.ts";
+import { daysPlayed, mailedCode, own, playRun, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
 test("from the second day, where no notification comes, the reminder by mail asks for the email and keeps the game", async ({
@@ -50,7 +50,8 @@ test("a guest who signs in to another profile from the reminder under the result
   const other = await (await browser.newContext()).newPage();
   await other.goto("/");
   await daysPlayed(other, 1);
-  await other.request.patch("/api/me", { data: { name: "Ана" } });
+  const ana = own("Ана");
+  await other.request.patch("/api/me", { data: { name: ana } });
   await other.goto("/settings");
   await other.getByLabel("Имейл").fill(email);
   await other.getByRole("button", { name: "Прати ми код" }).click();
@@ -76,7 +77,7 @@ test("a guest who signs in to another profile from the reminder under the result
   // Днес drawn again as hers (bug hunt 2026-11-23: the guest's row stayed on the board till a reload), and what came
   // of it said once, over it: yesterday's issue, which both played, stays hers (play.DaysLeft), today's comes along.
   await expect(page.locator(".notice")).toHaveText(
-    "Влезе като Ана. Играта оттук е добавена към профила ти, без един брой: в него профилът вече има своя игра. Ще ти напомняме по имейл, ако броят още те чака.",
+    `Влезе като ${ana}. Играта оттук е добавена към профила ти, без един брой: в него профилът вече има своя игра. Ще ти напомняме по имейл, ако броят още те чака.`,
   );
   await expect(page.locator(".summary .score-n")).toBeVisible();
   await expect(page.locator("main")).not.toContainText(guest);

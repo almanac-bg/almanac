@@ -69,7 +69,7 @@ func (u *User) Guest() bool { return u.Email == "" }
 // Drawn is whether the player still has the name drawn for them (createUser): their animal and three digits.
 func (u User) Drawn() bool {
 	rest, ok := strings.CutPrefix(u.Name, AnimalOf(u.ID).Name+" ")
-	if !ok || len(rest) != 3 {
+	if !ok || len(rest) != 3 && len(rest) != 5 {
 		return false
 	}
 	return strings.Trim(rest, "0123456789") == ""
@@ -363,16 +363,18 @@ func createUser(tx *sql.Tx, email string) (User, error) {
 }
 
 // draw gives a player the name and tag drawn for them: their animal (the one their avatar starts as: Animals) and a
-// number. Every tag of the animal taken, the tag is "new" and nine digits.
+// number, each free. Every tag of the animal taken, the tag is "new" and nine digits.
 func draw(tx *sql.Tx, id int64) (name, tag string, err error) {
+	if name, err = drawName(tx, id); err != nil {
+		return "", "", err
+	}
 	a := AnimalOf(id)
-	name = a.Name + " " + digits(3)
 	for i := range 60 {
 		tag = a.Tag + digits(4)
 		if i >= 50 {
 			tag = "new" + digits(9)
 		}
-		res, err := tx.Exec(`UPDATE OR IGNORE users SET name = ?, tag = ? WHERE id = ?`, name, tag, id)
+		res, err := tx.Exec(`UPDATE OR IGNORE users SET tag = ? WHERE id = ?`, tag, id)
 		if err != nil {
 			return "", "", err
 		}
@@ -381,6 +383,27 @@ func draw(tx *sql.Tx, id int64) (name, tag string, err error) {
 		}
 	}
 	return "", "", errors.New("no free tag")
+}
+
+// drawName gives a player the name drawn for them, one no other player has: their animal and three digits, or, with
+// those hard to find free, five.
+func drawName(tx *sql.Tx, id int64) (string, error) {
+	a := AnimalOf(id)
+	for i := range 60 {
+		n := 3
+		if i >= 30 {
+			n = 5
+		}
+		name := a.Name + " " + digits(n)
+		res, err := tx.Exec(`UPDATE OR IGNORE users SET name = ?, name_key = ? WHERE id = ?`, name, NameKey(name), id)
+		if err != nil {
+			return "", err
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			return name, nil
+		}
+	}
+	return "", errors.New("no free name")
 }
 
 // Session finds who a token signs in, and keeps the session alive while it's used: each day it's used (once a day at
@@ -921,7 +944,8 @@ func (a *Accounts) fold(tx *sql.Tx, from, to int64) error {
 	if !name && !tag {
 		return nil
 	}
-	_, err := tx.Exec(`UPDATE users SET name = ?, tag = ? WHERE id = ?`, account.Name, account.Tag, to)
+	_, err := tx.Exec(`UPDATE users SET name = ?, name_key = ?, tag = ? WHERE id = ?`, account.Name,
+		NameKey(account.Name), account.Tag, to)
 	return err
 }
 

@@ -32,6 +32,7 @@ import {
   longestNational,
   mailedCode,
   moveOn,
+  own,
   playedBefore,
   playRun,
   ranked,
@@ -742,7 +743,7 @@ for (const size of sizes)
         await ranked(page, 1);
         await daysPlayed(page, 1, 2, 3);
         await knows(page, ["geo-001"], Date.now(), true);
-        await page.request.patch("/api/me", { data: { name: "Константинова2009" } });
+        await page.request.patch("/api/me", { data: { name: own("Константинова2009") } });
         const passes = size.width === 320 && big ? [200, 150] : [text];
         for (const percent of passes) {
           if (big) await textNow(page, percent);

@@ -123,6 +123,7 @@ var mergeLeft = map[string]string{
 	"users.name": "the account's, but where it's still the one drawn for it and the guest chose theirs: then the " +
 		"guest's, with its tag (account.fold, once the guest is gone: a tag is one player's)",
 	"users.tag":        "the account's (friends know it by it), or the guest's with its chosen name (account.fold)",
+	"users.name_key":   "users.name's, which it goes with (account.fold)",
 	"users.email":      "the account's (a guest has none)",
 	"users.admin":      "the account's (a guest is never one)",
 	"sessions.user_id": "a guest's sessions end: the browser that signed in gets the account's (account.Verify)",

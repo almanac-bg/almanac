@@ -135,17 +135,19 @@ const heat = (k: string) => {
 // ---------- faces ----------
 
 /** The faces of the others the page shows by name (the ring's, and the server's players in a room): the server's, once
- * it has said one; else one of the faces it said no player has; else (it hasn't said yet) a long step through the
- * numbers from far away from the ones it hands its players (the lowest free first). None twice. */
+ * it has said one; else the one the server gave the ring's other of that name, or another it gave; else (it hasn't
+ * said yet) a long step through the numbers from far away from the ones it hands its players (the lowest free first).
+ * None twice. */
 const faceOf = new Map<string, number>();
-/** Faces no player has, as the server last said: the ring's others take theirs from them. */
-let freeFaces: number[] = [];
+/** The others the front page's ring shows, as the server last said: its players' names and faces no player has (they
+ * come into the room with the player by them). */
+let others: { name: string; face: number }[] = [];
 let nextOther = 31337;
 function otherFace(name: string): number {
   let n = faceOf.get(name);
   if (n !== undefined) return n;
   const used = new Set([...faceOf.values(), me.face]);
-  n = freeFaces.find((f) => !used.has(f));
+  n = (others.find((o) => o.name === name && !used.has(o.face)) ?? others.find((o) => !used.has(o.face)))?.face;
   if (n === undefined) {
     const all = faceCount();
     do nextOther = (nextOther + 4099) % all;
@@ -279,7 +281,7 @@ async function refresh(look = false): Promise<void> {
   me = got.me;
   stats = got.stats;
   online = got.online;
-  freeFaces = got.faces ?? [];
+  others = got.ring ?? [];
   waiting = (got.room?.people ?? []).filter((p) => p.name !== me.name || p.face !== me.face);
 }
 /** The people in the room gathering now, as the server last said: the front page's ring seats them among its faces. */
@@ -343,35 +345,6 @@ const player = (s: Seat): Player => {
 
 /** Seats in the front page's ring the people the server last said are waiting (the ring on the page sets it). */
 let seatRing: (() => void) | null = null;
-
-/** The names the front page's ring seats, as the server names the people in a room: whoever sat by the player there
- * comes into the room with them. */
-const names24 = [
-  "Краси",
-  "Деси",
-  "Ники",
-  "Мария",
-  "Ивайло",
-  "Звездичка",
-  "Боби",
-  "Тони",
-  "Галя",
-  "Сашо",
-  "Владо",
-  "Рая",
-  "Митко",
-  "Ели",
-  "Калина",
-  "Стефо",
-  "Яна",
-  "Пламен",
-  "Теди",
-  "Ками",
-  "Мони",
-  "Пепи",
-  "Лъчо",
-  "Ваня",
-];
 
 // ---------- the top of the lobby ----------
 
@@ -479,7 +452,7 @@ function ring(tk: number) {
     show();
   };
   const free = () => who.flatMap((w, i) => (w ? [] : [i]));
-  const newcomers = () => shuffle(names24.filter((x) => x !== me.name && !who.includes(x)));
+  const newcomers = () => shuffle(others.map((o) => o.name).filter((x) => x !== me.name && !who.includes(x)));
   /** The ring again with the people the server says are waiting: a new one sits (in the place of one of the made-up
    * faces of the same name, if there is one), one gone leaves. */
   const seatPeople = () => {
