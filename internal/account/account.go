@@ -502,10 +502,12 @@ const EmailRequestDays = 60
 // for a fix to be looked at again, and then not at all (the privacy page says so).
 const ReportDays = 30
 
-// hasGame is a SQL condition on a player (u) that they have something of their own to lose: a game of any kind, a
-// friend, a friend request sent or waiting. A guest without one is nobody yet: one made and dropped (CleanUp), or a
-// browser a game is brought to (TakeHandoff).
+// hasGame is a SQL condition on a player (u) that they have something of their own to lose: a game of any kind (a
+// match in the Арена counted too: its page opened, or a match left before its first question, is nothing, and its
+// face goes with the guest), a friend, a friend request sent or waiting. A guest without one is nobody yet: one made
+// and dropped (CleanUp), or a browser a game is brought to (TakeHandoff).
 const hasGame = `(EXISTS (SELECT 1 FROM runs r WHERE r.user_id = u.id)
+	OR EXISTS (SELECT 1 FROM arena_players a WHERE a.user_id = u.id AND a.games > 0)
 	OR EXISTS (SELECT 1 FROM friends f WHERE f.user_id = u.id)
 	OR EXISTS (SELECT 1 FROM friend_requests q WHERE q.from_id = u.id)
 	OR EXISTS (SELECT 1 FROM friend_requests q WHERE q.to_id = u.id))`

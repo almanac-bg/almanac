@@ -1,0 +1,2785 @@
+/* АРЕНА, the mockup's look, seventh version.
+   VOICE: a game show — quick, loud in its colour, calm in its words.
+   PICTURE: the stand — twenty round faces in rows, sorted by points, the ones under the line in red.
+   COLOUR: one flat field that heats up each round — cobalt, magenta, fire, then black and gold; white slabs, black type,
+   lime for right, red for the line, yellow for the player.
+   TYPE: Sofia Sans Extra Condensed, black and slanted, for every number and call; Sofia Sans for the questions. */
+
+:root {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --black: #0c0c0f;
+  --red: #ff2b4a;
+  --lime: #c6ff3d;
+  --gold: #ffc400;
+  --display: "Sofia Sans Extra Condensed", "Sofia Sans", system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+body {
+  --bg: #2340e6;
+  --deep: #0f1f8a;
+  --panel: rgba(4, 10, 60, 0.32);
+  --you: #ffe500;
+  --ink: #fff;
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    500 16px / 1.35 "Sofia Sans",
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
+  transition: background-color 0.9s;
+}
+
+body[data-heat="2"] {
+  --bg: #d1177e;
+  --deep: #6e0640;
+  --panel: rgba(60, 0, 30, 0.3);
+}
+body[data-heat="3"] {
+  --bg: #ff4a1c;
+  --deep: #8f2003;
+  --panel: rgba(70, 8, 0, 0.3);
+  --you: #fff35c;
+}
+body[data-heat="final"] {
+  --bg: #0c0c0f;
+  --deep: #000;
+  --panel: rgba(255, 255, 255, 0.07);
+  --you: var(--gold);
+}
+body[data-heat="win"] {
+  --bg: var(--gold);
+  --deep: #b98a00;
+  --panel: rgba(0, 0, 0, 0.1);
+  --ink: var(--black);
+  --you: var(--black);
+}
+body[data-heat="out"] {
+  --bg: #24242b;
+  --deep: #121216;
+  --panel: rgba(255, 255, 255, 0.07);
+}
+
+/* light from above, and the grain of a printed poster */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+body::before {
+  background: radial-gradient(70% 50% at 50% -10%, rgba(255, 255, 255, 0.26), transparent 70%);
+}
+body[data-heat="final"]::before {
+  background:
+    radial-gradient(40% 50% at 22% -5%, rgba(255, 196, 0, 0.28), transparent 70%),
+    radial-gradient(40% 50% at 78% -5%, rgba(255, 255, 255, 0.18), transparent 70%);
+}
+body::after {
+  opacity: 0.2;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--you);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+p,
+ol,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+#app {
+  position: relative;
+  z-index: 1;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.screen {
+  min-height: 100dvh;
+  padding: 14px 16px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: fadeIn 0.35s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- faces, medals, icons ---------- */
+
+/* A face: a picture drawn from the name, bold shapes in the arena's colours, on a dark disc lit from the top left, as
+   the first АЛМАНАХ's avatars; no frame. */
+.face {
+  --size: 44px;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+}
+
+.face > .disc {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 25%, var(--d1, #2a2445), var(--d2, #0e0c18) 70%);
+}
+
+.face > .disc > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.medal {
+  --size: 36px;
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: var(--metal, #fff);
+  box-shadow:
+    inset 0 0 0 calc(var(--size) * 0.08) rgba(0, 0, 0, 0.18),
+    calc(var(--size) * 0.08) calc(var(--size) * 0.08) 0 rgba(0, 0, 0, 0.28);
+}
+
+.medal i {
+  width: 52%;
+  height: 52%;
+  background: rgba(0, 0, 0, 0.32);
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+
+.ico {
+  display: inline-grid;
+  place-items: center;
+  line-height: 0;
+}
+
+.ico svg {
+  width: var(--i, 24px);
+  height: var(--i, 24px);
+  fill: currentColor;
+}
+
+/* ---------- buttons ---------- */
+
+.play-btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: block;
+  width: 100%;
+  min-height: 76px;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--black);
+  font: italic 900 46px / 1 var(--display);
+  letter-spacing: 0.06em;
+  box-shadow: 0 7px 0 var(--deep);
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s;
+}
+
+.play-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1; /* under the label: over it, the shine turned the black letters grey as it passed */
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.8) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: glint 3.2s ease-in-out 1s infinite;
+}
+
+@keyframes glint {
+  45%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+.play-btn:active {
+  transform: translateY(5px);
+  box-shadow: 0 2px 0 var(--deep);
+}
+
+.play-btn.small {
+  min-height: 60px;
+  font-size: 32px;
+}
+
+body[data-heat="win"] .play-btn {
+  background: var(--black);
+  color: #fff;
+}
+
+.ghost-btn {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+  font: italic 900 22px / 1 var(--display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+body[data-heat="win"] .ghost-btn {
+  box-shadow: inset 0 0 0 2px var(--black);
+}
+
+.link-btn {
+  font-size: 14px;
+  text-decoration: underline;
+  opacity: 0.75;
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--panel);
+}
+
+.i-sound {
+  width: 22px;
+  height: 22px;
+  background: currentColor;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9h4l5-4v14l-5-4H3z'/%3E%3Cpath d='M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.icon-btn.muted .i-sound {
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9h4l5-4v14l-5-4H3z'/%3E%3Cpath d='m16 9 6 6m0-6-6 6' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.bar {
+  position: relative;
+  display: block;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--you);
+}
+
+.bar.thin {
+  height: 6px;
+}
+
+.bar i.grow {
+  width: var(--w);
+  animation: grow 1.1s cubic-bezier(0.2, 0.8, 0.3, 1) 0.4s backwards;
+}
+
+@keyframes grow {
+  from {
+    width: 0;
+  }
+}
+
+/* ---------- the top of the lobby ---------- */
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.me-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+/* The player's face, the level's badge on it. */
+
+.me-lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.me-lines b {
+  font-size: 17px;
+}
+
+.me-lines small {
+  font: italic 900 14px / 1.1 var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--you);
+}
+
+.top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rank-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 24px;
+  background: var(--panel);
+  text-align: left;
+}
+
+.rank-i {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.rank-btn span {
+  display: flex;
+  flex-direction: column;
+}
+
+.rank-btn b {
+  font: italic 900 22px / 1 var(--display);
+}
+
+.rank-btn small {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+/* ---------- the lobby ---------- */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 26px 0 8px;
+  text-align: center;
+}
+
+.brand {
+  font: italic 900 clamp(96px, 30vw, 150px) / 0.82 var(--display);
+  letter-spacing: 0.01em;
+  text-shadow: 0 8px 0 var(--deep);
+}
+
+.tagline {
+  font: italic 900 24px / 1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.form {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.away {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 340px;
+  margin: 14px auto 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  text-align: center;
+}
+
+.away b {
+  color: #ffb3c0;
+  font: italic 900 18px / 1.1 var(--display);
+  letter-spacing: 0.02em;
+}
+
+.away small {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.mock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 28px 0 10px;
+  opacity: 0.8;
+}
+
+.mock small {
+  font-size: 12px;
+}
+
+.form-label {
+  margin-right: 4px;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.form-dot {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--panel);
+  font: italic 900 16px / 1 var(--display);
+}
+
+.form-dot.high {
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--black);
+}
+
+.form-dot.win {
+  background: var(--gold);
+  color: var(--black);
+}
+
+/* ---------- a game: the head ---------- */
+
+/* The clock: a round dial that empties; it reddens and beats in the last seconds. */
+
+@keyframes pop {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
+
+/* The ticker: one line, what just happened. */
+
+@keyframes tick {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+
+/* ---------- the stand ---------- */
+
+/* the points: a chip under the face */
+
+/* While a question runs the faces wait dimmed; an answer lights a face up with a short glow. */
+
+/* The reveal: a badge on each face, a tick on lime or a cross on red; the wrong go grey. */
+
+/* under the line: the chip goes red */
+
+@keyframes breathe {
+  to {
+    opacity: 0.4;
+  }
+}
+
+/* the final's points: three dots */
+
+/* a word over a face for a moment */
+
+/* ---------- a game: the question ---------- */
+
+.live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: breathe 0.8s ease-in-out infinite alternate;
+}
+
+/* ---------- a game: between the questions ---------- */
+
+/* the round's card, where the question will be */
+
+@keyframes card {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+}
+
+/* out: the place, and whether to watch */
+
+/* the final's banner, the game's only one */
+.slam {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.slam-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 18px 10px 20px;
+  background: var(--black);
+  color: var(--gold);
+  text-align: center;
+  transform: skewY(-4deg);
+  box-shadow: 0 0 0 6px var(--gold);
+  animation: slam 0.5s var(--ease);
+}
+
+.slam-bar b {
+  font: italic 900 clamp(80px, 24vw, 150px) / 0.85 var(--display);
+  letter-spacing: 0.04em;
+}
+
+.slam-bar span {
+  color: #fff;
+  font: italic 900 24px / 1 var(--display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.slam.leave .slam-bar {
+  animation: slamOut 0.32s ease-in forwards;
+}
+
+@keyframes slam {
+  from {
+    transform: skewY(-4deg) scaleY(0);
+  }
+}
+
+@keyframes slamOut {
+  to {
+    transform: skewY(-4deg) translateX(110%);
+  }
+}
+
+/* ---------- the end ---------- */
+
+.end {
+  position: relative;
+  align-items: center;
+  gap: 12px;
+  padding-top: 30px;
+  text-align: center;
+  overflow: clip;
+}
+
+.rays {
+  position: fixed;
+  inset: -50%;
+  z-index: -1;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.32) 0 7deg, transparent 7deg 20deg);
+  animation: spin 30s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.confetti i {
+  position: absolute;
+  top: -20px;
+  width: 9px;
+  height: 14px;
+  animation: confetti linear forwards;
+}
+
+@keyframes confetti {
+  to {
+    transform: translateY(110vh) rotate(720deg);
+  }
+}
+
+.end > * {
+  position: relative;
+  z-index: 1;
+}
+
+.end-kicker {
+  font: italic 900 20px / 1 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.champ-face {
+  position: relative;
+  margin-top: 10px;
+  animation: pop 0.6s var(--ease);
+}
+
+.end-win {
+  font: italic 900 clamp(84px, 26vw, 130px) / 0.85 var(--display);
+  letter-spacing: 0.02em;
+  animation: pop 0.6s var(--ease) 0.15s backwards;
+}
+
+.end-place {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font: italic 900 120px / 0.85 var(--display);
+  animation: pop 0.6s var(--ease);
+}
+
+.end-place small {
+  margin-top: 10px;
+  font-size: 24px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.end-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gains {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.gain {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: left;
+}
+
+.gain small {
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.gain b {
+  font: italic 900 30px / 1 var(--display);
+}
+
+.move {
+  font: italic 900 30px / 1 var(--display);
+}
+
+.move.up {
+  color: var(--lime);
+}
+
+body[data-heat="win"] .move.up {
+  color: var(--black);
+}
+
+.move.down {
+  color: #ff8a9b;
+}
+
+.end-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+/* ---------- pages over the lobby: the player's own, the boards ---------- */
+
+body.paged {
+  overflow: hidden;
+}
+
+.page {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow-y: auto;
+  padding: 18px 16px 40px;
+  background:
+    radial-gradient(90% 40% at 50% 0%, color-mix(in oklab, var(--bg) 75%, transparent), transparent 75%) no-repeat,
+    var(--deep);
+  animation: pageIn 0.45s var(--ease);
+}
+
+.page.still {
+  animation: none;
+}
+
+.page.leave {
+  animation: pageOut 0.22s ease-in forwards;
+}
+
+@keyframes pageIn {
+  from {
+    transform: translateY(70px) scale(0.97);
+    opacity: 0;
+  }
+}
+
+@keyframes pageOut {
+  to {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
+.page > * {
+  max-width: 600px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.close {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--deep) 80%, #fff);
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.5);
+  font:
+    600 28px / 1 "Sofia Sans",
+    sans-serif;
+}
+
+.page h1 {
+  font: italic 900 46px / 1 var(--display);
+}
+
+.page h2 {
+  margin-top: 28px;
+  margin-bottom: 10px;
+  font: italic 900 26px / 1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.page .note {
+  margin-bottom: 10px;
+  font-size: 15px;
+  opacity: 0.85;
+}
+
+.me-exp {
+  font-size: 15px;
+  opacity: 0.85;
+}
+
+.me-exp b {
+  font: italic 900 28px / 1 var(--display);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 2px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  text-align: center;
+}
+
+.stat b {
+  font: italic 900 26px / 1 var(--display);
+}
+
+.stat small {
+  font-size: 13px;
+  line-height: 1.15;
+  opacity: 0.8;
+}
+
+.stat i {
+  font-size: 12px;
+  font-style: normal;
+  color: var(--you);
+}
+
+.page .link-btn {
+  display: block;
+  margin-top: 24px;
+}
+
+.tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+  gap: 0;
+  margin-top: 14px;
+  padding: 4px;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.tab {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 22px;
+  font: italic 900 18px / 1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.tab {
+  position: relative;
+  z-index: 1;
+  transition:
+    color 0.25s,
+    opacity 0.25s;
+}
+.tab.here {
+  color: var(--black);
+  opacity: 1;
+}
+/* the pill: slides from the tab shown before to this one */
+.tabs::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--n, 3));
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  transform: translateX(calc(var(--i) * 100%));
+  animation: pill 0.4s var(--ease);
+}
+@keyframes pill {
+  from {
+    transform: translateX(calc(var(--from) * 100%));
+  }
+}
+
+.podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.pod {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.pod b {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pod span {
+  font: italic 900 20px / 1 var(--display);
+}
+
+.pod-step {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  margin-top: 4px;
+  border-radius: 8px 8px 0 0;
+  color: var(--black);
+  font: italic 900 40px / 1 var(--display);
+}
+
+.pod-1 .pod-step {
+  height: 96px;
+  background: var(--gold);
+}
+.pod-2 .pod-step {
+  height: 70px;
+  background: #fff;
+}
+.pod-3 .pod-step {
+  height: 52px;
+  background: #f0a46a;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 16px;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 14px 7px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.list .n {
+  width: 34px;
+  font: italic 900 20px / 1 var(--display);
+  text-align: center;
+  opacity: 0.8;
+}
+
+.list .who {
+  flex: 1;
+  font-weight: 700;
+}
+
+.list li > b {
+  font: italic 900 22px / 1 var(--display);
+}
+
+.list li.you {
+  background: var(--you);
+  color: var(--black);
+}
+
+.list li.gap {
+  position: relative;
+  margin-top: 22px;
+}
+
+.list li.gap::before {
+  content: "···";
+  position: absolute;
+  left: 50%;
+  top: -22px;
+  translate: -50% 0;
+  color: #fff;
+  font-weight: 900;
+}
+
+/* ---------- small phones ---------- */
+
+@media (max-width: 360px) {
+  .screen {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  /* the place's „в България“ gives way; the player's опит stays, it is the game's one number */
+  .rank-btn small {
+    display: none;
+  }
+}
+
+/* ---------- desktop: the stand on the left, the question on the right ---------- */
+
+@media (min-width: 960px) {
+  .form-label {
+    font-size: 15px;
+  }
+  .form-dot {
+    width: 36px;
+    height: 36px;
+    font-size: 19px;
+  }
+}
+
+/* ---------- the numbers: the player's page and after a game ---------- */
+
+.page h2 small {
+  margin-left: 6px;
+  font:
+    600 15px / 1 "Sofia Sans",
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.7;
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.brow {
+  display: grid;
+  grid-template-columns: minmax(0, 9.5em) 1fr 4.6em;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.brow-l {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brow-l em {
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ff8a9b;
+}
+
+.brow-l em.best {
+  color: var(--lime);
+}
+
+.brow-bar {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.brow-bar i {
+  display: block;
+  height: 100%;
+  width: var(--w);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.25);
+}
+
+.brow.good .brow-bar i {
+  background: var(--lime);
+}
+.brow.bad .brow-bar i {
+  background: #ff8a9b;
+}
+.brow.gold .brow-bar i {
+  background: var(--gold);
+}
+
+.brow > b {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font: italic 900 20px / 1 var(--display);
+}
+
+.brow > b small {
+  font:
+    500 11px / 1.2 "Sofia Sans",
+    sans-serif;
+  opacity: 0.75;
+}
+
+.chart {
+  margin-top: 4px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.chart > small {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart text {
+  fill: rgba(255, 255, 255, 0.7);
+  font:
+    700 11px "Sofia Sans",
+    sans-serif;
+}
+
+.chart .line {
+  fill: none;
+  stroke: var(--you);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart .area {
+  fill: rgba(255, 229, 0, 0.14);
+  stroke: none;
+}
+
+.chart .under {
+  fill: rgba(255, 43, 74, 0.14);
+}
+
+.chart .cut {
+  stroke: var(--red);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.chart circle.ok {
+  fill: var(--lime);
+  stroke: var(--black);
+  stroke-width: 1.5;
+}
+
+.chart circle.no {
+  fill: #ff8a9b;
+  stroke: var(--black);
+  stroke-width: 1.5;
+}
+
+.chart .ax {
+  fill: rgba(255, 255, 255, 0.5);
+}
+
+/* the experience line: the note over the point picked, the days under it */
+.chart-plot {
+  position: relative;
+  padding-top: 46px;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.chart-tip {
+  position: absolute;
+  top: 0;
+  /* its own width: shrunk to the room left of where it starts, it was 8 px wide at the right end, its words outside */
+  width: max-content;
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.chart-tip small {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.chart-tip b {
+  font: italic 900 17px / 1 var(--display);
+  letter-spacing: 0.02em;
+}
+
+.chart .guide {
+  stroke: rgba(255, 255, 255, 0.4);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+}
+
+.chart-plot:not(.picked) .guide {
+  visibility: hidden;
+}
+
+/* the point picked, ringed: on the experience line it is the only dot */
+.chart .pick {
+  fill: var(--you);
+  stroke: var(--black);
+  stroke-width: 2;
+}
+
+.chart.places .pick {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.5;
+  r: 8px;
+}
+
+.chart .cut-t {
+  fill: #ff8a9b;
+  font:
+    700 11px "Sofia Sans",
+    sans-serif;
+}
+
+.chart-ax {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0 0;
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+/* the last games: the place and when, how far along the path, what it did to the experience */
+/* one set of columns for every row (each row a subgrid of the list), so the bars start and end together */
+.games {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.games li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.g-place b,
+.g-move b {
+  display: block;
+  font: italic 900 22px / 1 var(--display);
+}
+
+.g-place small,
+.g-move small {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+
+.g-path small {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.g-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.g-bar i {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.g-bar i.on {
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.games li.won .g-bar i.on {
+  background: var(--gold);
+}
+
+.games li.won .g-path small {
+  color: var(--gold);
+}
+
+.g-move {
+  text-align: right;
+}
+
+.g-move b {
+  font-size: 19px;
+  color: var(--lime);
+}
+
+.g-move.down b {
+  color: #ff6b80;
+}
+.g-move.same b {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.match-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  margin-top: 26px;
+  text-align: left;
+}
+
+.match-stats h2 {
+  font: italic 900 26px / 1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.match-stats .stat {
+  background: var(--panel);
+}
+
+.turns {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  list-style: none;
+}
+
+.turns li {
+  display: grid;
+  grid-template-columns: 22px 1fr auto 52px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 14px;
+}
+
+.turns li.ok {
+  box-shadow: inset 4px 0 0 var(--lime);
+}
+
+.turns li.no {
+  box-shadow: inset 4px 0 0 #ff8a9b;
+}
+
+.t-n {
+  font: italic 900 16px / 1 var(--display);
+  opacity: 0.7;
+}
+
+.t-cat {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.t-cat em {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #ffe500;
+  color: var(--black);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.t-at {
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.t-gain {
+  font: italic 900 18px / 1 var(--display);
+  text-align: right;
+}
+
+.turns li.ok .t-gain {
+  color: var(--lime);
+}
+
+/* ---------- what falls when one wins ---------- */
+
+body > .confetti {
+  z-index: 60;
+}
+
+.confetti i {
+  background: var(--c);
+}
+
+@keyframes coin {
+  to {
+    transform: translateY(110vh) rotateY(1080deg);
+  }
+}
+
+@keyframes fw {
+  0% {
+    transform: translate(0, 0) scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), calc(var(--dy) + 40px)) scale(0.3);
+    opacity: 0;
+  }
+}
+
+.end.win .turns li.ok .t-gain,
+.end.win .stat i {
+  color: var(--black);
+}
+
+.end.win .brow-bar i {
+  background: var(--black);
+}
+
+.list .face {
+  margin: 0 4px;
+}
+
+/* ---------- the road to 100: a path ---------- */
+
+.me-page {
+  --k-face: #5ec8ff;
+  --k-title: #ff8fc8;
+  --k-joker: #ffe500;
+  --k-feature: #2fd6a8;
+  --k-win: #c6ff3d;
+  --k-badge: #ffc400;
+  --lit: linear-gradient(180deg, #c6ff3d, #ffe500);
+}
+
+/* the line: each level draws its own piece of it, lit when taken */
+
+@keyframes beckon {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 229, 0, 0.9);
+  }
+  60% {
+    box-shadow: 0 0 0 10px rgba(255, 229, 0, 0);
+  }
+}
+
+/* where the player stands: their own face on the line, the level under it */
+
+/* a short line from the card to the path */
+
+/* a milestone: a medallion on the line and a wide card under it */
+
+/* on a phone the line runs down the left and every card stands to its right, whole */
+
+/* ---------- the show: lights, the slab, the flash, the line, the streak, the final ---------- */
+
+/* three beams sweep the stage behind everything, in the round's colour */
+.lights {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.lights i {
+  position: absolute;
+  top: -20%;
+  left: 50%;
+  width: 34vmax;
+  height: 140vh;
+  margin-left: -17vmax;
+  transform-origin: 50% 0;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), transparent 75%);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  filter: blur(18px);
+  opacity: 0.7;
+  animation: sweep 9s ease-in-out infinite alternate;
+}
+.lights i:nth-child(1) {
+  left: 18%;
+  animation-duration: 7s;
+}
+.lights i:nth-child(2) {
+  animation-delay: -3s;
+  opacity: 0.45;
+}
+.lights i:nth-child(3) {
+  left: 82%;
+  animation-duration: 8s;
+  animation-direction: alternate-reverse;
+}
+@keyframes sweep {
+  from {
+    transform: rotate(-24deg);
+  }
+  to {
+    transform: rotate(24deg);
+  }
+}
+body[data-heat="final"] .lights i {
+  background: linear-gradient(to bottom, rgba(255, 196, 0, 0.3), transparent 75%);
+}
+body[data-heat="out"] .lights,
+body[data-heat="win"] .lights {
+  display: none;
+}
+/* slower outside a game: by the animations' rate (main.ts, heat()), as a new duration made the beams jump */
+
+/* the clock runs from lime through yellow to red */
+
+/* the question arrives as a slab */
+
+@keyframes slab {
+  from {
+    transform: translateY(-16px) scale(0.94);
+    opacity: 0;
+  }
+}
+
+/* the right answer shines */
+
+/* the screen flashes the answer's colour */
+
+@keyframes flash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* a big word over the question */
+
+/* the line between those who go on and those who go */
+
+/* the player's points under their place */
+
+/* the final: face to face, the score between them */
+
+@media (prefers-reduced-motion: reduce) {
+  .lights i {
+    animation: none;
+  }
+}
+
+/* ---------- twelfth version: the stage everywhere, glass, the lobby, the page, the boards ---------- */
+
+/* the stage: the light from above, and the floor darker */
+body::before {
+  background:
+    radial-gradient(70% 50% at 50% -10%, rgba(255, 255, 255, 0.26), transparent 70%),
+    linear-gradient(to bottom, transparent 45%, rgba(0, 0, 0, 0.22));
+}
+body[data-heat="win"]::before {
+  background: radial-gradient(70% 50% at 50% -10%, rgba(255, 255, 255, 0.4), transparent 70%);
+}
+
+/* glass: a lit top edge and depth under it, instead of flat boxes */
+
+.gain,
+.lobby .path b,
+.match-stats .stat,
+.turns li,
+.stat,
+.chart,
+.games li,
+.list li,
+.rank-btn,
+.icon-btn,
+.form-dot:not(.win):not(.high) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 65%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 14px 30px -18px rgba(0, 0, 0, 0.6);
+}
+.list li.you {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 70%);
+}
+
+/* the word: a gold light passes over it */
+.brand {
+  position: relative;
+  animation: brandIn 0.7s var(--ease);
+}
+.brand::after {
+  content: attr(data-t);
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  text-shadow: none;
+  background: linear-gradient(105deg, transparent 42%, var(--you) 50%, transparent 58%) 160% 0 / 300% 100% no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: brandSheen 4.5s ease-in-out 1s infinite;
+  pointer-events: none;
+}
+@keyframes brandSheen {
+  0% {
+    background-position: 160% 0;
+  }
+  40%,
+  100% {
+    background-position: -60% 0;
+  }
+}
+@keyframes brandIn {
+  from {
+    transform: scale(1.25);
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+
+/* the button breathes */
+.lobby .ring-glow {
+  position: absolute;
+  inset: 24%;
+  border-radius: 50%;
+  box-shadow: 0 0 36px 6px rgba(255, 255, 255, 0.45);
+  opacity: 0;
+  animation: breatheGlow 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes breatheGlow {
+  50% {
+    opacity: 1;
+  }
+}
+.lobby .play-btn:active {
+  animation: none;
+}
+@media (hover: hover) {
+  .play-btn:hover {
+    transform: translateY(-2px) scale(1.01);
+  }
+}
+
+/* someone is there now */
+.online .live-dot {
+  background: var(--lime);
+  box-shadow: 0 0 10px var(--lime);
+  margin-right: 2px;
+}
+
+/* a bar shimmers */
+.bar i,
+.brow-bar i {
+  overflow: hidden;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 60%);
+  box-shadow: 0 0 12px color-mix(in oklab, var(--you) 60%, transparent);
+}
+.bar i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.7) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: shimmer 2.8s ease-in-out 1.2s infinite;
+}
+@keyframes shimmer {
+  50%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* the gifts ahead come in one after another */
+
+.stats .stat,
+.list li {
+  animation: rise 0.45s var(--ease) backwards;
+}
+
+.stats .stat:nth-child(2) {
+  animation-delay: 0.04s;
+}
+.stats .stat:nth-child(3) {
+  animation-delay: 0.08s;
+}
+.stats .stat:nth-child(4) {
+  animation-delay: 0.12s;
+}
+.stats .stat:nth-child(5) {
+  animation-delay: 0.16s;
+}
+.stats .stat:nth-child(6) {
+  animation-delay: 0.2s;
+}
+.stats .stat:nth-child(7) {
+  animation-delay: 0.24s;
+}
+.stats .stat:nth-child(8) {
+  animation-delay: 0.28s;
+}
+.stats .stat:nth-child(9) {
+  animation-delay: 0.32s;
+}
+.list li {
+  animation-delay: calc(0.25s + var(--k, 0) * 0.05s);
+}
+@keyframes rise {
+  from {
+    transform: translateY(16px) scale(0.96);
+    opacity: 0;
+  }
+}
+
+.page.still .list li {
+  animation: none;
+}
+
+.stat b {
+  font-variant-numeric: tabular-nums;
+}
+
+/* the boards: a podium of metal */
+.pod-face {
+  position: relative;
+  display: inline-grid;
+}
+.pod {
+  isolation: isolate;
+  animation: rise 0.55s var(--ease) backwards;
+}
+.pod-1 {
+  animation-delay: 0.15s;
+}
+.pod-3 {
+  animation-delay: 0.08s;
+}
+.pod-step {
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6);
+  transform-origin: bottom;
+  animation: podUp 0.6s var(--ease) backwards;
+}
+.pod-1 .pod-step {
+  background: linear-gradient(160deg, #fff3b0, var(--gold) 45%, #c99400);
+}
+.pod-2 .pod-step {
+  background: linear-gradient(160deg, #ffffff, #d5dae6 50%, #9aa3b5);
+}
+.pod-3 .pod-step {
+  background: linear-gradient(160deg, #ffd7ae, #f0a46a 50%, #b8682f);
+}
+.pod-step::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.75) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: glint 4s ease-in-out 1.2s infinite;
+}
+@keyframes podUp {
+  from {
+    transform: scaleY(0);
+  }
+}
+.page.still .pod,
+.page.still .pod-step {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play-btn::after,
+  .brand::after,
+  .lobby .ring-glow,
+  .bar i::after,
+  .pod-step::after {
+    animation: none;
+  }
+}
+
+/* ---------- thirteenth version ---------- */
+
+/* × drawn with round ends, the same in every font */
+.x-i {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: auto;
+  background: currentColor;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m5 5 14 14M19 5 5 19' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.close {
+  display: grid;
+  place-items: center;
+}
+
+/* a face has depth from its shadow, not from a frame */
+.face > .disc {
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.55);
+}
+
+/* the line under the clock is one line, so nothing under it moves */
+
+/* the call: a pill over the line under the clock */
+
+@keyframes call {
+  from {
+    transform: translateY(6px) scale(0.92);
+    opacity: 0;
+  }
+  15% {
+    transform: none;
+    opacity: 1;
+  }
+  80% {
+    transform: none;
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+}
+
+/* the flash: light at the screen's edges, not a wash over it */
+
+/* the streak: a flame and the count by the player's points */
+
+@media (min-width: 960px) {
+  .x-i {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* Twenty to a stand in six columns: the twelve who go on fill two rows above the line, the eight under it two rows
+   below, and after the first round the six and six one row each. On a phone, while more than twelve are in, the faces
+   go without names (the player's own face is the yellow one), so the question and its answers stay on the screen. */
+
+/* the call keeps its own colours whatever the line's mood */
+
+/* while a call is up, the line under it waits */
+
+/* a slanted name keeps its last letter whole */
+
+/* ---------- twenty-fourth version: the front page ---------- */
+
+/* The front page is the arena's door: its name and its path on top, the next match in the middle as a ring of twenty
+   seats round the button, filling by fade, and the player's last matches under it. On a wide screen the words go left,
+   the ring right. */
+
+.lobby {
+  padding-bottom: 20px;
+}
+
+.lobby .front {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 18px;
+}
+
+.lobby .hero {
+  gap: 8px;
+  padding: 4px 0 0;
+}
+
+.lobby .brand {
+  font-size: clamp(64px, min(27vw, 14dvh), 124px);
+}
+
+.lobby .tagline {
+  font-size: clamp(19px, 5.6vw, 24px);
+}
+
+/* the path: twenty, twelve, six, the final; a line runs under the steps */
+.lobby .path {
+  --c: 44px;
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  width: min(100%, 300px);
+  margin-top: 8px;
+  list-style: none;
+}
+
+.lobby .path::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--c) / 2 - 1px);
+  left: calc(var(--c) / 2);
+  right: calc(var(--c) / 2);
+  height: 2px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.lobby .path li {
+  position: relative;
+  width: var(--c);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.lobby .path b {
+  display: grid;
+  place-items: center;
+  width: var(--c);
+  height: var(--c);
+  border-radius: 50%;
+  background: var(--deep);
+  font: italic 900 24px / 1 var(--display);
+}
+
+.lobby .path .gold b {
+  background: var(--gold);
+  color: var(--black);
+}
+
+.lobby .path small {
+  font: italic 900 13px / 1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.lobby .path-note {
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+/* the next match */
+.lobby .next-match {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.lobby .ring {
+  --r: min(330px, 86vw, 44dvh);
+  position: relative;
+  width: var(--r);
+  height: var(--r);
+}
+
+.lobby .seat {
+  position: absolute;
+  width: 11.5%;
+  height: 11.5%;
+  border-radius: 50%;
+  background: var(--panel);
+  transform: translate(-50%, -50%);
+}
+
+.lobby .seat .face {
+  --size: 100%;
+  position: absolute;
+  inset: 0;
+  animation: sitIn 0.5s ease-out backwards;
+  transition: opacity 0.5s ease-in;
+}
+
+.lobby .seat .face.gone {
+  opacity: 0;
+}
+
+@keyframes sitIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.lobby .ring .ring-btn {
+  position: absolute;
+  inset: 24%;
+  width: auto;
+  min-height: 0;
+  border-radius: 50%;
+  font-size: calc(var(--r) * 0.135);
+  letter-spacing: 0.04em;
+}
+
+.lobby .next {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font: italic 900 22px / 1 var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lobby .next-n {
+  opacity: 0.9;
+}
+
+.lobby .next-n b {
+  color: var(--you);
+  font-size: 28px;
+}
+
+.lobby .next-state {
+  display: grid;
+  justify-items: end;
+}
+
+/* one word goes, then the other comes: crossed, the two stood over each other for a moment */
+.lobby .next-state > span {
+  grid-area: 1 / 1;
+  transition: opacity 0.15s;
+}
+
+.lobby .next:not(.go) .next-state > span:first-child,
+.lobby .next.go .next-state > span + span {
+  transition-delay: 0.15s;
+}
+
+.lobby .next-state > span + span,
+.lobby .next.go .next-state > span:first-child {
+  opacity: 0;
+}
+
+.lobby .next.go .next-state > span + span {
+  opacity: 1;
+  color: var(--lime);
+}
+
+.lobby .online {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  opacity: 0.85;
+  transition: opacity 0.3s;
+}
+
+/* nobody in the Арена now: the line keeps its place, unseen, so nothing under it moves when someone comes */
+.lobby .online.none {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.lobby .my-matches {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.lobby .my-matches:empty {
+  display: none;
+}
+
+.lobby .my-matches .away {
+  margin: 0;
+}
+
+/* time away says more than the path's sentence: on a phone it takes its place */
+@media (max-width: 959px) {
+  .lobby .front:has(.away) .path-note {
+    display: none;
+  }
+  .lobby .my-matches .away {
+    padding: 8px 12px;
+  }
+}
+
+/* a short phone: the path's sentence goes, the ring takes what is left */
+@media (max-height: 700px) and (max-width: 959px) {
+  .lobby .path-note {
+    display: none;
+  }
+  .lobby .front {
+    gap: 10px;
+  }
+  .lobby .brand {
+    font-size: clamp(60px, min(25vw, 12dvh), 110px);
+  }
+  .lobby .path {
+    --c: 38px;
+    margin-top: 4px;
+  }
+  .lobby .path b {
+    font-size: 21px;
+  }
+  .lobby .ring {
+    --r: min(300px, 86vw, 37dvh);
+  }
+  .lobby .next {
+    font-size: 19px;
+  }
+  .lobby .next-n b {
+    font-size: 24px;
+  }
+}
+
+.lobby .rank-btn b {
+  white-space: nowrap;
+}
+
+@media (min-width: 960px) {
+  #app:has(> .lobby) {
+    max-width: 1120px;
+  }
+  .lobby {
+    padding: 22px 24px 32px;
+  }
+  .lobby .front {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "hero ring"
+      "mine ring";
+    align-content: center;
+    column-gap: 64px;
+    row-gap: 32px;
+  }
+  .lobby .hero {
+    grid-area: hero;
+    align-self: end;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .lobby .brand {
+    font-size: clamp(120px, 13vw, 184px);
+  }
+  .lobby .tagline {
+    font-size: 32px;
+  }
+  .lobby .path {
+    width: 420px;
+    margin-top: 18px;
+  }
+  .lobby .path {
+    --c: 56px;
+  }
+  .lobby .path b {
+    font-size: 30px;
+  }
+  .lobby .path small {
+    font-size: 15px;
+  }
+  .lobby .path-note {
+    font-size: 16px;
+  }
+  .lobby .next-match {
+    grid-area: ring;
+    align-self: center;
+    gap: 14px;
+  }
+  .lobby .ring {
+    --r: min(500px, 66dvh);
+  }
+  .lobby .next {
+    font-size: 26px;
+  }
+  .lobby .next-n b {
+    font-size: 34px;
+  }
+  .lobby .online {
+    font-size: 16px;
+  }
+  .lobby .my-matches {
+    grid-area: mine;
+    align-self: start;
+    align-items: flex-start;
+  }
+  .lobby .my-matches .away {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+/* ---------- twenty-sixth version: the boards, the player's page, the end ---------- */
+
+/* a page's head: its name and a line under it, clear of the close button */
+.page-head {
+  padding-right: 56px;
+}
+
+.page-head p {
+  margin-top: 4px;
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+/* the boards */
+.boards .pod-you b {
+  color: var(--you);
+}
+
+.boards .list .who {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.boards .list .who small {
+  font: italic 900 13px / 1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.around {
+  margin-top: 6px;
+}
+
+.around .list {
+  margin-top: 0;
+}
+
+.around .list li {
+  animation: none;
+}
+
+.next-up {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 15px;
+}
+
+.next-up b {
+  color: var(--you);
+  font-weight: 800;
+}
+
+.boards .board-top > .next-up {
+  margin-top: 16px;
+}
+
+/* the player's page: a card of who they are, the sections under it */
+.me-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 22px 16px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  text-align: center;
+}
+
+.me-card h1 {
+  margin-top: 4px;
+  font-size: 50px;
+  line-height: 0.95;
+}
+
+.me-rank {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 6px 14px 6px 8px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 15px;
+}
+
+.me-rank b,
+.me-exp b {
+  padding-right: 0.14em;
+}
+
+.me-rank b {
+  font: italic 900 22px / 1 var(--display);
+}
+
+.me-rank .chev {
+  font-style: normal;
+  font-size: 20px;
+  opacity: 0.6;
+}
+
+.me-nums {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  margin-top: 10px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.me-nums div {
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: start;
+  justify-items: center;
+  gap: 4px;
+}
+
+.me-nums dd {
+  grid-row: 1;
+  margin: 0;
+  font: italic 900 28px / 1 var(--display);
+}
+
+.me-nums dt {
+  grid-row: 2;
+  font-size: 12px;
+  line-height: 1.1;
+  opacity: 0.75;
+}
+
+.me-card .mock {
+  width: 100%;
+  margin: 18px 0 0;
+}
+
+.me-body section {
+  margin-top: 6px;
+}
+
+.page .note.small {
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.stats.duo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.stats.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* the end: what happened, what it brought, again; then the match */
+.end-cols {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.end-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.gains {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gain {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  color: inherit;
+  font: inherit;
+}
+
+.gain b {
+  font-size: 34px;
+}
+
+.gain .move {
+  font-size: 18px;
+}
+
+.gain .move:not(.up):not(.down) {
+  font:
+    600 14px / 1.2 "Sofia Sans",
+    sans-serif;
+  opacity: 0.75;
+}
+
+.match-stats h2 + .turns {
+  margin-top: -2px;
+}
+
+.turns li {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: start;
+  padding: 10px 12px;
+}
+
+.t-n {
+  padding-top: 2px;
+}
+
+.t-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.t-cat {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.t-q {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.t-a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+
+.t-none {
+  color: #ff9cab;
+}
+
+.t-a s {
+  color: #ff9cab;
+  text-decoration-thickness: 1.5px;
+}
+
+.t-right {
+  color: var(--lime);
+  font-weight: 800;
+}
+
+.t-right::before {
+  content: "✓ ";
+}
+
+.t-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.t-at {
+  font-size: 12px;
+}
+
+.end.win .turns li.ok {
+  box-shadow: inset 4px 0 0 var(--black);
+}
+
+.end.win .t-right,
+.end.win .t-none,
+.end.win .t-a s {
+  color: var(--black);
+}
+
+@media (min-width: 960px) {
+  /* the boards: the top on the left, where the player is on the right */
+  .page.boards > *,
+  .page.me-page > * {
+    max-width: 1040px;
+  }
+  .boards .tabs {
+    max-width: 420px;
+    margin-left: max(0px, calc((100% - 1040px) / 2));
+  }
+  .boards .board-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    align-items: start;
+    gap: 48px;
+  }
+  .boards .board-top > .next-up {
+    margin-top: 22px;
+  }
+  .boards .around h2 {
+    margin-top: 22px;
+  }
+  /* the player's page: the card stays while the sections go by */
+  .me-cols {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    align-items: start;
+    gap: 40px;
+  }
+  .me-card {
+    position: sticky;
+    top: 0;
+  }
+  .me-body > section:first-child h2 {
+    margin-top: 4px;
+  }
+  /* the end: the result on the left, the match on the right */
+  #app:has(> .end) {
+    max-width: 1120px;
+  }
+  .end {
+    padding-top: 40px;
+  }
+  .end-cols {
+    display: grid;
+    grid-template-columns: 420px minmax(0, 1fr);
+    align-items: start;
+    gap: 56px;
+  }
+  .end-main {
+    position: sticky;
+    top: 40px;
+  }
+  .end .match-stats {
+    margin-top: 0;
+  }
+  .end .match-stats > h2:first-child {
+    margin-top: 4px;
+  }
+}
+
+@media (max-width: 360px) {
+  .pod b {
+    display: -webkit-box;
+    font-size: 13px;
+    line-height: 1.15;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+}
+
+/* a short phone with the time-away note: the ring gives it room */
+@media (max-height: 700px) and (max-width: 959px) {
+  .lobby .front:has(.away) .ring {
+    --r: min(260px, 80vw, 32dvh);
+  }
+}
+
+/* the charts' words on the gold of a win */
+.end.win .chart text,
+.end.win .chart > small {
+  fill: var(--black);
+  color: var(--black);
+  opacity: 0.65;
+}
+
+/* the line's words keep the line's red, darker on the gold */
+.end.win .chart .cut-t {
+  fill: #b3002d;
+  opacity: 1;
+}
+
+/* a page's close button sits in a band that stays at the top: what scrolls goes under the band, not behind a bare button */
+.page > .page-top {
+  position: sticky;
+  top: -18px;
+  z-index: 3;
+  max-width: none;
+  height: 76px;
+  margin: -18px -16px -58px;
+  pointer-events: none;
+}
+
+.page-top > .close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  pointer-events: auto;
+}
+
+@media (min-width: 960px) {
+  /* friends have no „around“: their board stands where the country's top stands, under the title and the tabs */
+  .boards .board-cols > .board-top:only-child {
+    grid-column: 1;
+  }
+  /* the page’s × just beside what it closes, not at the corner of a wide window */
+  .page-top > .close {
+    right: max(10px, calc((100% - 1040px) / 2 - 60px));
+  }
+}
+
+@media (max-width: 959px) {
+  /* on a phone the player's own place comes first: the podium follows */
+  .boards .board-cols {
+    display: flex;
+    flex-direction: column;
+  }
+  .boards .board-cols > .around {
+    order: -1;
+  }
+  .boards .board-cols > .around h2 {
+    margin-top: 22px;
+  }
+}
+
+/* the player's face on their page, with a button for another one at its edge */
+.me-face {
+  position: relative;
+  display: inline-block;
+}
+.me-face > .face.fresh {
+  animation: faceIn 0.35s var(--ease);
+}
+@keyframes faceIn {
+  from {
+    opacity: 0;
+  }
+}
+/* small, its middle on the disc's edge at the lower right, so it covers little of the face; its reach is still 44px */
+.face-new {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--black);
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.55);
+  transition: transform 0.08s;
+}
+.face-new:active {
+  transform: scale(0.94);
+}
+.face-new::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+.i-new {
+  display: block;
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.6h-4.6' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.me-body .first-note {
+  margin: 28px 0 8px;
+  text-align: center;
+}
+
+/* a mouse: what can be pressed answers the pointer */
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover,
+  .me-btn:hover,
+  .rank-btn:hover,
+  .me-rank:hover,
+  .gain:is(button):hover,
+  .ghost-btn:hover,
+  .tab:not(.here):hover,
+  .page .close:hover,
+  .link-btn:hover {
+    filter: brightness(1.15);
+  }
+  .face-new:hover {
+    scale: 1.06;
+  }
+}
+
+/* a tab changes what the page holds: the new holds come in by a fade, where they stood in one frame */
+.page.still .board-cols {
+  animation: colsIn 0.2s ease-out;
+}
+@keyframes colsIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* the top bar's round buttons keep their circle when the bar is tight */
+.top .icon-btn {
+  flex: none;
+}
+
+/* under the line in a round: the screen's edges glow red, no line (the owner, v46), and breathe slowly, so the player knows it at a glance (the
+   owner, v45). It comes and goes by a fade; only its glow breathes, never its place */
+.edge {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.edge::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 40px 4px rgba(255, 20, 55, 0.8),
+    inset 0 0 150px 30px rgba(100, 0, 22, 0.75);
+}
+body.under .edge {
+  opacity: 1;
+}
+body.under .edge::before {
+  animation: edgeBreathe 1.4s ease-in-out infinite alternate;
+}
+@keyframes edgeBreathe {
+  to {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.under .edge::before {
+    animation: none;
+  }
+}

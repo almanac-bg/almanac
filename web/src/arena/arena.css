@@ -1,0 +1,42 @@
+/* /arena: the Арена's styles, loaded only on its page (server/arena_page.go). The page's look and a match's, then the
+   game's own fonts: the same files as app.css's (one download for both). */
+
+@import "./style.css";
+@import "./match.css";
+
+@font-face {
+  font-family: "Sofia Sans";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("../fonts/sofia-sans.woff2") format("woff2");
+  unicode-range:
+    U+0020-007E, U+00A0, U+00A7, U+00A9, U+00AB, U+00AD, U+00AE, U+00B0-00B3, U+00B7, U+00B9, U+00BB-00BE, U+00D7, U+00F7, U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2009, U+2010-2015, U+2018-201E, U+2022, U+2026, U+202F, U+2030, U+2032-2033, U+2039-203A, U+20AC, U+2116, U+2190-2193, U+2212;
+}
+@font-face {
+  font-family: "Sofia Sans";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("../fonts/sofia-sans-rest.woff2") format("woff2");
+  unicode-range:
+    U+00A1-00A6, U+00A8, U+00AA, U+00AC, U+00AF, U+00B4-00B6, U+00B8, U+00BA, U+00BF-00D6, U+00D8-00F6, U+00F8-024F, U+0259, U+02B0-02FF, U+0300, U+0302-036F, U+0370-03FF, U+0460-048F, U+0492-04AF, U+04B2-052F, U+1E00-1EFF, U+2000-2008, U+200B-200F, U+2016-2017, U+201F-2021, U+2023-2025, U+2027-202E, U+2031, U+2034-2038, U+203B-209F, U+20A0-20AB, U+20AD-20CF, U+2100-2115, U+2117-218F, U+2194-21FF, U+2200-2211, U+2213-22FF, U+FB00-FB06;
+}
+@font-face {
+  font-family: "Sofia Sans Extra Condensed";
+  font-style: normal;
+  font-weight: 600 900;
+  font-display: swap;
+  src: url("../fonts/sofia-sans-extra-condensed.woff2") format("woff2");
+  unicode-range:
+    U+0020-007E, U+00A0, U+00A7, U+00A9, U+00AB, U+00AD, U+00AE, U+00B0-00B3, U+00B7, U+00B9, U+00BB-00BE, U+00D7, U+00F7, U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2009, U+2010-2015, U+2018-201E, U+2022, U+2026, U+202F, U+2030, U+2032-2033, U+2039-203A, U+20AC, U+2116, U+2190-2193, U+2212;
+}
+@font-face {
+  font-family: "Sofia Sans Extra Condensed";
+  font-style: normal;
+  font-weight: 600 900;
+  font-display: swap;
+  src: url("../fonts/sofia-sans-extra-condensed-rest.woff2") format("woff2");
+  unicode-range:
+    U+00A1-00A6, U+00A8, U+00AA, U+00AC, U+00AF, U+00B4-00B6, U+00B8, U+00BA, U+00BF-00D6, U+00D8-00F6, U+00F8-024F, U+0259, U+02B0-02FF, U+0300, U+0302-036F, U+0370-03FF, U+0460-048F, U+0492-04AF, U+04B2-052F, U+1E00-1EFF, U+2000-2008, U+200B-200F, U+2016-2017, U+201F-2021, U+2023-2025, U+2027-202E, U+2031, U+2034-2038, U+203B-209F, U+20A0-20AB, U+20AD-20CF, U+2100-2115, U+2117-218F, U+2194-21FF, U+2200-2211, U+2213-22FF, U+FB00-FB06;
+}

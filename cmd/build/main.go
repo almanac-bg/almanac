@@ -76,7 +76,8 @@ func build(watch, sourceMaps bool) error {
 		return err
 	}
 	opts := api.BuildOptions{
-		EntryPoints: []string{"web/src/app.ts", "web/src/app.css", "web/src/admin.css"},
+		// The Арена (/arena) is a page of its own, its script and styles loaded only there: off the first screen's budget.
+		EntryPoints: []string{"web/src/app.ts", "web/src/app.css", "web/src/admin.css", "web/src/arena/arena.ts", "web/src/arena/arena.css"},
 		Outdir:      filepath.Join(out, "assets"),
 		Bundle:      true,
 		Write:       true,
@@ -89,8 +90,9 @@ func build(watch, sourceMaps bool) error {
 		Engines:       []api.Engine{{Name: api.EngineChrome, Version: "111"}, {Name: api.EngineFirefox, Version: "121"}, {Name: api.EngineSafari, Version: "16.4"}},
 		Charset:       api.CharsetUTF8,
 		LegalComments: api.LegalCommentsNone,
-		Loader:        map[string]api.Loader{".woff2": api.LoaderFile}, // the fonts: files of their own, named by content
-		LogLevel:      api.LogLevelWarning,
+		// the fonts: files of their own, named by content; the Арена's one picture (a few kB) inside its script
+		Loader:   map[string]api.Loader{".woff2": api.LoaderFile, ".webp": api.LoaderDataURL},
+		LogLevel: api.LogLevelWarning,
 	}
 	if watch {
 		// Fixed names while developing: the server reads files from disk and sends them uncached.

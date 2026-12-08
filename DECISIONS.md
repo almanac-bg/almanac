@@ -198,6 +198,22 @@ packages' doc comments; this file holds only what must not drift.
   mockups, chosen 20 Nov), never one list of them all. Friends are added by username, email or a shared day (Friends).
   Don't bring any of them back, or something in their place, without the owner's call.
 - **Gamification only from what the game really counts:** no invented currencies, no random boxes, never real money.
+- **The Арена is a world of its own** (owner, 6–8 Dec 2026, mockups v1–v46, built as v46 shows): an exception to „The
+  direction“, made by the owner and only for `/arena`. It is not one of the three places and is linked from none of the
+  game's pages; its own dark look, sound and words (мач, рунд, опит, жокер) are outside `web/DESIGN.md`. There, and
+  only there, the direction's rules are set aside: time counts (a right answer earns more the sooner it comes, ties go
+  to the quicker, the final's point to the faster right answer), a row of right answers is named („серия“), one number
+  adds up across matches (опит, with its board), and the player's page has statistics of their answers. The day, the
+  Алманах, its ink, ranks and seals, the streak and Приятели are untouched by it, and none of it is brought into them,
+  but for one thing: a question the Арена served counts as met everywhere (not dealt again while others remain, and
+  never ink later), as any question played does.
+  How it plays: twenty in a match, the last going after each round (20 → 12 → 6 → a final of two, first to three).
+  The other nineteen are always players the server plays itself, with names and faces like players'; the questions
+  are the bank's choice and true-or-false ones without pictures, never the days ahead's; the server deals them, times
+  and checks the answers. опит moves by the place (+50 for a win down to −15 for the last) and falls 2 % a day after
+  two days away; leaving a started match counts as the last place of those still in. A player's face is a number no
+  other player has. Declined there: a crown, levels, leagues, a collection, sharing, a tutorial, a weekly board,
+  friends playing now, reactions, music under a question.
 
 ## Questions
 

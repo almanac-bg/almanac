@@ -1,5 +1,6 @@
 // Package play is the game: runs through a set of questions (the day's, a chapter's: chapters.go, a duel's), one
-// question at a time, against the server's clock; duels, kept as runs; friends.
+// question at a time, against the server's clock; duels, kept as runs; friends; and the Арена, matches of twenty apart
+// from the rest (arena.go).
 //
 // A question's time runs only while it's shown: Show starts it, Answer stops it. How long it is is the server's
 // (Limit): by how much the question gives to read, at a slow reader's pace, never under its kind's floor; an answer the
@@ -21,7 +22,8 @@
 //
 // No game deals a player again what they've played, in any game, while the bank has questions they haven't: a
 // chapter's, a duel's are drawn for all their players, those none of them has seen first, then those the fewest have
-// (choose, seenAmong). One repeats by design: the day (the same ten for everyone). TestNothingPlayedAgain holds it, for
+// (choose, seenAmong); the Арена's questions are drawn so too, and what it served a player counts as played (seenBy). One
+// repeats by design: the day (the same ten for everyone). TestNothingPlayedAgain holds it, for
 // every way a game starts.
 //
 // A guest who signs in to their account brings everything along (Merge), and a player who goes leaves others'
@@ -125,6 +127,7 @@ type Game struct {
 	daysAhead daysCache             // today's questions and the days ahead's (ahead.go)
 	drawn     func(day string)      // if set, told of each day ahead drawn (tests make the drawing slow with it)
 	versions  versions              // the questions' versions kept (versions.go)
+	arenaFell arenaFell             // the day the Арена's fall of time away was last applied (arena_exp.go)
 
 	later  laters                  // what follows the runs just finished, under way (after.go)
 	skills memo[skillsKey, skills] // each player's abilities, kept while their games stand (memo.go)

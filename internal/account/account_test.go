@@ -837,7 +837,8 @@ func TestDrawnName(t *testing.T) {
 }
 
 // The clean-up clears guests who never played nor have a friend once unseen for IdleGuestDays, and keeps everyone
-// else: guests seen lately, guests with a game or a friend (or a request), players with an email.
+// else: guests seen lately, guests with a game or a friend (or a request), players with an email. A match of the
+// Арена counted is a game; its page opened (a face) is not, and the face goes with the guest.
 func TestCleanUpIdleGuests(t *testing.T) {
 	a, db, out, in := setup(t)
 	ctx := t.Context()
@@ -862,6 +863,9 @@ func TestCleanUpIdleGuests(t *testing.T) {
 	exec(`INSERT INTO runs (user_id, kind, questions, started_at) VALUES (?, 'chapter', '[]', ?)`, played, old)
 	exec(`INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, ?), (?, ?, ?)`, friended, recent, old, recent, friended, old)
 	exec(`INSERT INTO friend_requests (from_id, to_email, at) VALUES (?, 'x@example.com', ?)`, asked, old)
+	looked, matched := guest(old), guest(old)
+	exec(`INSERT INTO arena_players (user_id, face) VALUES (?, 7)`, looked)
+	exec(`INSERT INTO arena_players (user_id, face, games) VALUES (?, 8, 1)`, matched)
 	c := code(t, a, out, in, "kept@example.com")
 	profile, _, err := a.Verify(ctx, c, "")
 	if err != nil {
@@ -872,7 +876,8 @@ func TestCleanUpIdleGuests(t *testing.T) {
 	if err := a.CleanUp(ctx); err != nil {
 		t.Fatal(err)
 	}
-	for id, want := range map[int64]bool{idle: false, recent: true, played: true, friended: true, asked: true, profile.ID: true} {
+	for id, want := range map[int64]bool{idle: false, recent: true, played: true, friended: true, asked: true, profile.ID: true,
+		looked: false, matched: true} {
 		var n int
 		if err := db.Read.QueryRowContext(ctx, `SELECT count(*) FROM users WHERE id = ?`, id).Scan(&n); err != nil {
 			t.Fatal(err)
@@ -880,6 +885,10 @@ func TestCleanUpIdleGuests(t *testing.T) {
 		if (n == 1) != want {
 			t.Errorf("player %d kept: %v, want %v", id, n == 1, want)
 		}
+	}
+	var faces int
+	if err := db.Read.QueryRowContext(ctx, `SELECT count(*) FROM arena_players WHERE face = 7`).Scan(&faces); err != nil || faces != 0 {
+		t.Errorf("the face of a guest gone: %d %v", faces, err)
 	}
 }
 
