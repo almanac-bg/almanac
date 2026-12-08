@@ -106,11 +106,19 @@ type arenaRound struct {
 	hard    []bank.Difficulty
 }
 
+// The rounds start easy and grow harder, and the final is a medium question (the owner, 8 Dec 2026: the Арена is for
+// fun, and a „лесен“ one many can't answer was no fun): the first round three of the easiest and an easy one, the
+// second two easy and a medium, the third two medium and a hard.
 var arenaRounds = []arenaRound{
-	{4, 12, []bank.Difficulty{bank.Easy, bank.Easy, bank.Medium, bank.Medium}},
-	{3, 6, []bank.Difficulty{bank.Medium, bank.Medium, bank.Medium}},
-	{3, 2, []bank.Difficulty{bank.Hard, bank.Medium, bank.Hard}},
+	{4, 12, []bank.Difficulty{arenaVeryEasy, arenaVeryEasy, arenaVeryEasy, bank.Easy}},
+	{3, 6, []bank.Difficulty{bank.Easy, bank.Easy, bank.Medium}},
+	{3, 2, []bank.Difficulty{bank.Medium, bank.Medium, bank.Hard}},
 }
+
+// arenaVeryEasy is a slot for one of the easiest of the easy questions: among the third of them the most players know
+// (the game's count of their hardness; any easy one before it has counted). It is no label of the bank's: the card
+// dealt for it is an easy question.
+const arenaVeryEasy bank.Difficulty = "very-easy"
 
 // finalRound is the final's number among the rounds.
 var finalRound = len(arenaRounds)
@@ -139,7 +147,7 @@ type arenaSeat struct {
 	Exp   int     `json:"exp"`
 	Match int64   `json:"match,omitempty"`
 	Sat   int64   `json:"sat"`
-	Edge  float64 `json:"edge,omitempty"` // added to a question's share right: −0.12 to 0.12
+	Edge  float64 `json:"edge,omitempty"` // added to a question's share right: −0.16 to 0.06
 	WPS   float64 `json:"wps,omitempty"`  // words read a second
 	// A person's: no longer in the match (left, closed, done watching); left it while in (Left: counted as left, or,
 	// before its first question, free); the question they've asked for (next: the number it will be); their jokers
@@ -366,17 +374,22 @@ func (m *arenaMatch) card() int {
 	return n + m.K
 }
 
-// arenaSlots are a match's difficulties, card by card: the rounds', then the final's, each medium or hard at random.
-func arenaSlots(r *rand.Rand) []bank.Difficulty {
+// arenaSlots are a match's difficulties, card by card: the rounds', then the final's, each a medium one.
+func arenaSlots() []bank.Difficulty {
 	var out []bank.Difficulty
 	for _, round := range arenaRounds {
 		out = append(out, round.hard...)
 	}
 	for range ArenaFinalMost {
-		out = append(out, []bank.Difficulty{bank.Medium, bank.Hard}[r.IntN(2)])
+		out = append(out, bank.Medium)
 	}
 	return out
 }
+
+// arenaClockKnown is the share of what players know of a question that they get right against the Арена's clock: the
+// count of how many know it comes from the game's other places, whose clocks are generous (20 seconds for a true or
+// false, 35 for a choice), and fifteen seconds lose some of it. The simulated seats answer by it, so that a person under the clock is a match for them.
+const arenaClockKnown = 0.85
 
 // arenaQ is what a simulated seat's answer goes by: the question's difficulty and kind, how many words there are to
 // read (the question and its options), and how many players know it, above what guessing gets right (the game's
@@ -401,7 +414,7 @@ func arenaPlanOf(s arenaSeat, seat int, q arenaQ, options, right int, r *rand.Ra
 	if q.TF {
 		chance = 0.5
 	}
-	p := chance + q.Known*(1-chance) + s.Edge
+	p := chance + q.Known*arenaClockKnown*(1-chance) + s.Edge
 	if math.Abs(s.Edge) < 1 { // an edge of ±1: a test's seat that always (never) knows
 		p = min(0.93, max(0.05, p))
 	}
