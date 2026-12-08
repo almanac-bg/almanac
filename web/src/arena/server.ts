@@ -54,13 +54,30 @@ export interface Home {
   me: Me;
   stats: Stats;
   online: number;
+  /** The room gathering now: its seats taken, and the people in it (not the server's players); null with none open. */
+  room: { n: number; people: { name: string; face: number; exp: number }[] } | null;
 }
 
 export interface Seat {
   seat: number;
   name: string;
   exp: number;
-  you: boolean;
+  you?: boolean;
+  /** A person's face (the server's players have none: theirs is drawn from the name). */
+  face?: number;
+  /** When it sat down, in ms since the room opened. */
+  at: number;
+}
+
+/** A room gathering for a match: the seats taken so far, and when it starts (ms from now). */
+export interface Room {
+  id: string;
+  seat: number;
+  seats: Seat[];
+  startsIn: number;
+  /** No other person in the room: „Почни веднага“ is the player's to tap. */
+  alone: boolean;
+  started?: boolean;
 }
 
 export interface Question {
@@ -72,6 +89,12 @@ export interface Question {
 
 export interface Next {
   over?: boolean;
+  /** Not every person has asked yet: ask again after this many ms. */
+  wait?: number;
+  /** The question's number in the match: the answer, the half and the reveal say which question they are for. */
+  n: number;
+  /** When the question starts for everyone, in ms from now (below nought: it started that long ago). */
+  startsIn?: number;
   round: number;
   k: number;
   final: boolean;
@@ -106,6 +129,8 @@ export interface Reveal {
   cut: { seat: number; place: number }[] | null;
   winner: number | null;
   done: Done | null;
+  /** The people who have left the match (or were taken out of it, gone quiet): their places, at the last of those in. */
+  left?: { seat: number; place: number }[];
 }
 
 export interface BoardRow {
@@ -189,19 +214,31 @@ async function call<T>(method: string, path: string, body?: unknown, tries = 1):
 }
 
 export const arena = {
-  home: () => call<Home>("GET", "/api/arena", undefined, 3),
+  /** `look`: the player has the front page open (a room opening waits for one who just came); not the refresh. */
+  home: (look = false) =>
+    look ? call<Home>("GET", "/api/arena?look=1", undefined, 3) : call<Home>("GET", "/api/arena", undefined, 3),
   board: () => call<Board>("GET", "/api/arena/board", undefined, 3),
   face: (face: number) => call<{ face: number }>("POST", "/api/arena/face", { face }),
-  start: (seated: string[]) => call<{ id: string; seats: Seat[] }>("POST", "/api/arena/matches", { seated }),
+  start: (seated: string[]) => call<Room>("POST", "/api/arena/matches", { seated }),
+  room: (id: string) => call<Room>("GET", `/api/arena/matches/${encodeURIComponent(id)}/room`, undefined, 3),
+  startNow: (id: string) => call<Room>("POST", `/api/arena/matches/${encodeURIComponent(id)}/start`, {}, 2),
+  answered: (id: string) =>
+    call<{ seats: number[]; gone?: number[] }>(
+      "GET",
+      `/api/arena/matches/${encodeURIComponent(id)}/answered`,
+      undefined,
+      1,
+    ),
   next: (id: string) => call<Next>("POST", `/api/arena/matches/${encodeURIComponent(id)}/next`, {}, 4),
-  half: (id: string) => call<{ gone: number[] }>("POST", `/api/arena/matches/${encodeURIComponent(id)}/half`, {}, 3),
-  answer: (id: string, pick: number, at: number, double: boolean) =>
-    call<object>("POST", `/api/arena/matches/${encodeURIComponent(id)}/answer`, { pick, at, double }, 4),
+  half: (id: string, n: number) =>
+    call<{ gone: number[] }>("POST", `/api/arena/matches/${encodeURIComponent(id)}/half`, { n }, 3),
+  answer: (id: string, n: number, pick: number, at: number, double: boolean) =>
+    call<object>("POST", `/api/arena/matches/${encodeURIComponent(id)}/answer`, { n, pick, at, double }, 4),
   /** The outcome, once the question's time is over for everyone: asked again while the server says it's too early. */
-  async reveal(id: string): Promise<Reveal> {
+  async reveal(id: string, n: number): Promise<Reveal> {
     for (let i = 0; ; i++) {
       try {
-        return await call<Reveal>("POST", `/api/arena/matches/${encodeURIComponent(id)}/reveal`, {}, 4);
+        return await call<Reveal>("POST", `/api/arena/matches/${encodeURIComponent(id)}/reveal`, { n }, 4);
       } catch (e) {
         if (!(e instanceof ArenaError && e.code === "too_early") || i >= 80) throw e;
         await sleep(250);

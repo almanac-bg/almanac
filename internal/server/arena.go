@@ -15,14 +15,16 @@ import (
 
 // The Арена (play/arena.go) is a page of its own, /arena, with its own client (the build's arena.js and arena.css: a
 // document apart from the app's, which its router doesn't claim), and its API under /api/arena: the front page and
-// the profile in one, the boards, the face, and a match call by call against the server's clock. The player is the
+// the profile in one, the boards, the face, a room as it gathers, and a match call by call against the server's
+// clock. The player is the
 // session's, a guest made first as the app does (POST /api/guest).
 //
 // Limits: a match deals its questions as it starts, so starts are counted, by player (arenaStartsPlayer) and by
 // network and site (arenaStartsNet, arenaStartsSite): enough for a person playing match after match, and for a
 // school or an office behind one address, while one /48 can't make the server deal all day. The calls of a match
-// (some 25 to 45: a question's next, answer and reveal, and the final's) are writes like any other, within the
-// session's, the network's and the site's floor (mayCall); a face asked for again and again, by player
+// (some 25 to 45: a question's next, answer and reveal, and the final's; a few more where next says to wait for the
+// others) are writes like any other, within the session's, the network's and the site's floor (mayCall), and what's
+// polled (the room as it fills, who has answered) reads; a face asked for again and again, by player
 // (arenaFacesPlayer) and by network.
 const (
 	arenaStartsPlayer = 60
@@ -34,13 +36,14 @@ const (
 )
 
 // arenaFront is the front page and the player's profile (play.ArenaFrontOf): it makes them one of the Арена's, and
-// closes a match they left open.
+// closes a match they left open. ?look=1: the page is being looked at (shown, or shown again), not refreshed behind,
+// so a room opening now waits for them.
 func (s *Server) arenaFront(w http.ResponseWriter, r *http.Request) error {
 	u, err := s.mustUser(r)
 	if err != nil {
 		return err
 	}
-	f, err := s.game.ArenaFrontOf(r.Context(), u.ID)
+	f, err := s.game.ArenaFrontOf(r.Context(), u.ID, r.URL.Query().Get("look") == "1")
 	if err != nil {
 		return err
 	}
@@ -103,11 +106,58 @@ func (s *Server) arenaStart(w http.ResponseWriter, r *http.Request) error {
 		!s.allowFrom(r, "arena", arenaStartsNet, arenaStartsSite, time.Hour) {
 		return errTooMany
 	}
-	m, err := s.game.ArenaStart(r.Context(), u.ID, in.Seated)
+	room, err := s.game.ArenaStart(r.Context(), u.ID, in.Seated)
 	if err != nil {
 		return err
 	}
-	return ok(w, map[string]any{"id": strconv.FormatInt(m.ID, 10), "seats": m.Seats})
+	return okRoom(w, room)
+}
+
+// okRoom sends a room as the page has it: play.ArenaRoom, with its id (the player's match, as a string).
+func okRoom(w http.ResponseWriter, room play.ArenaRoom) error {
+	return ok(w, struct {
+		ID string `json:"id"`
+		play.ArenaRoom
+	}{strconv.FormatInt(room.ID, 10), room})
+}
+
+// arenaRoom is the room as it fills (polled), started once its moment has come.
+func (s *Server) arenaRoom(w http.ResponseWriter, r *http.Request) error {
+	user, id, err := s.matchOf(r)
+	if err != nil {
+		return err
+	}
+	room, err := s.game.ArenaRoomOf(r.Context(), user, id)
+	if err != nil {
+		return err
+	}
+	return okRoom(w, room)
+}
+
+// arenaStartNow starts the room at once („Почни веднага“), the player its only person (409 not_alone else).
+func (s *Server) arenaStartNow(w http.ResponseWriter, r *http.Request) error {
+	user, id, err := s.matchOf(r)
+	if err != nil {
+		return err
+	}
+	room, err := s.game.ArenaStartNow(r.Context(), user, id)
+	if err != nil {
+		return err
+	}
+	return okRoom(w, room)
+}
+
+// arenaAnswered is who has answered the question showing so far, and the people gone from the match (polled).
+func (s *Server) arenaAnswered(w http.ResponseWriter, r *http.Request) error {
+	user, id, err := s.matchOf(r)
+	if err != nil {
+		return err
+	}
+	out, err := s.game.ArenaAnsweredOf(r.Context(), user, id)
+	if err != nil {
+		return err
+	}
+	return ok(w, out)
 }
 
 // matchOf is the player and the match a match's route names.
@@ -123,7 +173,8 @@ func (s *Server) matchOf(r *http.Request) (int64, int64, error) {
 	return u.ID, id, nil
 }
 
-// arenaNext is the match's next question, its clock started (the same while it shows), or {"over": true}.
+// arenaNext is the match's next question and when its clock starts (the same while it shows), {"wait": ms} while
+// the others aren't ready for it (ask again then), or {"over": true}.
 func (s *Server) arenaNext(w http.ResponseWriter, r *http.Request) error {
 	user, id, err := s.matchOf(r)
 	if err != nil {
@@ -133,32 +184,46 @@ func (s *Server) arenaNext(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if n.Over {
+	switch {
+	case n.Over:
 		return ok(w, map[string]bool{"over": true})
+	case n.Wait > 0:
+		return ok(w, map[string]int64{"wait": n.Wait})
 	}
 	return ok(w, n)
 }
 
-// arenaHalf takes two wrong options off the question showing: {"gone": [i, j]}.
+// arenaHalf takes two wrong options off the question showing ({"n": its number}): {"gone": [i, j]}.
 func (s *Server) arenaHalf(w http.ResponseWriter, r *http.Request) error {
 	user, id, err := s.matchOf(r)
 	if err != nil {
 		return err
 	}
-	gone, err := s.game.ArenaHalf(r.Context(), user, id)
+	var in struct {
+		N *int `json:"n"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	if in.N == nil {
+		return errBadRequest
+	}
+	gone, err := s.game.ArenaHalf(r.Context(), user, id, *in.N)
 	if err != nil {
 		return err
 	}
 	return ok(w, map[string][]int{"gone": gone})
 }
 
-// arenaAnswer takes the player's answer ({"pick": i, "at": seconds, "double": bool}): it says nothing of it ({}).
+// arenaAnswer takes the player's answer ({"n": the question's number, "pick": i, "at": seconds, "double": bool}): it
+// says nothing of it ({}).
 func (s *Server) arenaAnswer(w http.ResponseWriter, r *http.Request) error {
 	user, id, err := s.matchOf(r)
 	if err != nil {
 		return err
 	}
 	var in struct {
+		N      *int     `json:"n"`
 		Pick   *int     `json:"pick"`
 		At     *float64 `json:"at"`
 		Double bool     `json:"double"`
@@ -166,26 +231,37 @@ func (s *Server) arenaAnswer(w http.ResponseWriter, r *http.Request) error {
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
-	if in.Pick == nil {
+	if in.Pick == nil || in.N == nil {
 		return errBadRequest
 	}
 	at := math.NaN() // none: the server's clock
 	if in.At != nil {
 		at = *in.At
 	}
-	if err := s.game.ArenaAnswer(r.Context(), user, id, *in.Pick, at, in.Double); err != nil {
+	if err := s.game.ArenaAnswer(r.Context(), user, id, *in.N, *in.Pick, at, in.Double); err != nil {
 		return err
 	}
 	return ok(w, struct{}{})
 }
 
-// arenaReveal is the question's outcome, once nobody can still answer it (409 too_early before).
+// arenaReveal is the outcome of a question ({"n": its number}), once nobody can still answer it (409 too_early
+// before); of the one before the question now, as it was; of one older, 409 behind (the match went on without the
+// player).
 func (s *Server) arenaReveal(w http.ResponseWriter, r *http.Request) error {
 	user, id, err := s.matchOf(r)
 	if err != nil {
 		return err
 	}
-	out, err := s.game.ArenaRevealed(r.Context(), user, id)
+	var in struct {
+		N *int `json:"n"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	if in.N == nil {
+		return errBadRequest
+	}
+	out, err := s.game.ArenaRevealed(r.Context(), user, id, *in.N)
 	if err != nil {
 		return err
 	}

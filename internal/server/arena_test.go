@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -87,7 +88,7 @@ func TestArenaOverHTTP(t *testing.T) {
 	clock := &testClock{t: time.Now()}
 	g.srv.game.Now = clock.now
 	p, _ := g.guest()
-	status, front := p.call("GET", "/api/arena", nil)
+	status, front := p.call("GET", "/api/arena?look=1", nil)
 	me, _ := front["me"].(map[string]any)
 	if status != 200 || me["place"] != nil || me["face"] != float64(0) || front["stats"] == nil || front["online"] != float64(0) {
 		t.Fatalf("the front page: %d %v", status, front)
@@ -98,23 +99,35 @@ func TestArenaOverHTTP(t *testing.T) {
 	status, m := p.call("POST", "/api/arena/matches", map[string]any{"seated": []string{"Деси", "Никой", "Деси"}})
 	seats, _ := m["seats"].([]any)
 	id, _ := m["id"].(string)
-	if status != 200 || len(seats) != 20 || id == "" {
-		t.Fatalf("a match: %d %v", status, m)
+	if status != 200 || len(seats) != 2 || id == "" || m["seat"] != float64(1) || m["startsIn"] != float64(6000) ||
+		m["alone"] != true || m["started"] != nil {
+		t.Fatalf("a room: %d %v", status, m)
 	}
-	if first := seats[0].(map[string]any); first["name"] != "Деси" || first["you"] != false || first["seat"] != float64(0) ||
-		seats[1].(map[string]any)["you"] != true {
-		t.Fatalf("the seats: %v", seats[:2])
+	if first := seats[0].(map[string]any); first["name"] != "Деси" || first["you"] != nil || first["seat"] != float64(0) ||
+		first["face"] != nil || first["at"] != float64(0) || seats[1].(map[string]any)["you"] != true ||
+		seats[1].(map[string]any)["face"] != float64(0) {
+		t.Fatalf("the seats: %v", seats)
+	}
+	base := "/api/arena/matches/" + id
+	clock.wait(time.Second)
+	if status, again := p.call("GET", base+"/room", nil); status != 200 || again["id"] != id || again["startsIn"] != float64(5000) {
+		t.Fatalf("the room again: %d %v", status, again)
+	}
+	status, m = p.call("POST", base+"/start", map[string]any{})
+	seats, _ = m["seats"].([]any)
+	if status != 200 || m["started"] != true || len(seats) != 20 || m["startsIn"] != float64(0) {
+		t.Fatalf("„Почни веднага“: %d %v", status, m)
 	}
 	for _, s := range seats {
 		if _, ok := s.(map[string]any)["bot"]; ok {
 			t.Fatalf("a seat says what it is: %v", s)
 		}
 	}
-	base := "/api/arena/matches/" + id
 	status, next := p.call("POST", base+"/next", nil)
 	q, _ := next["q"].(map[string]any)
 	plans, _ := next["plans"].([]any)
-	if status != 200 || q == nil || len(plans) != 19 || next["round"] != float64(0) || next["final"] != false {
+	if status != 200 || q == nil || len(plans) != 19 || next["round"] != float64(0) || next["final"] != false ||
+		next["startsIn"] != float64(0) || next["wait"] != nil || next["n"] != float64(1) {
 		t.Fatalf("the first question: %d %v", status, next)
 	}
 	if _, has := plans[0].(map[string]any)["ok"]; has {
@@ -122,7 +135,7 @@ func TestArenaOverHTTP(t *testing.T) {
 	}
 	pick := 0
 	if q["tf"] == false {
-		status, out := p.call("POST", base+"/half", nil)
+		status, out := p.call("POST", base+"/half", map[string]any{"n": 1})
 		gone, _ := out["gone"].([]any)
 		if status != 200 || len(gone) != 2 {
 			t.Fatalf("50 на 50: %d %v", status, out)
@@ -130,32 +143,46 @@ func TestArenaOverHTTP(t *testing.T) {
 		for pick == int(gone[0].(float64)) || pick == int(gone[1].(float64)) {
 			pick++
 		}
-		if status, again := p.call("POST", base+"/half", nil); status != 200 || fmt.Sprint(again["gone"]) != fmt.Sprint(gone) {
+		if status, again := p.call("POST", base+"/half", map[string]any{"n": 1}); status != 200 || fmt.Sprint(again["gone"]) != fmt.Sprint(gone) {
 			t.Fatalf("50 на 50 asked again: %d %v", status, again)
 		}
 	}
-	if status, out := p.call("POST", base+"/reveal", nil); status != 409 || out["error"] != "too_early" {
+	if status, out := p.call("POST", base+"/reveal", map[string]any{"n": 1}); status != 409 || out["error"] != "too_early" {
 		t.Fatalf("a reveal at once: %d %v", status, out)
 	}
 	clock.wait(3 * time.Second)
-	if status, out := p.call("POST", base+"/answer", map[string]any{"pick": pick, "at": 2.5}); status != 200 || len(out) != 0 {
+	if status, out := p.call("GET", base+"/answered", nil); status != 200 || fmt.Sprint(out["gone"]) != "[]" ||
+		out["seats"] == nil {
+		t.Fatalf("answered: %d %v", status, out)
+	}
+	if status, out := p.call("POST", base+"/answer", map[string]any{"n": 1, "pick": pick, "at": 2.5}); status != 200 || len(out) != 0 {
 		t.Fatalf("an answer: %d %v", status, out)
 	}
-	if status, out := p.call("POST", base+"/answer", map[string]any{"pick": pick, "at": 2.6}); status != 200 {
+	if _, out := p.call("GET", base+"/answered", nil); !slices.Contains(out["seats"].([]any), any(float64(1))) {
+		t.Fatalf("answered, the player: %v", out)
+	}
+	if status, out := p.call("POST", base+"/answer", map[string]any{"n": 1, "pick": pick, "at": 2.6}); status != 200 {
 		t.Fatalf("the same answer again (a retry): %d %v", status, out)
 	}
-	if status, out := p.call("POST", base+"/answer", map[string]any{"pick": 1 - pick%2, "at": 2.6}); status != 409 ||
+	if status, out := p.call("POST", base+"/answer", map[string]any{"n": 1, "pick": 1 - pick%2, "at": 2.6}); status != 409 ||
 		out["error"] != "answered" {
 		t.Fatalf("another answer: %d %v", status, out)
 	}
 	clock.wait(10 * time.Second)
-	status, r := p.call("POST", base+"/reveal", nil)
+	status, r := p.call("POST", base+"/reveal", map[string]any{"n": 1})
 	picks, _ := r["picks"].([]any)
 	if status != 200 || len(picks) != 20 || r["done"] != nil || r["cut"] != nil || r["point"] != nil {
 		t.Fatalf("the reveal: %d %v", status, r)
 	}
-	if status, again := p.call("POST", base+"/reveal", nil); status != 200 || fmt.Sprint(again) != fmt.Sprint(r) {
+	if status, again := p.call("POST", base+"/reveal", map[string]any{"n": 1}); status != 200 || fmt.Sprint(again) != fmt.Sprint(r) {
 		t.Fatalf("the reveal asked again: %d %v", status, again)
+	}
+	if status, out := p.call("POST", base+"/reveal", nil); status != 400 {
+		t.Fatalf("a reveal naming no question: %d %v", status, out)
+	}
+	if status, out := p.call("POST", base+"/answer", map[string]any{"n": 2, "pick": 0}); status != 409 ||
+		out["error"] != "not_now" {
+		t.Fatalf("an answer to another question: %d %v", status, out)
 	}
 	if status, out := p.call("POST", base+"/finish", nil); status != 409 || out["error"] != "still_in" {
 		t.Fatalf("finish while in: %d %v", status, out)
@@ -197,6 +224,57 @@ func TestArenaOverHTTP(t *testing.T) {
 	}
 	if status, out := other.call("POST", base+"/next", nil); status != 404 || out["error"] != "no_match" {
 		t.Fatalf("someone else's match: %d %v", status, out)
+	}
+}
+
+// Two people in one room over HTTP: each sees the other, „Почни веднага“ is refused, and the first to ask for a
+// question is told to wait for the other.
+func TestArenaRoomOverHTTP(t *testing.T) {
+	g := start(t)
+	clock := &testClock{t: time.Now()}
+	g.srv.game.Now = clock.now
+	ana, _ := g.guest()
+	bo, _ := g.guest()
+	_, a := ana.call("POST", "/api/arena/matches", nil)
+	_, b := bo.call("POST", "/api/arena/matches", map[string]any{"seated": []string{}})
+	if a["alone"] != true || b["alone"] != false || b["seat"] == a["seat"] || b["startsIn"] != float64(30000) {
+		t.Fatalf("two people: %v, %v", a, b)
+	}
+	baseA, baseB := "/api/arena/matches/"+a["id"].(string), "/api/arena/matches/"+b["id"].(string)
+	if status, out := ana.call("POST", baseA+"/start", map[string]any{}); status != 409 || out["error"] != "not_alone" {
+		t.Fatalf("„Почни веднага“ with another in: %d %v", status, out)
+	}
+	_, a = ana.call("GET", baseA+"/room", nil)
+	if a["alone"] != false || len(a["seats"].([]any)) < 2 {
+		t.Fatalf("Ана's room: %v", a)
+	}
+	clock.wait(30 * time.Second)
+	if status, n := ana.call("POST", baseA+"/next", nil); status != 200 || n["wait"] != float64(250) || len(n) != 1 {
+		t.Fatalf("Ана first: %d %v", status, n)
+	}
+	if status, n := bo.call("POST", baseB+"/next", nil); status != 200 || n["q"] == nil || n["startsIn"] != float64(700) {
+		t.Fatalf("Бо then: %d %v", status, n)
+	}
+	// Ана goes on; Бо, two questions behind, is told so.
+	for q := 1; q <= 2; q++ {
+		clock.wait(17 * time.Second)
+		if status, out := ana.call("POST", baseA+"/reveal", map[string]any{"n": q}); status != 200 {
+			t.Fatalf("Ана's reveal %d: %d %v", q, status, out)
+		}
+		ana.call("POST", baseA+"/next", nil)
+		clock.wait(6 * time.Second)
+		if _, n := ana.call("POST", baseA+"/next", nil); n["n"] != float64(q+1) {
+			t.Fatalf("Ана's next: %v", n)
+		}
+	}
+	if status, out := bo.call("POST", baseB+"/reveal", map[string]any{"n": 1}); status != 409 || out["error"] != "behind" {
+		t.Fatalf("Бо, behind: %d %v", status, out)
+	}
+	if status, out := bo.call("POST", baseB+"/leave", nil); status != 200 || out["done"] == nil {
+		t.Fatalf("Бо leaves: %d %v", status, out)
+	}
+	if _, out := ana.call("GET", baseA+"/answered", nil); fmt.Sprint(out["gone"]) != fmt.Sprint([]any{b["seat"]}) {
+		t.Fatalf("answered, Бо gone: %v", out)
 	}
 }
 

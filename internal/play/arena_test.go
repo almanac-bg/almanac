@@ -14,21 +14,41 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// arenaStart starts a match for a player, and says its id.
-func (w *world) arenaStart(user int64) int64 {
+// arenaJoin takes a player into the room gathering (or opens one), and says it.
+func (w *world) arenaJoin(user int64) ArenaRoom {
 	w.t.Helper()
-	s, err := w.g.ArenaStart(w.t.Context(), user, nil)
+	r, err := w.g.ArenaStart(w.t.Context(), user, nil)
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	return s.ID
+	return r
 }
 
-// arena is a match as it stands.
+// arenaStart starts a match for a player alone, at once („Почни веднага“), and says its id (theirs).
+func (w *world) arenaStart(user int64) int64 {
+	w.t.Helper()
+	r := w.arenaJoin(user)
+	if _, err := w.g.ArenaStartNow(w.t.Context(), user, r.ID); err != nil {
+		w.t.Fatal(err)
+	}
+	return r.ID
+}
+
+// roomOf is the room of a person's match (id: theirs).
+func (w *world) roomOf(id int64) int64 {
+	w.t.Helper()
+	var room int64
+	if err := w.db.Read.QueryRow(`SELECT room_id FROM arena_matches WHERE id = ?`, id).Scan(&room); err != nil {
+		w.t.Fatal(err)
+	}
+	return room
+}
+
+// arena is a match as it stands, by a person's id of it.
 func (w *world) arena(id int64) arenaMatch {
 	w.t.Helper()
 	var state string
-	if err := w.db.Read.QueryRow(`SELECT state FROM arena_matches WHERE id = ?`, id).Scan(&state); err != nil {
+	if err := w.db.Read.QueryRow(`SELECT state FROM arena_rooms WHERE id = ?`, w.roomOf(id)).Scan(&state); err != nil {
 		w.t.Fatal(err)
 	}
 	var m arenaMatch
@@ -38,30 +58,51 @@ func (w *world) arena(id int64) arenaMatch {
 	return m
 }
 
+// arenaN is the number of the question a match is on.
+func (w *world) arenaN(id int64) int {
+	w.t.Helper()
+	m := w.arena(id)
+	return m.N
+}
+
+// part is a person's part of a match.
+func (w *world) part(id int64) arenaPart {
+	w.t.Helper()
+	var state string
+	if err := w.db.Read.QueryRow(`SELECT state FROM arena_matches WHERE id = ?`, id).Scan(&state); err != nil {
+		w.t.Fatal(err)
+	}
+	var p arenaPart
+	if err := json.Unmarshal([]byte(state), &p); err != nil {
+		w.t.Fatal(err)
+	}
+	return p
+}
+
 // arenaRig changes a match as it stands (what the others know, say).
 func (w *world) arenaRig(id int64, change func(*arenaMatch)) {
 	w.t.Helper()
 	m := w.arena(id)
 	change(&m)
 	state, _ := json.Marshal(m)
-	if _, err := w.db.Write.Exec(`UPDATE arena_matches SET state = ? WHERE id = ?`, string(state), id); err != nil {
+	if _, err := w.db.Write.Exec(`UPDATE arena_rooms SET state = ? WHERE id = ?`, string(state), w.roomOf(id)); err != nil {
 		w.t.Fatal(err)
 	}
 }
 
-// sure makes every other seat of a match answer every question right (an edge of 1), or every one wrong (-1).
+// sure makes every simulated seat of a match answer every question right (an edge of 1), or every one wrong (-1).
 func sure(edge float64) func(*arenaMatch) {
 	return func(m *arenaMatch) {
 		for i := range m.Seats {
-			if !m.Seats[i].You {
+			if m.Seats[i].Match == 0 {
 				m.Seats[i].Edge = edge
 			}
 		}
 	}
 }
 
-// arenaPlay plays a match to its end: each question the player is in for, answered by answer (its pick, or -1 for
-// none, and when) after the clock has run past every answer; the reveals said, in order.
+// arenaPlay plays a match to its end for its one person: each question they're in for, answered by answer (its pick,
+// or -1 for none, and when) after the clock has run past every answer; the reveals said, in order.
 func (w *world) arenaPlay(user, id int64, answer func(m arenaMatch) (int, float64)) []ArenaReveal {
 	w.t.Helper()
 	ctx := w.t.Context()
@@ -75,15 +116,15 @@ func (w *world) arenaPlay(user, id int64, answer func(m arenaMatch) (int, float6
 			return out
 		}
 		w.wait(10 * time.Second) // past every other seat's answer (8,5 s × 1,15 at most)
-		if m := w.arena(id); m.playing() {
+		if m := w.arena(id); m.Seats[m.seatOf(id)].Out == 0 {
 			if pick, at := answer(m); pick >= 0 {
-				if err := w.g.ArenaAnswer(ctx, user, id, pick, at, false); err != nil {
+				if err := w.g.ArenaAnswer(ctx, user, id, w.arenaN(id), pick, at, false); err != nil {
 					w.t.Fatal(err)
 				}
 			}
 		}
-		w.wait(6 * time.Second)
-		r, err := w.g.ArenaRevealed(ctx, user, id)
+		w.wait(7 * time.Second) // past the clock and ArenaClamp
+		r, err := w.g.ArenaRevealed(ctx, user, id, w.arenaN(id))
 		if err != nil {
 			w.t.Fatal(err)
 		}
@@ -91,6 +132,79 @@ func (w *world) arenaPlay(user, id int64, answer func(m arenaMatch) (int, float6
 	}
 	w.t.Fatal("a match of more than 40 questions")
 	return nil
+}
+
+// arenaQuestion plays a question of a match for the people given (users, and their ids of it): each asks for it (the
+// first waiting for the rest), a second in each still in answers by answer (k: which of them; its pick, or -1 for
+// none, and when), the clock runs out, and each asks for the reveal, said by person. Over: the match had ended.
+func (w *world) arenaQuestion(users, ids []int64, answer func(m arenaMatch, k int) (int, float64)) ([]ArenaReveal, bool) {
+	w.t.Helper()
+	ctx := w.t.Context()
+	waiting := make([]int, len(users))
+	for k := range waiting {
+		waiting[k] = k
+	}
+	for tries := 0; len(waiting) > 0; tries++ {
+		if tries > 2 {
+			w.t.Fatal("next: still waiting, everyone asked")
+		}
+		var again []int
+		for _, k := range waiting {
+			n, err := w.g.ArenaNextQuestion(ctx, users[k], ids[k])
+			if err != nil {
+				w.t.Fatal(err)
+			}
+			if n.Over {
+				return nil, true
+			}
+			if n.Wait > 0 {
+				again = append(again, k)
+			}
+		}
+		waiting = again
+	}
+	w.wait(time.Second)
+	m := w.arena(ids[0])
+	for k := range users {
+		if m.Seats[m.seatOf(ids[k])].Out != 0 {
+			continue
+		}
+		if pick, at := answer(m, k); pick >= 0 {
+			if err := w.g.ArenaAnswer(ctx, users[k], ids[k], w.arenaN(ids[k]), pick, at, false); err != nil {
+				w.t.Fatal(err)
+			}
+		}
+	}
+	w.wait(ArenaClock + ArenaClamp)
+	var out []ArenaReveal
+	for k := range users {
+		r, err := w.g.ArenaRevealed(ctx, users[k], ids[k], w.arenaN(ids[k]))
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		out = append(out, r)
+	}
+	return out, false
+}
+
+// arenaTogether takes people into one room and starts it, as its moment comes: their ids of it.
+func (w *world) arenaTogether(users ...int64) []int64 {
+	w.t.Helper()
+	var ids []int64
+	room := int64(0)
+	for _, u := range users {
+		r := w.arenaJoin(u)
+		if room != 0 && w.roomOf(r.ID) != room {
+			w.t.Fatal("not in one room")
+		}
+		room = w.roomOf(r.ID)
+		ids = append(ids, r.ID)
+	}
+	w.wait(ArenaGatherMost)
+	if r, err := w.g.ArenaRoomOf(w.t.Context(), users[0], ids[0]); err != nil || !r.Started {
+		w.t.Fatalf("the room, its moment come: %+v %v", r, err)
+	}
+	return ids
 }
 
 // arenaWatch plays a match to its end with no answer from the player.
@@ -155,16 +269,15 @@ func TestArenaStanding(t *testing.T) {
 }
 
 // A round's cut: those under the line go, their places counted from the bottom of those still in, in the standing's
-// order; the rest start again from nought. After round 3, the final's two, the player first.
+// order; the rest start the next round from nought. After round 3, the final's two, the one ahead first.
 func TestArenaCut(t *testing.T) {
 	m := arenaMatch{Seats: make([]arenaSeat, ArenaSeats)}
 	for i := range m.Seats {
 		m.Seats[i].Score = 100 * i // the last seat first
 	}
-	m.Seats[10].You = true
-	cut, placed := m.cut()
-	if len(cut) != 8 || placed {
-		t.Fatalf("round 1's cut: %v, the player placed %v", cut, placed)
+	cut := m.cut()
+	if len(cut) != 8 {
+		t.Fatalf("round 1's cut: %v", cut)
 	}
 	for n, c := range cut {
 		if c.Seat != 7-n || c.Place != 13+n || m.Seats[c.Seat].Out != 1 {
@@ -174,29 +287,29 @@ func TestArenaCut(t *testing.T) {
 	if m.Round != 1 || m.Seats[19].Score != 0 || len(m.alive()) != 12 {
 		t.Fatalf("after the cut: round %d, %+v", m.Round, m.Seats[19])
 	}
-	// Round 2: the player last of the twelve, on time against seat 8 with the same points.
+	// Round 2: seat 10 last of the twelve, on time against seat 8 with the same points.
 	for _, i := range m.alive() {
 		m.Seats[i].Score, m.Seats[i].Time = 100*i, 1
 	}
 	m.Seats[8].Score = 300
 	m.Seats[10].Score, m.Seats[10].Time = 300, 2
-	cut, placed = m.cut()
-	if !placed || m.Seats[10].Place != 12 || m.Seats[8].Place != 11 || len(cut) != 6 {
-		t.Fatalf("round 2's cut: %v, the player at %d", cut, m.Seats[10].Place)
+	cut = m.cut()
+	if m.Seats[10].Place != 12 || m.Seats[8].Place != 11 || len(cut) != 6 {
+		t.Fatalf("round 2's cut: %v, seat 10 at %d", cut, m.Seats[10].Place)
 	}
-	// Round 3, the player back in (for the test): the final's two.
+	// Round 3, seat 10 back in (for the test): the final's two, the one ahead first.
 	m.Seats[10].Out, m.Seats[10].Place = 0, 0
 	m.Seats[10].Score, m.Seats[19].Score = 200, 300
 	m.cut()
-	if m.Round != finalRound || !slices.Equal(m.Duel, []int{10, 19}) || m.Lead != 19 {
+	if m.Round != finalRound || !slices.Equal(m.Duel, []int{19, 10}) || m.Lead != 19 {
 		t.Fatalf("the final: %v, lead %d", m.Duel, m.Lead)
 	}
 }
 
-// finalMatch is a final between the player (seat 0) and seat 1, the rest out.
+// finalMatch is a final between a person (seat 0) and seat 1, the one ahead after round 3, the rest out.
 func finalMatch() *arenaMatch {
-	m := &arenaMatch{Seats: make([]arenaSeat, ArenaSeats), Round: finalRound, Duel: []int{0, 1}, Lead: 1}
-	m.Seats[0].You = true
+	m := &arenaMatch{Seats: make([]arenaSeat, ArenaSeats), Round: finalRound, Duel: []int{1, 0}, Lead: 1}
+	m.Seats[0].Match = 1
 	for i := 2; i < ArenaSeats; i++ {
 		m.Seats[i].Out, m.Seats[i].Place = 1, i+1
 	}
@@ -206,112 +319,199 @@ func finalMatch() *arenaMatch {
 	return m
 }
 
-// ask puts a final's question on: the other's answer (at, right) and the player's (pick 0 right, 1 wrong; -1 none).
+// askFinal puts a final's question on: the other's answer (at, right) and the person's (pick 0 right, 1 wrong; -1
+// none).
 func (m *arenaMatch) askFinal(otherAt float64, otherRight bool, pick int, at float64) {
 	m.Ask = &arenaAsk{Options: []string{"а", "б", "в", "г"}, Plans: []arenaPlan{{Seat: 1, At: otherAt, OK: otherRight}}}
 	if pick >= 0 {
-		m.Ask.Answered, m.Ask.Pick, m.Ask.At = true, &pick, at
+		m.Ask.Answers = map[int]*arenaAnswer{0: {Answered: true, Pick: &pick, At: at}}
 	}
 }
 
 // The final: each point to the faster right answer, nobody's when neither is right; first to three wins; at the cap,
-// the one ahead, or level, the less time over right answers in it, or level again, the one ahead after round 3.
+// the one ahead, or level, the less time over right answers in it, or level again, the one ahead after round 3. Each
+// of the two sees themselves first.
 func TestArenaFinal(t *testing.T) {
 	m := finalMatch()
+	part := &arenaPart{}
+	parts := map[int]*arenaPart{0: part}
+	reveal := func() (ArenaReveal, bool) {
+		s := m.reveal(parts)
+		return s.view(0, part), slices.Contains(s.Placed, 0)
+	}
 	m.askFinal(3, true, 0, 2.5)
-	if r, _ := m.reveal(); r.Point == nil || *r.Point != 0 || !r.First || !slices.Equal(r.Pts, []int{1, 0}) {
-		t.Fatalf("the player faster: %+v", r)
+	if r, _ := reveal(); r.Point == nil || *r.Point != 0 || !r.First || !slices.Equal(r.Pts, []int{1, 0}) ||
+		!slices.Equal(r.Duel, []int{0, 1}) {
+		t.Fatalf("the person faster: %+v", r)
 	}
 	m.askFinal(2, true, 0, 2.5)
-	if r, _ := m.reveal(); r.Point == nil || *r.Point != 1 || r.First {
+	if r, _ := reveal(); r.Point == nil || *r.Point != 1 || r.First {
 		t.Fatalf("the other faster: %+v", r)
 	}
 	m.askFinal(2, false, 1, 2.5)
-	if r, _ := m.reveal(); r.Point != nil || !slices.Equal(r.Pts, []int{1, 1}) {
+	if r, _ := reveal(); r.Point != nil || !slices.Equal(r.Pts, []int{1, 1}) {
 		t.Fatalf("neither right: %+v", r)
 	}
 	m.askFinal(5, false, 0, 9)
-	m.reveal()
+	reveal()
 	m.askFinal(5, false, 0, 9)
-	if r, placed := m.reveal(); r.Winner == nil || *r.Winner != 0 || !placed || m.Seats[0].Place != 1 ||
-		m.Seats[1].Place != 2 || !m.Over {
+	s := m.reveal(parts)
+	if r := s.view(1, nil); !slices.Equal(r.Duel, []int{1, 0}) || !slices.Equal(r.Pts, []int{1, 3}) {
+		t.Fatalf("as the other sees it: %+v", r)
+	}
+	if r := s.view(0, part); r.Winner == nil || *r.Winner != 0 || !slices.Contains(s.Placed, 0) ||
+		!slices.Contains(s.Placed, 1) || m.Seats[0].Place != 1 || m.Seats[1].Place != 2 || !m.Over {
 		t.Fatalf("to three: %+v", r)
 	}
-	if n := len(m.Turns); n != 5 || !m.Turns[0].Point || m.Turns[1].Point {
-		t.Fatalf("the player's turns: %+v", m.Turns)
+	if n := len(part.Turns); n != 5 || !part.Turns[0].Point || part.Turns[1].Point {
+		t.Fatalf("the person's turns: %+v", part.Turns)
 	}
 
 	// The cap: nine questions, nobody's point but one each: level, the less time over right answers wins.
 	m = finalMatch()
 	m.askFinal(4, true, 1, 1)
-	m.reveal()
+	m.reveal(parts)
 	m.askFinal(4, false, 0, 3)
-	m.reveal()
+	m.reveal(parts)
 	for i := range 7 {
 		m.askFinal(4, false, -1, 0)
-		if r, _ := m.reveal(); i < 6 && r.Winner != nil {
+		if r := m.reveal(parts); i < 6 && r.Winner != nil {
 			t.Fatalf("decided before the cap: %+v", r)
 		}
 	}
 	if !m.Over || m.Seats[0].Place != 1 {
-		t.Fatalf("at the cap: over %v, the player %d (times %v, %v)", m.Over, m.Seats[0].Place, m.Seats[0].FinalTime, m.Seats[1].FinalTime)
+		t.Fatalf("at the cap: over %v, the person %d (times %v, %v)", m.Over, m.Seats[0].Place, m.Seats[0].FinalTime, m.Seats[1].FinalTime)
 	}
 	// Level in all: the one ahead after round 3.
 	m = finalMatch()
 	for range ArenaFinalMost {
 		m.askFinal(4, false, -1, 0)
-		m.reveal()
+		m.reveal(parts)
 	}
 	if !m.Over || m.Seats[1].Place != 1 || m.Seats[0].Place != 2 {
 		t.Fatalf("level at the cap: %+v", m.Seats[:2])
 	}
+	// One of the two gone during a question: the other wins as it's revealed, the one who left said as left.
+	m = finalMatch()
+	m.askFinal(4, true, -1, 0)
+	if place, placed := m.leave(0); place != 2 || placed != nil || m.Over {
+		t.Fatalf("left the final: place %d, %v, over %v", place, placed, m.Over)
+	}
+	if r := m.reveal(nil); r.Winner == nil || *r.Winner != 1 || !m.Over || m.Seats[1].Place != 1 ||
+		!slices.Equal(r.Placed, []int{1}) || !slices.Equal(r.Left, []ArenaOut{{Seat: 0, Place: 2}}) {
+		t.Fatalf("the other, left alone in the final: %+v", r)
+	}
+	// Between questions: at once.
+	m = finalMatch()
+	m.askFinal(4, true, -1, 0)
+	m.reveal(nil)
+	if place, placed := m.leave(0); place != 2 || !slices.Equal(placed, []int{1}) || !m.Over || m.Seats[1].Place != 1 {
+		t.Fatalf("left the final between questions: place %d, %v, over %v", place, placed, m.Over)
+	}
+	// Both, during a question: one first, one second, the match over with its reveal.
+	m = finalMatch()
+	m.Seats[1].Match = 2
+	m.askFinal(4, true, -1, 0)
+	m.leave(1)
+	m.leave(0)
+	if r := m.reveal(nil); !m.Over || r.Winner != nil || len(r.Left) != 2 {
+		t.Fatalf("both left: %+v", r)
+	}
+	if places := m.places(); places[0].Place == places[1].Place {
+		t.Fatalf("both left: places %v", places)
+	}
 }
 
-// The jokers, once a match each: „Двойно“ not in the final, „50 на 50“ not on a true-or-not, neither after the
-// answer; „Двойно“ doubles the gain.
+// A match with one seat or none left in ends: at a cut, at a reveal, or as the last but one leaves between questions;
+// the one left in first. No final of one.
+func TestArenaLastOneIn(t *testing.T) {
+	m := &arenaMatch{Seats: make([]arenaSeat, ArenaSeats), Round: 2, K: 2}
+	for i := range m.Seats {
+		m.Seats[i].Match = int64(i + 1)
+	}
+	for i := 1; i < ArenaSeats; i++ {
+		m.Ask = &arenaAsk{Options: []string{"а", "б", "в", "г"}}
+		if i < ArenaSeats-1 {
+			m.Ask.Revealed = true
+		}
+		m.leave(i)
+	}
+	if m.Over {
+		t.Fatal("over with a question open")
+	}
+	r := m.reveal(nil)
+	if !m.Over || r.Winner == nil || *r.Winner != 0 || m.Seats[0].Place != 1 || len(r.Left) != ArenaSeats-1 {
+		t.Fatalf("the last one in: %+v", r)
+	}
+	seen := map[int]bool{}
+	for _, p := range m.places() {
+		if seen[p.Place] {
+			t.Fatalf("two at place %d: %v", p.Place, m.places())
+		}
+		seen[p.Place] = true
+	}
+	// A cut with one in: no final, the match over.
+	m = &arenaMatch{Seats: make([]arenaSeat, ArenaSeats), Round: 2, K: 2}
+	for i := 1; i < ArenaSeats; i++ {
+		m.Seats[i].Out, m.Seats[i].Place = 1, i+1
+	}
+	m.Ask = &arenaAsk{Options: []string{"а", "б", "в", "г"}}
+	if r := m.reveal(nil); !m.Over || r.Winner == nil || *r.Winner != 0 || len(m.Duel) != 1 {
+		t.Fatalf("a cut with one in: %+v, duel %v", r, m.Duel)
+	}
+}
+
+// The jokers, once a match each, each person's own: „Двойно“ not in the final, „50 на 50“ not on a true-or-not,
+// neither after the answer; „Двойно“ doubles the gain.
 func TestArenaJokers(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
 	m := &arenaMatch{Seats: make([]arenaSeat, ArenaSeats)}
-	m.Seats[0].You = true
+	m.Seats[0].Match, m.Seats[1].Match = 1, 2
 	m.Ask = &arenaAsk{Options: []string{"а", "б", "в", "г"}, Right: 2}
-	gone, err := m.half(time.Second, r)
+	gone, err := m.half(0, time.Second, r)
 	if err != nil || len(gone) != 2 || slices.Contains(gone, 2) {
 		t.Fatalf("50 на 50: %v %v", gone, err)
 	}
-	if err := m.answer(time.Second, gone[0], 1, false); !errors.Is(err, ErrBadAnswer) {
+	if err := m.answer(0, time.Second, gone[0], 1, false); !errors.Is(err, ErrBadAnswer) {
 		t.Fatalf("an option gone, picked: %v", err)
 	}
-	if err := m.answer(3*time.Second, 2, 3, true); err != nil {
+	if err := m.answer(0, 3*time.Second, 2, 3, true); err != nil {
 		t.Fatal(err)
 	}
-	if again, err := m.half(time.Second, r); err != nil || !slices.Equal(again, gone) {
+	if again, err := m.half(0, time.Second, r); err != nil || !slices.Equal(again, gone) {
 		t.Fatalf("50 на 50 asked again: %v %v", again, err)
 	}
-	if err := m.answer(3*time.Second, 2, 3, true); err != nil {
+	if err := m.answer(0, 3*time.Second, 2, 3, true); err != nil {
 		t.Fatalf("the same answer again (a retry): %v", err)
 	}
-	if err := m.answer(3*time.Second, 3, 3, false); !errors.Is(err, ErrAnswered) {
+	if err := m.answer(0, 3*time.Second, 3, 3, false); !errors.Is(err, ErrAnswered) {
 		t.Fatalf("a second answer: %v", err)
 	}
-	out, _ := m.reveal()
-	if g := out.Picks[0].Gain; g != 2*arenaPoints(3) {
-		t.Fatalf("doubled: %d", g)
+	if err := m.answer(1, 3*time.Second, 2, 3, false); err != nil {
+		t.Fatalf("the other person's answer: %v", err)
+	}
+	out := m.reveal(nil)
+	if g := out.Picks[0].Gain; g != 2*arenaPoints(3) || out.Picks[1].Gain != arenaPoints(3) {
+		t.Fatalf("doubled: %d, the other's %d", g, out.Picks[1].Gain)
 	}
 	m.Ask = &arenaAsk{Options: []string{"а", "б", "в", "г"}}
-	if err := m.answer(time.Second, 0, 1, true); !errors.Is(err, ErrJoker) {
+	if err := m.answer(0, time.Second, 0, 1, true); !errors.Is(err, ErrJoker) {
 		t.Fatalf("Двойно twice: %v", err)
 	}
-	if _, err := m.half(time.Second, r); !errors.Is(err, ErrJoker) {
+	if _, err := m.half(0, time.Second, r); !errors.Is(err, ErrJoker) {
 		t.Fatalf("50 на 50 twice: %v", err)
 	}
-	m.Halved = false
+	if _, err := m.half(1, time.Second, r); err != nil {
+		t.Fatalf("50 на 50, the other person's first: %v", err)
+	}
+	m.Seats[0].Halved = false
 	m.Ask = &arenaAsk{Options: []string{arenaTrue, arenaFalse}, TF: true}
-	if _, err := m.half(time.Second, r); !errors.Is(err, ErrJoker) {
+	if _, err := m.half(0, time.Second, r); !errors.Is(err, ErrJoker) {
 		t.Fatalf("50 на 50 on a true-or-not: %v", err)
 	}
 	f := finalMatch()
 	f.Ask = &arenaAsk{Options: []string{"а", "б", "в", "г"}}
-	if err := f.answer(time.Second, 0, 1, true); !errors.Is(err, ErrJoker) {
+	if err := f.answer(0, time.Second, 0, 1, true); !errors.Is(err, ErrJoker) {
 		t.Fatalf("Двойно in the final: %v", err)
 	}
 }
@@ -321,7 +521,7 @@ func TestArenaJokers(t *testing.T) {
 // still due.
 func TestArenaClock(t *testing.T) {
 	m := &arenaMatch{Seats: make([]arenaSeat, 2)}
-	m.Seats[0].You = true
+	m.Seats[0].Match = 1
 	for _, c := range []struct {
 		elapsed time.Duration
 		at      float64
@@ -339,12 +539,13 @@ func TestArenaClock(t *testing.T) {
 		{18 * time.Second, 14, -1},     // past the grace
 	} {
 		m.Ask = &arenaAsk{Options: []string{"а", "б", "в", "г"}}
-		if err := m.answer(c.elapsed, 1, c.at, false); err != nil {
+		if err := m.answer(0, c.elapsed, 1, c.at, false); err != nil {
 			t.Fatal(err)
 		}
+		a := m.Ask.Answers[0]
 		switch {
-		case c.want < 0 && m.Ask.Pick != nil, c.want >= 0 && (m.Ask.Pick == nil || m.Ask.At != c.want):
-			t.Errorf("at %v by the screen, %v by the server: %v, want %v", c.at, c.elapsed, m.Ask.At, c.want)
+		case c.want < 0 && a.Pick != nil, c.want >= 0 && (a.Pick == nil || a.At != c.want):
+			t.Errorf("at %v by the screen, %v by the server: %v, want %v", c.at, c.elapsed, a.At, c.want)
 		}
 	}
 
@@ -352,12 +553,12 @@ func TestArenaClock(t *testing.T) {
 	ctx := t.Context()
 	ana := w.user()
 	id := w.arenaStart(ana)
-	if _, err := w.g.ArenaRevealed(ctx, ana, id); !errors.Is(err, ErrArenaStep) {
+	if _, err := w.g.ArenaRevealed(ctx, ana, id, w.arenaN(id)); !errors.Is(err, ErrArenaStep) {
 		t.Fatalf("a reveal before a question: %v", err)
 	}
 	n, err := w.g.ArenaNextQuestion(ctx, ana, id)
-	if err != nil || n.Q == nil || len(n.Plans) != ArenaSeats-1 {
-		t.Fatalf("the first question: %+v %v", n, err)
+	if err != nil || n.Q == nil || len(n.Plans) != ArenaSeats-1 || n.StartsIn != 0 {
+		t.Fatalf("the first question, alone (its clock at once): %+v %v", n, err)
 	}
 	last := 0.0
 	for _, p := range n.Plans {
@@ -365,30 +566,32 @@ func TestArenaClock(t *testing.T) {
 	}
 	// in whole milliseconds, as the server keeps a question's time: a clock left between two would make 3 s read 3,001
 	w.wait(time.Duration(math.Ceil(last*1000)) * time.Millisecond)
-	if _, err := w.g.ArenaRevealed(ctx, ana, id); !errors.Is(err, ErrTooEarly) {
+	if _, err := w.g.ArenaRevealed(ctx, ana, id, w.arenaN(id)); !errors.Is(err, ErrTooEarly) {
 		t.Fatalf("a reveal while the player's clock runs: %v", err)
 	}
-	if again, _ := w.g.ArenaNextQuestion(ctx, ana, id); again.Q.Text != n.Q.Text || !slices.Equal(again.Plans, n.Plans) {
+	if again, _ := w.g.ArenaNextQuestion(ctx, ana, id); again.Q.Text != n.Q.Text || !slices.Equal(again.Plans, n.Plans) ||
+		again.StartsIn != -int64(math.Ceil(last*1000)) {
 		t.Fatalf("next again: another question, %+v", again)
 	}
 	w.wait(ArenaClock + Grace)
-	if err := w.g.ArenaAnswer(ctx, ana, id, 0, 1, false); err != nil {
+	if err := w.g.ArenaAnswer(ctx, ana, id, w.arenaN(id), 0, 1, false); err != nil {
 		t.Fatal(err)
 	}
-	r, err := w.g.ArenaRevealed(ctx, ana, id)
+	r, err := w.g.ArenaRevealed(ctx, ana, id, w.arenaN(id))
 	if err != nil {
 		t.Fatal(err)
 	}
 	m2 := w.arena(id)
+	seat := m2.seatOf(id)
 	for _, p := range r.Picks {
-		if p.Seat == m2.you() && (p.Pick != nil || p.At != nil || p.Right) {
+		if p.Seat == seat && (p.Pick != nil || p.At != nil || p.Right) {
 			t.Fatalf("a late answer counted: %+v", p)
 		}
 	}
-	if again, err := w.g.ArenaRevealed(ctx, ana, id); err != nil || !sameReveal(again, r) {
+	if again, err := w.g.ArenaRevealed(ctx, ana, id, w.arenaN(id)); err != nil || !sameReveal(again, r) {
 		t.Fatalf("a reveal asked again: %+v %v", again, err)
 	}
-	if err := w.g.ArenaAnswer(ctx, ana, id, 0, 1, false); !errors.Is(err, ErrArenaStep) {
+	if err := w.g.ArenaAnswer(ctx, ana, id, w.arenaN(id), 0, 1, false); !errors.Is(err, ErrArenaStep) {
 		t.Fatalf("an answer after the reveal: %v", err)
 	}
 	// The next question: the others all answer at once, the player at once: revealed at once (within the slack).
@@ -398,10 +601,10 @@ func TestArenaClock(t *testing.T) {
 			m.Ask.Plans[i].At = 0.3
 		}
 	})
-	if err := w.g.ArenaAnswer(ctx, ana, id, 0, 0.1, false); err != nil {
+	if err := w.g.ArenaAnswer(ctx, ana, id, w.arenaN(id), 0, 0.1, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.g.ArenaRevealed(ctx, ana, id); err != nil {
+	if _, err := w.g.ArenaRevealed(ctx, ana, id, w.arenaN(id)); err != nil {
 		t.Fatalf("everyone answered: %v", err)
 	}
 	// An answer that waits for the writer (another's write) is on the clock as it came, not as it was written.
@@ -415,7 +618,7 @@ func TestArenaClock(t *testing.T) {
 	}
 	waits := w.db.Write.Stats().WaitCount
 	answered := make(chan error)
-	go func() { answered <- w.g.ArenaAnswer(ctx, ana, id, 0, 99, false) }()
+	go func() { answered <- w.g.ArenaAnswer(ctx, ana, id, w.arenaN(id), 0, 99, false) }()
 	for w.db.Write.Stats().WaitCount == waits {
 		time.Sleep(time.Millisecond)
 	}
@@ -424,8 +627,8 @@ func TestArenaClock(t *testing.T) {
 	if err := <-answered; err != nil {
 		t.Fatal(err)
 	}
-	if m := w.arena(id); m.Ask.Pick == nil || m.Ask.At != 3 {
-		t.Fatalf("an answer that waited: at %v", m.Ask.At)
+	if a := w.arena(id).Ask.Answers[seat]; a == nil || a.Pick == nil || a.At != 3 {
+		t.Fatalf("an answer that waited: %+v", a)
 	}
 }
 
@@ -521,27 +724,27 @@ func TestArenaCountedOnce(t *testing.T) {
 	if _, err := w.g.ArenaNextQuestion(ctx, ana, id); !errors.Is(err, ErrMatchOver) {
 		t.Fatalf("next after leaving: %v", err)
 	}
-	front, err := w.g.ArenaFrontOf(ctx, ana)
+	front, err := w.g.ArenaFrontOf(ctx, ana, false)
 	if err != nil || front.Me.Note == nil || *front.Me.Note != "Напусна мача: 20‑о място, −15 опит" || front.Me.Games != 6 {
 		t.Fatalf("the front page after leaving: %+v %v", front.Me, err)
 	}
 	// A match left open: counted as left when the player next opens the Арена; a new one says nothing of it.
 	id = w.arenaStart(ana)
-	if f, _ := w.g.ArenaFrontOf(ctx, ana); f.Me.Note != nil {
+	if f, _ := w.g.ArenaFrontOf(ctx, ana, false); f.Me.Note != nil {
 		t.Fatalf("a new match: the note still said: %v", *f.Me.Note)
 	}
 	w.g.ArenaNextQuestion(ctx, ana, id)
 	w.wait(time.Minute)
-	if f, _ := w.g.ArenaFrontOf(ctx, ana); f.Me.Games != 6 || f.Online != 1 {
+	if f, _ := w.g.ArenaFrontOf(ctx, ana, false); f.Me.Games != 6 || f.Online != 1 {
 		t.Fatalf("a match a minute old: %+v, online %d", f.Me, f.Online)
 	}
 	w.wait(ArenaIdle)
-	f2, err := w.g.ArenaFrontOf(ctx, ana)
+	f2, err := w.g.ArenaFrontOf(ctx, ana, false)
 	if err != nil || f2.Me.Games != 7 || f2.Me.Note == nil || f2.Online != 0 {
 		t.Fatalf("a match left open: %+v %v", f2.Me, err)
 	}
 	// Left by its page after it was closed: what it was counted with, so that the page can say what it cost.
-	if d, err := w.g.ArenaLeave(ctx, ana, id); err != nil || d == nil || !sameDone(d, w.arena(id).Done) || d.Place != ArenaSeats {
+	if d, err := w.g.ArenaLeave(ctx, ana, id); err != nil || d == nil || !sameDone(d, w.part(id).Done) || d.Place != ArenaSeats {
 		t.Fatalf("leaving a match closed: %+v %v", d, err)
 	}
 	// Started while one is open: the open one is counted as left.
@@ -551,11 +754,11 @@ func TestArenaCountedOnce(t *testing.T) {
 	if _, games := w.arenaRow(ana); games != 8 {
 		t.Fatalf("a match started over an open one: %d matches", games)
 	}
-	if err := w.g.ArenaAnswer(ctx, ana, id, 0, 1, false); !errors.Is(err, ErrMatchOver) {
+	if err := w.g.ArenaAnswer(ctx, ana, id, w.arenaN(id), 0, 1, false); !errors.Is(err, ErrMatchOver) {
 		t.Fatalf("an answer to the match left: %v", err)
 	}
 	// The numbers: a line point for each match, and the places, the latest first.
-	front, _ = w.g.ArenaFrontOf(ctx, ana)
+	front, _ = w.g.ArenaFrontOf(ctx, ana, false)
 	if len(front.Stats.Log) != 5 || front.Stats.Places[0] != ArenaSeats || front.Stats.Places[3] != 1 ||
 		front.Stats.Log[1].Place != 1 || front.Stats.Log[1].Rank == nil || front.Stats.Reached != [3]int{1, 1, 1} {
 		t.Fatalf("the numbers: %+v", front.Stats)
@@ -584,12 +787,12 @@ func TestArenaFall(t *testing.T) {
 	w.arenaSet(bo, 1000, 5, 0)
 	w.arenaSet(viewer, 990, 5, 0)
 	w.wait(2 * 24 * time.Hour)
-	if f, _ := w.g.ArenaFrontOf(ctx, ana); f.Me.Exp != 1000 || f.Me.Away != nil {
+	if f, _ := w.g.ArenaFrontOf(ctx, ana, false); f.Me.Exp != 1000 || f.Me.Away != nil {
 		t.Fatalf("two days away: %+v", f.Me)
 	}
 	w.wait(8 * 24 * time.Hour) // ten days: eight fell
 	want, lost := fallOf(1000, 8)
-	f, err := w.g.ArenaFrontOf(ctx, ana)
+	f, err := w.g.ArenaFrontOf(ctx, ana, false)
 	if err != nil || f.Me.Exp != want || f.Me.Away == nil || *f.Me.Away != [2]int{10, lost} {
 		t.Fatalf("ten days away: %+v %v", f.Me, err)
 	}
@@ -605,13 +808,13 @@ func TestArenaFall(t *testing.T) {
 	}
 	// Another day: the same point of the line moves on.
 	w.wait(24 * time.Hour)
-	f, _ = w.g.ArenaFrontOf(ctx, ana)
+	f, _ = w.g.ArenaFrontOf(ctx, ana, false)
 	if n := len(f.Stats.Log); n != 1 || f.Stats.Log[0].Exp != f.Me.Exp || *f.Me.Away != [2]int{11, 1000 - f.Me.Exp} {
 		t.Fatalf("a day more: %+v, %v", f.Stats.Log, *f.Me.Away)
 	}
 	// A match stops it, and the front page says nothing of it.
 	w.arenaWatch(ana, w.arenaStart(ana))
-	if f, _ := w.g.ArenaFrontOf(ctx, ana); f.Me.Away != nil {
+	if f, _ := w.g.ArenaFrontOf(ctx, ana, false); f.Me.Away != nil {
 		t.Fatalf("after a match: %+v", f.Me)
 	}
 }
@@ -629,7 +832,7 @@ func TestArenaBoard(t *testing.T) {
 	}
 	w.arenaSet(ids[15], 900, 1, 0) // level with the third
 	newcomer := w.user()
-	f, err := w.g.ArenaFrontOf(ctx, newcomer)
+	f, err := w.g.ArenaFrontOf(ctx, newcomer, false)
 	if err != nil || f.Me.Place != nil || f.Me.Players != 16 {
 		t.Fatalf("a newcomer: %+v %v", f.Me, err)
 	}
@@ -637,7 +840,7 @@ func TestArenaBoard(t *testing.T) {
 	if err != nil || b.Me != nil || len(b.Around) != 0 || b.Win == nil || *b.Win != 17 {
 		t.Fatalf("a newcomer's board: %+v %v", b, err)
 	}
-	if f, _ := w.g.ArenaFrontOf(ctx, ids[15]); f.Me.Place == nil || *f.Me.Place != 3 {
+	if f, _ := w.g.ArenaFrontOf(ctx, ids[15], false); f.Me.Place == nil || *f.Me.Place != 3 {
 		t.Fatalf("level with the third: %+v", f.Me)
 	}
 	b, err = w.g.ArenaBoardOf(ctx, ids[12])
@@ -673,7 +876,7 @@ func TestArenaFaces(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	face := func(u int64) int {
-		f, err := w.g.ArenaFrontOf(ctx, u)
+		f, err := w.g.ArenaFrontOf(ctx, u, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -706,7 +909,7 @@ func TestArenaFaces(t *testing.T) {
 	defer writer.Close()
 	busy, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	if _, err := w.g.ArenaFrontOf(busy, a); err != nil {
+	if _, err := w.g.ArenaFrontOf(busy, a, false); err != nil {
 		t.Fatalf("the front page, the writer busy: %v", err)
 	}
 }
@@ -723,26 +926,28 @@ func TestArenaSeats(t *testing.T) {
 	}()
 	for seed := range uint64(50) {
 		r := rand.New(rand.NewPCG(seed, 7))
-		seats := arenaSeatsFor("Мария", 500, []string{"Деси", "Енигма", "Деси", "Мария", "Ники"}, r)
-		if len(seats) != ArenaSeats || seats[0].Name != "Деси" || seats[1].Name != "Ники" || !seats[2].You {
-			t.Fatalf("seats: %+v", seats[:3])
+		seats, you := arenaSeatsFor("Мария", 500, []string{"Деси", "Енигма", "Деси", "Мария", "Ники"}, r)
+		if len(seats) != ArenaSeats || seats[0].Name != "Деси" || seats[1].Name != "Ники" || you != 2 ||
+			seats[2].Name != "" || seats[2].Exp != 500 {
+			t.Fatalf("seats: %+v, the person's %d", seats[:3], you)
 		}
 		names := map[string]bool{}
 		people := 0
-		for _, s := range seats {
-			if names[s.Name] {
+		for i, s := range seats {
+			if i == you {
+				continue
+			}
+			if names[s.Name] || s.Name == "Мария" {
 				t.Fatalf("%s twice", s.Name)
 			}
 			names[s.Name] = true
-			if !s.You && slices.Contains(arenaNames, s.Name) {
+			if slices.Contains(arenaNames, s.Name) {
 				people++
 			}
-			if s.Exp < 350 || s.Exp > 650 || !s.You && (s.Edge < -0.12 || s.Edge > 0.12 || s.WPS < 3 || s.WPS > 4.4) {
+			if s.Exp < 350 || s.Exp > 650 || s.Edge < -0.12 || s.Edge > 0.12 || s.WPS < 3 || s.WPS > 4.4 {
 				t.Fatalf("a seat: %+v", s)
 			}
-			if !s.You {
-				exps, edges = append(exps, float64(s.Exp)), append(edges, s.Edge)
-			}
+			exps, edges = append(exps, float64(s.Exp)), append(edges, s.Edge)
 		}
 		if people < 14 || people > 17 {
 			t.Fatalf("%d people", people)
@@ -805,7 +1010,7 @@ func TestArenaMergeAndDelete(t *testing.T) {
 	if face != 1 || matches != 2 || faces != 1 {
 		t.Fatalf("face %d, %d matches, %d rows", face, matches, faces)
 	}
-	if f, _ := w.g.ArenaFrontOf(ctx, w.user()); f.Me.Face != 0 {
+	if f, _ := w.g.ArenaFrontOf(ctx, w.user(), false); f.Me.Face != 0 {
 		t.Fatalf("the account's old face isn't free: %d", f.Me.Face)
 	}
 	// A guest with fewer matches: the account's stays.
@@ -928,17 +1133,17 @@ func TestArenaLeftOpenCountsWhenPlayed(t *testing.T) {
 			if err := w.g.ArenaFall(ctx); err != nil {
 				t.Fatal(err)
 			}
-			if m := w.arena(id); m.Done == nil {
+			if p := w.part(id); p.Done == nil {
 				t.Fatal("a match left open, not counted by the server's minute")
 			}
 		}
 		w.wait(10 * 24 * time.Hour)
-		f, err := w.g.ArenaFrontOf(ctx, ana)
+		f, err := w.g.ArenaFrontOf(ctx, ana, false)
 		if err != nil {
 			t.Fatal(err)
 		}
 		before, lostBefore := fallOf(1000, 8)
-		m := w.arena(id)
+		m := w.part(id)
 		if m.Done == nil || m.Done.From != before || f.Me.Note == nil {
 			t.Fatalf("loop %v: closed: %+v, counted %+v", loop, f.Me, m.Done)
 		}
@@ -988,7 +1193,7 @@ func TestArenaOpenMatchesCountInOrder(t *testing.T) {
 	if err := w.g.ArenaFall(ctx); err != nil {
 		t.Fatal(err)
 	}
-	first, second := w.arena(earlier).Done, w.arena(later).Done
+	first, second := w.part(earlier).Done, w.part(later).Done
 	if first == nil || second == nil || first.From != 500 || second.From != first.Exp {
 		t.Fatalf("counted %+v, then %+v", first, second)
 	}
@@ -1060,5 +1265,597 @@ func TestArenaSeatsAnswerAsPeople(t *testing.T) {
 	// what players did with the question counts over its label
 	if _, _, known := play(arenaQ{D: bank.Easy, Words: 14, Known: 0.07}); known > 0.4 {
 		t.Fatalf("an easy-labelled question three in ten get right: %.2f right", known)
+	}
+}
+
+// A room gathers the people who press ИГРАЙ near the same time. Alone, with nobody about, it starts in ArenaAlone;
+// each person who joins puts it off to ArenaGather and ArenaJoined each, never past ArenaGatherMost; someone on the
+// front page when it opens makes it wait for them. A person takes a seat none has sat in yet, never one another
+// person has; their name and face show to the others, and on the front page. A second tab has the same seat; „Почни
+// веднага“ is only for one alone; leaving before the start is free, and the room goes with its last person.
+func TestArenaRoomGathers(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo, cy, dee, eve := w.user(), w.user(), w.user(), w.user(), w.user()
+	w.arenaSet(bo, 400, 2, 0)
+
+	a := w.arenaJoin(ana)
+	if a.StartsIn != ArenaAlone.Milliseconds() || !a.Alone || a.Started || len(a.Seats) != 1 || !a.Seats[0].You ||
+		a.Seats[0].Face == nil || a.Seats[0].Name == "" {
+		t.Fatalf("alone, nobody about: %+v", a)
+	}
+	w.wait(2 * time.Second)
+	if f, err := w.g.ArenaFrontOf(ctx, dee, false); err != nil || f.Room == nil || len(f.Room.People) != 1 ||
+		f.Room.People[0].Name != a.Seats[0].Name || f.Room.N < 1 {
+		t.Fatalf("the front page, a room gathering: %+v %v", f.Room, err)
+	}
+	b := w.arenaJoin(bo)
+	if w.roomOf(b.ID) != w.roomOf(a.ID) || b.Seat == a.Seat || b.Alone ||
+		b.StartsIn != (ArenaGather+2*ArenaJoined-2*time.Second).Milliseconds() {
+		t.Fatalf("Бо joins: %+v", b)
+	}
+	mine := slices.IndexFunc(b.Seats, func(s ArenaSeat) bool { return s.You })
+	if mine < 0 || b.Seats[mine].Seat != b.Seat || b.Seats[mine].Exp != 400 || b.Seats[mine].At != 2000 {
+		t.Fatalf("Бо's seat: %+v", b.Seats)
+	}
+	again := w.arenaJoin(bo) // a second tab
+	if again.ID != b.ID || again.Seat != b.Seat {
+		t.Fatalf("a second tab: %+v, was %+v", again, b)
+	}
+	if _, err := w.g.ArenaStartNow(ctx, ana, a.ID); !errors.Is(err, ErrNotAlone) {
+		t.Fatalf("„Почни веднага“ with another in: %v", err)
+	}
+	a, err := w.g.ArenaRoomOf(ctx, ana, a.ID)
+	if err != nil || a.Alone || !slices.ContainsFunc(a.Seats, func(s ArenaSeat) bool {
+		return s.Seat == b.Seat && s.Face != nil && s.Exp == 400 && !s.You
+	}) {
+		t.Fatalf("Ана sees Бо: %+v %v", a, err)
+	}
+	c := w.arenaJoin(cy)
+	if w.roomOf(c.ID) != w.roomOf(a.ID) || c.StartsIn != (ArenaGather+3*ArenaJoined-2*time.Second).Milliseconds() {
+		t.Fatalf("Цв joins: %+v", c)
+	}
+	// The simulated seats all sit before it starts, none over a person.
+	m := w.arena(a.ID)
+	for i, s := range m.Seats {
+		if s.Match == 0 && s.Sat > m.Starts-m.Opened-ArenaLast.Milliseconds() {
+			t.Fatalf("seat %d sits at %d, the room starting at %d", i, s.Sat, m.Starts-m.Opened)
+		}
+	}
+	if len(m.persons()) != 3 || m.Seats[a.Seat].Match != a.ID || m.Seats[b.Seat].Match != b.ID ||
+		m.Seats[c.Seat].Match != c.ID || m.Seats[c.Seat].Name != "" {
+		t.Fatalf("the people's seats: %+v", m.Seats)
+	}
+	// Цв leaves: free, the seat another's (a simulated one, later), the room waits as it was.
+	if d, err := w.g.ArenaLeave(ctx, cy, c.ID); err != nil || d != nil {
+		t.Fatalf("Цв leaves the room: %+v %v", d, err)
+	}
+	if m := w.arena(a.ID); m.Seats[c.Seat].Match != 0 || m.Seats[c.Seat].Name == "" || len(m.persons()) != 2 {
+		t.Fatalf("Цв's seat: %+v", m.Seats[c.Seat])
+	}
+	// The room's moment: started, twenty seats, a deck; no one joins it now.
+	w.wait(ArenaGatherMost)
+	a, err = w.g.ArenaRoomOf(ctx, ana, a.ID)
+	if err != nil || !a.Started || len(a.Seats) != ArenaSeats || a.StartsIn != 0 || len(w.arena(a.ID).Deck) == 0 {
+		t.Fatalf("its moment come: %+v %v", a, err)
+	}
+	if again := w.arenaJoin(bo); again.ID == b.ID || w.roomOf(again.ID) == w.roomOf(a.ID) {
+		t.Fatalf("a room started, joined: %+v", again)
+	}
+	// Бо left the started room for a new one: before its first question, free; Ана plays on alone. The seat stays
+	// Бо's, left (the others saw them sit), never a simulated one's.
+	if m := w.arena(a.ID); len(m.persons()) != 1 || m.Seats[b.Seat].Match != b.ID || !m.Seats[b.Seat].Left ||
+		m.Seats[b.Seat].Out == 0 || m.Seats[b.Seat].Name != "" {
+		t.Fatalf("Бо's seat in the started room: %+v", m.Seats[b.Seat])
+	}
+	if _, games := w.arenaRow(bo); games != 2 {
+		t.Fatalf("Бо counted for a room left before its first question: %d", games)
+	}
+
+	// Someone about (the front page in the last ArenaAbout, not in a match): a new room waits for them.
+	w.wait(ArenaAbout)
+	if _, err := w.g.ArenaFrontOf(ctx, dee, false); err != nil { // a refresh behind: not looking
+		t.Fatal(err)
+	}
+	if e := w.arenaJoin(eve); e.StartsIn != ArenaAlone.Milliseconds() {
+		t.Fatalf("Ева, Дея's page refreshed behind: starts in %d", e.StartsIn)
+	} else if _, err := w.g.ArenaLeave(ctx, eve, e.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.g.ArenaFrontOf(ctx, dee, true); err != nil {
+		t.Fatal(err)
+	}
+	e := w.arenaJoin(eve)
+	if e.StartsIn != (ArenaGather + ArenaJoined).Milliseconds() {
+		t.Fatalf("Ева, Дея about: starts in %d", e.StartsIn)
+	}
+	// Ева leaves, the room's last person: it's gone.
+	if _, err := w.g.ArenaLeave(ctx, eve, e.ID); err != nil {
+		t.Fatal(err)
+	}
+	var rooms int
+	if err := w.db.Read.QueryRow(`SELECT count(*) FROM arena_rooms WHERE started = 0`).Scan(&rooms); err != nil ||
+		rooms != 1 { // Бо's, opened as the first started
+		t.Fatalf("rooms gathering: %d %v", rooms, err)
+	}
+	// Бо's room, its moment past with nobody to start it: no one joins it, and it isn't shown.
+	if f, _ := w.g.ArenaFrontOf(ctx, dee, false); f.Room != nil {
+		t.Fatalf("the front page: %+v", f.Room)
+	}
+}
+
+// Twenty people in a room: it starts at once, all of them in it, no simulated seat.
+func TestArenaRoomFull(t *testing.T) {
+	w := setup(t)
+	var last ArenaRoom
+	for range ArenaSeats {
+		last = w.arenaJoin(w.user())
+	}
+	m := w.arena(last.ID)
+	if !last.Started || len(m.persons()) != ArenaSeats || len(last.Seats) != ArenaSeats {
+		t.Fatalf("twenty people: %+v", last)
+	}
+	if next := w.arenaJoin(w.user()); w.roomOf(next.ID) == w.roomOf(last.ID) {
+		t.Fatal("a twenty-first in a full room")
+	}
+}
+
+// Two people play one match: each question served for both once both have asked, its clock ArenaLead later for
+// both; the reveal waits for both and is the same for both, but whose it is (First, Done, the final's two with
+// them first); each counted at their own place. A final of the two.
+func TestArenaTwoPeople(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo := w.user(), w.user()
+	w.arenaSet(ana, 100, 1, 0)
+	w.arenaSet(bo, 100, 1, 0)
+	ids := w.arenaTogether(ana, bo)
+	w.arenaRig(ids[0], sure(-1))
+	m := w.arena(ids[0])
+	seats := []int{m.seatOf(ids[0]), m.seatOf(ids[1])}
+
+	// the first to ask waits; the second has it, its clock ArenaLead off; the first again, the same
+	if n, err := w.g.ArenaNextQuestion(ctx, ana, ids[0]); err != nil || n.Wait != ArenaWait.Milliseconds() || n.Q != nil {
+		t.Fatalf("Ана first: %+v %v", n, err)
+	}
+	w.wait(100 * time.Millisecond)
+	nb, err := w.g.ArenaNextQuestion(ctx, bo, ids[1])
+	if err != nil || nb.Q == nil || nb.StartsIn != ArenaLead.Milliseconds() || len(nb.Plans) != ArenaSeats-2 {
+		t.Fatalf("Бо then: %+v %v", nb, err)
+	}
+	w.wait(100 * time.Millisecond)
+	na, err := w.g.ArenaNextQuestion(ctx, ana, ids[0])
+	if err != nil || na.Q == nil || na.Q.Text != nb.Q.Text || na.StartsIn != ArenaLead.Milliseconds()-100 {
+		t.Fatalf("Ана again: %+v %v", na, err)
+	}
+	// who has answered: none, then Ана (never what)
+	w.arenaRig(ids[0], func(m *arenaMatch) {
+		for i := range m.Ask.Plans {
+			m.Ask.Plans[i].At = 5
+		}
+	})
+	w.wait(time.Second)
+	if got, err := w.g.ArenaAnsweredOf(ctx, bo, ids[1]); err != nil || len(got.Seats) != 0 || len(got.Gone) != 0 {
+		t.Fatalf("answered, none yet: %+v %v", got, err)
+	}
+	right := w.arena(ids[0]).Ask.Right
+	if err := w.g.ArenaAnswer(ctx, ana, ids[0], w.arenaN(ids[0]), right, 0.5, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := w.g.ArenaAnsweredOf(ctx, bo, ids[1]); !slices.Equal(got.Seats, []int{seats[0]}) {
+		t.Fatalf("answered, Ана: %+v", got)
+	}
+	w.wait(5 * time.Second)
+	if got, _ := w.g.ArenaAnsweredOf(ctx, bo, ids[1]); len(got.Seats) != ArenaSeats-1 {
+		t.Fatalf("answered, all but Бо: %+v", got)
+	}
+	if _, err := w.g.ArenaRevealed(ctx, ana, ids[0], w.arenaN(ids[0])); !errors.Is(err, ErrTooEarly) {
+		t.Fatalf("a reveal, Бо yet to answer: %v", err)
+	}
+	if err := w.g.ArenaAnswer(ctx, bo, ids[1], w.arenaN(ids[1]), right, 0.9, false); err != nil {
+		t.Fatal(err)
+	}
+	ra, err := w.g.ArenaRevealed(ctx, ana, ids[0], w.arenaN(ids[0]))
+	if err != nil {
+		t.Fatalf("a reveal, both answered: %v", err)
+	}
+	rb, err := w.g.ArenaRevealed(ctx, bo, ids[1], w.arenaN(ids[1]))
+	pa, _ := json.Marshal(ra.Picks)
+	pb, _ := json.Marshal(rb.Picks)
+	if err != nil || !ra.First || rb.First || string(pa) != string(pb) {
+		t.Fatalf("the reveal, Ана's %+v, Бо's %+v (%v)", ra, rb, err)
+	}
+
+	// The rest: both right, Ана faster; the others never: a final of the two, Ана's.
+	var last [2]ArenaReveal
+	for range 30 {
+		rs, over := w.arenaQuestion([]int64{ana, bo}, ids, func(m arenaMatch, k int) (int, float64) {
+			return m.Ask.Right, []float64{0.2, 0.6}[k]
+		})
+		if over {
+			break
+		}
+		last = [2]ArenaReveal{rs[0], rs[1]}
+		if len(rs[0].Duel) == 2 && rs[0].Winner == nil {
+			if !slices.Equal(rs[0].Duel, seats) || !slices.Equal(rs[1].Duel, []int{seats[1], seats[0]}) {
+				t.Fatalf("the final's two, each first to themselves: %v, %v", rs[0].Duel, rs[1].Duel)
+			}
+		}
+	}
+	ra, rb = last[0], last[1]
+	if ra.Winner == nil || *ra.Winner != seats[0] || rb.Winner == nil || *rb.Winner != seats[0] ||
+		!slices.Equal(ra.Pts, []int{3, 0}) || !slices.Equal(rb.Pts, []int{0, 3}) {
+		t.Fatalf("the final's end: Ана's %+v, Бо's %+v", ra, rb)
+	}
+	if ra.Done == nil || ra.Done.Place != 1 || ra.Done.Exp != 150 || rb.Done == nil || rb.Done.Place != 2 ||
+		rb.Done.Exp != 130 {
+		t.Fatalf("counted: Ана %+v, Бо %+v", ra.Done, rb.Done)
+	}
+	for k, u := range []int64{ana, bo} {
+		f, err := w.g.ArenaFinish(ctx, u, ids[k])
+		if err != nil || len(f.Places) != ArenaSeats {
+			t.Fatalf("finished: %+v %v", f, err)
+		}
+	}
+	if _, games := w.arenaRow(bo); games != 2 {
+		t.Fatalf("Бо's matches: %d", games)
+	}
+	// Each person's questions are theirs: seen, as served.
+	var served int
+	w.db.Read.QueryRow(`SELECT count(*) FROM arena_answers WHERE match_id IN (?, ?)`, ids[0], ids[1]).Scan(&served)
+	if served != 2*13 {
+		t.Fatalf("questions kept as seen: %d", served)
+	}
+	// An hour on, ended for both, the room goes; their parts stay, their counts said again.
+	w.wait(time.Hour)
+	if err := w.g.ArenaFall(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var rooms, linked int
+	w.db.Read.QueryRow(`SELECT count(*) FROM arena_rooms`).Scan(&rooms)
+	w.db.Read.QueryRow(`SELECT count(*) FROM arena_matches WHERE room_id IS NOT NULL`).Scan(&linked)
+	if rooms != 0 || linked != 0 {
+		t.Fatalf("an hour on: %d rooms, %d parts in one", rooms, linked)
+	}
+	if d, err := w.g.ArenaLeave(ctx, bo, ids[1]); err != nil || d == nil || d.Place != 2 {
+		t.Fatalf("leave, the room gone: %+v %v", d, err)
+	}
+}
+
+// Each step names its question (n): an answer or „50 на 50“ for another is refused; a reveal of the one before the
+// question now (the others went on without the player: ArenaSync) is said as it was, of one older, ErrBehind.
+func TestArenaQuestionNumbers(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo := w.user(), w.user()
+	ids := w.arenaTogether(ana, bo)
+	w.g.ArenaNextQuestion(ctx, ana, ids[0])
+	n, _ := w.g.ArenaNextQuestion(ctx, bo, ids[1])
+	if n.N != 1 {
+		t.Fatalf("the first question's number: %d", n.N)
+	}
+	w.wait(time.Second)
+	if err := w.g.ArenaAnswer(ctx, ana, ids[0], 2, 0, 1, false); !errors.Is(err, ErrArenaStep) {
+		t.Fatalf("an answer to the next: %v", err)
+	}
+	if _, err := w.g.ArenaHalf(ctx, ana, ids[0], 0); !errors.Is(err, ErrArenaStep) {
+		t.Fatalf("50 на 50 on the one before: %v", err)
+	}
+	w.wait(ArenaClock + ArenaClamp)
+	first, err := w.g.ArenaRevealed(ctx, ana, ids[0], 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Ана goes on; Бо, slow, ArenaSync behind.
+	w.g.ArenaNextQuestion(ctx, ana, ids[0])
+	w.wait(ArenaSync)
+	if n, _ := w.g.ArenaNextQuestion(ctx, ana, ids[0]); n.N != 2 || n.StartsIn != ArenaLead.Milliseconds() {
+		t.Fatalf("the second: %+v", n)
+	}
+	w.wait(ArenaLead)
+	if r, err := w.g.ArenaRevealed(ctx, bo, ids[1], 1); err != nil || !sameReveal(r, first) {
+		t.Fatalf("Бо's reveal of the one before: %+v %v", r, err)
+	}
+	if err := w.g.ArenaAnswer(ctx, bo, ids[1], 1, 0, 1, false); !errors.Is(err, ErrArenaStep) {
+		t.Fatalf("an answer to the one before: %v", err)
+	}
+	w.wait(ArenaClock + ArenaClamp)
+	if _, err := w.g.ArenaRevealed(ctx, ana, ids[0], 2); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := w.g.ArenaNextQuestion(ctx, ana, ids[0]); n.N != 3 {
+		t.Fatalf("the third, Бо not waited for: %+v", n)
+	}
+	if _, err := w.g.ArenaRevealed(ctx, bo, ids[1], 1); !errors.Is(err, ErrBehind) {
+		t.Fatalf("a reveal two behind: %v", err)
+	}
+	if _, err := w.g.ArenaRevealed(ctx, bo, ids[1], 4); !errors.Is(err, ErrArenaStep) {
+		t.Fatalf("a reveal ahead: %v", err)
+	}
+}
+
+// One of the final's two leaving between questions ends it at once: the other, a person still in, has won, and is
+// told so by next (over) and finish.
+func TestArenaFinalLeft(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo := w.user(), w.user()
+	ids := w.arenaTogether(ana, bo)
+	w.arenaRig(ids[0], sure(-1))
+	for range 10 {
+		w.arenaQuestion([]int64{ana, bo}, ids, func(m arenaMatch, k int) (int, float64) {
+			return m.Ask.Right, []float64{0.2, 0.6}[k]
+		})
+	}
+	if m := w.arena(ids[0]); len(m.Duel) != 2 || m.Over {
+		t.Fatalf("not a final of the two: %v", m.Duel)
+	}
+	if d, err := w.g.ArenaLeave(ctx, bo, ids[1]); err != nil || d == nil || d.Place != 2 {
+		t.Fatalf("Бо leaves the final: %+v %v", d, err)
+	}
+	if n, err := w.g.ArenaNextQuestion(ctx, ana, ids[0]); err != nil || !n.Over {
+		t.Fatalf("Ана's next: %+v %v", n, err)
+	}
+	if f, err := w.g.ArenaFinish(ctx, ana, ids[0]); err != nil || f.Done == nil || f.Done.Place != 1 ||
+		len(f.Places) != ArenaSeats {
+		t.Fatalf("Ана's finish: %+v %v", f, err)
+	}
+}
+
+// A question waits for every person to ask for it, ArenaSync at most: one gone quiet holds the others once, then
+// isn't waited for until they ask again; one who leaves mid-question is counted at once, at the last place of those
+// still in, and nobody waits for them (answered's gone).
+func TestArenaSync(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo, cy := w.user(), w.user(), w.user()
+	ids := w.arenaTogether(ana, bo, cy)
+	users := []int64{ana, bo, cy}
+	w.arenaQuestion(users, ids, func(arenaMatch, int) (int, float64) { return -1, 0 })
+
+	// Цв goes quiet: Ана and Бо wait for them ArenaSync.
+	for k := range 2 {
+		if n, _ := w.g.ArenaNextQuestion(ctx, users[k], ids[k]); n.Wait == 0 {
+			t.Fatalf("%d: not waiting for Цв: %+v", k, n)
+		}
+	}
+	w.wait(ArenaSync - time.Millisecond)
+	if n, _ := w.g.ArenaNextQuestion(ctx, ana, ids[0]); n.Wait == 0 {
+		t.Fatalf("served before ArenaSync: %+v", n)
+	}
+	w.wait(time.Millisecond)
+	if n, _ := w.g.ArenaNextQuestion(ctx, ana, ids[0]); n.Q == nil || n.StartsIn != ArenaLead.Milliseconds() {
+		t.Fatalf("served after ArenaSync: %+v", n)
+	}
+	// Цв, in but silent, holds the reveal till the clock.
+	w.arenaRig(ids[0], func(m *arenaMatch) {
+		for i := range m.Ask.Plans {
+			m.Ask.Plans[i].At = 1
+		}
+	})
+	w.wait(2 * time.Second)
+	for k := range 2 {
+		if err := w.g.ArenaAnswer(ctx, users[k], ids[k], w.arenaN(ids[k]), 0, 1, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := w.g.ArenaRevealed(ctx, ana, ids[0], w.arenaN(ids[0])); !errors.Is(err, ErrTooEarly) {
+		t.Fatalf("a reveal, Цв in and silent: %v", err)
+	}
+	w.wait(ArenaClock)
+	if _, err := w.g.ArenaRevealed(ctx, ana, ids[0], w.arenaN(ids[0])); err != nil {
+		t.Fatal(err)
+	}
+	// The next: Бо is waited for, Цв, who didn't ask for the last, isn't.
+	if n, _ := w.g.ArenaNextQuestion(ctx, ana, ids[0]); n.Wait == 0 {
+		t.Fatalf("not waiting for Бо: %+v", n)
+	}
+	if n, _ := w.g.ArenaNextQuestion(ctx, bo, ids[1]); n.Q == nil {
+		t.Fatalf("waiting for one gone quiet, again: %+v", n)
+	}
+	// Бо leaves mid-question: the last of those still in, at once; gone for the others.
+	m := w.arena(ids[0])
+	in := len(m.alive())
+	d, err := w.g.ArenaLeave(ctx, bo, ids[1])
+	if err != nil || d == nil || d.Place != in {
+		t.Fatalf("Бо leaves: %+v %v (%d in)", d, err, in)
+	}
+	got, err := w.g.ArenaAnsweredOf(ctx, ana, ids[0])
+	if err != nil || !slices.Equal(got.Gone, []int{m.seatOf(ids[1])}) {
+		t.Fatalf("answered, Бо gone: %+v %v", got, err)
+	}
+	if _, err := w.g.ArenaNextQuestion(ctx, bo, ids[1]); !errors.Is(err, ErrMatchOver) {
+		t.Fatalf("Бо's next, gone: %v", err)
+	}
+	// The question's reveal says Бо left, and every one after it.
+	rs, _ := w.arenaQuestion(users[:1], ids[:1], func(arenaMatch, int) (int, float64) { return -1, 0 })
+	if !slices.Equal(rs[0].Left, []ArenaOut{{Seat: m.seatOf(ids[1]), Place: in}}) {
+		t.Fatalf("the reveal's left: %+v", rs[0].Left)
+	}
+	// Цв, idle past ArenaIdle: counted as left, gone too; Ана plays on, waiting for nobody.
+	w.wait(ArenaIdle)
+	w.arenaQuestion(users[:1], ids[:1], func(arenaMatch, int) (int, float64) { return -1, 0 })
+	if err := w.g.ArenaFall(ctx); err != nil {
+		t.Fatal(err)
+	}
+	m = w.arena(ids[0])
+	if s := m.Seats[m.seatOf(ids[2])]; !s.Gone || s.Out == 0 || w.part(ids[2]).Done == nil {
+		t.Fatalf("Цв, idle: %+v", s)
+	}
+	if got, _ := w.g.ArenaAnsweredOf(ctx, ana, ids[0]); len(got.Gone) != 2 {
+		t.Fatalf("answered, both gone: %+v", got)
+	}
+	if n, _ := w.g.ArenaNextQuestion(ctx, ana, ids[0]); n.Q == nil || n.StartsIn != 0 {
+		t.Fatalf("Ана alone now, at once: %+v", n)
+	}
+}
+
+// One out and done watching while another person still plays is told what's decided so far, and the match goes on;
+// with no person left in it, finishing plays the rest out at once, every seat placed.
+func TestArenaFinishWhileOthersPlay(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo := w.user(), w.user()
+	ids := w.arenaTogether(ana, bo)
+	users := []int64{ana, bo}
+	w.arenaRig(ids[0], sure(1))
+	m := w.arena(ids[0])
+	boSeat := m.seatOf(ids[1])
+	// Ана never answers: out at the first cut. Бо answers right at once.
+	for q := range 4 {
+		rs, _ := w.arenaQuestion(users, ids, func(m arenaMatch, k int) (int, float64) {
+			if k == 0 {
+				return -1, 0
+			}
+			return m.Ask.Right, 0.1
+		})
+		if q == 3 && (rs[0].Done == nil || rs[0].Done.Place != ArenaSeats || rs[1].Done != nil) {
+			t.Fatalf("the cut: Ана's %+v, Бо's %+v", rs[0].Done, rs[1].Done)
+		}
+	}
+	// Ана, out, watching, never holds the next question; asking while Бо, the one still in, is silent, she waits
+	// for him ArenaSync at most.
+	if n, _ := w.g.ArenaNextQuestion(ctx, ana, ids[0]); n.Wait == 0 {
+		t.Fatalf("Ана watching, before Бо asked: %+v", n)
+	}
+	w.wait(ArenaSync - time.Millisecond)
+	if n, _ := w.g.ArenaNextQuestion(ctx, ana, ids[0]); n.Wait == 0 {
+		t.Fatalf("Ана watching, served before ArenaSync: %+v", n)
+	}
+	w.wait(time.Millisecond)
+	if n, _ := w.g.ArenaNextQuestion(ctx, ana, ids[0]); n.Q == nil || n.StartsIn != ArenaLead.Milliseconds() {
+		t.Fatalf("Ана watching, Бо silent, after ArenaSync: %+v", n)
+	}
+	if n, _ := w.g.ArenaNextQuestion(ctx, bo, ids[1]); n.Q == nil || n.StartsIn != ArenaLead.Milliseconds() {
+		t.Fatalf("Бо, Ана watching: %+v", n)
+	}
+	// The next: Бо asks first, served at once, Ана watching not waited for.
+	w.wait(time.Second)
+	if err := w.g.ArenaAnswer(ctx, bo, ids[1], w.arenaN(ids[1]), w.arena(ids[1]).Ask.Right, 0.1, false); err != nil {
+		t.Fatal(err)
+	}
+	w.wait(ArenaClock + ArenaClamp)
+	if _, err := w.g.ArenaRevealed(ctx, bo, ids[1], w.arenaN(ids[1])); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := w.g.ArenaNextQuestion(ctx, bo, ids[1]); n.Q == nil {
+		t.Fatalf("Бо first, Ана watching: %+v", n)
+	}
+	w.wait(time.Second)
+	if err := w.g.ArenaAnswer(ctx, bo, ids[1], w.arenaN(ids[1]), w.arena(ids[1]).Ask.Right, 0.1, false); err != nil {
+		t.Fatal(err)
+	}
+	w.wait(ArenaClock + ArenaClamp)
+	if _, err := w.g.ArenaRevealed(ctx, bo, ids[1], w.arenaN(ids[1])); err != nil {
+		t.Fatal(err)
+	}
+	f, err := w.g.ArenaFinish(ctx, ana, ids[0])
+	if err != nil || f.Done == nil || f.Done.Place != ArenaSeats || len(f.Places) != 8 || w.arena(ids[0]).Over {
+		t.Fatalf("Ана finishes, Бо in: %+v %v", f, err)
+	}
+	if got, _ := w.g.ArenaAnsweredOf(ctx, bo, ids[1]); !slices.Equal(got.Gone, []int{m.seatOf(ids[0])}) {
+		t.Fatalf("Ана gone: %+v", got)
+	}
+	// Бо, alone: out at the next cut by answering nothing, and finishes: the rest played out.
+	for range 3 {
+		w.arenaQuestion(users[1:], ids[1:], func(arenaMatch, int) (int, float64) { return -1, 0 })
+	}
+	m = w.arena(ids[0])
+	if m.Seats[boSeat].Out != 2 {
+		t.Fatalf("Бо: %+v", m.Seats[boSeat])
+	}
+	f, err = w.g.ArenaFinish(ctx, bo, ids[1])
+	if err != nil || f.Done == nil || len(f.Places) != ArenaSeats || !w.arena(ids[0]).Over {
+		t.Fatalf("Бо finishes, nobody in: %+v %v", f, err)
+	}
+}
+
+// A person gone from the game mid-match (their account deleted): their seat is gone, shown as „Играч“, and the others
+// play on without waiting for them.
+func TestArenaPersonDeleted(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo := w.user(), w.user()
+	ids := w.arenaTogether(ana, bo)
+	w.arenaQuestion([]int64{ana, bo}, ids, func(arenaMatch, int) (int, float64) { return -1, 0 })
+	if err := w.db.Tx(ctx, func(tx *sql.Tx) error { return Forget(tx, bo) }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.db.Write.Exec(`DELETE FROM users WHERE id = ?`, bo); err != nil {
+		t.Fatal(err)
+	}
+	m := w.arena(ids[0])
+	seat := slices.IndexFunc(m.Seats, func(s arenaSeat) bool { return s.Match == ids[1] })
+	r, err := w.g.ArenaRoomOf(ctx, ana, ids[0])
+	if err != nil || r.Seats[seat].Name != "Играч" || r.Seats[seat].Face != nil || !r.Alone {
+		t.Fatalf("the room, Бо gone: %+v %v", r.Seats[seat], err)
+	}
+	if got, _ := w.g.ArenaAnsweredOf(ctx, ana, ids[0]); !slices.Equal(got.Gone, []int{seat}) {
+		t.Fatalf("answered: %+v", got)
+	}
+	if n, _ := w.g.ArenaNextQuestion(ctx, ana, ids[0]); n.Q == nil || n.StartsIn != 0 {
+		t.Fatalf("Ана, alone now: %+v", n)
+	}
+}
+
+// One whose page never asked for a question (a line lost as the room gathered) leaves free, even once the others have
+// had their first: they played nothing. One who asked pays the last place.
+func TestArenaLeaveBeforeTheirFirst(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo, cy := w.user(), w.user(), w.user()
+	ids := w.arenaTogether(ana, bo, cy)
+	if n, _ := w.g.ArenaNextQuestion(ctx, ana, ids[0]); n.Wait == 0 {
+		t.Fatalf("not waiting for the others: %+v", n)
+	}
+	if n, _ := w.g.ArenaNextQuestion(ctx, cy, ids[2]); n.Wait == 0 {
+		t.Fatalf("not waiting for Бо: %+v", n)
+	}
+	w.wait(ArenaSync)
+	if n, _ := w.g.ArenaNextQuestion(ctx, ana, ids[0]); n.Q == nil || n.N != 1 {
+		t.Fatalf("the first question, Бо silent: %+v", n)
+	}
+	d, err := w.g.ArenaLeave(ctx, bo, ids[1])
+	if err != nil || d != nil {
+		t.Fatalf("Бо, who never asked, leaves: %+v %v (want free)", d, err)
+	}
+	m := w.arena(ids[0])
+	got, err := w.g.ArenaAnsweredOf(ctx, ana, ids[0])
+	if err != nil || !slices.Contains(got.Gone, m.seatOf(ids[1])) {
+		t.Fatalf("answered, Бо gone: %+v %v", got, err)
+	}
+	d, err = w.g.ArenaLeave(ctx, cy, ids[2])
+	if err != nil || d == nil || d.Place == 0 {
+		t.Fatalf("Цв, who asked, leaves: %+v %v (want counted)", d, err)
+	}
+}
+
+// One counted already (cut while their page was gone, never having asked) who leaves after keeps the count and the
+// place they were given: a leave is never free once a place is counted. One closed as left asks for nothing more.
+func TestArenaLeaveAfterCounted(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo := w.user(), w.user()
+	ids := w.arenaTogether(ana, bo)
+	if n, _ := w.g.ArenaNextQuestion(ctx, ana, ids[0]); n.Wait == 0 {
+		t.Fatalf("not waiting for Бо: %+v", n)
+	}
+	w.wait(ArenaSync)
+	// the first round with Бо silent: last of all, without an answer
+	for range 4 {
+		w.arenaQuestion([]int64{ana}, ids[:1], func(arenaMatch, int) (int, float64) { return -1, 0 })
+	}
+	m := w.arena(ids[0])
+	boSeat := m.seatOf(ids[1])
+	if m.Seats[boSeat].Out == 0 {
+		t.Fatalf("Бо, silent through round 1, still in: %+v", m.Seats[boSeat])
+	}
+	place := m.Seats[boSeat].Place
+	d, err := w.g.ArenaLeave(ctx, bo, ids[1])
+	if err != nil || d == nil || d.Place != place {
+		t.Fatalf("Бо, counted at %d, leaves: %+v %v", place, d, err)
+	}
+	if got := w.arena(ids[0]).Seats[boSeat]; got.Place != place || got.Out != m.Seats[boSeat].Out {
+		t.Fatalf("Бо's seat after the leave: %+v, was %+v", got, m.Seats[boSeat])
 	}
 }
