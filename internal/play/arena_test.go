@@ -244,7 +244,7 @@ func (w *world) arenaSet(user int64, exp, games, daysAgo int) {
 	if err := w.db.Tx(w.t.Context(), func(tx *sql.Tx) error { return w.g.arenaJoin(tx, user) }); err != nil {
 		w.t.Fatal(err)
 	}
-	if _, err := w.db.Write.Exec(`UPDATE arena_players SET exp = ?, games = ?, last_day = ?, reached = ? WHERE user_id = ?`,
+	if _, err := w.db.Write.Exec(`UPDATE arena_players SET exp = ?1, rating = ?1, games = ?2, last_day = ?3, reached = ?4 WHERE user_id = ?5`,
 		exp, games, bgDay(w.clock.now())-daysAgo, user, user); err != nil {
 		w.t.Fatal(err)
 	}
@@ -664,7 +664,8 @@ func TestArenaCountedOnce(t *testing.T) {
 			dones = append(dones, r.Done)
 		}
 	}
-	if len(dones) != 1 || dones[0].Place != ArenaSeats || dones[0].Move != -15 || dones[0].Exp != 85 || len(reveals) < 10 {
+	if len(dones) != 1 || dones[0].Place != ArenaSeats || dones[0].From != 100 || dones[0].Move >= 0 ||
+		dones[0].Exp != dones[0].From+dones[0].Move || len(reveals) < 10 {
 		t.Fatalf("out at the first cut: %+v (%d questions)", dones, len(reveals))
 	}
 	if r := reveals[3]; r.Done == nil || len(r.Cut) != 8 {
@@ -684,7 +685,7 @@ func TestArenaCountedOnce(t *testing.T) {
 	if d, err := w.g.ArenaLeave(ctx, ana, id); err != nil || !sameDone(d, dones[0]) {
 		t.Fatalf("leave after: %+v %v", d, err)
 	}
-	if exp, games := w.arenaRow(ana); exp != 85 || games != 4 {
+	if exp, games := w.arenaRow(ana); exp != dones[0].Exp || games != 4 {
 		t.Fatalf("after one match: %d опит, %d matches", exp, games)
 	}
 
@@ -693,7 +694,8 @@ func TestArenaCountedOnce(t *testing.T) {
 	w.arenaRig(id, sure(-1))
 	reveals = w.arenaPlay(ana, id, rightNow)
 	last := reveals[len(reveals)-1]
-	if last.Winner == nil || last.Done == nil || last.Done.Place != 1 || last.Done.Exp != 135 || len(reveals) != 13 {
+	if last.Winner == nil || last.Done == nil || last.Done.Place != 1 || last.Done.From != dones[0].Exp ||
+		last.Done.Move <= 0 || len(reveals) != 13 {
 		t.Fatalf("won: %+v (%d questions)", last, len(reveals))
 	}
 	if _, err := w.g.ArenaNextQuestion(ctx, ana, id); err != nil {
@@ -702,7 +704,7 @@ func TestArenaCountedOnce(t *testing.T) {
 	if _, err := w.g.ArenaFinish(ctx, ana, id); err != nil {
 		t.Fatal(err)
 	}
-	if exp, games := w.arenaRow(ana); exp != 135 || games != 5 {
+	if exp, games := w.arenaRow(ana); exp != last.Done.Exp || games != 5 {
 		t.Fatalf("after the win: %d опит, %d matches", exp, games)
 	}
 
@@ -728,7 +730,7 @@ func TestArenaCountedOnce(t *testing.T) {
 	id = w.arenaStart(ana)
 	w.g.ArenaNextQuestion(ctx, ana, id)
 	d, err := w.g.ArenaLeave(ctx, ana, id)
-	if err != nil || d == nil || d.Place != ArenaSeats || d.Exp != 120 {
+	if err != nil || d == nil || d.Place != ArenaSeats || d.Move >= 0 || d.Exp != d.From+d.Move {
 		t.Fatalf("left: %+v %v", d, err)
 	}
 	if again, _ := w.g.ArenaLeave(ctx, ana, id); !sameDone(again, d) {
@@ -738,7 +740,7 @@ func TestArenaCountedOnce(t *testing.T) {
 		t.Fatalf("next after leaving: %v", err)
 	}
 	front, err := w.g.ArenaFrontOf(ctx, ana, false)
-	if err != nil || front.Me.Note == nil || *front.Me.Note != "Напусна мача: 20‑о място, −15 опит" || front.Me.Games != 6 {
+	if err != nil || front.Me.Note == nil || *front.Me.Note != leftNote(ArenaSeats, d.Move) || front.Me.Games != 6 {
 		t.Fatalf("the front page after leaving: %+v %v", front.Me, err)
 	}
 	// A match left open: counted as left when the player next opens the Арена; a new one says nothing of it.
@@ -781,59 +783,109 @@ func TestArenaCountedOnce(t *testing.T) {
 	}
 }
 
-// Time away: the two days after a match's day cost nothing, each after it 2 % (one at least); applied to everyone as
-// the day turns, so a player who looks and one who doesn't rank the same, and the one who looks is told.
-func TestArenaFall(t *testing.T) {
-	if left, lost := fallOf(1000, 1); left != 980 || lost != 20 {
-		t.Fatalf("a day: %d, %d", left, lost)
+// The rating: a match is nineteen meetings, each moving опит by what came of it less what was expected. Against
+// seats of one's own опит, a win is +arenaK/2 and the last place as much down; a new player moves twice as fast,
+// but only at the pace of the others against a person who isn't new. Among people alone it adds no опит; against
+// the simulated seats, coming where one is expected to holds it there, and the higher it is, the more slowly a run
+// of wins lifts it.
+func TestArenaRating(t *testing.T) {
+	room := func(place int) *arenaMatch {
+		m := &arenaMatch{Seats: make([]arenaSeat, ArenaSeats)}
+		for i := range m.Seats {
+			m.Seats[i].Exp, m.Seats[i].Place = ArenaFirst, i+1
+		}
+		m.Seats[0].Place, m.Seats[place-1].Place = place, 1
+		return m
 	}
-	if left, lost := fallOf(30, 3); left != 27 || lost != 3 {
-		t.Fatalf("a little: %d, %d", left, lost)
+	for _, c := range []struct {
+		place int
+		isNew bool
+		want  float64
+	}{
+		{1, false, 50}, {ArenaSeats, false, -50}, {10, false, 100.0 / 19 / 2}, {1, true, 100}, {ArenaSeats, true, -100},
+	} {
+		if got := arenaMove(room(c.place), 0, ArenaFirst, c.isNew); math.Abs(got-c.want) > 1e-9 {
+			t.Errorf("place %d, new %v: %.3f, want %.3f", c.place, c.isNew, got, c.want)
+		}
 	}
-	if left, _ := fallOf(2, 5); left != 0 {
-		t.Fatalf("never under nought: %d", left)
+	// Still in when the player went out: above them.
+	m := room(ArenaSeats)
+	m.Seats[1].Place = 0
+	if got := arenaMove(m, 0, ArenaFirst, false); math.Abs(got+50) > 1e-9 {
+		t.Errorf("one still in: %.3f", got)
 	}
-	w := setup(t)
-	ctx := t.Context()
-	ana, bo, viewer := w.user(), w.user(), w.user()
-	w.arenaSet(ana, 1000, 5, 0)
-	w.arenaSet(bo, 1000, 5, 0)
-	w.arenaSet(viewer, 990, 5, 0)
-	w.wait(2 * 24 * time.Hour)
-	if f, _ := w.g.ArenaFrontOf(ctx, ana, false); f.Me.Exp != 1000 || f.Me.Away != nil {
-		t.Fatalf("two days away: %+v", f.Me)
+	// A new person meeting one who isn't: the slower pace, both ways.
+	m = room(1)
+	m.Seats[1].Match = 7
+	if got, want := arenaMove(m, 0, ArenaFirst, true), 100-float64(arenaKNew-arenaK)/19/2; math.Abs(got-want) > 1e-9 {
+		t.Errorf("a new person above an old one: %.3f, want %.3f", got, want)
 	}
-	w.wait(8 * 24 * time.Hour) // ten days: eight fell
-	want, lost := fallOf(1000, 8)
-	f, err := w.g.ArenaFrontOf(ctx, ana, false)
-	if err != nil || f.Me.Exp != want || f.Me.Away == nil || *f.Me.Away != [2]int{10, lost} {
-		t.Fatalf("ten days away: %+v %v", f.Me, err)
+	// Twenty people of all опит, in any order: what one gains, the others lose.
+	r := rand.New(rand.NewPCG(3, 4))
+	m = &arenaMatch{Seats: make([]arenaSeat, ArenaSeats)}
+	for i, p := range r.Perm(ArenaSeats) {
+		m.Seats[i] = arenaSeat{Match: int64(i + 1), Exp: 800 + r.IntN(2000), Place: p + 1}
 	}
-	if exp, _ := w.arenaRow(bo); exp != want {
-		t.Fatalf("one who didn't look: %d, want %d", exp, want)
+	var sum float64
+	for i, s := range m.Seats {
+		sum += arenaMove(m, i, float64(s.Exp), false)
 	}
-	b, err := w.g.ArenaBoardOf(ctx, viewer)
-	if err != nil || b.Top[0].Place != 1 || b.Top[1].Place != 1 || b.Top[0].Exp != want || b.Me.Place != 3 {
-		t.Fatalf("the board: %+v %v", b, err)
+	if math.Abs(sum) > 1e-6 {
+		t.Errorf("people alone: %.6f опит made", sum)
 	}
-	if n := len(f.Stats.Log); n != 1 || f.Stats.Log[0].Place != 0 || f.Stats.Log[0].D != -lost {
-		t.Fatalf("the line: %+v", f.Stats.Log)
+	// Against the simulated seats at ArenaFirst, always fourth: it settles where fourth is expected.
+	settle := func(place, matches int) float64 {
+		m, rating := room(place), float64(ArenaFirst)
+		for range matches {
+			rating += arenaMove(m, 0, rating, false)
+		}
+		return rating
 	}
-	// Another day: the same point of the line moves on.
-	w.wait(24 * time.Hour)
-	f, _ = w.g.ArenaFrontOf(ctx, ana, false)
-	if n := len(f.Stats.Log); n != 1 || f.Stats.Log[0].Exp != f.Me.Exp || *f.Me.Away != [2]int{11, 1000 - f.Me.Exp} {
-		t.Fatalf("a day more: %+v, %v", f.Stats.Log, *f.Me.Away)
+	fourth := ArenaFirst + arenaScale*math.Log10(16.0/3)
+	if got := settle(4, 300); math.Abs(got-fourth) > 1 {
+		t.Errorf("always fourth: %.0f, want %.0f", got, fourth)
 	}
-	// A match stops it, and the front page says nothing of it.
-	w.arenaWatch(ana, w.arenaStart(ana))
-	if f, _ := w.g.ArenaFrontOf(ctx, ana, false); f.Me.Away != nil {
-		t.Fatalf("after a match: %+v", f.Me)
+	if got := settle(10, 300); math.Abs(got-(ArenaFirst+arenaScale*math.Log10(10.0/9))) > 1 {
+		t.Errorf("always tenth: %.0f", got)
+	}
+	// Always first: no ceiling, but a thousand wins in a row still don't make 4000.
+	if got := settle(1, 1000); got > 4000 || got < 3000 {
+		t.Errorf("a thousand wins: %.0f", got)
+	}
+	// A win's move, for the board: what a room of seats at ArenaFirst gives.
+	if got := arenaWinMove(ArenaFirst, false); got != 50 {
+		t.Errorf("a win's move: %.3f", got)
 	}
 }
 
-// A place in Bulgaria: one after everyone with more опит, of those who have played; none before a match. The board:
-// the ten, the player's place with two either side, what passes the one above, what a win would give.
+// Time away takes no опит; a player who hasn't played a match in ArenaActiveDays is on no board and in no count of
+// places, until their next match.
+func TestArenaAway(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo := w.user(), w.user()
+	w.arenaSet(ana, 1800, 5, ArenaActiveDays-1)
+	w.arenaSet(bo, 1600, 5, 0)
+	if b, err := w.g.ArenaBoardOf(ctx, bo); err != nil || b.Players != 2 || b.Me.Place != 2 || len(b.Top) != 2 {
+		t.Fatalf("both active: %+v %v", b, err)
+	}
+	w.wait(24 * time.Hour)
+	b, err := w.g.ArenaBoardOf(ctx, bo)
+	if err != nil || b.Players != 1 || b.Me.Place != 1 || len(b.Top) != 1 || !b.Top[0].You || b.Up != nil {
+		t.Fatalf("Ана away %d days: %+v %v", ArenaActiveDays, b, err)
+	}
+	f, err := w.g.ArenaFrontOf(ctx, ana, false)
+	if err != nil || f.Me.Exp != 1800 || f.Me.Place == nil || *f.Me.Place != 1 || f.Me.Players != 1 {
+		t.Fatalf("Ана's own page, away: %+v %v", f.Me, err)
+	}
+	w.arenaWatch(ana, w.arenaStart(ana))
+	if b, _ := w.g.ArenaBoardOf(ctx, bo); b.Players != 2 || b.Top[0].You {
+		t.Fatalf("Ана back: %+v", b)
+	}
+}
+
+// A place in Bulgaria: one after everyone with more опит, of those active; none before a match. The board: the ten,
+// the player's place with two either side, what passes the one above, what a win would give.
 func TestArenaBoard(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
@@ -841,16 +893,17 @@ func TestArenaBoard(t *testing.T) {
 	for i := range 16 {
 		u := w.user()
 		ids = append(ids, u)
-		w.arenaSet(u, 1000-50*i, 1, 0)
+		w.arenaSet(u, 2000-50*i, 1, 0)
 	}
-	w.arenaSet(ids[15], 900, 1, 0) // level with the third
+	w.arenaSet(ids[15], 1900, 1, 0) // level with the third
 	newcomer := w.user()
 	f, err := w.g.ArenaFrontOf(ctx, newcomer, false)
 	if err != nil || f.Me.Place != nil || f.Me.Players != 16 {
 		t.Fatalf("a newcomer: %+v %v", f.Me, err)
 	}
 	b, err := w.g.ArenaBoardOf(ctx, newcomer)
-	if err != nil || b.Me != nil || len(b.Around) != 0 || b.Win == nil || *b.Win != 17 {
+	// a win from ArenaFirst, new: +100, above nine
+	if err != nil || b.Me != nil || len(b.Around) != 0 || b.Win == nil || *b.Win != 10 {
 		t.Fatalf("a newcomer's board: %+v %v", b, err)
 	}
 	if f, _ := w.g.ArenaFrontOf(ctx, ids[15], false); f.Me.Place == nil || *f.Me.Place != 3 {
@@ -860,11 +913,12 @@ func TestArenaBoard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(b.Top) != 10 || b.Top[2].Place != 3 || b.Top[3].Place != 3 || b.Top[3].Exp != 900 || b.Top[4].Place != 5 {
+	if len(b.Top) != 10 || b.Top[2].Place != 3 || b.Top[3].Place != 3 || b.Top[3].Exp != 1900 || b.Top[4].Place != 5 {
 		t.Fatalf("the top: %+v", b.Top)
 	}
-	if b.Me == nil || b.Me.Place != 14 || b.Me.Exp != 400 || len(b.Around) != 5 || !b.Around[2].You ||
-		b.Around[0].Place != 12 || b.Around[4].Place != 16 || *b.Up != 51 || *b.UpTo != 13 || *b.Win != 13 {
+	// a win from 1400, new: +111, above eleven
+	if b.Me == nil || b.Me.Place != 14 || b.Me.Exp != 1400 || len(b.Around) != 5 || !b.Around[2].You ||
+		b.Around[0].Place != 12 || b.Around[4].Place != 16 || *b.Up != 51 || *b.UpTo != 13 || *b.Win != 12 {
 		t.Fatalf("the player's: %+v, around %+v, up %v to %v, win %v", b.Me, b.Around, *b.Up, *b.UpTo, *b.Win)
 	}
 	// Up past a place shared (fifth, under two third): the third, not the fourth.
@@ -879,7 +933,7 @@ func TestArenaBoard(t *testing.T) {
 	w.befriend(ids[12], ids[1])
 	w.befriend(ids[12], newcomer)
 	b, _ = w.g.ArenaBoardOf(ctx, ids[12])
-	if len(b.Friends) != 2 || b.Friends[0].Exp != 950 || !b.Friends[1].You {
+	if len(b.Friends) != 2 || b.Friends[0].Exp != 1950 || !b.Friends[1].You {
 		t.Fatalf("friends: %+v", b.Friends)
 	}
 }
@@ -928,15 +982,8 @@ func TestArenaFaces(t *testing.T) {
 }
 
 // The seats: those the front page showed first (people's names only, none twice), then the player, then people to 14–17,
-// then nicknames; twenty, no two alike, near the player's опит.
+// then nicknames; twenty, no two alike, each showing the опит it plays at.
 func TestArenaSeats(t *testing.T) {
-	var exps, edges []float64
-	defer func() {
-		// The опит shown says nothing of how a seat plays: no more than chance ties the two (the mockup's, about 0,8).
-		if c := correlation(exps, edges); math.Abs(c) > 0.2 {
-			t.Errorf("a seat's edge goes with the опит it shows: %.2f", c)
-		}
-	}()
 	for seed := range uint64(50) {
 		r := rand.New(rand.NewPCG(seed, 7))
 		seats, you := arenaSeatsFor("Мария", 500, []string{"Деси", "Енигма", "Деси", "Мария", "Ники"}, ArenaSeats-1, r)
@@ -957,10 +1004,10 @@ func TestArenaSeats(t *testing.T) {
 			if slices.Contains(arenaNames, s.Name) {
 				people++
 			}
-			if s.Exp < 350 || s.Exp > 650 || s.Edge < -0.16 || s.Edge > 0.06 || s.WPS < 3 || s.WPS > 4.4 {
+			if s.Exp != int(jsRound(ArenaFirst+arenaBotSpread*(s.Edge+0.05))) || s.Exp < 1330 || s.Exp > 1670 ||
+				s.Edge < -0.16 || s.Edge > 0.06 || s.WPS < 3 || s.WPS > 4.4 {
 				t.Fatalf("a seat: %+v", s)
 			}
-			exps, edges = append(exps, float64(s.Exp)), append(edges, s.Edge)
 		}
 		if people < 14 || people > 17 {
 			t.Fatalf("%d people", people)
@@ -1131,16 +1178,14 @@ func TestArenaMeetingIsNotInk(t *testing.T) {
 	w.consistent(ana)
 }
 
-// A match left open counts on the day it was played, minutes after its last call (the server's minute: ArenaFall), or,
-// the server down then, before the next day's falls: after a long time away, both ways the same. Last match on day 0,
-// one started on day 10 and left after a question, back on day 20: days 3–10 fell before it, 13–20 after it, and 11–12
-// were free.
+// A match left open counts on the day it was played, minutes after its last call (the server's minute: ArenaTidy),
+// or, the server down then, as the player next opens the Арена: both ways on its own day, a point of the line at it.
 func TestArenaLeftOpenCountsWhenPlayed(t *testing.T) {
 	for _, loop := range []bool{true, false} {
 		w := setup(t)
 		ctx := t.Context()
 		ana := w.user()
-		w.arenaSet(ana, 1000, 5, 0)
+		w.arenaSet(ana, 1500, 5, 0)
 		w.wait(10 * 24 * time.Hour)
 		id := w.arenaStart(ana)
 		if _, err := w.g.ArenaNextQuestion(ctx, ana, id); err != nil {
@@ -1149,7 +1194,7 @@ func TestArenaLeftOpenCountsWhenPlayed(t *testing.T) {
 		played, day := w.clock.now(), bgDay(w.clock.now())
 		w.wait(ArenaIdle + time.Minute)
 		if loop {
-			if err := w.g.ArenaFall(ctx); err != nil {
+			if err := w.g.ArenaTidy(ctx); err != nil {
 				t.Fatal(err)
 			}
 			if p := w.part(id); p.Done == nil {
@@ -1161,37 +1206,20 @@ func TestArenaLeftOpenCountsWhenPlayed(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		before, lostBefore := fallOf(1000, 8)
 		m := w.part(id)
-		if m.Done == nil || m.Done.From != before || f.Me.Note == nil {
+		if m.Done == nil || m.Done.From != 1500 || f.Me.Note == nil || f.Me.Exp != m.Done.Exp {
 			t.Fatalf("loop %v: closed: %+v, counted %+v", loop, f.Me, m.Done)
 		}
-		after, lostAfter := fallOf(before+m.Done.Move, 8)
-		if f.Me.Exp != after || f.Me.Away == nil || *f.Me.Away != [2]int{10, lostAfter} {
-			t.Fatalf("loop %v: %d опит, away %v; want %d, [10 %d]", loop, f.Me.Exp, f.Me.Away, after, lostAfter)
+		var last int
+		if err := w.db.Read.QueryRow(`SELECT last_day FROM arena_players WHERE user_id = ?`, ana).Scan(&last); err != nil ||
+			last != day {
+			t.Fatalf("loop %v: its day %d (%v); want %d", loop, last, err, day)
 		}
-		var last, faded int
-		if err := w.db.Read.QueryRow(`SELECT last_day, faded FROM arena_players WHERE user_id = ?`, ana).
-			Scan(&last, &faded); err != nil || last != day || faded != 8 {
-			t.Fatalf("loop %v: its day %d, faded %d (%v); want %d, 8", loop, last, faded, err, day)
-		}
-		log := f.Stats.Log
-		if len(log) != 3 || log[0].Place != 0 || log[0].D != -lostBefore || log[1].At != played.UnixMilli() ||
-			log[1].Place != ArenaSeats || log[1].D != m.Done.Move || log[2].Place != 0 || log[2].D != -lostAfter ||
-			log[2].Exp != after {
+		if log := f.Stats.Log; len(log) != 1 || log[0].At != played.UnixMilli() || log[0].Place != ArenaSeats ||
+			log[0].D != m.Done.Move || log[0].Exp != m.Done.Exp {
 			t.Fatalf("loop %v: the line: %+v", loop, log)
 		}
 	}
-}
-
-// correlation is Pearson's r of two series as long.
-func correlation(x, y []float64) float64 {
-	n := float64(len(x))
-	var sx, sy, sxx, syy, sxy float64
-	for i := range x {
-		sx, sy, sxx, syy, sxy = sx+x[i], sy+y[i], sxx+x[i]*x[i], syy+y[i]*y[i], sxy+x[i]*y[i]
-	}
-	return (n*sxy - sx*sy) / math.Sqrt((n*sxx-sx*sx)*(n*syy-sy*sy))
 }
 
 // Two matches left open by one player (an account's and a guest's, merged) count in the order they were played.
@@ -1209,7 +1237,7 @@ func TestArenaOpenMatchesCountInOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.wait(ArenaIdle + time.Minute)
-	if err := w.g.ArenaFall(ctx); err != nil {
+	if err := w.g.ArenaTidy(ctx); err != nil {
 		t.Fatal(err)
 	}
 	first, second := w.part(earlier).Done, w.part(later).Done
@@ -1227,7 +1255,7 @@ func TestArenaSeatsAnswerAsPeople(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
 	seats := make([]arenaSeat, 2000)
 	for i := range seats {
-		seats[i] = arenaOpponent("Иво", 500, r)
+		seats[i] = arenaOpponent("Иво", r)
 	}
 	play := func(q arenaQ) (median, fastest, right float64) {
 		var ats []float64
@@ -1578,8 +1606,8 @@ func TestArenaTwoPeople(t *testing.T) {
 		!slices.Equal(ra.Pts, []int{3, 0}) || !slices.Equal(rb.Pts, []int{0, 3}) {
 		t.Fatalf("the final's end: Ана's %+v, Бо's %+v", ra, rb)
 	}
-	if ra.Done == nil || ra.Done.Place != 1 || ra.Done.Exp != 150 || rb.Done == nil || rb.Done.Place != 2 ||
-		rb.Done.Exp != 130 {
+	if ra.Done == nil || ra.Done.Place != 1 || ra.Done.From != 100 || ra.Done.Move <= 0 || rb.Done == nil ||
+		rb.Done.Place != 2 || rb.Done.Move <= 0 || rb.Done.Move >= ra.Done.Move {
 		t.Fatalf("counted: Ана %+v, Бо %+v", ra.Done, rb.Done)
 	}
 	for k, u := range []int64{ana, bo} {
@@ -1599,7 +1627,7 @@ func TestArenaTwoPeople(t *testing.T) {
 	}
 	// An hour on, ended for both, the room goes; their parts stay, their counts said again.
 	w.wait(time.Hour)
-	if err := w.g.ArenaFall(ctx); err != nil {
+	if err := w.g.ArenaTidy(ctx); err != nil {
 		t.Fatal(err)
 	}
 	var rooms, linked int
@@ -1766,7 +1794,7 @@ func TestArenaSync(t *testing.T) {
 	// Цв, idle past ArenaIdle: counted as left, gone too; Ана plays on, waiting for nobody.
 	w.wait(ArenaIdle)
 	w.arenaQuestion(users[:1], ids[:1], func(arenaMatch, int) (int, float64) { return -1, 0 })
-	if err := w.g.ArenaFall(ctx); err != nil {
+	if err := w.g.ArenaTidy(ctx); err != nil {
 		t.Fatal(err)
 	}
 	m = w.arena(ids[0])

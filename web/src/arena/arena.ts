@@ -4,8 +4,8 @@
 // first round (four questions) the last eight, after the second (three) the last six, after the third (three) the last
 // four. The two left play a final to three points: the point to the faster right answer, and to nobody when neither is
 // right. Ties in a round go to the less time taken on right answers. Around it: one number, the player's experience
-// (опит), which a match moves by the place it ended in, and which falls with time away (from the third day without a
-// match, 2 % a day); the place in Bulgaria and the boards go by it.
+// (опит), a rating as chess has: a match is a meeting with each of the nineteen others, and moves it by how they went
+// against how they were expected to; the place in Bulgaria and the boards go by it.
 //
 // The server keeps all of it (server.ts): the questions, from the game's bank, and their clock; the others' answers;
 // the points, the places, the опит, the boards and every number on the player's page. This page shows it as it
@@ -189,12 +189,26 @@ const pface = (p: { name: string; you: boolean; face?: number }, size?: number) 
 
 /** The arena's seats. */
 const SEATS = 20;
-/** What a match does to опит, by its place: +50 for a win, down by steps to −15 for the last; never under nought. The
- * server's rule, said here before it is asked: leaving says its cost. */
-const EXP_BY_PLACE = [50, 30, 18, 15, 12, 10, 7, 5, 4, 3, 2, 1, 0, -2, -4, -6, -8, -10, -12, -15];
-const expMove = (place: number) => EXP_BY_PLACE[place - 1] ?? -15;
-/** What a game ending in this place would do to the player's experience now: never under nought. */
-const moveAt = (place: number) => Math.max(0, me.exp + expMove(place)) - me.exp;
+/** The rating (the server's, internal/play/arena_exp.go), said here before it is asked: leaving says its cost. A gap
+ * of SCALE in опит: the higher expected to place above ten times in eleven; what a match moves at most, K (K_NEW in
+ * the first matches, against the server's players and other newcomers). */
+const SCALE = 1000;
+const K = 100;
+const K_NEW = 200;
+const expect = (r: number, o: number) => 1 / (1 + 10 ** ((o - r) / SCALE));
+/** The player's опит, as counted, if they left now: a meeting with each other seat, won against those placed under
+ * them (out already, or going at the cut just made), lost against those still in. */
+function leaveRating(g: Game): number {
+  const going = new Set(g.cut?.map((c) => c.seat));
+  let d = 0;
+  for (const p of g.players) {
+    if (p.you) continue;
+    const won = p.out || going.has(p.id) ? 1 : 0;
+    const k = me.new && (p.face === undefined || p.isNew) ? K_NEW : K;
+    d += (k / (g.players.length - 1)) * (won - expect(me.rating, p.exp));
+  }
+  return Math.max(0, me.rating + d);
+}
 
 // ---------- the player, and everything counted about their play: the server's ----------
 
@@ -215,13 +229,14 @@ let me: Me = {
   name: "",
   face: 0,
   exp: 0,
+  rating: 0,
+  new: true,
   place: null,
   players: 0,
   games: 0,
   wins: 0,
   finals: 0,
   best: 0,
-  away: null,
   note: null,
 };
 let stats: Stats = {
@@ -279,6 +294,7 @@ interface Player {
   id: number; // the seat
   name: string;
   exp: number;
+  isNew: boolean; // a person in their first matches
   you: boolean;
   face?: number; // a person's own face (the server's players have theirs from the name)
   out: number; // the round they went out in, 0 while in
@@ -297,6 +313,7 @@ const player = (s: Seat): Player => ({
   id: s.seat,
   name: s.you ? me.name : s.name,
   exp: s.you ? me.exp : s.exp,
+  isNew: !!s.new,
   you: !!s.you,
   face: s.you ? undefined : s.face,
   out: 0,
@@ -550,7 +567,7 @@ let trouble: string | null = null;
 /** What ended the last match before its end, said on the front page until the next one. */
 let lost: string | null = null;
 
-/** Under the ring: the last places, what leaving a match cost, what time away took, or what went wrong. */
+/** Under the ring: the last places, what leaving a match cost, or what went wrong. */
 function myMatches(): HTMLElement {
   const last = stats.places.slice(0, 5);
   const note = me.note && me.note !== noteSaid ? me.note : null;
@@ -571,14 +588,6 @@ function myMatches(): HTMLElement {
     trouble ? h("p", { class: "away" }, h("b", null, trouble)) : null,
     lost && lost !== trouble ? h("p", { class: "away" }, h("b", null, lost)) : null,
     note ? h("p", { class: "away" }, h("b", null, note)) : null,
-    me.away
-      ? h(
-          "p",
-          { class: "away" },
-          h("b", null, `${me.away[0]} дни без мач: −${fmt(me.away[1])} опит`),
-          h("small", null, "След два дни без мач опитът спада с 2 % на ден. Един мач го спира."),
-        )
-      : null,
   );
 }
 
@@ -1046,7 +1055,7 @@ function statsTab(): HTMLElement {
       h(
         "p",
         { class: "note small" },
-        "Мачът носи опит по мястото: +50 за победа, +30 за второ място, до −15 за последно. След два дни без мач опитът спада с 2 % на ден.",
+        "Мачът е 19 срещи, с всеки от другите. Изпревариш ли някого, печелиш опит, изпревари ли те, губиш: повече срещу по-силните, по-малко срещу по-слабите. Започваш от 1500, а първите 12 мача опитът се мести двойно по-бързо.",
       ),
     ),
     h(
@@ -1687,7 +1696,8 @@ function quit(g: Game): void {
   y.place = leavePlace(g);
   y.out = Math.min(g.round + 1, rounds.length + 1);
   // said at once, as the server will count it: the front page draws before its answer comes
-  const move = moveAt(y.place);
+  me.rating = leaveRating(g);
+  const move = Math.round(me.rating) - me.exp;
   me.exp += move;
   me.note = `Напусна мача: ${ordinalPlace(y.place)} място, ${move ? `${signed(move)} опит` : "опитът е същият"}`;
   noteSaid = null;
@@ -1704,7 +1714,6 @@ async function startGame(seated: string[] = []): Promise<void> {
   waiting = [];
   me.note = null;
   noteSaid = null;
-  me.away = null;
   const tk = ++leaving;
   const live = () => tk === leaving;
   unpage();
@@ -1756,7 +1765,7 @@ async function startGame(seated: string[] = []): Promise<void> {
       sfx.tap();
       // the ask says what leaving comes to: the last place of those still in, and what that does to the experience
       const place = leavePlace(g);
-      const move = moveAt(place);
+      const move = Math.round(leaveRating(g)) - me.exp;
       (b.querySelector("span") as HTMLElement).textContent =
         `Напусни? ${ordinalPlace(place)} място${move ? ` · ${signed(move)}` : ""}`;
       b.classList.add("ask");
@@ -2642,6 +2651,7 @@ function counted(g: Game, d: Done): void {
   if (g.counted) return;
   g.counted = d;
   me.exp = d.exp;
+  me.rating = d.rating;
   me.place = d.rank;
 }
 
@@ -2804,7 +2814,15 @@ function result(g: Game): void {
   const won = place === 1;
   g.done = true;
   // what the server counted: the опит and the place in Bulgaria, before and after; and the player's page anew
-  const r: Done = g.counted ?? { place, move: 0, from: me.exp, exp: me.exp, rank: me.place, rankFrom: me.place };
+  const r: Done = g.counted ?? {
+    place,
+    move: 0,
+    from: me.exp,
+    exp: me.exp,
+    rating: me.rating,
+    rank: me.place,
+    rankFrom: me.place,
+  };
   refresh().catch(() => undefined);
   const winner = g.players.find((p) => p.place === 1);
   const inFinal = g.duel.includes(y);

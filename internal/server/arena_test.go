@@ -250,7 +250,9 @@ func TestArenaOverHTTP(t *testing.T) {
 	}
 	_, front = p.call("GET", "/api/arena", nil)
 	me, _ = front["me"].(map[string]any)
-	if me["note"] != "Напусна мача: 20‑о място, опитът е същият" || me["games"] != float64(1) || me["place"] != float64(1) {
+	// the last place, new, against the simulated seats: about −100
+	if note, _ := me["note"].(string); !strings.HasPrefix(note, "Напусна мача: 20‑о място, −") || me["games"] != float64(1) ||
+		me["place"] != float64(1) || me["exp"].(float64) > 1450 || me["new"] != true {
 		t.Fatalf("the front page after leaving: %v", me)
 	}
 	stats, _ := front["stats"].(map[string]any)

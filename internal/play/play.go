@@ -127,7 +127,6 @@ type Game struct {
 	daysAhead daysCache             // today's questions and the days ahead's (ahead.go)
 	drawn     func(day string)      // if set, told of each day ahead drawn (tests make the drawing slow with it)
 	versions  versions              // the questions' versions kept (versions.go)
-	arenaFell arenaFell             // the day the Арена's fall of time away was last applied (arena_exp.go)
 
 	later  laters                  // what follows the runs just finished, under way (after.go)
 	skills memo[skillsKey, skills] // each player's abilities, kept while their games stand (memo.go)

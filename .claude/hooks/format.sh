@@ -88,7 +88,8 @@ commit)
 	# shellcheck disable=SC2086 # the repo's paths have no spaces
 	changed=$(fmt $files)
 	if [ -n "$changed" ]; then
-		echo "Formatted as CI wants it, so the commit was stopped: git add these and commit again:" >&2
+		# the whole command was stopped before it ran: a `git add` in it never staged anything either
+		echo "Formatted as CI wants it, so the command was stopped before any of it ran (a git add in it too): run it whole again, these files formatted now:" >&2
 		echo "$changed" >&2
 		exit 2
 	fi
