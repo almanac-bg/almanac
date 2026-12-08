@@ -212,11 +212,13 @@ packages' doc comments; this file holds only what must not drift.
   How it plays: twenty in a match, the last going after each round (20 → 12 → 6 → a final of two, first to three).
   People come first (owner, 8 Dec): those who press ИГРАЙ near the same time share a room and play one match, and
   the seats nobody takes are players the server plays itself, with names and faces like players', sitting down over
-  the wait so the room is full as it starts. Nobody waits long: alone, the room starts in 6 s (or at once, „Почни
+  the wait so the room is full as it starts; they give way to a person who comes, so a room is open until twenty
+  people are in it, and one waiting for someone about fills as it waits, never full from the start. Nobody waits long: alone, the room starts in 6 s (or at once, „Почни
   веднага“); with someone else about, 25 s, 5 s more for each person who joins, never past 40 s. The front page's
   ring of faces stays alive, the people waiting among them. The questions
   are the bank's choice and true-or-false ones without pictures, never the days ahead's; the server deals them, times
-  and checks the answers. It is for fun, not to find a genius (owner, 8 Dec): the rounds start with the easiest of the
+  and checks the answers. Two jokers, „Двойно“ and „50 на 50“, each once a match, never both on one question (owner, 8
+  Dec). It is for fun, not to find a genius (owner, 8 Dec): the rounds start with the easiest of the
   easy (the third of them most players know) and grow harder (round 1 three of those and an easy one, round 2 two easy
   and a medium, round 3 two medium and a hard, the final medium), and the server's players are a little under the
   average person against the clock, so one who knows as much as most comes through the first round more often than

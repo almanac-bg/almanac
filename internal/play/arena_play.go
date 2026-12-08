@@ -79,22 +79,30 @@ func arenaOpponent(name string, exp int, r *rand.Rand) arenaSeat {
 func between(r *rand.Rand, a, b float64) float64 { return a + r.Float64()*(b-a) }
 
 // arenaSeatsFor are a new room's twenty seats, in the order they sit (the mockup's queue): those the front page showed
-// sitting by its first person first (seated: people's names only, none twice, the rest passed over), then the person
-// (you: their seat), then people's names until 14 to 17 of them are in, then nicknames to the twenty. Those after the
-// person are the simulated seats still to come, each a seat a person who joins may take.
-func arenaSeatsFor(name string, exp int, seated []string, r *rand.Rand) (seats []arenaSeat, you int) {
+// sitting by its first person first (seated: people's names only, none twice, the rest passed over), no more than
+// atOnce of them, then the person (you: their seat), then the rest of those shown, then people's names until 14 to 17
+// of them are in, then nicknames to the twenty. Those after the person are the simulated seats still to come, each a
+// seat a person who joins may take.
+func arenaSeatsFor(name string, exp int, seated []string, atOnce int, r *rand.Rand) (seats []arenaSeat, you int) {
 	used := map[string]bool{name: true}
+	you = -1
 	for _, n := range seated {
 		if len(seats) == ArenaSeats-1 {
 			break
 		}
 		if slices.Contains(arenaNames, n) && !used[n] {
+			if len(seats) == atOnce {
+				you = len(seats)
+				seats = append(seats, arenaSeat{Exp: exp})
+			}
 			used[n] = true
 			seats = append(seats, arenaOpponent(n, exp, r))
 		}
 	}
-	you = len(seats)
-	seats = append(seats, arenaSeat{Exp: exp})
+	if you < 0 {
+		you = len(seats)
+		seats = append(seats, arenaSeat{Exp: exp})
+	}
 	from := func(names []string) (string, bool) {
 		var free []string
 		for _, n := range names {
@@ -363,9 +371,19 @@ func arenaWait(people int, about bool) time.Duration {
 }
 
 // free is the seat a person joining at `at` (ms after the room opened) takes: the first that no one has sat in yet
-// (a simulated one still to come); -1 for none.
+// (a simulated one still to come); with none, the simulated seat that sat last, which makes room for them (the
+// server's players give way to people, the owner, 8 Dec); -1 when all twenty are people.
 func (m *arenaMatch) free(at int64) int {
-	return slices.IndexFunc(m.Seats, func(s arenaSeat) bool { return s.Match == 0 && s.Sat > at })
+	if i := slices.IndexFunc(m.Seats, func(s arenaSeat) bool { return s.Match == 0 && s.Sat > at }); i >= 0 {
+		return i
+	}
+	last := -1
+	for i, s := range m.Seats {
+		if s.Match == 0 && (last < 0 || s.Sat >= m.Seats[last].Sat) {
+			last = i
+		}
+	}
+	return last
 }
 
 // respread spreads the simulated seats still to come over the time left (from `at`, ms after the room opened, to
@@ -554,7 +572,9 @@ func (g *Game) ArenaStart(ctx context.Context, userID int64, seated []string) (A
 		}
 		seat := -1
 		if r == nil {
-			// a new room: alone, it starts soon; with someone else on the front page, it waits for them
+			// a new room: alone, it starts soon; with someone else on the front page, it waits for them, and those the
+			// front page showed sit no more than half of it at once, the rest over the wait: a room that waits fills as
+			// it does, never full from the first moment (the owner, 8 Dec)
 			var about bool
 			if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM arena_players p WHERE p.looked > ? AND p.user_id <> ?
 				AND NOT EXISTS (SELECT 1 FROM arena_matches m WHERE m.user_id = p.user_id AND m.ended IS NULL))`,
@@ -563,7 +583,11 @@ func (g *Game) ArenaStart(ctx context.Context, userID int64, seated []string) (A
 			}
 			r = &arenaRoom{people: map[int]*arenaPeer{}}
 			r.m = arenaMatch{Opened: store.Ms(now), Starts: store.Ms(now.Add(arenaWait(1, about)))}
-			r.m.Seats, seat = arenaSeatsFor(name, exp, seated, rnd)
+			atOnce := ArenaSeats - 1
+			if about {
+				atOnce = ArenaSeats / 2
+			}
+			r.m.Seats, seat = arenaSeatsFor(name, exp, seated, atOnce, rnd)
 			for i := seat + 1; i < len(r.m.Seats); i++ {
 				r.m.Seats[i].Sat = math.MaxInt32 // to come
 			}
@@ -585,8 +609,14 @@ func (g *Game) ArenaStart(ctx context.Context, userID int64, seated []string) (A
 			return err
 		}
 		at := store.Ms(now) - r.m.Opened
-		if seat < 0 { // a seat in the room gathering: the first none has sat in; a simulated seat of the same name goes by another
+		if seat < 0 { // a seat in the room gathering (free); a simulated seat still to come of the same name goes by another
 			seat = r.m.free(at)
+			if r.m.Seats[seat].Sat <= at {
+				// one that has sat gives way: one of the person's own name, if one has sat, so no two show it
+				if i := slices.IndexFunc(r.m.Seats, func(s arenaSeat) bool { return s.Match == 0 && s.Name == name }); i >= 0 {
+					seat = i
+				}
+			}
 			for i, s := range r.m.Seats {
 				if s.Match == 0 && s.Sat > at && s.Name == name {
 					r.m.Seats[i].Name = r.m.name(rnd)
@@ -596,10 +626,12 @@ func (g *Game) ArenaStart(ctx context.Context, userID int64, seated []string) (A
 		}
 		r.m.Seats[seat].Match, r.m.Seats[seat].Sat = id, at
 		r.people[seat] = &arenaPeer{id: id, user: userID}
-		// another person in: the room waits longer for more, and full of people, it starts
+		filling := slices.ContainsFunc(r.m.Seats, func(s arenaSeat) bool { return s.Match == 0 && s.Sat > at })
+		// another person in: a room with seats still to come waits longer for more (one full of faces starts as it would:
+		// nobody watches a full room wait), and full of people, it starts
 		if n := len(r.m.persons()); n >= ArenaSeats {
 			r.m.Starts = store.Ms(now)
-		} else if n > 1 {
+		} else if n > 1 && filling {
 			r.m.Starts = max(r.m.Starts, r.m.Opened+arenaWait(n, true).Milliseconds())
 		}
 		r.m.respread(at)

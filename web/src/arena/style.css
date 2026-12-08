@@ -2723,8 +2723,8 @@ body[data-heat="win"]::before {
   flex: none;
 }
 
-/* under the line in a round: the screen's edges glow red, no line (the owner, v46), and breathe slowly, so the player knows it at a glance (the
-   owner, v45). It comes and goes by a fade; only its glow breathes, never its place */
+/* out and watching: the screen's edges glow red and breathe slowly, so the player knows at a glance that they only watch (the owner,
+   8 Dec; under the line it was too much). It comes and goes by a fade; only its glow breathes, never its place */
 .edge {
   position: fixed;
   inset: 0;
@@ -2741,10 +2741,10 @@ body[data-heat="win"]::before {
     inset 0 0 40px 4px rgba(255, 20, 55, 0.8),
     inset 0 0 150px 30px rgba(100, 0, 22, 0.75);
 }
-body.under .edge {
+body.watching .edge {
   opacity: 1;
 }
-body.under .edge::before {
+body.watching .edge::before {
   animation: edgeBreathe 1.4s ease-in-out infinite alternate;
 }
 @keyframes edgeBreathe {
@@ -2753,7 +2753,7 @@ body.under .edge::before {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  body.under .edge::before {
+  body.watching .edge::before {
     animation: none;
   }
 }

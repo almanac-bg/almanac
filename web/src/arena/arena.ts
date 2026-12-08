@@ -111,14 +111,14 @@ const app = document.getElementById("app") as HTMLElement;
 const wide = matchMedia("(min-width: 960px)");
 let leaving = 0; // bumps when a game is left: its flow stops at its next step
 
-/** Under the line in a round: the screen's edges glow red (the owner, v45), seen at a glance, even mid-question. */
+/** Out and watching the game go on: the screen's edges glow red (the owner, 8 Dec), so it is plain at a glance that one only watches. */
 const edge = h("div", { class: "edge", "aria-hidden": "true" });
 document.body.append(edge);
-const underLine = (on: boolean) => document.body.classList.toggle("under", on);
+const watching = (on: boolean) => document.body.classList.toggle("watching", on);
 
 function screen(cls: string, ...kids: Kid[]): HTMLElement {
   const el = h("div", { class: `screen ${cls}` }, ...kids);
-  underLine(false);
+  watching(false);
   app.replaceChildren(el);
   window.scrollTo(0, 0);
   return el;
@@ -1547,6 +1547,7 @@ function topBar(g: Game, place = true): void {
   const l = g.bar.querySelector(".mbar-l") as HTMLElement;
   const r = g.bar.querySelector(".mbar-r") as HTMLElement;
   const y = you(g);
+  watching(y.out > 0);
   const title = h("b", null, g.duel.length ? "Финал" : `Рунд ${g.round + 1}`);
   // out: the live dot and „Гледаш“ where the question's marks were (the owner, v46): the bar is there in every phase
   if (y.out)
@@ -1569,7 +1570,6 @@ function topBar(g: Game, place = true): void {
   if (!place) return;
   const ps = alive(g);
   r.className = "mbar-r";
-  underLine(false);
   if (g.duel.length && !y.out) r.replaceChildren();
   else if (y.out) {
     r.classList.add("out");
@@ -1587,7 +1587,6 @@ function topBar(g: Game, place = true): void {
     const i = standing(ps).indexOf(y);
     const under = i >= (rounds[g.round]?.keep ?? 2);
     r.classList.toggle("under", under);
-    underLine(under);
     r.replaceChildren(h("b", null, ordinal(i + 1)), h("small", null, `от ${ps.length}`));
   }
 }
@@ -2342,11 +2341,12 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
         class: "joker",
         disabled: !doubleOk,
         onclick: () => {
-          if (chosen !== null || !g.double || final) return;
+          if (chosen !== null || !g.double || final || halfNow) return;
           g.double = false;
           g.doubleOn = true;
           jDouble.classList.add("on");
           jDouble.setAttribute("disabled", "");
+          jHalf.setAttribute("disabled", ""); // one joker a question (the owner, 8 Dec)
           sfx.double();
         },
       },
@@ -2360,11 +2360,12 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
         class: "joker",
         disabled: !halfOk,
         onclick: () => {
-          if (chosen !== null || !g.half) return;
+          if (chosen !== null || !g.half || g.doubleOn) return;
           g.half = false;
           halfNow = true;
           jHalf.classList.add("on");
           jHalf.setAttribute("disabled", "");
+          jDouble.setAttribute("disabled", "");
           sfx.whoosh();
           // the two wrong ones are the server's to say: they go as soon as it has, and no answer is taken till then
           halving = true;
