@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/almanac-bg/almanac/internal/account"
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
@@ -1005,16 +1006,19 @@ func TestArenaBotFaces(t *testing.T) {
 	}
 	held := map[int]bool{0: true, 7: true}
 	f, err := w.g.ArenaFrontOf(ctx, ana, false)
-	if err != nil || len(f.Faces) != arenaRingFaces {
-		t.Fatalf("the ring's faces: %+v %v", f.Faces, err)
+	if err != nil || len(f.Ring) != arenaRingSize {
+		t.Fatalf("the ring: %+v %v", f.Ring, err)
 	}
-	for _, n := range f.Faces {
-		if held[n] || n < 0 || n >= FaceCount {
-			t.Fatalf("a ring face a player has, or none: %d", n)
+	named := map[string]bool{}
+	for _, o := range f.Ring {
+		if held[o.Face] || o.Face < 0 || o.Face >= FaceCount || named[o.Name] || !slices.Contains(arenaNames, o.Name) {
+			t.Fatalf("one of the ring: %+v", o)
 		}
+		named[o.Name] = true
 	}
-	// Деси by a free face, Ники by Бо's, Краси by Деси's again
-	r, err := w.g.ArenaStart(ctx, ana, []string{"Деси", "Ники", "Краси"}, []int{f.Faces[0], 7, f.Faces[0]})
+	// the first by a free face, the second by Бо's, the third by the first's again
+	first := f.Ring[0]
+	r, err := w.g.ArenaStart(ctx, ana, []string{first.Name, f.Ring[1].Name, f.Ring[2].Name}, []int{first.Face, 7, first.Face})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1027,8 +1031,8 @@ func TestArenaBotFaces(t *testing.T) {
 			t.Fatalf("a seat of the server's: %+v", s)
 		}
 		seen[*s.Face] = true
-		if s.Name == "Деси" && *s.Face != f.Faces[0] {
-			t.Fatalf("Деси came by another face: %d, shown %d", *s.Face, f.Faces[0])
+		if s.Name == first.Name && *s.Face != first.Face {
+			t.Fatalf("%s came by another face: %d, shown %d", s.Name, *s.Face, first.Face)
 		}
 	}
 	if len(seen) != len(r.Seats)-1 {
@@ -1115,47 +1119,83 @@ func TestArenaSeatLetsTheClockRun(t *testing.T) {
 	}
 }
 
-// The seats: those the front page showed first (people's names only, none twice), then the player, then people to 14–17,
-// then nicknames; twenty, no two alike, each showing the опит it plays at.
+// The seats: those the front page showed first (of the names free, none twice), then the player, then others of the
+// names free to the twenty; no two alike, each showing the опит it plays at. With players holding nearly all the
+// names, the seats still get twenty different ones.
 func TestArenaSeats(t *testing.T) {
 	for seed := range uint64(50) {
 		r := rand.New(rand.NewPCG(seed, 7))
-		seats, you := arenaSeatsFor("Мария", 500, []string{"Деси", "Енигма", "Деси", "Мария", "Ники"}, nil, ArenaSeats-1, r)
-		if len(seats) != ArenaSeats || seats[0].Name != "Деси" || seats[1].Name != "Ники" || you != 2 ||
+		free := arenaNames[:40]
+		seats, you := arenaSeatsFor("Мария", 500, []string{"Енигма", "Деси", "Енигма", "Мария", arenaNames[45], "Зенит"},
+			nil, ArenaSeats-1, free, r)
+		if len(seats) != ArenaSeats || seats[0].Name != "Енигма" || seats[1].Name != "Зенит" || you != 2 ||
 			seats[2].Name != "" || seats[2].Exp != 500 {
 			t.Fatalf("seats: %+v, the person's %d", seats[:3], you)
 		}
 		names := map[string]bool{}
-		people := 0
 		for i, s := range seats {
 			if i == you {
 				continue
 			}
-			if names[s.Name] || s.Name == "Мария" {
-				t.Fatalf("%s twice", s.Name)
+			if names[s.Name] || !slices.Contains(free, s.Name) {
+				t.Fatalf("%s twice, or not free", s.Name)
 			}
 			names[s.Name] = true
-			if slices.Contains(arenaNames, s.Name) {
-				people++
-			}
 			if s.Exp != int(jsRound(ArenaFirst+arenaBotScale*(s.Theta-arenaMid))) || s.Theta < arenaMid-5*arenaWide ||
 				s.Theta > arenaMid+5*arenaWide || s.WPS < 3 || s.WPS > 4.4 {
 				t.Fatalf("a seat: %+v", s)
 			}
 		}
-		if people < 14 || people > 17 {
-			t.Fatalf("%d people", people)
+		// no more than atOnce of those shown before the person, the rest just after
+		seats, you = arenaSeatsFor("Мария", 500, []string{"Енигма", "Деси", "Зенит", "Енигма", arenaNames[5]}, nil, 1,
+			arenaNames, r)
+		if you != 1 || seats[0].Name != "Енигма" || seats[1].Name != "" || seats[2].Name != "Зенит" ||
+			seats[3].Name != arenaNames[5] || len(seats) != ArenaSeats {
+			t.Fatalf("one at once: %+v, the person's %d", seats[:4], you)
 		}
-		for i, s := range seats[3:] {
-			if slices.Contains(arenaNicks, s.Name) && i+3 < len(seats)-1 && slices.Contains(arenaNames, seats[i+4].Name) {
-				t.Fatalf("a nickname before people: %v", seats)
+		// five names free: the rest of arenaNames, none twice
+		seats, you = arenaSeatsFor("Мария", 500, nil, nil, ArenaSeats-1, arenaNames[:5], r)
+		names = map[string]bool{}
+		for i, s := range seats {
+			if i != you && (names[s.Name] || !slices.Contains(arenaNames, s.Name)) {
+				t.Fatalf("%s twice, or none of the names", s.Name)
+			}
+			names[s.Name] = true
+		}
+	}
+}
+
+// The server's players' names are abstract and theirs: never a name a player has (one player's: account.NameKey), on
+// the front page's ring or in a room, however the front page asks.
+func TestArenaNamesNotAPlayers(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo := w.user(), w.user()
+	taken := []string{"Енигма", "Зенит", "Призма"}
+	for i, n := range []string{"ЕНИГМА", "зенит", "При-зма"} {
+		if _, err := w.db.Write.Exec(`UPDATE users SET name = ?, name_key = ? WHERE id = ?`, n, account.NameKey(n),
+			[]int64{ana, bo, w.user()}[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 20 {
+		f, err := w.g.ArenaFrontOf(ctx, ana, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, o := range f.Ring {
+			if slices.Contains(taken, o.Name) {
+				t.Fatalf("the ring shows a player's name: %s", o.Name)
 			}
 		}
-		// no more than atOnce of those shown before the person, the rest just after
-		seats, you = arenaSeatsFor("Мария", 500, []string{"Деси", "Енигма", "Ники", "Деси", arenaNames[0]}, nil, 1, r)
-		if you != 1 || seats[0].Name != "Деси" || seats[1].Name != "" || seats[2].Name != "Ники" ||
-			seats[3].Name != arenaNames[0] || len(seats) != ArenaSeats {
-			t.Fatalf("one at once: %+v, the person's %d", seats[:4], you)
+	}
+	r, err := w.g.ArenaStart(ctx, bo, taken, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range r.Seats {
+		if !s.You && (slices.Contains(taken, s.Name) || !slices.Contains(arenaNames, s.Name)) {
+			t.Fatalf("a seat of the server's by %s", s.Name)
 		}
 	}
 }

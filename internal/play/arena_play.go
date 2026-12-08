@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/almanac-bg/almanac/internal/account"
 	"github.com/almanac-bg/almanac/internal/bank"
 	"github.com/almanac-bg/almanac/internal/store"
 )
@@ -42,19 +43,79 @@ import (
 // after; the match goes on for the others. One out and done watching (finish) is told what's decided so far while
 // another person still plays; with nobody left in it, the rest is played out at once.
 
-// arenaNames are the people-like names the others go by, and arenaNicks the rest's: one word each, no numbers (the
-// mockup's names24 and nicks). No two seats of a match share a name.
-var (
-	arenaNames = []string{
-		"Краси", "Деси", "Ники", "Мария", "Ивайло", "Звездичка", "Боби", "Тони", "Галя", "Сашо", "Владо", "Рая",
-		"Митко", "Ели", "Калина", "Стефо", "Яна", "Пламен", "Теди", "Ками", "Мони", "Пепи", "Лъчо", "Ваня",
+// arenaNames are the names the server's players go by: abstract words, never a person's name (the owner, 9 Dec 2026:
+// ten made-up „Мария“ beside the people read as fakes), one word each, no numbers. No two seats of a match share one,
+// and none goes by a name a player has (arenaFreeNames).
+var arenaNames = []string{
+	"Енигма", "Зенит", "Ефир", "Призма", "Вектор", "Парадокс", "Хоризонт", "Спирала", "Фрактал", "Мираж",
+	"Сияние", "Кварц", "Ехо", "Орбита", "Спектър", "Пулсар", "Квазар", "Синапс", "Аксиома", "Сигма",
+	"Омега", "Алфа", "Делта", "Гама", "Ламбда", "Акорд", "Нюанс", "Контраст", "Баланс", "Импулс",
+	"Матрица", "Магнит", "Комета", "Метеор", "Атом", "Неон", "Вихър", "Мълния", "Отблясък", "Полъх",
+	"Порив", "Отзвук", "Безбрежие", "Миг", "Лъч", "Дъга", "Вълна", "Пламък", "Простор", "Загадка",
+	"Хрумване", "Прозрение", "Мисъл", "Смисъл", "Логика", "Ритъм", "Хармония", "Абсолют", "Сянка", "Мъглявина",
+}
+
+// arenaKeys are arenaNames' keys, in their order (account.NameKey).
+var arenaKeys = func() []string {
+	keys := make([]string, len(arenaNames))
+	for i, n := range arenaNames {
+		keys[i] = account.NameKey(n)
 	}
-	arenaNicks = []string{
-		"Енигма", "Зенит", "Импулс", "Квазар", "Пулсар", "Ребус", "Орбита", "Спектър", "Призма", "Фантом", "Мистерия",
-		"Нокаут", "Гамбит", "Ураган", "Циклон", "Сянка", "Неон", "Хаос", "Титан", "Блиц", "Абсолют", "Вектор", "Парадокс",
-		"Синапс", "Гравитация", "Мат",
+	return keys
+}()
+
+// arenaFreeNames are arenaNames but those a player goes by (a name is one player's: account.NameKey), in one query.
+func arenaFreeNames(tx *sql.Tx) ([]string, error) {
+	args := make([]any, len(arenaKeys))
+	for i, k := range arenaKeys {
+		args[i] = k
 	}
-)
+	rows, err := tx.Query(`SELECT name_key FROM users WHERE name_key IN (?`+strings.Repeat(", ?", len(args)-1)+`)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	held := map[string]bool{}
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return nil, err
+		}
+		held[k] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var free []string
+	for i, n := range arenaNames {
+		if !held[arenaKeys[i]] {
+			free = append(free, n)
+		}
+	}
+	return free, nil
+}
+
+// sameName is whether two names are one, as two players' are told apart (account.NameKey).
+func sameName(a, b string) bool { return account.NameKey(a) == account.NameKey(b) }
+
+// arenaName is one of names (arenaFreeNames) that used hasn't, at random; with none left (players have taken nearly
+// all of them), one of arenaNames that used hasn't, a player's or not.
+func arenaName(names []string, used map[string]bool, r *rand.Rand) string {
+	for _, pool := range [][]string{names, arenaNames} {
+		var free []string
+		for _, n := range pool {
+			if !used[n] {
+				free = append(free, n)
+			}
+		}
+		if len(free) > 0 {
+			n := free[r.IntN(len(free))]
+			used[n] = true
+			return n
+		}
+	}
+	return arenaNames[r.IntN(len(arenaNames))]
+}
 
 // True and not, as a true-or-not's two options show.
 const (
@@ -80,18 +141,17 @@ func arenaOpponent(name string, r *rand.Rand) arenaSeat {
 func between(r *rand.Rand, a, b float64) float64 { return a + r.Float64()*(b-a) }
 
 // arenaSeatsFor are a new room's twenty seats, in the order they sit (the mockup's queue): those the front page showed
-// sitting by its first person first (seated: people's names only, none twice, the rest passed over), no more than
-// atOnce of them, then the person (you: their seat), then the rest of those shown, then people's names until 14 to 17
-// of them are in, then nicknames to the twenty. Those after the person are the simulated seats still to come, each a
-// seat a person who joins may take.
-func arenaSeatsFor(name string, exp int, seated []string, faces []int, atOnce int, r *rand.Rand) (seats []arenaSeat, you int) {
+// sitting by its first person first (seated: of names, none twice, the rest passed over), no more than atOnce of them,
+// then the person (you: their seat), then the rest of those shown, then others of names (arenaName) to the twenty.
+// Those after the person are the simulated seats still to come, each a seat a person who joins may take.
+func arenaSeatsFor(name string, exp int, seated []string, faces []int, atOnce int, names []string, r *rand.Rand) (seats []arenaSeat, you int) {
 	used := map[string]bool{name: true}
 	you = -1
 	for k, n := range seated {
 		if len(seats) == ArenaSeats-1 {
 			break
 		}
-		if slices.Contains(arenaNames, n) && !used[n] {
+		if slices.Contains(names, n) && !used[n] {
 			if len(seats) == atOnce {
 				you = len(seats)
 				seats = append(seats, arenaSeat{Exp: exp})
@@ -108,34 +168,8 @@ func arenaSeatsFor(name string, exp int, seated []string, faces []int, atOnce in
 		you = len(seats)
 		seats = append(seats, arenaSeat{Exp: exp})
 	}
-	from := func(names []string) (string, bool) {
-		var free []string
-		for _, n := range names {
-			if !used[n] {
-				free = append(free, n)
-			}
-		}
-		if len(free) == 0 {
-			return "", false
-		}
-		n := free[r.IntN(len(free))]
-		used[n] = true
-		return n, true
-	}
-	people := 14 + r.IntN(4)
-	for len(seats) < 1+people {
-		n, ok := from(arenaNames)
-		if !ok {
-			break
-		}
-		seats = append(seats, arenaOpponent(n, r))
-	}
 	for len(seats) < ArenaSeats {
-		n, ok := from(arenaNicks)
-		if !ok {
-			n, _ = from(arenaNames)
-		}
-		seats = append(seats, arenaOpponent(n, r))
+		seats = append(seats, arenaOpponent(arenaName(names, used, r), r))
 	}
 	return seats, you
 }
@@ -501,24 +535,13 @@ func (m *arenaMatch) respread(at int64) {
 	}
 }
 
-// name is a name no seat of the match has, for a simulated seat: a person's name first, else a nickname.
-func (m *arenaMatch) name(r *rand.Rand) string {
+// name is a name no seat of the match has, for a simulated seat: one of names (arenaName).
+func (m *arenaMatch) name(names []string, r *rand.Rand) string {
 	used := map[string]bool{}
 	for _, s := range m.Seats {
 		used[s.Name] = true
 	}
-	for _, names := range [][]string{arenaNames, arenaNicks} {
-		var free []string
-		for _, n := range names {
-			if !used[n] {
-				free = append(free, n)
-			}
-		}
-		if len(free) > 0 {
-			return free[r.IntN(len(free))]
-		}
-	}
-	return arenaNicks[r.IntN(len(arenaNicks))]
+	return arenaName(names, used, r)
 }
 
 // arenaJoinable is the room a person joining takes a seat in: the first gathering, not starting in ArenaLast, with a
@@ -667,6 +690,10 @@ func (g *Game) ArenaStart(ctx context.Context, userID int64, seated []string, fa
 		if err != nil {
 			return err
 		}
+		names, err := arenaFreeNames(tx)
+		if err != nil {
+			return err
+		}
 		r, err := arenaJoinable(tx, now)
 		if err != nil {
 			return err
@@ -688,7 +715,7 @@ func (g *Game) ArenaStart(ctx context.Context, userID int64, seated []string, fa
 			if about {
 				atOnce = ArenaSeats / 2
 			}
-			r.m.Seats, seat = arenaSeatsFor(name, exp, seated, faces, atOnce, rnd)
+			r.m.Seats, seat = arenaSeatsFor(name, exp, seated, faces, atOnce, names, rnd)
 			if err := r.m.faceBots(tx, seat, rnd); err != nil {
 				return err
 			}
@@ -717,13 +744,13 @@ func (g *Game) ArenaStart(ctx context.Context, userID int64, seated []string, fa
 			seat = r.m.free(at)
 			if r.m.Seats[seat].Sat <= at {
 				// one that has sat gives way: one of the person's own name, if one has sat, so no two show it
-				if i := slices.IndexFunc(r.m.Seats, func(s arenaSeat) bool { return s.Match == 0 && s.Name == name }); i >= 0 {
+				if i := slices.IndexFunc(r.m.Seats, func(s arenaSeat) bool { return s.Match == 0 && sameName(s.Name, name) }); i >= 0 {
 					seat = i
 				}
 			}
 			for i, s := range r.m.Seats {
-				if s.Match == 0 && s.Sat > at && s.Name == name {
-					r.m.Seats[i].Name = r.m.name(rnd)
+				if s.Match == 0 && s.Sat > at && sameName(s.Name, name) {
+					r.m.Seats[i].Name = r.m.name(names, rnd)
 				}
 			}
 			r.m.Seats[seat] = arenaSeat{Exp: exp}
@@ -1268,7 +1295,11 @@ func (g *Game) arenaQuit(tx *sql.Tx, r *arenaRoom, seat int, me *arenaPeer, at, 
 		if !m.Started {
 			// a simulated seat takes theirs, still to come
 			rnd := rand.New(rand.NewPCG(newSeed(), newSeed()))
-			m.Seats[seat] = arenaOpponent(m.name(rnd), rnd)
+			names, err := arenaFreeNames(tx)
+			if err != nil {
+				return err
+			}
+			m.Seats[seat] = arenaOpponent(m.name(names, rnd), rnd)
 			m.Seats[seat].Sat = math.MaxInt32
 			if err := m.faceBots(tx, -1, rnd); err != nil {
 				return err

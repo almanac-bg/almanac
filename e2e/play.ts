@@ -2,8 +2,16 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { type Browser, expect, type Locator, type Page } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { bankQuestions, type Q } from "./bank.ts";
+
+let owned = 0;
+/** `name` as one player's alone: a number after it that no other player of the run has (a name is one player's:
+ * DECISIONS.md, and every test, in every engine, plays on one server), the name cut to fit the 30 a name may have. */
+export function own(name: string): string {
+  const n = ` ${test.info().workerIndex * 1000 + ++owned}`;
+  return name.slice(0, 30 - n.length) + n;
+}
 
 /** A text as a player reads it: without the soft hyphens that let its long words break at their syllables (a name, a
  * fact: web/src/ui.ts, nameWords, textWords), its spaces (no-break ones too) as one. For `expect.poll`. */
@@ -440,8 +448,8 @@ export async function keptPlayer(page: Page, browser: Browser): Promise<{ tag: s
         }),
       to,
     );
-  await name(page, "Константинова-Христозова");
-  await name(other, "Maximilian von Bulgarien");
+  await name(page, own("Константинова-Христозова"));
+  await name(other, own("Maximilian von Bulgarien"));
   const friend = await other.evaluate(
     async () => (await (await fetch("/api/me")).json()).user as { id: number; tag: string },
   );

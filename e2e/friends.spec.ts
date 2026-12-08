@@ -1,4 +1,4 @@
-import { befriend, linkedNames, playedBefore, playedFair, playRun, readText, startDay } from "./play.ts";
+import { befriend, linkedNames, own, playedBefore, playedFair, playRun, readText, startDay } from "./play.ts";
 import { expect, type Locator, test } from "./test.ts";
 
 test("friends on the day: who has played it, and how each went", async ({ browser }) => {
@@ -119,11 +119,12 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   const b = await (await browser.newContext()).newPage();
   const tag = `ana.p_${info.project.name.slice(0, 3)}${Date.now() % 100000}`;
 
-  // Ana becomes a player, and takes a full name (anyone's) and a tag (hers alone, with a dot in it).
+  // Ana becomes a player, and takes a full name and a tag (hers alone, with a dot in it).
   await a.goto("/friends");
   await a.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
   await a.goto("/settings");
-  await a.getByLabel("Име", { exact: true }).fill("Ана Петрова");
+  const ana = own("Ана Петрова");
+  await a.getByLabel("Име", { exact: true }).fill(ana);
   await a.getByLabel("Потребителско име", { exact: true }).fill(`@${tag}`);
   await a.getByRole("button", { name: "Запази" }).click();
   await expect(a.getByText("Запазено.")).toBeVisible();
@@ -177,8 +178,8 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await expect(b.getByText("Няма играч с такова потребителско име.")).toBeVisible();
   await b.getByLabel("Потребителско име или имейл на приятел").fill(`@${tag.toUpperCase()}`);
   await b.getByRole("button", { name: "Добави", exact: true }).click();
-  await expect(b.getByText("Поканата до Ана Петрова е изпратена.")).toBeVisible();
-  await expect(b.locator(".waiting")).toContainText("Ана Петрова");
+  await expect(b.getByText(`Поканата до ${ana} е изпратена.`)).toBeVisible();
+  await expect(b.locator(".waiting")).toContainText(ana);
   // By email: no letter goes, and it says so; what brings someone who doesn't play yet is today's issue and Bo's
   // username, shared.
   await b.getByLabel("Потребителско име или имейл на приятел").fill("not-a-player@example.com");
@@ -220,7 +221,7 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await expect(a.locator(".invitation")).toHaveCount(0);
   await b.reload();
   // One friend of that name: the name alone, the @username left to her profile.
-  await expect.poll(() => readText(b.locator(".friend .friend-name"))).toMatch(/^Ана Петрова/);
+  await expect.poll(() => readText(b.locator(".friend .friend-name"))).toMatch(new RegExp(`^${ana}`));
   await expect(b.locator(".friend .friend-tag")).toBeHidden();
   // The avatar level with the name, however tall the row: never centred on the row, below the name.
   const [face, name] = await Promise.all([
@@ -231,7 +232,7 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
 
   // Bo hears of her yes in Приятели, once, over his friends; nothing over the day (Днес is the issue and the streak).
   const yes = b.locator(".friends .accepted-notice");
-  await expect(yes).toHaveText("Ана Петрова прие поканата ти за приятелство.");
+  await expect(yes).toHaveText(`${ana} прие поканата ти за приятелство.`);
   await b.reload();
   await expect(b.locator(".friend")).toHaveCount(1);
   await expect(yes).toHaveCount(0);

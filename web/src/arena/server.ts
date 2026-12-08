@@ -57,8 +57,9 @@ export interface Home {
   online: number;
   /** The room gathering now: its seats taken, and the people in it (not the server's players); null with none open. */
   room: { n: number; people: { name: string; face: number; exp: number }[] } | null;
-  /** Faces no player has, for the others the front page's ring shows (they come into the room by them). */
-  faces: number[];
+  /** The others the front page's ring shows: the server's players' names, and faces no player has (they come into the
+   * room by them). */
+  ring: { name: string; face: number }[];
 }
 
 export interface Seat {
