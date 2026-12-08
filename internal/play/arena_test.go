@@ -461,8 +461,8 @@ func TestArenaLastOneIn(t *testing.T) {
 	}
 }
 
-// The jokers, once a match each, each person's own: „Двойно“ not in the final, „50 на 50“ not on a true-or-not,
-// neither after the answer; „Двойно“ doubles the gain.
+// The jokers, once a match each, each person's own, and one a question: „Двойно“ not in the final, „50 на 50“ not on
+// a true-or-not, neither after the answer; „Двойно“ doubles the gain.
 func TestArenaJokers(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
 	m := &arenaMatch{Seats: make([]arenaSeat, ArenaSeats)}
@@ -475,17 +475,30 @@ func TestArenaJokers(t *testing.T) {
 	if err := m.answer(0, time.Second, gone[0], 1, false); !errors.Is(err, ErrBadAnswer) {
 		t.Fatalf("an option gone, picked: %v", err)
 	}
-	if err := m.answer(0, 3*time.Second, 2, 3, true); err != nil {
+	if err := m.answer(0, 3*time.Second, 2, 3, true); !errors.Is(err, ErrJoker) {
+		t.Fatalf("Двойно on a question 50 на 50 took two off (one joker a question): %v", err)
+	}
+	if err := m.answer(0, 3*time.Second, 2, 3, false); err != nil {
 		t.Fatal(err)
 	}
 	if again, err := m.half(0, time.Second, r); err != nil || !slices.Equal(again, gone) {
 		t.Fatalf("50 на 50 asked again: %v %v", again, err)
 	}
-	if err := m.answer(0, 3*time.Second, 2, 3, true); err != nil {
+	if err := m.answer(0, 3*time.Second, 2, 3, false); err != nil {
 		t.Fatalf("the same answer again (a retry): %v", err)
 	}
 	if err := m.answer(0, 3*time.Second, 3, 3, false); !errors.Is(err, ErrAnswered) {
 		t.Fatalf("a second answer: %v", err)
+	}
+	if err := m.answer(1, 3*time.Second, 2, 3, false); err != nil {
+		t.Fatalf("the other person's answer: %v", err)
+	}
+	if m.reveal(nil).Picks[0].Gain != arenaPoints(3) {
+		t.Fatal("a right answer with 50 на 50: not its points")
+	}
+	m.Ask = &arenaAsk{Options: []string{"а", "б", "в", "г"}, Right: 2}
+	if err := m.answer(0, 3*time.Second, 2, 3, true); err != nil {
+		t.Fatalf("Двойно on the next question: %v", err)
 	}
 	if err := m.answer(1, 3*time.Second, 2, 3, false); err != nil {
 		t.Fatalf("the other person's answer: %v", err)
@@ -926,7 +939,7 @@ func TestArenaSeats(t *testing.T) {
 	}()
 	for seed := range uint64(50) {
 		r := rand.New(rand.NewPCG(seed, 7))
-		seats, you := arenaSeatsFor("Мария", 500, []string{"Деси", "Енигма", "Деси", "Мария", "Ники"}, r)
+		seats, you := arenaSeatsFor("Мария", 500, []string{"Деси", "Енигма", "Деси", "Мария", "Ники"}, ArenaSeats-1, r)
 		if len(seats) != ArenaSeats || seats[0].Name != "Деси" || seats[1].Name != "Ники" || you != 2 ||
 			seats[2].Name != "" || seats[2].Exp != 500 {
 			t.Fatalf("seats: %+v, the person's %d", seats[:3], you)
@@ -956,6 +969,12 @@ func TestArenaSeats(t *testing.T) {
 			if slices.Contains(arenaNicks, s.Name) && i+3 < len(seats)-1 && slices.Contains(arenaNames, seats[i+4].Name) {
 				t.Fatalf("a nickname before people: %v", seats)
 			}
+		}
+		// no more than atOnce of those shown before the person, the rest just after
+		seats, you = arenaSeatsFor("Мария", 500, []string{"Деси", "Енигма", "Ники", "Деси", arenaNames[0]}, 1, r)
+		if you != 1 || seats[0].Name != "Деси" || seats[1].Name != "" || seats[2].Name != "Ники" ||
+			seats[3].Name != arenaNames[0] || len(seats) != ArenaSeats {
+			t.Fatalf("one at once: %+v, the person's %d", seats[:4], you)
 		}
 	}
 }
@@ -1384,6 +1403,75 @@ func TestArenaRoomGathers(t *testing.T) {
 	// Бо's room, its moment past with nobody to start it: no one joins it, and it isn't shown.
 	if f, _ := w.g.ArenaFrontOf(ctx, dee, false); f.Room != nil {
 		t.Fatalf("the front page: %+v", f.Room)
+	}
+}
+
+// The server's players give way to people: in a room whose simulated seats have all sat down, a person who joins takes
+// the seat of the one that sat last (of their own name, if one has sat), and the room starts when it would: nobody
+// watches a full room wait. With someone about, a new room seats half of those the front page showed at once, the
+// rest over the wait, so it fills as it waits.
+func TestArenaRoomMakesRoom(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo, cy, dee := w.user(), w.user(), w.user(), w.user()
+	shown := arenaNames[:ArenaSeats-1]
+
+	a, err := w.g.ArenaStart(ctx, ana, shown)
+	if err != nil || len(a.Seats) != ArenaSeats || !a.Alone || a.StartsIn != ArenaAlone.Milliseconds() {
+		t.Fatalf("alone, nobody about, the ring sat: %+v %v", a, err)
+	}
+	w.wait(2 * time.Second)
+	m := w.arena(a.ID)
+	last := -1
+	for i, s := range m.Seats {
+		if s.Match == 0 && (last < 0 || s.Sat >= m.Seats[last].Sat) {
+			last = i
+		}
+	}
+	b := w.arenaJoin(bo)
+	if w.roomOf(b.ID) != w.roomOf(a.ID) || b.Seat != last || b.Alone {
+		t.Fatalf("Бо, the room full of the server's players: %+v (the last to sit: %d)", b, last)
+	}
+	a, err = w.g.ArenaRoomOf(ctx, ana, a.ID)
+	if err != nil || a.Alone || len(a.Seats) != ArenaSeats || !slices.ContainsFunc(a.Seats, func(s ArenaSeat) bool {
+		return s.Seat == b.Seat && s.Face != nil && !s.You
+	}) || a.StartsIn != (ArenaAlone-2*time.Second).Milliseconds() {
+		t.Fatalf("Ана sees Бо in the place of one of the server's, the start as it was: %+v %v", a, err)
+	}
+	// Ева, named as one of the server's players who has sat: she takes that one's seat
+	eve := w.user()
+	sat := w.arena(a.ID).Seats[0]
+	if _, err := w.db.Write.Exec(`UPDATE users SET name = ? WHERE id = ?`, sat.Name, eve); err != nil {
+		t.Fatal(err)
+	}
+	if e := w.arenaJoin(eve); w.roomOf(e.ID) != w.roomOf(a.ID) || e.Seat != 0 {
+		t.Fatalf("Ева, named as seat 0: %+v", e)
+	}
+	w.wait(ArenaAlone)
+	if a, err = w.g.ArenaRoomOf(ctx, ana, a.ID); err != nil || !a.Started {
+		t.Fatalf("started when it would: %+v %v", a, err)
+	}
+
+	// Дея on the front page: Цв's new room seats half of the ring at once, the rest come over the wait
+	w.wait(ArenaGatherMost)
+	if _, err := w.g.ArenaFrontOf(ctx, dee, true); err != nil {
+		t.Fatal(err)
+	}
+	c, err := w.g.ArenaStart(ctx, cy, shown)
+	if err != nil || w.roomOf(c.ID) == w.roomOf(a.ID) || c.Seat != ArenaSeats/2 || len(c.Seats) != ArenaSeats/2+1 ||
+		c.StartsIn != (ArenaGather+ArenaJoined).Milliseconds() {
+		t.Fatalf("Цв, Дея about: %+v %v", c, err)
+	}
+	if m := w.arena(c.ID); m.Seats[c.Seat+1].Name != shown[ArenaSeats/2] {
+		t.Fatalf("the rest of the ring, first to come: %+v", m.Seats[c.Seat+1])
+	}
+	w.wait(ArenaGather / 2)
+	if c, err = w.g.ArenaRoomOf(ctx, cy, c.ID); err != nil || len(c.Seats) <= ArenaSeats/2+1 || len(c.Seats) >= ArenaSeats {
+		t.Fatalf("the room filling as it waits: %d seats, %v", len(c.Seats), err)
+	}
+	w.wait(ArenaGather/2 + ArenaJoined)
+	if c, err = w.g.ArenaRoomOf(ctx, cy, c.ID); err != nil || len(c.Seats) != ArenaSeats {
+		t.Fatalf("the room full as it starts: %d seats, %v", len(c.Seats), err)
 	}
 }
 

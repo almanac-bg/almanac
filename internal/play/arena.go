@@ -454,7 +454,8 @@ func (m *arenaMatch) plans(q arenaQ, options, right int, r *rand.Rand) []arenaPl
 
 // answer takes a person's (seat's) answer to the question showing, `elapsed` after its clock started: given at `at`
 // by their screen, taken no later than the server's clock and no earlier than ArenaClamp before it; none past the
-// clock and Grace. Once a question; „Двойно“ once a match, not in the final.
+// clock and Grace. Once a question; „Двойно“ once a match, not in the final, nor on a question „50 на 50“ took two off
+// (one joker a question).
 func (m *arenaMatch) answer(seat int, elapsed time.Duration, pick int, at float64, double bool) error {
 	ask := m.Ask
 	if ask == nil || ask.Revealed {
@@ -471,7 +472,7 @@ func (m *arenaMatch) answer(seat int, elapsed time.Duration, pick int, at float6
 		}
 		return ErrAnswered
 	}
-	if double && (s.Doubled || m.Round >= finalRound) {
+	if double && (s.Doubled || m.Round >= finalRound || a != nil && len(a.Gone) > 0) {
 		return ErrJoker
 	}
 	if pick < 0 || pick >= len(ask.Options) || a != nil && slices.Contains(a.Gone, pick) {

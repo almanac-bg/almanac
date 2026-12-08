@@ -235,15 +235,12 @@
     filter 0.25s;
 }
 
+/* answered, right or wrong, the face is lit: a wrong answer never pales it (the owner, 8 Dec) */
 .crowd-f.lit .face,
-.crowd-f.ok .face {
+.crowd-f.ok .face,
+.crowd-f.no .face {
   opacity: 1;
   filter: none;
-}
-
-.crowd-f.no .face {
-  opacity: 0.22;
-  filter: saturate(0.35); /* dimmed, never grey: two faces alike but for colour stay apart */
 }
 
 .meter {
@@ -952,13 +949,10 @@
 }
 
 .board.asking .row.lit .face,
-.board.asking .row.ok .face {
+.board.asking .row.ok .face,
+.board.asking .row.no .face {
   opacity: 1;
   filter: none;
-}
-
-.board.asking .row.no .face {
-  opacity: 0.22;
 }
 
 /* ---------- the final: face to face ---------- */
@@ -991,12 +985,12 @@
 
 .side.lit .face,
 .side.ok .face,
+.side.no .face,
 .side.champ .face {
   opacity: 1;
   filter: none;
 }
 
-.side.no .face,
 .side.lost .face {
   opacity: 0.3;
   filter: saturate(0.35); /* dimmed, never grey: two faces alike but for colour stay apart */
