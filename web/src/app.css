@@ -880,7 +880,7 @@
   }
 
   /* Rows on a card, a hairline between them: a player, a friend, an entry of a list. Its 8px over the first row and
-     under the last are a row's well's inset at the sides too (.rank-row.me). */
+     under the last. */
   .rows {
     margin: 0;
     padding: 8px 16px;
@@ -2139,8 +2139,7 @@
   /* „ти“, one look wherever it marks the player: after their own wrong answer's words, their name on a board or a
      duel's result. */
   .yours,
-  .you,
-  .rank-you {
+  .you {
     color: var(--ink-3);
     font: 800 0.75rem / 1 var(--font-sans);
     letter-spacing: 0.08em;
@@ -5678,22 +5677,15 @@
     }
   }
 
-  .tenth,
-  .score-bg {
+  .tenth {
     font: 800 0.9375rem / 1.3 var(--font-sans);
   }
 
-  .score-bg {
-    margin-top: -8px;
-  }
-
-  /* Sharing, quiet beside the tiles while the result's action is another (the first results). */
-  .result-share-link {
-    display: inline-flex;
-    align-items: center;
-    justify-self: start;
+  /* Sharing, quiet under the dial while the result's action is another (the first results). */
+  .link.tap.result-share-link {
+    justify-self: center;
     gap: 6px;
-    color: var(--on-sheet);
+    color: #fff;
   }
 
   /* Ten of ten: the game's mark drawn large beside the score, petal by petal (feel.ts), „Всички верни“ under it at the
@@ -6150,89 +6142,6 @@
     gap: var(--space-2) var(--space-5);
   }
 
-  /* How all of България did, on the day's board's България tab: eleven bars, 0 to 10, the player's in ink, the
-     average a thin line. */
-  /* Over the bars, a row of its own for the average's label: „ти“ over the player's bar (as high as the tallest) never
-     meets it, whatever the two counts. */
-  .spread-chart {
-    margin-top: 14px;
-    padding-top: 1.75rem;
-  }
-
-  .spread-bars {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(11, minmax(0, 1fr));
-    gap: 4px;
-    align-items: end;
-    height: 150px;
-    border-bottom: 1px solid var(--ink);
-  }
-
-  .spread-bars i {
-    display: block;
-    border-radius: 3px 3px 0 0;
-    background: var(--line);
-  }
-
-  .spread-bars i.me {
-    position: relative;
-    background: var(--ink);
-  }
-
-  /* „ти“ over the player's bar, on the page's ground over the average's line: the line stops at it, never through it. */
-  .spread-bars i.me::after {
-    content: "ти";
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    z-index: 1;
-    margin-bottom: 2px;
-    padding: 2px 3px;
-    background: var(--bg);
-    font: 800 0.8125rem / 1 var(--font-sans);
-    transform: translateX(-50%);
-  }
-
-  .spread-avg {
-    position: absolute;
-    top: -2rem;
-    bottom: 0;
-    border-left: 2px solid var(--ink-3);
-  }
-
-  .spread-avg span {
-    position: absolute;
-    top: 0;
-    right: 6px;
-    color: var(--ink-2);
-    font: 700 0.75rem / 1 var(--font-sans);
-    white-space: nowrap;
-  }
-
-  /* Eleven labels across the phone's width: with large text no bigger than their columns hold („10“ beside „9“ at
-     320 px, never over it); the chart says its numbers to a screen reader in its own words. */
-  .spread-ticks {
-    display: grid;
-    grid-template-columns: repeat(11, minmax(0, 1fr));
-    gap: 4px;
-    margin-top: 6px;
-    color: var(--ink-3);
-    font: 700 min(0.9375rem, 4.2vw) / 1 var(--font-numeral);
-    text-align: center;
-  }
-
-  .spread-ticks > span {
-    display: flex;
-    justify-content: center;
-    white-space: nowrap;
-  }
-
-  .spread-ticks .me {
-    color: var(--ink);
-    font-weight: 900;
-  }
-
   /* The share sheet: the card a link's preview shows, the text, the ways to send it. */
   /* The title and „Затвори“ on a line while they fit, „Затвори“ under it with large text: the title's words whole. */
   .sheet-head {
@@ -6320,10 +6229,6 @@
       padding-bottom: 18px;
       font-size: 2.25rem;
     }
-
-    .spread-bars {
-      height: 190px;
-    }
   }
 
   /* A chapter's or a duel's result (results.ts, scoreCard): the score as the day's is. */
@@ -6337,12 +6242,11 @@
     margin-top: var(--space-2);
   }
 
-  /* ---- Rows of players: a board, the friends; Приятели, and Днес's friends ---- */
+  /* ---- Rows of players: the friends, on Приятели ---- */
 
-  /* A player's row, a friend's or a board's (ui.ts, playerRow), one build: the avatar; the name across the row (on two lines rather than cut); their day on a line under it; and what comes
-     before the avatar (a board's place) or at the row's end (a friend's duel). */
-  .friend,
-  .rank-row {
+  /* A friend's row (ui.ts, playerRow): the avatar; the name across the row (on two lines rather than cut); their day
+     on a line under it; and at the row's end, a friend's duel. */
+  .friend {
     display: grid;
     align-items: center;
     gap: 2px var(--space-3);
@@ -6365,51 +6269,8 @@
     align-self: center;
   }
 
-  /* A board's: its place before the avatar; under the name the score, the day's small squares after it (under it only
-     where the line is too narrow). */
-  .rank-row {
-    grid-template-columns: 1.5rem auto minmax(0, 1fr);
-    grid-template-areas:
-      "place pic name"
-      "place pic day";
-  }
-
-  /* Днес's friends: no place (the list leaves the player out), the avatar at the row's start as a friend's. */
-  .rank-row.unplaced {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas:
-      "pic name"
-      "pic day";
-  }
-
-  :is(.friend, .rank-row) > .avatar {
+  .friend > .avatar {
     grid-area: pic;
-  }
-
-  .rank-place {
-    grid-area: place;
-    color: var(--ink-3);
-    font: 900 1.25rem / 1 var(--font-numeral);
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-  }
-
-  /* A board's score, as wide on every row („9 от 10“ as „10 от 10“, 3.49rem here and up to 3.7rem as other systems
-     draw the font): the squares after it start in one column. In rem, so that it grows with the text. */
-  .rank-score {
-    min-width: 4rem;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .rank-row .mini {
-    align-self: center;
-  }
-
-  .rank-n {
-    color: var(--ink);
-    font: 900 1.125rem / 1 var(--font-numeral);
-    font-variant-numeric: tabular-nums;
   }
 
   .friend-day small {
@@ -6418,51 +6279,10 @@
     font: 700 0.8125rem / 1 var(--font-sans);
   }
 
-  /* The player's own row: on a well, 8px in from the card's sides (and its top or foot, first or last: .rows), its
-     corners the card's drawn 8px in (24 − 8). */
-  .rank-row.me {
-    margin: 0 -8px;
-    padding-inline: 8px;
-    border-radius: var(--r-2);
-    background: var(--surface-2);
-  }
-
-  .rows > .rank-row.me,
-  .rows > .rank-row.me + * {
-    border-top-color: transparent;
-  }
-
-  /* Further down than the best: a little apart from them, a quiet „…“ in the places' column between (today.ts,
-     ownRow). */
-  .rank-row.gap {
-    margin-top: var(--space-1);
-  }
-
-  .rank-skip {
-    display: grid;
-    grid-template-columns: 1.5rem;
-    justify-items: center;
-    padding-top: var(--space-2);
-    color: var(--ink-3);
-    font: 900 1.25rem / 1 var(--font-numeral);
-    text-align: center;
-  }
-
-  .board-note {
-    color: var(--ink-3);
-    font: var(--t-note);
-  }
-
-  .board-empty,
   .friends-none {
     padding: var(--space-2) 0;
     color: var(--ink-2);
     font: 600 1rem / 1.45 var(--font-sans);
-  }
-
-  /* On the board's card, under the player's row alone: why it's alone. */
-  .rows > .board-empty {
-    padding: var(--space-3) 0 var(--space-2);
   }
 
   /* Come by someone's link to the day, with no friends yet: the way to ask them, its line under it. */
@@ -7775,18 +7595,6 @@
       "day day act";
   }
 
-  .tight .rank-row {
-    grid-template-areas:
-      "place pic name"
-      "day day day";
-  }
-
-  .tight .rank-row.unplaced {
-    grid-template-areas:
-      "pic name"
-      "day day";
-  }
-
   /* A friend's day: their score and the duels between you, one under the other. */
   .tight .friend > .friend-day {
     flex-direction: column;
@@ -8205,7 +8013,8 @@
     .notice,
     .streak-notice,
     .inkline,
-    .news-facts
+    .news-facts,
+    .missed-day .missed
   ) {
   --ink: #17141f;
   --ink-2: #3d3946;
@@ -8298,7 +8107,7 @@
     width: 100%;
   }
 
-  .issue .masthead {
+  :is(.issue, .result-head) .masthead {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -8313,7 +8122,7 @@
     text-transform: uppercase;
   }
 
-  .issue .masthead > span + span::before {
+  :is(.issue, .result-head) .masthead > span + span::before {
     content: "·";
     margin-right: 12px;
   }
@@ -8502,8 +8311,8 @@
     max-width: 30rem;
   }
 
-  :where(:root[data-heat]) .today .streak-chip,
-  :where(:root[data-heat]) .today .duel-waiting {
+  :where(:root[data-heat]) :is(.today, .result) .streak-chip,
+  :where(:root[data-heat]) :is(.today, .result) .duel-waiting {
     justify-content: center;
     padding: var(--space-3) 0;
     border-top: 1px solid var(--line);
@@ -8513,32 +8322,262 @@
     text-align: left;
   }
 
-  :where(:root[data-heat]) .today .streak-chip .status-n {
+  :where(:root[data-heat]) :is(.today, .result) .streak-chip .status-n {
     color: var(--you);
     font: italic 900 calc(22px + 1.375rem) / 1 var(--display);
   }
 
-  :where(:root[data-heat]) .today .streak-chip .status-label {
+  :where(:root[data-heat]) :is(.today, .result) .streak-chip .status-label {
     font: italic 900 calc(11px + 0.6875rem) / 1 var(--display);
     text-transform: uppercase;
   }
 
-  :where(:root[data-heat]) .today .streak-flame {
+  :where(:root[data-heat]) :is(.today, .result) .streak-flame {
     width: 34px;
     height: 34px;
   }
 
-  :where(:root[data-heat]) .today .streak-chip.unlit .streak-flame path:nth-child(2) {
+  :where(:root[data-heat]) :is(.today, .result) .streak-chip.unlit .streak-flame path:nth-child(2) {
     fill: none;
     stroke: #fff;
   }
 
-  :where(:root[data-heat]) .today .duel-waiting .btn {
+  :where(:root[data-heat]) :is(.today, .result) .duel-waiting .btn {
     border-color: rgb(255 255 255 / 0.85);
     background: none;
     color: #fff;
     font: italic 900 calc(10px + 0.625rem) / 1 var(--display);
     text-transform: uppercase;
+  }
+
+  /* ---- Днес played, on the stage: the cover's masthead and dial, the score in its middle in the player's yellow;
+     the rivals on paper, each friend's score against the player's and the ten side by side; the place in a line ---- */
+
+  .result-head {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    text-align: center;
+  }
+
+  .result-dial .score {
+    display: grid;
+    place-self: center;
+    justify-items: center;
+    gap: 6px;
+    margin: 0;
+  }
+
+  .result-dial .score-n {
+    color: var(--you);
+    font: italic 900 min(6rem, 64cqi) / 0.8 var(--display);
+    letter-spacing: 0;
+  }
+
+  .result-dial .score-of {
+    padding: 0;
+    font: italic 800 min(1.125rem, 13cqi) / 1 var(--display);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .result-head :is(.score-close, .tenth, .score-shared) {
+    margin: 0;
+    font: 600 1.0625rem / 1.35 var(--font-sans);
+  }
+
+  .result-head .score-close {
+    font: italic 800 min(1.125rem, 22px) / 1.15 var(--display);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  /* Ten of ten over the dial, on the stage's dark: the mark's petals and „Всички верни“ in white. */
+  .result-head .perfect-mark .petal {
+    fill: #fff;
+  }
+
+  .result-head .perfect-mark .gold {
+    fill: var(--gold);
+  }
+
+  .result-head .perfect-words {
+    color: #fff;
+  }
+
+  /* Each of the ten answered, a button to its question gone over: a finger's size round its sign, over the dial's
+     middle, which the targets reach into. */
+  .dial-tap {
+    z-index: 1;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+  }
+
+  .dial-tap:focus-visible {
+    outline: 3px solid var(--you);
+  }
+
+  .rivals {
+    display: grid;
+    gap: var(--space-3);
+    width: 100%;
+  }
+
+  .rivals-head {
+    margin: 0;
+    font: italic 900 calc(16px + 1rem) / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  .match-list {
+    margin: 0;
+    padding: 4px 16px;
+    border-radius: 6px;
+    background: var(--paper);
+    color: #17141f;
+    box-shadow: 0 6px 0 var(--deep);
+    list-style: none;
+  }
+
+  .match-list > li {
+    padding: 12px 0;
+  }
+
+  .match-list > li + li {
+    border-top: 1px solid rgb(23 20 31 / 0.12);
+  }
+
+  .m-open > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .m-open > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .m-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .m-name {
+    font: italic 900 calc(11px + 0.6875rem) / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  .m-name a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .m-score {
+    margin-left: auto;
+    font: italic 900 calc(15px + 0.9375rem) / 1 var(--display);
+  }
+
+  .m-score em {
+    color: #8a6100;
+  }
+
+  .m-word {
+    flex-basis: 100%;
+    color: #5d5866;
+    font: var(--t-label);
+    text-align: end;
+  }
+
+  .lanes {
+    display: grid;
+    gap: 5px;
+    margin-top: 10px;
+  }
+
+  .lane {
+    display: grid;
+    grid-template-columns: 4.5rem repeat(var(--n, 10), minmax(0, 1fr));
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* Large text: the name over its ten, which keep the row's whole width. */
+  .tight .lane {
+    grid-template-columns: repeat(var(--n, 10), minmax(0, 1fr));
+  }
+
+  .tight .lane > span {
+    grid-column: 1 / -1;
+  }
+
+  .lane > span {
+    overflow: hidden;
+    font: var(--t-label);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lane.mine > span {
+    color: #8a6100;
+  }
+
+  .lane i {
+    display: grid;
+    place-items: center;
+    height: 20px;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1.5px rgb(23 20 31 / 0.22);
+  }
+
+  .lane i::before {
+    content: "";
+    width: min(13px, 80%);
+    aspect-ratio: 1;
+    background: currentColor;
+    mask: var(--i-check) center / contain no-repeat;
+  }
+
+  .lane i.w {
+    color: #807a71;
+    box-shadow: inset 0 0 0 1.5px rgb(23 20 31 / 0.12);
+  }
+
+  .lane i.w::before {
+    mask-image: var(--i-cross);
+  }
+
+  .lane i.void::before {
+    content: none;
+  }
+
+  .lane i.diff {
+    box-shadow:
+      inset 0 0 0 1.5px rgb(23 20 31 / 0.22),
+      inset 0 -4px 0 var(--gold);
+  }
+
+  .rivals-avg,
+  .rivals-empty {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .rivals-empty a {
+    color: inherit;
+  }
+
+  .place-line {
+    margin: 0;
+    color: var(--ink-3);
+    font-size: 0.9375rem;
+    text-align: center;
   }
 
   /* ---- A question on the stage: the head in white, the pips filling lime as the run goes right, the question itself

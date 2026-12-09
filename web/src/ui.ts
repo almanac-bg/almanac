@@ -4,7 +4,7 @@
 import { drawFace, faceFromName, faceSpec } from "./art/face.ts";
 import { picture } from "./art/picture.ts";
 import { petal } from "./art/pictures.ts";
-import type { Credit, Score } from "./game/types.ts";
+import type { Credit } from "./game/types.ts";
 import { errorText, passing } from "./lib/api.ts";
 import { hourInBulgaria } from "./lib/day.ts";
 import { append, type Child, h, listen, onCleanup, scope, signal } from "./lib/dom.ts";
@@ -151,7 +151,7 @@ export function leaf(chapter: string, parts: Child, cls = "", fold: { next?: str
 /** How one of the day's ten went, as a tile says it. */
 export type TileState = "right" | "near" | "wrong" | "void" | "later";
 
-const tileWords: Record<TileState, string> = {
+export const tileWords: Record<TileState, string> = {
   right: "вярно",
   near: "близо",
   wrong: "грешно",
@@ -527,13 +527,6 @@ export const isOwnTag = (tag: string) => !!tag && tag.toLowerCase() === user.pee
 /** Where a player's profile is: by their tag; one's own is Профил, wherever it's named (a board, friends, a duel). */
 export const profileHref = (tag: string) => (isOwnTag(tag) ? "/me" : `/players/${tag}`);
 
-/** A day's score as a row says it (a friend's, a board's): the right answers in a heavy numeral, „от 10“ small beside
- * them, never parted from them. */
-export const rightsOf = (rights: number, of: number): Child => [
-  h("b", { class: "rank-n" }, String(rights)),
-  h("small", null, ` от ${of}`),
-];
-
 const latinVowel = /[aeiouyàáâãäåæèéêëìíîïòóôõöøùúûüý]/i;
 
 /** Where a word in Latin letters (a player's name: „Maximilian“) may break, as soft hyphens, by hyphenate's rule for
@@ -688,20 +681,6 @@ export function playerRow(
     after,
   );
 }
-
-/** A day's row on a board (Приятели's, Днес's friends), built as a friend's (`playerRow`): its place before the
- * avatar (none on Днес, whose list leaves the player out, so places would skip), „ти“ after the player's own name
- * (their row washed), and under the name the score, the day's small squares after it (only where the server sends
- * them: once the viewer has finished the day). */
-export const scoreRow = (s: Score, place: number | null, gap = false) =>
-  playerRow(
-    ["rank-row", s.me && "me", gap && "gap", place === null && "unplaced"].filter(Boolean).join(" "),
-    s,
-    s.tag,
-    nameWords(s.name, s.me ? h("span", { class: "rank-you" }, " ти") : null),
-    [h("span", { class: "rank-score" }, rightsOf(s.rights, s.of)), s.trail?.length ? mini(s.trail) : null],
-    place === null ? null : h("span", { class: "rank-place" }, String(place)),
-  );
 
 /** A screen that couldn't load, never a dead end: what went wrong (lib/api.ts, errorText); „Опитай пак“ where trying
  * again can help, and the same by itself as the line comes back; and a way on (`way`: Днес, unless the screen is

@@ -1,8 +1,8 @@
 // Приятели, one of the three places, one page with no tabs (owner, 2026-11-22: both in sight at once): requests, the
 // duels open, the friends and the way to add one, the duels finished, in the order DESIGN.md („Places“) and
 // DECISIONS.md (duels, friends) give. Each duel is its card (screens/duelcards.ts); one named in the address
-// (`?duel=<id>`: just played, or an old link to it: screens/duel.ts) is first in its group. The day's board is on
-// Днес's result (today.ts, dayBoard).
+// (`?duel=<id>`: just played, or an old link to it: screens/duel.ts) is first in its group. The day among friends is
+// on Днес's result (today.ts, rivals).
 
 import { news } from "../game/news.ts";
 import { shareWordsOut } from "../game/share.ts";

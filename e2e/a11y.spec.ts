@@ -99,18 +99,12 @@ for (const scheme of ["light", "dark"] as const) {
     await startDay(page);
     await playRun(page);
     await expect(page.locator(".result-share")).toBeVisible();
-    // The day's board in, on its first tab (all България: no friends yet), then on the other.
-    await expect(page.locator(".day-board .rank-row").first()).toBeVisible();
-    // The result's moment over (feel.ts: the tiles, the score), every part as it stays.
+    // The rivals in (none yet: why), and the result's moment over (feel.ts: the dial's signs, the score), every part
+    // as it stays.
+    await expect(page.locator(".rivals")).toContainText("Още нямаш приятели.");
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-    for (const tab of ["Всички", "Приятели"]) {
-      await page.locator(".day-board").getByRole("tab", { name: tab }).click();
-      const { violations } = await new AxeBuilder({ page }).analyze();
-      expect(
-        violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
-        tab,
-      ).toEqual([]);
-    }
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     // The score's sheet in the sheet's ink.
     expect(await greyOnSheets(page)).toEqual([]);
   });

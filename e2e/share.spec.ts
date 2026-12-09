@@ -64,10 +64,9 @@ test("the day shared: its score and shape and a link, which brings another to th
   await expect(visitor.locator(".question-head")).toContainText("1 от 10");
   // Played: the score shared stays on the result, beside the visitor's own.
   await playRun(visitor);
-  await expect(visitor.locator(".score-leaf")).toContainText(`По връзката: ${rights} от 10`);
-  // With no friends yet, the board's Приятели asks whoever sent the link, and names nobody.
-  const board = visitor.locator(".day-board");
-  await board.getByRole("tab", { name: "Приятели" }).click();
+  await expect(visitor.locator(".result-head")).toContainText(`По връзката: ${rights} от 10`);
+  // With no friends yet, the rivals ask whoever sent the link, and name nobody.
+  const board = visitor.locator(".rivals");
   await expect(board).toContainText("Още нямаш приятели.");
   await board.getByRole("button", { name: "Покани човека, който ти прати връзката" }).click();
   await expect(board.getByRole("status")).toHaveText(
@@ -89,7 +88,6 @@ test("the day shared: its score and shape and a link, which brings another to th
   await asks.getByLabel("Код").fill(mailedCode(email));
   await asks.getByRole("button", { name: "Потвърди" }).click();
   await expect(visitor.locator(".notice")).toContainText("Влезе като");
-  await board.getByRole("tab", { name: "Приятели" }).click();
   await expect(board.getByRole("status")).toHaveText(
     "Поканата е изпратена. Ако я приеме, ще се появи в приятелите ти.",
   );
@@ -101,14 +99,13 @@ test("the day shared: its score and shape and a link, which brings another to th
   await expect(page.locator(".invitation")).toContainText(`Иска да сте приятели. По връзката ти от Брой ${issue}.`);
   // Opened by one who had played already: their result, with the score shared on it; their own link asks nobody.
   await page.goto(link);
-  await page.locator(".day-board").getByRole("tab", { name: "Приятели" }).click();
-  await expect(page.locator(".day-board")).toContainText("Още нямаш приятели.");
+  await expect(page.locator(".rivals")).toContainText("Още нямаш приятели.");
   await expect(page.getByRole("button", { name: "Покани човека, който ти прати връзката" })).toHaveCount(0);
-  await expect(page.locator(".score-leaf")).toContainText(`По връзката: ${rights} от 10`);
+  await expect(page.locator(".result-head")).toContainText(`По връзката: ${rights} от 10`);
   // Not on a later visit by Днес's own address: nothing of it is kept.
   await page.goto("/");
   await expect(page.locator(".score-n")).toHaveText(rights);
-  await expect(page.locator(".score-leaf")).not.toContainText("По връзката");
+  await expect(page.locator(".result-head")).not.toContainText("По връзката");
 
   // A link that isn't is a page that isn't.
   const missing = await page.goto("/d/1-abcdefgh");

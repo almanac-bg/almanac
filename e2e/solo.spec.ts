@@ -16,7 +16,7 @@ test("the day: ten questions, the result, the review, and one try only", async (
   await expect(page.locator(".screen")).not.toContainText(/XP|[Нн]иво \d|Цели за деня|точк/);
   // The first result's action sits under the score and what the day wrote in the book: keeping the game and being
   // reminded (or, until that's there to ask, sharing it). Chapters are played from the Алманах, duels from Приятели.
-  await expect(page.locator(".result-main > :is(.result-score, .day-news) + .result-share.result-first")).toBeVisible();
+  await expect(page.locator(".result-main > :is(.result-head, .day-news) + .result-share.result-first")).toBeVisible();
   await expect(page.locator(".result-main > .result-share.result-first ~ .day-news")).toHaveCount(0);
   // The questions gone over, in their dialog: by the button, each question with its answers.
   const review = page.getByRole("dialog", { name: "Въпросите" });
@@ -36,13 +36,13 @@ test("the day: ten questions, the result, the review, and one try only", async (
   await review.getByRole("button", { name: "Затвори" }).click();
   await expect(review).toHaveCount(0);
   await expect(page.locator(".result .reviewed")).toHaveCount(0);
-  // By a tap on the score's card: the same dialog, from its top.
-  await page.locator(".result-score .score").click();
+  // By a tap on the score: the same dialog, from its top.
+  await page.locator(".result-head .score").click();
   await expect(review.locator(".reviewed")).toHaveCount(10);
   await expect(review.locator(".reviewed").first()).toBeInViewport();
   await page.keyboard.press("Escape");
   await expect(review).toHaveCount(0);
-  // By a tile: at its question, right under the dialog's head, marked for a moment.
+  // By one of the dial's ten: at its question, right under the dialog's head, marked for a moment.
   await page.getByRole("button", { name: /^7\. / }).click();
   const seventh = review.locator(".reviewed").nth(6);
   await expect(seventh).toHaveClass(/\blit\b/);
@@ -57,15 +57,9 @@ test("the day: ten questions, the result, the review, and one try only", async (
   await expect(page.locator(".places-foot")).toBeVisible();
   // The result says nothing of tomorrow.
   await expect(page.locator(".summary")).not.toContainText("Утре");
-  // The day's board on the result: of friends (none yet), and of all България, where it opens, the player on it.
-  await expect(page.locator(".day-board").getByRole("tab")).toHaveText(["Всички", "Приятели"]);
-  await expect(page.locator(".day-board").getByRole("tab", { name: "Всички" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await expect(page.locator(".day-board .rank-row.me")).toContainText(/\d\sот\s10$/);
-  // A row is the place, the name and the score: no level, no title.
-  await expect(page.locator(".day-board .lv, .day-board .who-title")).toHaveCount(0);
+  // The rivals on the result (no friends yet: why), and no board of everyone: no tabs.
+  await expect(page.locator(".rivals")).toContainText("Още нямаш приятели.");
+  await expect(page.locator(".summary").getByRole("tab")).toHaveCount(0);
   await page.goto("/me");
   await expect(page.locator(".me-seals")).toBeVisible();
   // The seals one list, a row a chapter with a rank; none on the avatar.
@@ -94,7 +88,7 @@ test("a day with none right opens its questions and their facts under the score,
   await page.goto("/");
   await expect(page.locator(".score-n")).toHaveText("0");
   // Right under the score: the first four, each with its fact, and the way to the rest.
-  await expect(page.locator(".result-score + .missed-day .miss")).toHaveCount(4);
+  await expect(page.locator(".result-head + .missed-day .miss")).toHaveCount(4);
   await expect(page.locator(".missed-day .sect-note")).toHaveText("1–4 от 10");
   // Each with its right answer (an order's, a match's, a split's in lines); the ten whole in their dialog, by the one
   // button under the four: never a second way to them beside it.
@@ -253,8 +247,8 @@ test("the day left after its third question waits on Днес, and goes on from 
   }
   await expect(page.locator(".summary")).toBeVisible({ timeout: 10_000 });
   // Ten answers, each given and counted: the score is the right ones of the ten.
-  await expect(page.locator(".summary .tiles .tile:is(.right, .near, .wrong)")).toHaveCount(10);
-  const rights = await page.locator(".summary .tiles .tile.right").count();
+  await expect(page.locator(".summary .result-dial .dial-sign")).toHaveCount(10);
+  const rights = await page.locator(".summary .result-dial .dial-sign.right").count();
   await expect(page.locator(".summary .score-n")).toHaveText(String(rights));
   const { run } = await (await page.request.get("/api/day")).json();
   const { questions } = await (await page.request.get(`/api/runs/${run.id}/review`)).json();
@@ -337,10 +331,10 @@ test("the day left at its last question comes back done, with what it earned tol
   await page.getByRole("button", { name: "Излез" }).click();
   // Its result was never on screen: Днес has it, its tenth told as given up, the same on every visit.
   await expect(page.locator(".summary")).toBeVisible();
-  await expect(page.locator(".summary .tiles .tile")).toHaveCount(10);
+  await expect(page.locator(".summary .result-dial .dial-sign")).toHaveCount(10);
   await page.reload();
   await expect(page.locator(".result")).toBeVisible();
-  await expect(page.locator(".result .tiles .tile:is(.right, .near, .wrong)")).toHaveCount(10);
+  await expect(page.locator(".result .result-dial .dial-sign")).toHaveCount(10);
 });
 
 test.describe("on a computer", () => {
