@@ -106,6 +106,42 @@ test("by night a light chapter's sheet is darker by a fifth, the four deep ones'
   }
 });
 
+// The stage (DESIGN.md, „The stage“): white text holds 4.5:1 on every heat's stage under its light at the top (a white
+// glow of 14% at most, at its height), the ink 4.5:1 on paper, pencil and lime, and the warm error 4.5:1 on Днес's blue.
+test("the stage: white on every heat under its light, ink on paper, pencil and lime", () => {
+  const at = css.indexOf("/* ---- The stage (web/DESIGN.md");
+  const blocks = [...css.slice(at).matchAll(/:root\[data-heat(?:="(h\d)")?\] \{([^}]*)\}/g)];
+  const base = tokens(blocks.find((b) => !b[1])?.[2] ?? "");
+  const glow = /--glow: radial-gradient\([^)]*rgb\(255 255 255 \/ ([0-9.]+)\)/.exec(css.slice(at))?.[1];
+  assert.ok(glow, "the stage's light is found");
+  const lit = (hex: string) =>
+    `#${[1, 3, 5]
+      .map((i) => {
+        const c = Number.parseInt(hex.slice(i, i + 2), 16);
+        return Math.round(c + (255 - c) * Number(glow) * 0.7)
+          .toString(16)
+          .padStart(2, "0");
+      })
+      .join("")}`;
+  const heats = ["h1", "h2", "h3", "h4"].map((h) => ({
+    ...base,
+    ...tokens(blocks.find((b) => b[1] === h)?.[2] ?? ""),
+  }));
+  for (const [i, t] of heats.entries()) {
+    const stage = t.stage ?? "";
+    for (const ground of [stage, lit(stage)]) {
+      const c = contrast("#ffffff", ground);
+      assert.ok(c >= 4.5, `h${i + 1}: white on ${ground} is ${c.toFixed(2)}`);
+    }
+  }
+  for (const ground of ["paper", "pencil", "lime"]) {
+    const c = contrast("#17141f", base[ground] ?? "");
+    assert.ok(c >= 4.5, `ink on --${ground} is ${c.toFixed(2)}`);
+  }
+  const c = contrast(base.danger ?? "", base.stage ?? "");
+  assert.ok(c >= 4.5, `--danger on the blue stage is ${c.toFixed(2)}`);
+});
+
 test("no stylesheet reorders a screen: what's read is in the HTML's order", () => {
   for (const sheet of ["app.css"]) {
     const text = readFileSync(new URL(`./${sheet}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");

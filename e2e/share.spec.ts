@@ -58,8 +58,8 @@ test("the day shared: its score and shape and a link, which brings another to th
   await visitor.goto(link);
   await expect(visitor).toHaveURL(/\/$/);
   await expect(visitor.getByRole("heading", { name: `Някой позна ${rights} от 10. А ти?` })).toBeVisible();
-  await expect(visitor.locator(".shared-score .tile")).toHaveCount(10);
-  await expect(visitor.locator(".shared-score .tile.right")).toHaveCount(Number(rights));
+  await expect(visitor.locator(".issue-dial .seg")).toHaveCount(10);
+  await expect(visitor.locator(".issue-dial .seg.right")).toHaveCount(Number(rights));
   await startDay(visitor);
   await expect(visitor.locator(".question-head")).toContainText("1 от 10");
   // Played: the score shared stays on the result, beside the visitor's own.
@@ -142,7 +142,7 @@ test("without a share sheet, the day's text is copied", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual(copied);
 });
 
-test("a national day: the cover names it under the date, and the share says it after the issue", async ({ page }) => {
+test("a national day: the cover names it in its masthead, and the share says it after the issue", async ({ page }) => {
   test.setTimeout(120_000);
   // Today made 3 March as the server sends it (bank.NationalName): in the page's boot and in GET /api/day.
   const name = "Освобождението";
@@ -151,11 +151,10 @@ test("a national day: the cover names it under the date, and the share says it a
   });
   await standIn(page, false);
   await page.goto("/");
-  // One quiet line under the date, on the issue, and „Започни“ still in sight under it.
+  // Its name in the issue's masthead, and „Играй“ still in sight under it.
   const line = page.locator(".issue .issue-national");
   await expect(line).toHaveText(name);
-  await expect(page.getByRole("heading", { name: "Десет въпроса за днес" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Започни" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Играй" })).toBeInViewport({ ratio: 1 });
   await daysPlayed(page, 1);
   await page.reload();
   await expect(line).toHaveText(name);

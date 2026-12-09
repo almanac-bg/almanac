@@ -4,7 +4,7 @@ import { expect, test } from "./test.ts";
 test("the day: ten questions, the result, the review, and one try only", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Десет въпроса за днес" })).toBeVisible();
+  await expect(page.locator(".issue-deck")).toHaveText("Едни и същи 10 въпроса за цяла България");
   // A new visitor's cover is the day alone: no places, no streak, no chapters.
   await expect(page.locator(".places-foot")).toBeHidden();
   await expect(page.locator(".streak-chip")).toHaveCount(0);
@@ -53,7 +53,7 @@ test("the day: ten questions, the result, the review, and one try only", async (
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.locator(".result")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Започни" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Играй" })).toHaveCount(0);
   await expect(page.locator(".places-foot")).toBeVisible();
   // The result says nothing of tomorrow.
   await expect(page.locator(".summary")).not.toContainText("Утре");
@@ -202,15 +202,15 @@ test("the day's count can be backed out of, and nothing starts; let run, it star
   // The page's time stands still while the count is backed out of: a runner that stalls three seconds would
   // otherwise let it run out first.
   await page.clock.pauseAt(Date.now() + 1000);
-  await page.getByRole("button", { name: "Започни", exact: true }).click();
+  await page.getByRole("button", { name: "Играй", exact: true }).click();
   await expect(page.locator(".get-ready .kicker")).toHaveText("Днешният брой");
   await page.getByRole("button", { name: "Отказ", exact: true }).click();
-  await expect(day).toContainText("Десет въпроса за днес");
+  await expect(day).toContainText("Едни и същи 10 въпроса");
   // Nothing started behind it, past the count's three seconds: the day is still unplayed, after a reload too.
   await page.clock.runFor(3500);
   await expect(page.locator(".question-head")).toHaveCount(0);
   await page.reload();
-  const go = page.locator(".today").getByRole("button", { name: "Започни", exact: true });
+  const go = page.locator(".today").getByRole("button", { name: "Играй", exact: true });
   await expect(go).toBeVisible();
 
   await go.click();
@@ -239,7 +239,7 @@ test("the day left after its third question waits on Днес, and goes on from 
   await page.getByRole("link", { name: "Към Днес", exact: true }).click();
   const day = page.locator(".issue");
   await expect(day).toContainText("Следва въпрос 4 от 10.");
-  await expect(day.locator(".tiles .tile:is(.right, .near, .wrong)")).toHaveCount(3);
+  await expect(day.locator(".issue-dial .seg:is(.right, .missed)")).toHaveCount(3);
   await expect(page.locator(".places-foot")).toBeVisible();
   // The card waits: no question's time starts behind it, a reload included.
   await page.clock.runFor(4000);
@@ -381,23 +381,25 @@ test.describe("on a computer", () => {
     }
     expect(keyed).toBe(keys.length);
     await expect(page.locator(".summary")).toBeVisible({ timeout: 10_000 });
-    // A player's Днес is a spread: the issue, and beside it its action, the streak and its contents.
+    // A player's Днес on a computer is one column on the stage: the issue and its dial of ten, the streak under it.
     await page.goto("/");
     const day = await page.locator(".issue").boundingBox();
     const side = await page.locator(".today-side").boundingBox();
-    expect(side && day && side.x >= day.x + day.width && Math.abs(side.y - day.y) < 64).toBe(true);
-    await expect(page.locator(".contents-issue li")).toHaveCount(10);
+    expect(side && day && side.y >= day.y + day.height - 1).toBe(true);
+    await expect(page.locator(".issue-dial .seg")).toHaveCount(10);
   });
 
   test("Днес: a new visitor's cover, and the day's result a spread at once as after a reload", async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto("/");
-    // The cover: the mark in the middle of the bar, the issue on the left page, its action on the right; no places.
+    // The cover: the issue, its action in the middle of its dial; no places.
     await expect(page.locator(".issue")).toBeVisible();
     await expect(page.locator("nav.places")).toBeHidden();
-    const issue = await page.locator(".issue").boundingBox();
+    const dial = await page.locator(".issue-dial").boundingBox();
     const go = await page.locator(".issue-go").boundingBox();
-    expect(issue && go && go.x > issue.x + issue.width).toBe(true);
+    const middle = (b: typeof go) => (b ? [b.x + b.width / 2, b.y + b.height / 2] : [0, 0]);
+    const [[dx, dy], [gx, gy]] = [middle(dial), middle(go)];
+    expect(Math.hypot(dx - gx, dy - gy)).toBeLessThan(2);
     await startDay(page);
     await playRun(page);
     await expect(page.locator(".summary")).toBeVisible();

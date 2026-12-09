@@ -437,22 +437,28 @@ var petal = [10][2]float64{
 	{42.5, 14.7}, {39.5, 24.7}, {32, 30.2},
 }
 
-// rosette draws the mark, size across from (x, y): four petals about its centre, three in `petals` (ink on paper, light on
-// ink: Icon) and the gold one turned up to the left, as favicon.svg has them, without its tile. Its box is the part
-// of the 64 × 64 the petals fill (5 to 59).
+// rosette draws the mark, size across from (x, y): four petals about its centre, leaning as the wordmark's letters do,
+// three in `petals` (ink on paper, light on ink: Icon) and the gold one up to the right, as favicon.svg has them,
+// without its tile. Each petal is grown 1.14 times about the centre, moved 2 out along its own axis, turned, and the
+// top two shifted 2.4 right, the bottom two 2.4 left (web/src/ui.ts, markPetals). Its box is the part of the 64 × 64
+// the petals fill: 4 to 60 across, 5 to 59 down, set in the middle of the square drawn.
 func rosette(dst draw.Image, x, y, size float64, petals color.Color) {
-	scale := size / 54
-	for _, turn := range []float64{45, 135, 225, -45} {
+	scale := size / 56
+	top := y + (size-54*scale)/2
+	for _, turn := range []float64{135, 225, 315, 45} {
 		sin, cos := math.Sincos(turn * math.Pi / 180)
-		c := petals
-		if turn < 0 {
+		c, shift := petals, -2.4
+		if turn == 45 || turn == 315 {
+			shift = 2.4
+		}
+		if turn == 45 {
 			c = gold
 		}
 		shape(dst, x, y, x+size, y+size, c, func(z *vector.Rasterizer, ox, oy float64) {
 			at := func(i int) (float32, float32) {
-				px, py := petal[i][0]-32, petal[i][1]-32
-				rx, ry := px*cos-py*sin+32, px*sin+py*cos+32
-				return float32(x + (rx-5)*scale - ox), float32(y + (ry-5)*scale - oy)
+				px, py := (petal[i][0]-32)*1.14, (petal[i][1]-32)*1.14-2
+				rx, ry := px*cos-py*sin+32+shift, px*sin+py*cos+32
+				return float32(x + (rx-4)*scale - ox), float32(top + (ry-5)*scale - oy)
 			}
 			z.MoveTo(at(0))
 			for i := 1; i < len(petal); i += 3 {

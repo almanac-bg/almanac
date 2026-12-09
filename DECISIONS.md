@@ -251,13 +251,15 @@ packages' doc comments; this file holds only what must not drift.
 
 ## How it looks and speaks
 
-- **A bright almanac** (owner, 2026-11-20, replacing „the edition“, whose paper look put the owner off): a game, bright
-  and alive; each chapter its colour, always with its glyph; right and wrong carried by shape and fill, never by colour
-  alone; the almanac's forms (the issue's sheet and its turn, ink and pencil), never a paper texture; one obvious action
-  per screen. The owner judges mockups on the real screens before it is built. `web/DESIGN.md` holds the rules.
+- **The stage** (owner, 2026-12-09, replacing „a bright almanac“): the Арена's look brought to the whole game, from the
+  prototype the owner approved (v7); built place by place, Днес and the run first. Two materials, a lit stage and warm
+  paper on a hard shadow; colour as intensity, the day's ten climbing blue, pink, fire and black; lime only for right,
+  yellow only for the player, red only for the clock; the display face italic and heavy. `web/DESIGN.md`, „The
+  stage“, holds the rules.
 - **Art never changes the rules.** Asked for pictures, draw pictures; a drawing doesn't change what the game gives
   because it exists (#234, undone in #236).
-- **The mark is the rosette:** abstract, not a letter, no gradients. Ask before changing the mark itself.
+- **The mark is the rosette, leaning** (owner, 2026-12-09: its four petals at 45°, the upper right gold): abstract, not a
+  letter, no gradients. Ask before changing the mark itself.
 - **Bulgarian for players, English for code and URLs; never Bulgarian in Latin letters** (`/daily`, not `/dnes`).
 
 ## Phones

@@ -698,7 +698,7 @@
   }
 
   /* The places in the bar at the top: on a big screen, and on any short wide one (a phone on its side, a laptop at
-     200 % zoom), where a bar at the foot took a fifth of the height and covered „Започни“. Not narrower than the smallest
+     200 % zoom), where a bar at the foot took a fifth of the height and covered Днес's action. Not narrower than the smallest
      phone on its side (568 px): the name, the three places and the face don't fit side by side below that. */
   @media (min-width: 56.25rem), (orientation: landscape) and (max-height: 30rem) and (min-width: 35rem) {
     .bar {
@@ -5756,199 +5756,13 @@
     font-weight: 900;
   }
 
-  /* The issue: a stack of ten sheets in its chapters' colours, the top one turned at its corner on the next. */
-  .issue {
-    --under: 30px;
-    position: relative;
-    padding-bottom: var(--under);
-  }
-
-  .issue-stack {
-    position: absolute;
-    inset: 0;
-  }
-
-  .stack-leaf {
-    position: absolute;
-    top: 0;
-    right: calc(var(--i) * 3px);
-    bottom: calc(var(--under) - var(--i) * var(--under) / 10);
-    left: calc(var(--i) * 3px);
-    border-radius: var(--r-3);
-    background: var(--ts);
-    box-shadow: inset 0 -1px 0 rgb(22 19 43 / 0.18);
-  }
-
-  /* On a phone the cover is under half the screen's height (about 44%), so that „Започни“ is in sight under it on the
-     shortest: its date set by the screen's height. */
-  .issue-leaf {
-    gap: 10px;
-    padding: 18px 18px 20px;
-  }
-
-  /* Where even the held sizes (.tight) leave no room for both, the weekday goes under the pill, never past the cover. */
-  .issue-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-
-  /* „Брой 31“ on an ink pill, on one line; the weekday plain. */
-  .issue-n {
-    flex: none;
-    white-space: nowrap;
-    display: inline-flex;
-    align-items: center;
-    min-height: 30px;
-    padding: 0 12px;
-    border-radius: var(--radius-full);
-    background: #16132b;
-    color: #fff;
-    font: 900 0.875rem / 1 var(--font-sans);
-    letter-spacing: 0.02em;
-  }
-
-  .issue-weekday {
-    font: 800 0.9375rem / 1 var(--font-sans);
-  }
-
-  /* The date as the hero numeral, the month beside it. */
-  .issue-date {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 4px 12px;
-    margin-top: 6px;
-  }
-
-  .issue-day {
-    display: block;
-    font: 900 clamp(4rem, 15dvh, 9.5rem) / 0.82 var(--font-numeral);
-    font-variant-numeric: lining-nums tabular-nums;
-    letter-spacing: -0.01em;
-  }
-
-  .issue-month {
-    padding-bottom: 6px;
-    font: 900 calc(14px + 0.875rem) / 1 var(--font-sans);
-  }
-
-  /* A national day's name under the date, a line of its own in the weekday's type: quiet. */
-  .issue-national {
-    flex-basis: 100%;
-    margin-top: 4px;
-    font: 800 0.9375rem / 1.2 var(--font-sans);
-    text-wrap: balance;
-  }
-
-  .issue-body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-    margin-top: auto;
-  }
-
-  .issue-title {
-    font: 900 calc(12px + 0.75rem) / 1.1 var(--font-sans);
-    letter-spacing: -0.01em;
-  }
-
-  .issue-deck {
-    font: 800 1rem / 1.3 var(--font-sans);
-  }
-
-  /* The ten chapters of the issue, a glyph each, ringed in ink. */
-  .issue-toc {
-    display: grid;
-    grid-template-columns: repeat(10, minmax(0, 1fr));
-    gap: 5px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .issue-toc .glyph {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1;
-    box-shadow: 0 0 0 2px #16132b;
-  }
-
-  /* On the sheet, the tiles so far are drawn on white where they're hollow, so the sheet's colour doesn't hide them. */
-  .issue-leaf .tile:is(.wrong, .near, .later, .void) {
-    background-color: #fff;
-  }
-  .issue-meta {
-    padding-right: 50px;
-    font: var(--t-label);
-  }
-
-  .shared-score {
-    display: grid;
-    gap: var(--space-2);
-  }
-
-  .shared-score .kicker {
-    color: #16132b;
-  }
-
-  /* Beside the issue (under it on a phone): its action, the streak, and on a big screen the issue's contents. */
-  .today-side {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-  }
-
   .issue-words {
     display: grid;
     gap: var(--space-2);
   }
 
-  .issue-words h2 {
-    font-size: calc(14px + 0.875rem);
-    line-height: 1.1;
-  }
-
   .issue-exit {
     margin-top: calc(-1 * var(--space-2));
-  }
-
-  /* The issue's contents („В броя“), a big screen's: its ten chapters in their order, each with its glyph. */
-  .contents-issue {
-    display: none;
-  }
-
-  /* A book's table of contents, not rows to tap (nothing in it opens): on the page, no card, no lines between. */
-  .contents-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .contents-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 40px;
-    font: 700 1rem / 1.2 var(--font-sans);
-  }
-
-  .contents-n {
-    width: 22px;
-    color: var(--ink-3);
-    font: 900 1.125rem / 1 var(--font-numeral);
-  }
-
-  .contents-name {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .contents-hard {
-    color: var(--ink-3);
-    font: 800 0.8125rem / 1.2 var(--font-sans);
   }
 
   /* The streak: the flame, the number, „дни без прекъсване“ and a quiet line under them; unlit while the day's ten wait. */
@@ -6104,10 +5918,6 @@
       gap: 6px;
       max-width: 16.5rem;
     }
-  }
-  /* A right tile of the sheet's own chapter would melt into it: every right one on the sheet has a rim of ink. */
-  :is(.score-leaf, .issue-leaf) .tile.right {
-    box-shadow: inset 0 0 0 2px #16132b;
   }
 
   .tenth,
@@ -6734,50 +6544,6 @@
   }
 
   @media (min-width: 56.25rem) {
-    /* Днес: the issue on the left page, its action, the streak and its contents on the right. */
-    .today.spread > .issue {
-      grid-column: 1 / span 7;
-    }
-
-    .today.spread > .today-side {
-      grid-column: 8 / span 5;
-    }
-
-    /* The cover as tall as what's on it: a height of its own left its lower quarter empty colour. */
-    .issue-leaf {
-      padding: 32px;
-    }
-
-    .issue {
-      --under: 44px;
-    }
-
-    .issue-day {
-      font-size: 15rem;
-    }
-
-    .issue-month {
-      padding-bottom: 22px;
-      font-size: 2.75rem;
-    }
-
-    .issue-national {
-      font-size: 1.25rem;
-    }
-
-    .issue-title {
-      font-size: 2.25rem;
-    }
-
-    .contents-issue {
-      display: grid;
-    }
-
-    /* A new visitor's line under „Започни“: what the ten are is „В броя“'s, under it. */
-    .issue-words-ten {
-      display: none;
-    }
-
     /* The result: the player's own day on the left page (the score, what the day wrote, the action, tomorrow), the
        day's board on the right, the room to itself. */
     .result.spread > .result-main {
@@ -7685,8 +7451,7 @@
     }
   }
 
-  /* A laptop and up: the page takes the width. Днес in two columns (the day and the chapters; beside them the streak
-     and the ways to play with others); Профил and a player's page one column of 40rem (.screen.me); every other page a
+  /* A laptop and up: the page takes the width. Днес one column on the stage; Профил and a player's page one column of 40rem (.screen.me); every other page a
      centred column of 48rem, so no line of text runs too long. */
   @media (min-width: 64rem) {
     #main {
@@ -8323,45 +8088,6 @@
     gap: var(--space-2);
   }
 
-  /* The issue's cover with large text: its display type held near its usual size (the date by the screen's height,
-     the month and „Десет въпроса за днес“ a little over the text's), and no „Около три минути“, so that the cover
-     stays the top of the screen and „Започни“ is in sight under it. */
-  .tight .issue-day {
-    font-size: min(5.5rem, 15dvh, 96px);
-  }
-
-  .tight .issue-month {
-    font-size: calc(12px + 0.5rem);
-  }
-
-  /* Its dateline on one line beside the pill, „понеделник“ the longest: at twice the text on the narrowest phone, a
-     wrapped pill or weekday would take „Започни“ under the places' bar every Monday. */
-  .tight :is(.issue-n, .issue-weekday) {
-    font-size: calc(6px + 0.5rem);
-  }
-
-  .tight .issue-title {
-    font-size: calc(8px + 0.625rem);
-  }
-
-  /* Its last lines (the title, with the glyphs and the time gone) clear of the turned corner, which cuts the sheet. */
-  .tight :is(.issue-title, .issue-meta) {
-    padding-right: calc(var(--fold, 54px) - 18px);
-  }
-
-  /* Nor the row of its ten chapters' glyphs (the issue's contents are under it, „В броя“). */
-  .tight :is(.issue-time, .issue-toc) {
-    display: none;
-  }
-
-  /* A short wide screen (a phone on its side, a laptop at 200 % zoom): the cover without its glyphs and its time too,
-     so that „Започни“ is in sight under it. */
-  @media (orientation: landscape) and (max-height: 30rem) {
-    :is(.issue-time, .issue-toc) {
-      display: none;
-    }
-  }
-
   /* The places at a phone's foot: a name no bigger than its third of the screen holds whole (a phone that enlarges
      the text itself), and where even that doesn't fit, it breaks onto a second line, never cut or run into the next. */
   .tighter .places-foot a {
@@ -8637,17 +8363,6 @@
   .tight .own-tag {
     overflow-wrap: anywhere;
   }
-
-  /* A national day's cover: its date a step smaller and its name a line, a little under the dateline's size (both
-     near their usual size), so that „Започни“ stays in sight over the places' bar with the longest name („Рожденият
-     ден на Левски“) on the narrowest phone. */
-  .tight .issue-date:has(.issue-national) .issue-day {
-    font-size: min(4rem, 10dvh, 64px);
-  }
-
-  .tight .issue-national {
-    font-size: calc(4px + 0.5rem);
-  }
 }
 
 /* Hidden is hidden, whatever a component's display (unlayered: it beats the layer). */
@@ -8669,5 +8384,673 @@
   /* What a tap led to is still marked (.lit), as long, and then isn't: shown and gone, with no fade between. */
   .lit::after {
     animation: lit 1.8s step-end;
+  }
+}
+
+/* ---- The stage (web/DESIGN.md, „The stage“): the redesign of December 2026, place by place. A screen drawn on it
+   says its heat on the page (lib/heat.ts: html[data-heat]); the rest keep the look above until theirs comes. Two
+   materials only: the stage, heat and light, its text white; and paper, warm, set in ink, on a hard shadow in the
+   stage's dark. Colour is intensity: the day climbs blue, pink, fire, black as its run does. Lime is only right (with
+   its ✓), yellow only the player, red only the clock and what's live. Its tokens outside the layer, so they win where it's on; its rules last in the layer, as
+   specific as the rules they redraw (:where), so a state's rule (chosen, picked, disabled) still wins. ---- */
+
+:root[data-heat] {
+  color-scheme: dark;
+  --paper: #fbf7ee;
+  --pencil: #e6e1d7;
+  --lime: #c6ff3d;
+  --red: #ff2b4a;
+  --you: #ffe500;
+  --stage: #2340e6;
+  --deep: #0f1f8a;
+  --display: "Sofia Sans Extra Condensed", "Arial Narrow", "Sofia Sans", sans-serif;
+  --bg: var(--stage);
+  --ink: #fff;
+  --ink-2: rgb(255 255 255 / 0.88);
+  --ink-3: rgb(255 255 255 / 0.8);
+  --grey: rgb(255 255 255 / 0.72);
+  --line: rgb(255 255 255 / 0.22);
+  --line-2: rgb(255 255 255 / 0.6);
+  --surface: var(--paper);
+  --surface-2: #efe8d8;
+  --surface-3: #e4dbc6;
+  --action: var(--paper);
+  --on-action: #17141f;
+  --petal: #fff;
+  --gold: #ffc400;
+  --lift: 0 6px 0 var(--deep);
+  --scrim: rgb(0 0 0 / 0.5);
+  --danger: #ffd2cc;
+}
+
+:root[data-heat="h2"] {
+  --stage: #d1177e;
+  --deep: #6e0640;
+}
+
+:root[data-heat="h3"] {
+  --stage: #cc3300;
+  --deep: #8f2003;
+  --you: #fff35c;
+}
+
+:root[data-heat="h4"] {
+  --stage: #0c0c0f;
+  --deep: #000;
+  --you: var(--gold);
+}
+
+/* Paper: set in ink, whatever stage it's on. */
+:root[data-heat]
+  :is(
+    .option,
+    .after,
+    .card,
+    .sheet-panel,
+    .leave-ask,
+    .keypad,
+    .number-out,
+    .key,
+    .clue,
+    .split-card,
+    .notice,
+    .streak-notice,
+    .inkline,
+    .news-facts
+  ) {
+  --ink: #17141f;
+  --ink-2: #3d3946;
+  --ink-3: #5f5a68;
+  --grey: #6b6672;
+  --line: rgb(23 20 31 / 0.14);
+  --line-2: rgb(23 20 31 / 0.42);
+  --action: #17141f;
+  --on-action: var(--paper);
+  --danger: #b3261e;
+  --bg: var(--paper);
+}
+
+/* The stage's light: a glow from above, darker toward the foot; on black, two lamps, one gold. */
+:root[data-heat] {
+  --glow: radial-gradient(70% 50% at 50% -10%, rgb(255 255 255 / 0.14), transparent 70%);
+}
+
+:root[data-heat="h4"] {
+  --glow:
+    radial-gradient(40% 50% at 22% -5%, rgb(255 196 0 / 0.26), transparent 70%),
+    radial-gradient(40% 50% at 78% -5%, rgb(255 255 255 / 0.16), transparent 70%);
+}
+
+@layer app {
+  /* Paper's own ink: what it's set in, whatever stage it's on, unless a part of it says its own (:where: no weight). */
+  :where(:root[data-heat])
+    :is(
+      .option,
+      .after,
+      .card,
+      .sheet-panel,
+      .leave-ask,
+      .keypad,
+      .number-out,
+      .key,
+      .clue,
+      .split-card,
+      .notice,
+      .streak-notice,
+      .inkline,
+      .news-facts
+    ) {
+    color: var(--ink);
+  }
+
+  :where(:root[data-heat]) body {
+    background: var(--stage);
+  }
+
+  :where(:root[data-heat]) body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--glow), linear-gradient(to bottom, transparent 45%, rgb(0 0 0 / 0.22));
+  }
+
+  /* The frame on the stage: the name slanted as the mark leans. */
+  :where(:root[data-heat]) .brand {
+    color: #fff;
+    font: italic 900 min(1.5rem, 24px, 6.5vw) / 1 var(--display);
+    letter-spacing: 0.02em;
+  }
+
+  :where(:root[data-heat]) .rosette .petal {
+    fill: #fff;
+  }
+
+  :where(:root[data-heat]) .rosette .gold {
+    fill: var(--gold);
+  }
+
+  /* ---- Днес on the stage: the masthead, the date, the issue's dial ---- */
+
+  :where(:root[data-heat]) .today {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-4);
+    max-width: 40rem;
+    margin-inline: auto;
+    text-align: center;
+  }
+
+  :where(:root[data-heat]) .today .issue {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+    width: 100%;
+  }
+
+  .issue .masthead {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 12px;
+    width: 100%;
+    margin: 0;
+    padding: 8px 0;
+    border-top: 2px solid rgb(255 255 255 / 0.85);
+    border-bottom: 1px solid rgb(255 255 255 / 0.5);
+    font: italic 800 min(0.9375rem, 17px) / 1.2 var(--display);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .issue .masthead > span + span::before {
+    content: "·";
+    margin-right: 12px;
+  }
+
+  .issue-date {
+    margin: 6px 0 0;
+    font: italic 900 clamp(40px, min(17vw, 10dvh), 144px) / 0.86 var(--display);
+    text-transform: uppercase;
+    text-shadow: 0 6px 0 var(--deep);
+    white-space: nowrap;
+  }
+
+  .issue-lead {
+    margin: 0;
+    font: italic 900 calc(14px + 0.875rem) / 1 var(--display);
+    text-transform: uppercase;
+    color: var(--you);
+  }
+
+  .issue-deck {
+    margin: 4px 0 0;
+    font: italic 800 min(1.125rem, 22px) / 1.15 var(--display);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .issue-played,
+  .issue-words {
+    margin: 0;
+    font-size: 1.0625rem;
+  }
+
+  /* The dial: ten segments, the run's climb before it, its marks after; its middle holds what it frames. */
+  /* As wide as the screen's height leaves it room: „Играй“ in its middle is in sight on the shortest phone. */
+  .dial {
+    position: relative;
+    width: min(300px, 80vw, 42dvh);
+    aspect-ratio: 1;
+    margin: 8px auto;
+  }
+
+  .dial-ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .dial .seg {
+    stroke: var(--stage);
+    stroke-width: 2;
+  }
+
+  .seg.h1 {
+    fill: #6f8bff;
+  }
+
+  .seg.h2 {
+    fill: #ff3d9a;
+  }
+
+  .seg.h3 {
+    fill: #ff7a2e;
+  }
+
+  .seg.h4 {
+    fill: #0c0c0f;
+    stroke: rgb(255 255 255 / 0.4);
+  }
+
+  .seg.missed {
+    fill: var(--pencil);
+  }
+
+  .dial-at {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    transform: translate(-50%, -50%);
+  }
+
+  /* A sign in ink on its segment (white on the black tenth): ✓ right, ✕ missed; one that counts for nobody, none. */
+  .dial-sign {
+    width: 22px;
+    height: 22px;
+    background: #17141f;
+    mask: var(--i-check) center / contain no-repeat;
+  }
+
+  .dial-at.h4 .dial-sign.right {
+    background: #fff;
+  }
+
+  .dial-sign.missed {
+    opacity: 0.7;
+    mask-image: var(--i-cross);
+  }
+
+  .seg.void {
+    fill: var(--pencil);
+    opacity: 0.5;
+  }
+
+  .dial-mid {
+    position: absolute;
+    inset: 22%;
+    display: grid;
+    place-items: center;
+    container-type: inline-size;
+  }
+
+  .issue-go {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 50%;
+    background: var(--paper);
+    color: #17141f;
+    box-shadow: 0 7px 0 var(--deep);
+    font: italic 900 min(2.75rem, 19cqi) / 1 var(--display);
+    text-transform: uppercase;
+    cursor: pointer;
+    animation: press 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.2s backwards;
+  }
+
+  .issue-go:active {
+    transform: translateY(3px);
+    box-shadow: 0 4px 0 var(--deep);
+  }
+
+  @keyframes press {
+    from {
+      transform: scale(1.03);
+    }
+  }
+
+  :where(:root[data-heat]) .today-side {
+    display: grid;
+    gap: var(--space-3);
+    width: 100%;
+  }
+
+  @media (min-width: 56.25rem) {
+    :where(:root[data-heat]) .issue .dial {
+      width: min(340px, 42dvh);
+    }
+  }
+
+  /* The places on the stage: words in the stage's own light, the one here underlined in the player's yellow; on a phone
+     a dark bar at the foot. */
+  :where(:root[data-heat]) .places-foot {
+    border-color: rgb(255 255 255 / 0.14);
+    background: rgb(0 0 0 / 0.42);
+    backdrop-filter: blur(12px);
+    box-shadow: none;
+  }
+
+  :where(:root[data-heat]) :is(.places-foot, .places) a {
+    color: rgb(255 255 255 / 0.78);
+    font-family: var(--display);
+    font-style: italic;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) :is(.places-foot, .places) a[aria-current="page"] {
+    background: none;
+    color: #fff;
+    box-shadow: inset 0 -3px 0 var(--you);
+  }
+
+  :where(:root[data-heat]) :is(.places-foot, .places) a.news::after {
+    background: var(--you);
+  }
+
+  :where(:root[data-heat]) .places a[aria-current="page"] {
+    border-radius: 0;
+  }
+
+  /* Under the dial, on the stage itself, nothing boxed: the streak (its number in the player's yellow), and a friend's
+     duel waiting, each a line between hairlines. */
+  :where(:root[data-heat]) .today-side {
+    max-width: 30rem;
+  }
+
+  :where(:root[data-heat]) .today .streak-chip,
+  :where(:root[data-heat]) .today .duel-waiting {
+    justify-content: center;
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    color: #fff;
+    text-align: left;
+  }
+
+  :where(:root[data-heat]) .today .streak-chip .status-n {
+    color: var(--you);
+    font: italic 900 calc(22px + 1.375rem) / 1 var(--display);
+  }
+
+  :where(:root[data-heat]) .today .streak-chip .status-label {
+    font: italic 900 calc(11px + 0.6875rem) / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) .today .streak-flame {
+    width: 34px;
+    height: 34px;
+  }
+
+  :where(:root[data-heat]) .today .streak-chip.unlit .streak-flame path:nth-child(2) {
+    fill: none;
+    stroke: #fff;
+  }
+
+  :where(:root[data-heat]) .today .duel-waiting .btn {
+    border-color: rgb(255 255 255 / 0.85);
+    background: none;
+    color: #fff;
+    font: italic 900 calc(10px + 0.625rem) / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  /* ---- A question on the stage: the head in white, the pips filling lime as the run goes right, the question itself
+     set large on the stage with its chapter over it (no sheet), the answers on paper ---- */
+
+  :where(:root[data-heat]) .question-top {
+    background:
+      var(--glow) fixed,
+      var(--stage);
+  }
+
+  :where(:root[data-heat]) .count-n {
+    font-family: var(--display);
+    font-style: italic;
+  }
+
+  :where(:root[data-heat]) .count-of {
+    font-family: var(--display);
+    font-style: italic;
+  }
+
+  :where(:root[data-heat]) .trail li {
+    background: rgb(255 255 255 / 0.22);
+    box-shadow: none;
+  }
+
+  :where(:root[data-heat]) .trail li.right {
+    background: var(--lime);
+  }
+
+  :where(:root[data-heat]) .trail li:is(.wrong, .partial) {
+    background: transparent;
+    box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.7);
+  }
+
+  :where(:root[data-heat]) .trail li.partial {
+    background: linear-gradient(90deg, var(--lime) 50%, transparent 50%);
+  }
+
+  :where(:root[data-heat]) .trail li.now {
+    background: rgb(255 255 255 / 0.35);
+    box-shadow: inset 0 0 0 2px #fff;
+  }
+
+  :where(:root[data-heat]) .track {
+    background: rgb(255 255 255 / 0.22);
+  }
+
+  :where(:root[data-heat]) .time-bar {
+    background: #fff;
+  }
+
+  :where(:root[data-heat]) .secs {
+    color: #fff;
+    font-family: var(--display);
+    font-style: italic;
+  }
+
+  :where(:root[data-heat]) .timer:is(.soon, .low) .time-bar {
+    background: var(--red);
+  }
+
+  /* The last seconds on a red pill, drawn round the number (a ring of its own colour): the row keeps its height. */
+  :where(:root[data-heat]) .timer:is(.soon, .low) .secs {
+    border-radius: 4px;
+    background: var(--red);
+    box-shadow: 0 0 0 4px var(--red);
+    color: #fff;
+  }
+
+  :where(:root[data-heat]) .timer.stopped .time-bar {
+    background: rgb(255 255 255 / 0.4);
+  }
+
+  /* The question: no sheet, its words white on the stage. */
+  /* The question has no sheet: none of the older sizes of its sheet hold (:is takes the weight of the heaviest). */
+  :where(:root[data-heat])
+    :is(
+      .q-leaf,
+      .run-question .q-leaf,
+      .run-question .q-leaf:not(:has(.hard-tag)),
+      .run-question:not(.answered):has(.keypad) .q-leaf
+    ) {
+    min-height: 0;
+    padding: 0;
+    background: none;
+    color: #fff;
+  }
+
+  :where(:root[data-heat]) .q-leaf .chip {
+    padding: 0;
+    background: none;
+    color: #fff;
+    font: italic 800 calc(8px + 0.5rem) / 1 var(--display);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) .q-leaf .hard-tag {
+    background: var(--you);
+    color: #17141f;
+    font: italic 900 calc(8px + 0.5rem) / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) .ask {
+    padding: 0;
+    color: #fff;
+    font-weight: 800;
+    text-wrap: balance;
+  }
+
+  :where(:root[data-heat]) .run-question.answered .q-leaf {
+    padding: 0;
+    background: none;
+  }
+
+  /* On a phone, answered, the question steps down to leave the answers and the panel room; docked, the panel is flat
+     at its foot. */
+  @media (max-width: 47.99rem), (orientation: landscape) and (max-height: 30rem) {
+    :where(:root[data-heat]) .run-question.answered .q-leaf .ask {
+      font-size: 1.0625rem;
+    }
+
+    :where(:root[data-heat]) .run-question .after {
+      border-radius: 6px 6px 0 0;
+    }
+  }
+
+  /* An answer: a slip of paper on its hard shadow, its letter set in the display face. */
+  :where(:root[data-heat]) .option {
+    border: 0;
+    border-radius: 6px;
+    background: var(--paper);
+    box-shadow: 0 5px 0 var(--deep);
+    padding: var(--inset);
+  }
+
+  :where(:root[data-heat]) .option .letter {
+    background: rgb(23 20 31 / 0.08);
+    color: #17141f;
+    font: italic 900 calc(10px + 0.625rem) / 1 var(--display);
+  }
+
+  :where(:root[data-heat]) :is(button, [role="button"]).option:active:not(:disabled, [aria-disabled="true"]) {
+    transform: translateY(3px);
+    box-shadow: 0 3px 0 var(--deep);
+  }
+
+  /* Right is lime, the player's or not; the player's miss stays paper, struck through; the rest step back. */
+  :where(:root[data-heat]) .option.right,
+  :where(:root[data-heat]) .option.right.mine {
+    background-color: var(--lime);
+    box-shadow: 0 5px 0 var(--deep);
+    color: #17141f;
+  }
+
+  :where(:root[data-heat]) .option.right.mine :is(.letter, .value) {
+    background: rgb(23 20 31 / 0.1);
+    color: #17141f;
+  }
+
+  :where(:root[data-heat]) .option.right.mine .value {
+    background: none;
+  }
+
+  :where(:root[data-heat]) .option.right.mine .sign {
+    background: #17141f;
+    color: var(--lime);
+  }
+
+  :where(:root[data-heat]) .option.wrong {
+    border: 0;
+    background-color: var(--paper);
+    color: #17141f;
+  }
+
+  /* A part of a list's answer the player didn't have: on paper still, its dashes an outline (the row's size kept). */
+  :where(:root[data-heat]) .option.amiss {
+    background-color: var(--paper);
+    outline: 2px dashed var(--line-2);
+    outline-offset: -2px;
+  }
+
+  :where(:root[data-heat]) .option.wrong > span:nth-child(2) {
+    text-decoration: line-through 2px var(--ink-3);
+  }
+
+  :where(:root[data-heat]) .option.dim {
+    opacity: 0.55;
+    box-shadow: 0 4px 0 var(--deep);
+  }
+
+  /* The answer's panel: paper, its verdict word in the display face. */
+  :where(:root[data-heat]) .after {
+    border-radius: 6px;
+    background: var(--paper);
+  }
+
+  :where(:root[data-heat]) .verdict-word {
+    font-family: var(--display);
+    font-style: italic;
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) .up-next-go {
+    border-radius: 6px;
+    font: italic 900 calc(13px + 0.8125rem) / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) .keypad .key {
+    border: 0;
+    box-shadow: 0 4px 0 var(--deep);
+  }
+
+  /* Buttons on the stage: the primary a slab of paper, the others a white outline, both in the display face. */
+  :where(:root[data-heat]) .btn {
+    border-radius: 6px;
+    font: italic 900 calc(10.5px + 0.65625rem) / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) .btn.primary:disabled {
+    color: #5f5a68;
+  }
+
+  :where(:root[data-heat]) .btn.primary {
+    font-size: calc(14px + 0.875rem);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :where(:root[data-heat]) .btn:hover:not(:disabled, .primary, .up-next-go) {
+      background: rgb(255 255 255 / 0.12);
+    }
+
+    :where(:root[data-heat]) :is(.sheet-panel, .leave-ask, .card) .btn:hover:not(:disabled, .primary) {
+      background: var(--surface-2);
+    }
+
+    :where(:root[data-heat]) .game-leave:hover {
+      background: rgb(255 255 255 / 0.16);
+    }
+  }
+
+  :where(:root[data-heat]) .get-ready h1 {
+    font: italic 900 clamp(32px, min(12vw, 9dvh), 72px) / 0.9 var(--display);
+    text-transform: uppercase;
+    text-shadow: 0 5px 0 var(--deep);
+  }
+
+  :where(:root[data-heat]) .ready-track {
+    stroke: rgb(255 255 255 / 0.22);
+  }
+
+  :where(:root[data-heat]) .ready-arc {
+    stroke: #fff;
+  }
+
+  :where(:root[data-heat]) .ready-n {
+    font-family: var(--display);
+    font-style: italic;
   }
 }

@@ -430,7 +430,7 @@ const marks: Record<string, Layer[]> = {
 
 const ground: Layer = ["kt", C(32, 32, 30)];
 /** A petal of the game's rosette (the logo: favicon.svg, ui.ts's rosette, the perfect game's mark), upright: turned about the
- * centre for the others. */
+ * centre for the others, and pushed apart, the two on the right one way, the two on the left the other (the mark leans). */
 export const petal = "M32 30.2C24.5 24.7 21.5 14.7 26 9.9c3.2-3.4 8.8-3.4 12 0 4.5 4.8 1.5 14.8-6 20.3z";
 
 const chapters: Record<string, Layer[]> = {
@@ -639,10 +639,17 @@ const chapters: Record<string, Layer[]> = {
     ["l0", "M31 12.5C29 7.5 26 5.5 22.5 5.5M33 12.5C35 7.5 38 5.5 41.5 5.5", 'stroke-width="1.4"'],
     ["k0", C(22.5, 5.5, 1.5) + C(41.5, 5.5, 1.5)],
   ],
-  // „Микс“, every chapter at once: the game's own rosette, four answers and one of them right, the lightest.
+  // „Микс“, every chapter at once: the game's own rosette, leaning, four answers and one of them right (the upper right,
+  // gold on the mark), the lightest.
   mix: [
     ground,
-    ...[45, 135, 225, -45].map((deg): Layer => [deg < 0 ? "k4" : "k2", petal, `transform="rotate(${deg} 32 32)"`]),
+    ...[45, 135, 225, 315].map(
+      (deg): Layer => [
+        deg === 45 ? "k4" : "k2",
+        petal,
+        `transform="translate(${deg === 45 || deg === 315 ? 1.8 : -1.8} 0) rotate(${deg} 32 32)"`,
+      ],
+    ),
   ],
 };
 
