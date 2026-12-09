@@ -354,23 +354,23 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
   Sofia Sans draws the Bulgarian letter forms (д, л, т): keep them.
 - **Scale** (phone / big screen; display type grows at half the rate the text does, Large text):
 
-  | Role                                 | Size                         | Weight                 |
-  | ------------------------------------ | ---------------------------- | ---------------------- |
+  | Role                                 | Size                         | Weight                        |
+  | ------------------------------------ | ---------------------------- | ----------------------------- |
   | The date on the cover                | 40–144px by width and height | display italic 900, line 0.86 |
-  | The score                            | 128px (34vw at most) / 192px | numeral 900            |
-  | A big figure (streak, ink, tomorrow) | 48–52px                      | numeral 900            |
-  | The question's number in a run       | 32px                         | numeral 900            |
-  | `h1`                                 | 32 / 44px                    | 900, −0.01em           |
-  | The question                         | 26 / 38px (18px under 620px) | 900                    |
-  | `h2`, a section's heading            | 22px, 20px                   | 900                    |
-  | An answer                            | 18px                         | 800                    |
-  | Body (a fact)                        | 17px, line 1.45              | 500                    |
-  | A note: a sentence under a thing     | 14px, line 1.4 (`--t-note`)  | 600                    |
-  | A label: a short meta line           | 14px, line 1.3 (`--t-label`) | 700, `--ink-3`         |
-  | A compact card's fine print          | 13px, line 1.3 (`--t-fine`)  | 600                    |
-  | A kicker (`.kicker`)                 | 12px                         | 800, capitals, 0.12em  |
-  | „ти“ beside the player's own         | 12px                         | 800, capitals, 0.08em  |
-  | The name in the bar                  | 15 / 17px                    | 900, capitals, 0.2em   |
+  | The score                            | 128px (34vw at most) / 192px | numeral 900                   |
+  | A big figure (streak, ink, tomorrow) | 48–52px                      | numeral 900                   |
+  | The question's number in a run       | 32px                         | numeral 900                   |
+  | `h1`                                 | 32 / 44px                    | 900, −0.01em                  |
+  | The question                         | 26 / 38px (18px under 620px) | 900                           |
+  | `h2`, a section's heading            | 22px, 20px                   | 900                           |
+  | An answer                            | 18px                         | 800                           |
+  | Body (a fact)                        | 17px, line 1.45              | 500                           |
+  | A note: a sentence under a thing     | 14px, line 1.4 (`--t-note`)  | 600                           |
+  | A label: a short meta line           | 14px, line 1.3 (`--t-label`) | 700, `--ink-3`                |
+  | A compact card's fine print          | 13px, line 1.3 (`--t-fine`)  | 600                           |
+  | A kicker (`.kicker`)                 | 12px                         | 800, capitals, 0.12em         |
+  | „ти“ beside the player's own         | 12px                         | 800, capitals, 0.08em         |
+  | The name in the bar                  | 15 / 17px                    | 900, capitals, 0.2em          |
 - **Case:** sentence case everywhere; capitals only through `.kicker`, „ти“ and the wordmark.
 - **Under the body's size, a role, never a look of its own:** a note, a label or fine print (the tokens above); a
   control's words (a tab, a chip, „Назад“) 15px 800; a number's unit beside its figure („от 10“) and a picture's tag
