@@ -99,7 +99,7 @@ export interface Today {
   yesterday?: { day: string; issue: number; national?: string; chapters: string[] | null; run: State; until: number };
   /** A friend's duel waiting for the player (play.DuelsWaiting): the first sent, from whom, how many more. On the
    * cover under the streak; once the day is played, the result's action. */
-  duel?: { id: number; from: { name: string; look?: { avatar?: string } }; more: number };
+  duel?: { id: number; from: { name: string; look?: { face?: number } }; more: number };
   /** Днес drawn for yesterday's issue (lateView): until when it can be finished, and the way on to today's. */
   late?: { until: number; today: () => void };
 }
@@ -764,7 +764,7 @@ function duelWaiting(t: Today): Child {
   return h(
     "div",
     { class: "duel-waiting" },
-    avatar(d.from.look?.avatar, { name: d.from.name }),
+    avatar(d.from.look?.face, { name: d.from.name }),
     h(
       "p",
       { class: "duel-waiting-text" },
@@ -790,7 +790,7 @@ function duelGo(d: NonNullable<Today["duel"]>): Child {
     h(
       "p",
       { class: "result-duel-from" },
-      avatar(d.from.look?.avatar, { name: d.from.name }),
+      avatar(d.from.look?.face, { name: d.from.name }),
       h("span", null, h("b", null, nameWords(d.from.name)), " ти изпрати дуел."),
     ),
     h(

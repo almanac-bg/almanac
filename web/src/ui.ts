@@ -1,6 +1,7 @@
 // The pieces several screens draw with: the verdict and the fact, the streak, numbers with what they count, and each
 // chapter's colour. The stylesheet draws them; these only say what to draw.
 
+import { drawFace, faceFromName, faceSpec } from "./art/face.ts";
 import { picture } from "./art/picture.ts";
 import { petal } from "./art/pictures.ts";
 import type { Credit, Score } from "./game/types.ts";
@@ -10,7 +11,7 @@ import { append, type Child, h, listen, onCleanup, scope, signal } from "./lib/d
 import { calm, type Scheme, scheme, setScheme } from "./lib/prefs.ts";
 import { count, formatNumber, formatValue, found, hyphenate, keepNumbers, keepShort, stakeWords } from "./lib/words.ts";
 import { glyphBox, rankName, rankNames, sealParts } from "./seal.ts";
-import { chapters, chaptersAndMix, starters, user } from "./state.ts";
+import { chapters, chaptersAndMix, user } from "./state.ts";
 
 export { formatNumber, formatValue };
 
@@ -475,49 +476,23 @@ export const record = (won: number, lost: number, drawn: number) =>
     .filter(Boolean)
     .join(", ");
 
-/** How a player shows to others: their avatar (a shape). */
+/** How a player shows to others: their face (its number: art/face.ts). */
 export interface Look {
-  avatar?: string;
+  face?: number;
 }
 
-/** Every avatar's name: the animals, each anyone's to choose from the first day (account.Animals), in the order the
- * choice shows them. */
-export const shapeNames: Record<string, string> = {
-  fox: "Лисица",
-  bear: "Мечка",
-  cat: "Котка",
-  hare: "Заек",
-  hedgehog: "Таралеж",
-  dog: "Куче",
-  deer: "Елен",
-  stork: "Щъркел",
-  frog: "Жаба",
-  mouse: "Мишка",
-  squirrel: "Катерица",
-  sheep: "Овца",
-  turtle: "Костенурка",
-  badger: "Язовец",
-  lynx: "Рис",
-};
-
-/** An avatar for someone without one of their own: picked from their name, the same every time. */
-function fromName(name: string): string {
-  let n = 0;
-  for (const c of name) n = (n * 31 + (c.codePointAt(0) ?? 0)) >>> 0;
-  return starters[n % starters.length] ?? "fox";
-}
-
-/** An avatar: the drawn animal in its own colours, on a rounded tile of its scene (DECISIONS.md: an avatar is a face,
- * so an animal, in its own colours, and nothing on it: never a seal). `id` is the shape, as the server sends a look;
- * what isn't an animal is the one their name gives. The picture is for the eye (the name is said in words nearby). */
-export function avatar(id: string | undefined, opts: { size?: "s" | "l"; name?: string } = {}) {
-  const shape = id && Object.hasOwn(shapeNames, id) ? id : fromName(opts.name ?? "");
-  return h(
-    "span",
-    // The shape's class gives it its colours and its scene's (app.css, .tone-natural).
-    { class: ["avatar", opts.size, "tone-natural", `sh-${shape}`].filter(Boolean).join(" ") },
-    h("span", { class: "avatar-tile", "aria-hidden": "true" }, picture(shape, "avatar-pic")),
-  );
+/** A player's avatar: their face, bold shapes on a dark disc of its own tint, theirs alone (DECISIONS.md: nothing on
+ * it, never a seal). `face` is its number, as the server sends a look; without one, the face their name gives. The
+ * picture is for the eye (the name is said in words nearby). */
+export function avatar(face: number | undefined, opts: { size?: "s" | "l"; name?: string } = {}) {
+  const cls = ["avatar", opts.size].filter(Boolean).join(" ");
+  const disc = h("span", { class: "avatar-disc", "aria-hidden": "true" });
+  // A player gone: a bare disc, nobody's face.
+  if (face !== undefined && face < 0) return h("span", { class: cls }, disc);
+  const n = face ?? faceFromName(opts.name ?? "");
+  const f = drawFace(faceSpec(n));
+  disc.innerHTML = f.svg; // drawn here from numbers, never from text
+  return h("span", { class: cls, style: `--d1:${f.d1};--d2:${f.d2}`, "data-face": String(n) }, disc);
 }
 
 /** The mark's four petals, leaning as the wordmark's letters do: each petal the same shape, grown a little and moved
@@ -671,7 +646,7 @@ export function who(name: Child, look: Look = {}, extra: Child = null, plainName
   return h(
     tag ? "a" : "span",
     tag ? { class: "who", href: profileHref(tag) } : { class: "who" },
-    avatar(look.avatar, { size: "s", name: plainName }),
+    avatar(look.face, { size: "s", name: plainName }),
     h(
       "span",
       { class: "who-text" },
@@ -692,7 +667,7 @@ export function who(name: Child, look: Look = {}, extra: Child = null, plainName
  * cut), their day on a line under it, and what comes after (a friend's duel). */
 export function playerRow(
   cls: string,
-  look: { name: string; avatar?: string },
+  look: { name: string; face?: number },
   tag: string | undefined,
   name: Child,
   day: Child,
@@ -703,7 +678,7 @@ export function playerRow(
     "li",
     { class: cls },
     before,
-    avatar(look.avatar, { name: look.name }),
+    avatar(look.face, { name: look.name }),
     h(
       "div",
       { class: "friend-text" },

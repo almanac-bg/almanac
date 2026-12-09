@@ -74,11 +74,10 @@ packages' doc comments; this file holds only what must not drift.
     the rank named under its left end and what's left under its right (2026-11-22: a bar of the way between two ranks
     was empty just past each, and its ends named nothing, so it didn't show how close the next was: „Страница“, „още 8
     до „Тетрадка““); a player's seals are on their profile and in their Алманах, never with their name nor on their
-    avatar (the owner, 2026-11-22, „махни печата от аватара навсякъде“: it had been on the avatar's corner since
+    face (the owner, 2026-11-22, „махни печата от аватара навсякъде“: it had been on the avatar's corner since
     2026-11-21), the rank's name only in the Алманах, on Профил and on a rank-up; no seal is worn, none chosen. No
-    check against guessing: the names claim nothing a count doesn't hold. Avatars are the animals only, all free
-    (2026-11-21): a seal's reward is the seal itself; an avatar is a face, so animals only, and the profile gets
-    simpler. Mastery is hidden: it steers chapter games and duels.
+    check against guessing: the names claim nothing a count doesn't hold. A seal's reward is the seal itself: it
+    unlocks no face. Mastery is hidden: it steers chapter games and duels.
     These are the only levels, titles and unlocks; nothing else adds up across games (no XP, currencies, goals,
     achievements, notes as rewards, lifetime totals, rating, divisions, leagues, rooms). Anything live stays out until
     the owner reopens it.
@@ -148,7 +147,7 @@ packages' doc comments; this file holds only what must not drift.
     name, each with their sign; more, two rows, those who did and those who didn't, each opening to its whole list);
     never before the player has finished, never anyone's answers. The day is the same ten for everyone, and this turns
     a score into something to talk about. The day's issue only: a duel's dialog shows its two sides, a chapter's game
-    has no friends in it. The faces there are the avatars alone, as everywhere.
+    has no friends in it. The faces there are the players' faces alone, as everywhere.
   - **The player's nouns are a closed list:** Брой, близо, серия, тема, Алманах (глави, факти, мастило), печат, игра
     по тема, приятели, класация, дуел, споделяне, профил, напомняне. Adding one is the owner's
     call.
@@ -256,6 +255,10 @@ packages' doc comments; this file holds only what must not drift.
   paper on a hard shadow; colour as intensity, the day's ten climbing blue, pink, fire and black; lime only for right,
   yellow only for the player, red only for the clock; the display face italic and heavy. `web/DESIGN.md`, „The
   stage“, holds the rules.
+- **Every player has a face of their own** (owner, 2026-12-09, in the same prototype, replacing the animals): the
+  Арена's faces, bold shapes on a dark disc, everywhere a player shows, no two players alike. A new player is given
+  the first free one; a tap on it on Профил gives another free one, as many times as they like. Nothing on a face,
+  ever (no seal).
 - **Art never changes the rules.** Asked for pictures, draw pictures; a drawing doesn't change what the game gives
   because it exists (#234, undone in #236).
 - **The mark is the rosette, leaning** (owner, 2026-12-09: its four petals at 45°, the upper right gold): abstract, not a

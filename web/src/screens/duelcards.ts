@@ -26,13 +26,13 @@ const total = 10;
 /** How many played duels the server lists (play.DuelsShown): with that many, the list says they're the last. */
 const playedShown = 10;
 
-/** A duel as its card shows it: a player gone since shows as nobody's, a plain tile without an animal (no avatar of
- * theirs, nor one drawn from a name that isn't theirs). */
+/** A duel as its card shows it: a player gone since shows as nobody's, a bare disc (no face of theirs, nor one drawn
+ * from a name that isn't theirs: ui.ts, avatar). */
 const shown = (d: DuelView): DuelView =>
-  d.opponent?.gone ? { ...d, opponent: { ...d.opponent, look: { avatar: "gone" } } } : d;
+  d.opponent?.gone ? { ...d, opponent: { ...d.opponent, look: { face: -1 } } } : d;
 
-/** Small beside a row of marks: the avatar's shape. */
-const bare = (s?: Side) => s?.look?.avatar?.split("/")[0];
+/** Small beside a row of marks: the face. */
+const bare = (s?: Side) => s?.look?.face;
 
 /** A duel that has a result. */
 const ended = (d: DuelView) => d.state === "won" || d.state === "lost" || d.state === "draw";
@@ -69,7 +69,7 @@ const cardSide = (name: string, look: Look, plainName: string): Child =>
   h(
     "span",
     { class: "duel-card-side" },
-    avatar(look.avatar, { name: plainName }),
+    avatar(look.face, { name: plainName }),
     h("span", { class: "duel-card-name" }, nameWords(name)),
   );
 

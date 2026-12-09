@@ -1490,18 +1490,13 @@ func TestProfilesOverHTTP(t *testing.T) {
 	}
 }
 
-// A new player starts as one animal: its name, its tag and the avatar drawn for them.
-func TestGuestIsOneAnimal(t *testing.T) {
-	if len(account.Animals) != len(play.Starters) {
-		t.Fatalf("%d animals for %d starters", len(account.Animals), len(play.Starters))
-	}
-	for i, a := range account.Animals {
-		if a.Shape != play.Starters[i] {
-			t.Fatalf("animal %d is %q, the starter %q", i, a.Shape, play.Starters[i])
-		}
-	}
+// A new player starts as one animal, its name and its tag, with a face nobody else has: the lowest free, and
+// another free one for the asking (play.SetFace); one someone has, or none, isn't theirs. The Алманах's first page
+// has the notes in the book, none on a new player's.
+func TestGuestIsOneAnimalWithAFace(t *testing.T) {
 	g := start(t)
-	for range 4 {
+	var ps []*player
+	for i := range 4 {
 		p := g.player()
 		_, out := p.call("POST", "/api/guest", map[string]any{})
 		u, _ := out["user"].(map[string]any)
@@ -1509,29 +1504,28 @@ func TestGuestIsOneAnimal(t *testing.T) {
 		a := account.AnimalOf(int64(id))
 		name, _ := u["name"].(string)
 		tag, _ := u["tag"].(string)
-		if !strings.HasPrefix(name, a.Name+" ") || !strings.HasPrefix(tag, a.Tag) ||
-			play.DefaultAvatar(int64(id)) != a.Shape {
-			t.Fatalf("a guest %q @%s with the avatar %s", name, tag, play.DefaultAvatar(int64(id)))
+		if !strings.HasPrefix(name, a.Name+" ") || !strings.HasPrefix(tag, a.Tag) {
+			t.Fatalf("a guest %q @%s", name, tag)
+		}
+		if _, me := p.call("GET", "/api/me/stats", nil); me["face"] != float64(i) {
+			t.Fatalf("guest %d's face: %v", i, me["face"])
+		}
+		ps = append(ps, p)
+	}
+	if status, out := ps[1].call("PATCH", "/api/me/face", map[string]any{"face": 40}); status != 200 || out["face"] != float64(40) {
+		t.Fatalf("another face: %d %v", status, out)
+	}
+	for _, bad := range []any{2, -1, 62400, "lynx", nil} {
+		if status, out := ps[0].call("PATCH", "/api/me/face", map[string]any{"face": bad}); status != 400 && status != 409 {
+			t.Fatalf("%v: %d %v", bad, status, out)
 		}
 	}
-}
-
-// Any animal is a player's to choose, by its shape alone, from the first day; nothing else is. The Алманах's first
-// page has the notes in the book, none on a new player's.
-func TestAvatarChosen(t *testing.T) {
-	g := start(t)
 	p := g.player()
-	p.call("POST", "/api/guest", map[string]any{})
-	if status, out := p.call("PATCH", "/api/me/look", map[string]any{"avatar": "lynx"}); status != 200 ||
-		out["avatar"] != "lynx" {
-		t.Fatalf("a lynx: %d %v", status, out)
+	if _, out := p.call("POST", "/api/guest", map[string]any{}); out["user"] == nil {
+		t.Fatalf("a fifth: %v", out)
 	}
-	// A chapter's art is never an avatar, whatever its rank (play/progress.go).
-	for _, bad := range []string{"crown", "fox-gold", "fox/ring", "", "history"} {
-		if status, out := p.call("PATCH", "/api/me/look", map[string]any{"avatar": bad}); status != 400 ||
-			out["error"] != "no_avatar" {
-			t.Fatalf("%q: %d %v", bad, status, out)
-		}
+	if _, me := p.call("GET", "/api/me/stats", nil); me["face"] != float64(1) {
+		t.Fatalf("the lowest free face: %v", me["face"])
 	}
 	if _, a := p.call("GET", "/api/almanac", nil); a["notes"] != nil {
 		t.Fatalf("a new player's notes: %v", a["notes"])

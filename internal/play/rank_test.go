@@ -3,7 +3,6 @@ package play
 import (
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -268,21 +267,6 @@ func TestRanksToldOnce(t *testing.T) {
 		if before[i] != after[i] {
 			t.Fatalf("a chapter's game (%d) moved a rank: %+v to %+v", chapter, before[i], after[i])
 		}
-	}
-}
-
-// An avatar is an animal, everyone's; a chapter's art is never one, whatever its rank.
-func TestNoChapterAvatar(t *testing.T) {
-	w := setup(t)
-	ctx := t.Context()
-	ana := w.user()
-	for _, art := range []string{"history", "geography", "music"} {
-		if err := w.g.SetAvatar(ctx, ana, art); !errors.Is(err, ErrNoAvatar) {
-			t.Fatalf("a chapter's art as an avatar (%s): %v", art, err)
-		}
-	}
-	if err := w.g.SetAvatar(ctx, ana, "lynx"); err != nil {
-		t.Fatalf("an animal: %v", err)
 	}
 }
 

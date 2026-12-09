@@ -22,8 +22,8 @@ import (
 // as a bar. There's no check of guessing: a tapper climbs as slowly as their ink does.
 //
 // A rank risen is told once, with the game's news (NewsOf: Rose), several at once as one; Бележка, the first, never.
-// A seal's reward is the seal itself: it unlocks nothing (an avatar is an animal: progress.go, SetAvatar), and it is
-// never on the avatar (the owner, 2026-11-22): a player's seals are shown on their profile and in their Алманах.
+// A seal's reward is the seal itself: it unlocks nothing (a face is anyone's: progress.go, SetFace), and it is
+// never on the face (the owner, 2026-11-22): a player's seals are shown on their profile and in their Алманах.
 
 // Rank is a step of the ladder: its name, and the ink it starts at.
 type Rank struct {

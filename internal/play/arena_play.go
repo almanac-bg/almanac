@@ -184,7 +184,7 @@ func arenaHeld(tx *sql.Tx, faces []int) (map[int]bool, error) {
 	for i, f := range faces {
 		args[i] = f
 	}
-	rows, err := tx.Query(`SELECT face FROM arena_players WHERE face IN (?`+strings.Repeat(", ?", len(faces)-1)+`)`, args...)
+	rows, err := tx.Query(`SELECT face FROM users WHERE face IN (?`+strings.Repeat(", ?", len(faces)-1)+`)`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -199,8 +199,9 @@ func arenaHeld(tx *sql.Tx, faces []int) (map[int]bool, error) {
 	return held, rows.Err()
 }
 
-// arenaFreeFaces are n faces for simulated seats, none a player's (theirs is theirs alone: ArenaSetFace) nor one of
-// avoid, drawn at random (a player may later take one a seat has: rare by chance, and only that player's to see).
+// arenaFreeFaces are n faces for simulated seats, none a player's (theirs is theirs alone: SetFace) nor one of
+// avoid, drawn at random from the upper half, since players are given the lowest free ones (a player may later take
+// one a seat has: rare by chance, and only that player's to see).
 func arenaFreeFaces(tx *sql.Tx, n int, avoid map[int]bool, r *rand.Rand) ([]int, error) {
 	var out []int
 	for range 5 {
@@ -209,7 +210,7 @@ func arenaFreeFaces(tx *sql.Tx, n int, avoid map[int]bool, r *rand.Rand) ([]int,
 		}
 		var draw []int
 		for len(draw) < n-len(out)+8 {
-			f := r.IntN(FaceCount)
+			f := FaceCount/2 + r.IntN(FaceCount-FaceCount/2)
 			if !avoid[f] && !slices.Contains(out, f) && !slices.Contains(draw, f) {
 				draw = append(draw, f)
 			}
@@ -579,7 +580,7 @@ func arenaJoinable(tx *sql.Tx, now time.Time) (*arenaRoom, error) {
 
 // arenaWho is a person's name and face, as a room shows them.
 func arenaWho(tx *sql.Tx, userID int64) (name string, face int, err error) {
-	err = tx.QueryRow(`SELECT u.name, `+arenaFace+` FROM users u JOIN arena_players a ON a.user_id = u.id
+	err = tx.QueryRow(`SELECT u.name, `+faceColumn+` FROM users u JOIN arena_players a ON a.user_id = u.id
 		WHERE u.id = ?`, userID).Scan(&name, &face)
 	return name, face, err
 }

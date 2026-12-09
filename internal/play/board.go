@@ -105,19 +105,19 @@ func (g *Game) boardOf(ctx context.Context, day string, viewer int64) (Board, er
 	}
 	var mine Score
 	var r boardRun
-	var avatar string
+	var face int
 	err = g.DB.Read.QueryRowContext(ctx, `SELECT r.id, u.name, u.tag, r.rights, r.closeness,
-			`+countedOf("r.questions")+`, `+lookColumns+`
+			`+countedOf("r.questions")+`, `+faceColumn+`
 		FROM runs r JOIN users u ON u.id = r.user_id
 		WHERE r.kind = 'day' AND r.day = ? AND r.user_id = ? AND r.finished_at IS NOT NULL`, day, viewer).
-		Scan(&r.id, &mine.Name, &mine.Tag, &mine.Rights, &r.tie.closeness, &mine.Of, &avatar)
+		Scan(&r.id, &mine.Name, &mine.Tag, &mine.Rights, &r.tie.closeness, &mine.Of, &face)
 	if errors.Is(err, sql.ErrNoRows) {
 		return b, nil
 	}
 	if err != nil {
 		return b, err
 	}
-	mine.Me, mine.Look = true, g.lookOf(viewer, avatar)
+	mine.Me, mine.Look = true, Look{Face: face}
 	// Finished: how each of the others' went, as counted, and the viewer's own.
 	for i := range b.Top {
 		b.Top[i].Trail = d.top[i].Trail
@@ -209,7 +209,7 @@ func (g *Game) countBoard(ctx context.Context, day string) (*countedBoard, error
 		return nil, err
 	}
 	rows, err = tx.QueryContext(ctx, `SELECT r.id, u.id, u.name, u.tag, r.rights, r.closeness,
-			`+countedOf("r.questions")+`, `+lookColumns+`
+			`+countedOf("r.questions")+`, `+faceColumn+`
 		FROM runs r JOIN users u ON u.id = r.user_id
 		WHERE r.kind = 'day' AND r.day = ? AND r.finished_at IS NOT NULL AND `+othersSee("r")+`
 		ORDER BY `+resultOrder("r")+`, r.id LIMIT ?`, day, BoardTop)
@@ -221,11 +221,11 @@ func (g *Game) countBoard(ctx context.Context, day string) (*countedBoard, error
 	for rows.Next() {
 		var run, id int64
 		var s Score
-		var avatar string
-		if err := rows.Scan(&run, &id, &s.Name, &s.Tag, &s.Rights, &s.tie.closeness, &s.Of, &avatar); err != nil {
+		var face int
+		if err := rows.Scan(&run, &id, &s.Name, &s.Tag, &s.Rights, &s.tie.closeness, &s.Of, &face); err != nil {
 			return nil, err
 		}
-		s.Look = g.lookOf(id, avatar)
+		s.Look = Look{Face: face}
 		d.top, d.users, runs = append(d.top, s), append(d.users, id), append(runs, run)
 	}
 	if err := rows.Err(); err != nil {

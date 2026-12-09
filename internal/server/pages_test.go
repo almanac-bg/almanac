@@ -273,8 +273,8 @@ func TestAssetsGoOutCompressed(t *testing.T) {
 	}
 }
 
-// The frame's avatar is the player's face alone (the owner, 2026-11-22): from the page's first draw (its boot) its
-// animal, and no seal on it in the boot or in GET /api/me, whatever their ranks; never one to choose (no way to set it).
+// The frame's corner is the player's face alone (the owner, 2026-11-22): from the page's first draw (its boot) their
+// face, and no seal on it in the boot or in GET /api/me, whatever their ranks; never one to choose (no way to set it).
 func TestNoSealOnTheFrame(t *testing.T) {
 	g := start(t)
 	ana, id := g.guest()
@@ -283,8 +283,8 @@ func TestNoSealOnTheFrame(t *testing.T) {
 		t.Fatal(err)
 	}
 	boot := bootOf(t, ana, "/friends")
-	if _, ok := boot["seal"]; ok || boot["avatar"] == nil {
-		t.Fatalf("the page's boot: avatar %v, seal %v", boot["avatar"], boot["seal"])
+	if u, _ := boot["user"].(map[string]any); boot["seal"] != nil || u == nil || u["face"] == nil {
+		t.Fatalf("the page's boot: user %v, seal %v", boot["user"], boot["seal"])
 	}
 	if _, out := ana.call("GET", "/api/me", nil); out["seal"] != nil || out["user"] == nil {
 		t.Fatalf("/api/me: %v", out)

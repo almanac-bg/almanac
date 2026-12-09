@@ -33,9 +33,7 @@ import (
 // boards list equal опит by who reached it first, then by id (arena_players_board). A player with no match has no
 // place.
 //
-// Faces are numbers the client draws (FaceCount of them): each player gets, as they first open the Арена, the lowest
-// one nobody has, and may take another nobody has (ArenaSetFace). Past FaceCount players, a newcomer gets none, and
-// shows the face of their id's remainder (arenaFace): one someone else has.
+// A player's face is theirs in the whole game (progress.go: users.face), the same here as beside their name anywhere.
 
 // The rating (above).
 const (
@@ -50,9 +48,6 @@ const (
 	// arenaPlacesKept is how many of a player's places are kept in their numbers, the latest.
 	arenaPlacesKept = 50
 )
-
-// arenaFace is a player's face in SQL over arena_players a: theirs, or, past FaceCount players, their id's.
-var arenaFace = `coalesce(a.face, a.user_id % ` + strconv.Itoa(FaceCount) + `)`
 
 // ArenaNumbers are what a player's answers in the Арена add up to (the mockup's Stats, but its log): the matches that
 // reached round 2, round 3 and the final; their places (the latest first); the answers, the right ones, those given
@@ -364,36 +359,10 @@ func (g *Game) arenaCount(tx *sql.Tx, userID int64, part *arenaPart, m *arenaMat
 	return arenaLogAdd(tx, userID, ArenaPoint{At: store.Ms(now), Exp: done.Exp, Place: place, D: done.Move, Rank: &r})
 }
 
-// arenaJoin makes the player one of the Арена's, if they aren't: the lowest face nobody has (none past FaceCount).
+// arenaJoin makes the player one of the Арена's, if they aren't.
 func (g *Game) arenaJoin(tx *sql.Tx, userID int64) error {
-	_, err := tx.Exec(`INSERT INTO arena_players (user_id, face)
-		SELECT ?1, CASE WHEN NOT EXISTS (SELECT 1 FROM arena_players WHERE face = 0) THEN 0 ELSE
-			(SELECT min(a.face) + 1 FROM arena_players a WHERE a.face IS NOT NULL AND a.face + 1 < ?2
-				AND NOT EXISTS (SELECT 1 FROM arena_players b WHERE b.face = a.face + 1)) END
-		WHERE NOT EXISTS (SELECT 1 FROM arena_players WHERE user_id = ?1)`, userID, FaceCount)
+	_, err := tx.Exec(`INSERT OR IGNORE INTO arena_players (user_id) VALUES (?)`, userID)
 	return err
-}
-
-// ArenaSetFace gives the player another face, if nobody has it (ErrFaceTaken).
-func (g *Game) ArenaSetFace(ctx context.Context, userID int64, face int) error {
-	if face < 0 || face >= FaceCount {
-		return ErrNoFace
-	}
-	return g.DB.Tx(ctx, func(tx *sql.Tx) error {
-		if err := g.arenaJoin(tx, userID); err != nil {
-			return err
-		}
-		var whose int64
-		err := tx.QueryRow(`SELECT user_id FROM arena_players WHERE face = ?`, face).Scan(&whose)
-		if err == nil && whose != userID {
-			return ErrFaceTaken
-		}
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		_, err = tx.Exec(`UPDATE arena_players SET face = ? WHERE user_id = ?`, face, userID)
-		return err
-	})
 }
 
 // ArenaMe is the player as the Арена's front page and profile show them: their опит (and the rating it's shown from,
@@ -504,7 +473,7 @@ func (g *Game) arenaFront(tx *sql.Tx, userID int64, now time.Time, out *ArenaFro
 	me := &out.Me
 	var note sql.NullString
 	var stats string
-	if err := tx.QueryRow(`SELECT u.name, `+arenaFace+`, a.exp, a.rating, a.games, a.wins, a.finals, a.best, a.note,
+	if err := tx.QueryRow(`SELECT u.name, `+faceColumn+`, a.exp, a.rating, a.games, a.wins, a.finals, a.best, a.note,
 		a.stats FROM arena_players a JOIN users u ON u.id = a.user_id WHERE a.user_id = ?`, userID).
 		Scan(&me.Name, &me.Face, &me.Exp, &me.Rating, &me.Games, &me.Wins, &me.Finals, &me.Best, &note, &stats); err != nil {
 		return err
@@ -652,7 +621,7 @@ func (g *Game) ArenaBoardOf(ctx context.Context, userID int64) (ArenaBoard, erro
 			return err
 		}
 		rows := func(q string, args ...any) ([]ArenaRow, error) {
-			rs, err := tx.Query(`SELECT a.user_id, u.name, `+arenaFace+`, a.exp FROM arena_players a
+			rs, err := tx.Query(`SELECT a.user_id, u.name, `+faceColumn+`, a.exp FROM arena_players a
 				JOIN users u ON u.id = a.user_id `+q, args...)
 			if err != nil {
 				return nil, err
@@ -692,7 +661,7 @@ func (g *Game) ArenaBoardOf(ctx context.Context, userID int64) (ArenaBoard, erro
 		if err != nil {
 			return err
 		}
-		if friends, err := tx.Query(`SELECT u.name, `+arenaFace+`, a.exp, a.user_id = ?1 FROM arena_players a
+		if friends, err := tx.Query(`SELECT u.name, `+faceColumn+`, a.exp, a.user_id = ?1 FROM arena_players a
 			JOIN users u ON u.id = a.user_id
 			WHERE a.user_id = ?1 OR `+active+` AND a.user_id IN (SELECT friend_id FROM friends WHERE user_id = ?1)
 			ORDER BY `+boardOrder, userID); err != nil {

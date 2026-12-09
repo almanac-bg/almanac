@@ -1,7 +1,7 @@
 import { daysPlayed, playedBefore, playRun, ranked, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
-test("Профил: one list of seals, never chosen, none on the avatar; only animals as avatars", async ({ page }) => {
+test("Профил: one list of seals, never chosen, none on the face", async ({ page }) => {
   await page.goto("/");
   // Every chapter at Тетрадка: music with the most ink, history next, the rest at the rank's first (15).
   await ranked(page, 3, { music: 30, history: 20 });
@@ -40,53 +40,37 @@ test("Профил: one list of seals, never chosen, none on the avatar; only an
   await expect(page.locator(".me-seals .sect-note")).toHaveText("170 факта с\u00a0мастило");
   await expect(page.locator(".me-seals button, .ladder")).toHaveCount(0);
   await expect(page.locator(".screen")).not.toContainText(/избери|Носиш|Печатът на/);
-  // The avatar is a face, nothing on it (the owner, 2026-11-22): no seal, here or in the bar.
+  // The face, nothing on it (the owner, 2026-11-22): no seal, here or in the bar.
   await expect(page.locator(".avatar .seal")).toHaveCount(0);
   // No day they started: the streak says how long they've kept at it.
   await expect(page.locator(".me-head")).not.toContainText(/\d{4}\u00a0г\./);
   expect((await page.request.patch("/api/me/seal", { data: { chapter: "music" } })).ok()).toBe(false);
-  // An avatar is a face: the fifteen animals, and no chapter's art, whatever its rank, here or by the API. A choice
-  // made rarely: on a sheet, not on the page.
-  await expect(page.locator(".screen .pick")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Аватар" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Смени аватара" }).click();
-  const sheet = page.getByRole("dialog", { name: "Аватар" });
-  await expect(sheet.locator(".pick")).toHaveCount(15);
-  await expect(sheet).not.toContainText(/История|Страница/);
+  // A face is a face: no chapter's art, whatever its rank, by the API either.
   for (const art of ["history", "geography"])
-    expect((await page.request.patch("/api/me/look", { data: { avatar: art } })).ok()).toBe(false);
+    expect((await page.request.patch("/api/me/face", { data: { face: art } })).ok()).toBe(false);
 });
 
-test("Профил: the avatar is changed on a sheet, the one worn marked; a tap wears one, kept, and puts the sheet away", async ({
-  page,
-}) => {
+test("Профил: a tap on the face gives another, nobody else's, kept, and the bar's with it", async ({ page }) => {
   await page.goto("/");
   await playedBefore(page, 1);
   await page.goto("/me");
-  // The avatar is the button, named for what it does; its pencil is on it, no word beside it.
-  await expect(page.locator(".me-avatar-change")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Смени аватара" })).toHaveAttribute("title", "Смени аватара");
-  await page.getByRole("button", { name: "Смени аватара" }).click();
-  const sheet = page.getByRole("dialog", { name: "Аватар" });
-  await expect(sheet).toBeVisible();
-  await expect(sheet.locator('.pick[aria-pressed="true"]')).toHaveCount(1);
-  // „Затвори“ puts it away, nothing changed.
-  const was = await page.locator(".me-head .avatar").getAttribute("class");
-  await sheet.getByRole("button", { name: "Затвори" }).click();
-  await expect(sheet).toHaveCount(0);
-  expect(await page.locator(".me-head .avatar").getAttribute("class")).toBe(was);
-  // A tap on an animal wears it at once and puts the sheet away; kept, as Профил shows it again.
-  await page.getByRole("button", { name: "Смени аватара" }).click();
-  await sheet.getByRole("button", { name: "Рис", exact: true }).click();
-  await expect(sheet).toHaveCount(0);
-  await expect(page.locator(".me-head .avatar.sh-lynx")).toBeVisible();
+  // The face is the button, named for what it does; its ↻ is on it, no word beside it, no sheet.
+  const button = page.getByRole("button", { name: "Друго лице" });
+  await expect(button).toHaveAttribute("title", "Друго лице");
+  const face = page.locator(".me-head .avatar");
+  const was = await face.getAttribute("data-face");
+  expect(Number(was)).toBeGreaterThanOrEqual(0);
+  await expect(face.locator("svg g").first()).toBeAttached();
+  await button.click();
+  await expect(face).not.toHaveAttribute("data-face", was ?? "");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const now = await face.getAttribute("data-face");
+  // Kept: Профил shows it again, and the bar's way to Профил wears it everywhere but on Профил itself.
   await page.reload();
-  await expect(page.locator(".me-head .avatar.sh-lynx")).toBeVisible();
-  await page.getByRole("button", { name: "Смени аватара" }).click();
-  await expect(sheet.getByRole("button", { name: "Рис", exact: true })).toHaveAttribute("aria-pressed", "true");
-  // Esc puts it away too.
-  await page.keyboard.press("Escape");
-  await expect(sheet).toHaveCount(0);
+  await expect(face).toHaveAttribute("data-face", now ?? "");
+  await expect(page.locator(".bar-me")).toBeHidden();
+  await page.goto("/almanac");
+  await expect(page.locator(".bar-me .avatar")).toHaveAttribute("data-face", now ?? "");
 });
 
 test("a player's profile: asked to be friends from it, and friends there", async ({ browser }) => {
@@ -108,8 +92,8 @@ test("a player's profile: asked to be friends from it, and friends there", async
   await expect(b.locator(".me-tag")).toHaveText(`@${ana.tag}`);
   // No day she started: the streak alone says how long she's kept at it (and here she has none).
   await expect(b.locator(".me-line")).toHaveCount(0);
-  // Her avatar is hers to change, not his: no way to it here.
-  await expect(b.getByRole("button", { name: "Смени аватара" })).toHaveCount(0);
+  // Her face is hers to change, not his: no way to it here.
+  await expect(b.getByRole("button", { name: "Друго лице" })).toHaveCount(0);
   // A chapter's game writes no rank and no streak: nothing yet, and no lifetime totals nor how well she knows a chapter.
   await expect(b.getByText("Още няма печат.")).toBeVisible();
   await expect(b.locator(".me-streak")).toHaveCount(0);
@@ -175,7 +159,7 @@ test("a player's profile: asked to be friends from it, and friends there", async
   await expect(a.getByText(/Как (те|ме) виждат другите/)).toHaveCount(0);
   await a.goto(`/players/${ana.tag}`);
   await expect(a).toHaveURL(/\/me$/);
-  await expect(a.getByRole("button", { name: "Смени аватара" })).toBeVisible();
+  await expect(a.getByRole("button", { name: "Друго лице" })).toBeVisible();
   await expect(a.locator(".player-actions")).toHaveCount(0);
   await a.goto(`/players/${ana.tag.toUpperCase()}`);
   await expect(a).toHaveURL(/\/me$/);
@@ -195,5 +179,5 @@ test("a link to oneself goes to Профил, wherever one's name is: never to o
   await expect(page.locator(`a[href="/players/${me.tag}"]`)).toHaveCount(0);
   await board.locator(".rank-row.me a").first().click();
   await expect(page).toHaveURL(/\/me$/);
-  await expect(page.getByRole("button", { name: "Смени аватара" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Друго лице" })).toBeVisible();
 });

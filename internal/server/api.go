@@ -51,7 +51,6 @@ var playerErrors = map[error]*apiError{
 	play.ErrSelf:        {http.StatusConflict, "self", "Това си ти. Добави друг играч."},
 	play.ErrNotFriends:  {http.StatusNotFound, "not_friends", "Не сте приятели в играта."},
 	play.ErrManyFriends: {http.StatusConflict, "many_friends", "Списъкът с приятели е пълен: побира до 200 души."},
-	play.ErrNoAvatar:    {http.StatusBadRequest, "no_avatar", "Няма такъв аватар."},
 	play.ErrNotice:      {http.StatusBadRequest, "no_notice", "Няма такова известие."},
 	play.ErrNoPlayer:    {http.StatusNotFound, "no_player", "Няма играч с такова потребителско име."},
 	play.ErrNoDuel:      {http.StatusNotFound, "no_duel", "Този дуел не е в този профил."},
@@ -476,16 +475,13 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request) error {
 	return s.signedIn(w, r, u, left)
 }
 
-// signedIn answers a sign-in (verify, takeHandoff) with the player now signed in and their avatar: the page's corner
-// had the one before's, a guest's or another profile's (web/src/state.ts, look); and how many of the guest's games of
+// signedIn answers a sign-in (verify, takeHandoff) with the player now signed in, their face with them (the page's
+// corner had the one before's, a guest's or another profile's: web/src/state.ts, myFace); and how many of the guest's games of
 // the day stayed out of it (`daysLeft`: the profile had played those days itself; web/src/lib/keep.ts, keptWords).
 func (s *Server) signedIn(w http.ResponseWriter, r *http.Request, u account.User, daysLeft int) error {
 	out := map[string]any{"user": u}
 	if daysLeft > 0 {
 		out["daysLeft"] = daysLeft
-	}
-	if look, err := s.game.LookOf(r.Context(), u.ID); err == nil {
-		out["avatar"] = look.Avatar
 	}
 	return ok(w, out)
 }

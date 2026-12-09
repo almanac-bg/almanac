@@ -717,7 +717,7 @@ func (g *Game) duelsOf(ctx context.Context, userID int64, which string, args ...
 			coalesce(CASE WHEN d.mine THEN d.a_run ELSE d.b_run END, 0),
 			coalesce(CASE WHEN d.mine THEN d.b_run ELSE d.a_run END, 0),
 			coalesce(CASE WHEN d.mine THEN d.b_id ELSE d.a_id END, 0),
-			`+runSide("m")+`, u.id IS NOT NULL, coalesce(u.name, ''), coalesce(u.tag, ''), `+lookColumns+`, `+runSide("t")+`
+			`+runSide("m")+`, u.id IS NOT NULL, coalesce(u.name, ''), coalesce(u.tag, ''), `+faceColumn+`, `+runSide("t")+`
 		FROM (SELECT d.*, coalesce(d.a_id = ?1, 0) AS mine FROM duels d
 			WHERE (d.a_id = ?1 OR (d.b_id = ?1 AND d.sent_at IS NOT NULL)) AND `+which+`) d
 		LEFT JOIN runs m ON m.id = CASE WHEN d.mine THEN d.a_run ELSE d.b_run END
@@ -733,13 +733,14 @@ func (g *Game) duelsOf(ctx context.Context, userID int64, which string, args ...
 	var out []DuelView
 	for rows.Next() {
 		var v DuelView
-		var outcome, avatar string
+		var outcome string
+		var face int
 		var sent, fullWeek, there bool
 		var mine, theirs DuelSide
 		if err := rows.Scan(&v.ID, &v.First, &v.CreatedAt, &v.EndedAt, &v.Until, &sent, &fullWeek, &outcome,
 			&v.RunID, &v.theirRun, &v.against,
 			&mine.Done, &mine.Rights, &mine.score.tie.closeness, &mine.Started,
-			&there, &theirs.Name, &theirs.Tag, &avatar,
+			&there, &theirs.Name, &theirs.Tag, &face,
 			&theirs.Done, &theirs.Rights, &theirs.score.tie.closeness, &theirs.Started); err != nil {
 			return nil, err
 		}
@@ -749,7 +750,7 @@ func (g *Game) duelsOf(ctx context.Context, userID int64, which string, args ...
 			v.You = &mine
 		}
 		if there {
-			look := g.lookOf(v.against, avatar)
+			look := Look{Face: face}
 			theirs.ID, theirs.Look = v.against, &look
 			theirs.score.rights = theirs.Rights
 			v.Opponent = &theirs
@@ -818,16 +819,16 @@ func (v *DuelView) hasResult() bool {
 // duelSide is a player in a duel, who they are (nil: gone); how their run went duelsOf reads with the duels.
 func (g *Game) duelSide(ctx context.Context, userID int64) (*DuelSide, error) {
 	s := DuelSide{ID: userID}
-	var avatar string
-	err := g.DB.Read.QueryRowContext(ctx, `SELECT u.name, u.tag, `+lookColumns+` FROM users u WHERE u.id = ?`, userID).
-		Scan(&s.Name, &s.Tag, &avatar)
+	var face int
+	err := g.DB.Read.QueryRowContext(ctx, `SELECT u.name, u.tag, `+faceColumn+` FROM users u WHERE u.id = ?`, userID).
+		Scan(&s.Name, &s.Tag, &face)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	look := g.lookOf(userID, avatar)
+	look := Look{Face: face}
 	s.Look = &look
 	return &s, nil
 }

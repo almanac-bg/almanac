@@ -21,7 +21,7 @@ import { playerProfile } from "./screens/player.ts";
 import { settings } from "./screens/settings.ts";
 import { signInPage } from "./screens/signin.ts";
 import { sharedDay, today } from "./screens/today.ts";
-import { cover, friendsNews, look, playing, user, watchNews } from "./state.ts";
+import { cover, friendsNews, myFace, playing, user, watchNews } from "./state.ts";
 import { avatar, rosette } from "./ui.ts";
 
 /** The three places (DECISIONS.md, „The direction“): where each goes, its name, and which paths are part of it. A game
@@ -71,7 +71,7 @@ function draw(root: HTMLElement): void {
     if (!u || (cover() && !u.email)) return "in";
     return path() === "/me" ? null : "me";
   });
-  const face = computed(look);
+  const face = computed(myFace);
   mount(root, () => [
     h(
       "header",

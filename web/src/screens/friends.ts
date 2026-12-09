@@ -31,7 +31,7 @@ interface Friend {
   id: number;
   name: string;
   tag: string;
-  avatar?: string;
+  face?: number;
   won: number;
   lost: number;
   drawn: number;

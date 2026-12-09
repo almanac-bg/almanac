@@ -11,12 +11,12 @@
 // the points, the places, the опит, the boards and every number on the player's page. This page shows it as it
 // happens: the room filling, each question with the faces lighting as they answer, the answer, the standing moving,
 // the cut, the final, the result. Music: one piece on the arena's pages, another while the room fills, nothing under a
-// question (sound.ts). A player's face is one of avatar.ts's, theirs alone; the jokers' icons and the boards' cup are
+// question (sound.ts). A player's face is one of art/face.ts's, theirs alone, the same as in the rest of the game; the jokers' icons and the boards' cup are
 // art.ts's. Built from the owner's approved mockup (макет 46, 8 December 2026), its look and its flow unchanged.
 
+import { drawFace, faceCount, faceSpec, takeAnother } from "../art/face.ts";
 import { reportErrors } from "../lib/errors.ts";
 import { icons, trophy } from "./art.ts";
-import { drawFace, faceCount, faceSpec } from "./avatar.ts";
 import {
   ArenaError,
   arena,
@@ -155,24 +155,6 @@ function otherFace(name: string): number {
     n = nextOther;
   }
   faceOf.set(name, n);
-  return n;
-}
-
-/** The compositions the player has just been shown, newest last: another face is none of them. */
-const shownLately: number[] = [];
-/** Another face for the player to ask the server for: a long step through the numbers each time, round to the start at
- * the end, until one unlike what they had: a composition not shown in the last eight, and other colours. `skip`: the
- * ones the server said are taken. */
-function anotherFace(from: number, skip: Set<number>): number {
-  const all = faceCount();
-  let n = from;
-  const was = faceSpec(from);
-  for (let tries = 0; tries < all; tries++) {
-    n = (n + 4099) % all;
-    if (skip.has(n)) continue;
-    const s = faceSpec(n);
-    if (!shownLately.includes(s.c) && s.a !== was.a && s.a !== was.b && s.b !== was.a && s.b !== was.b) return n;
-  }
   return n;
 }
 
@@ -962,24 +944,18 @@ let faceBusy = false;
 async function newFace(host: HTMLElement): Promise<void> {
   faceBusy = true;
   try {
-    shownLately.push(faceSpec(me.face).c);
-    if (shownLately.length > 8) shownLately.shift();
-    // nor one of the others the page shows has: theirs stays theirs
-    const taken = new Set<number>([me.face, ...faceOf.values()]);
-    for (let i = 0; i < 8; i++) {
-      const n = anotherFace(me.face, taken);
-      try {
-        me.face = (await arena.face(n)).face;
-        break;
-      } catch (e) {
-        if (!(e instanceof ArenaError && e.status === 409)) return;
-        taken.add(n);
-      }
-    }
+    me.face = await takeAnother(
+      me.face,
+      faceOf.values(),
+      async (n) => (await arena.face(n)).face,
+      (e) => e instanceof ArenaError && e.status === 409,
+    );
     const next = myFace(112);
     next.classList.add("fresh");
     host.querySelector(".face")?.replaceWith(next);
     document.querySelector(".lobby .me-btn .face")?.replaceWith(myFace(48));
+  } catch {
+    // the server said no, other than that it's taken: the face stays
   } finally {
     faceBusy = false;
   }

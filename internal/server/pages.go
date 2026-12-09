@@ -180,13 +180,6 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 		"push":     s.pushKey(),
 		"now":      time.Now().UnixMilli(), // the clock the page keeps until the API's first answer (lib/api.ts)
 	}
-	// The player's avatar, in the corner of every page (web/src/app.ts): without it, the corner would wait on a
-	// question.
-	if u != nil {
-		if look, err := s.game.LookOf(r.Context(), u.ID); err == nil {
-			start["avatar"] = look.Avatar
-		}
-	}
 	// Днес draws the day as the page comes, without asking for it first: a round trip less on every visit. Should
 	// it fail, the page asks for it as any other.
 	// A shared day's link is Днес too, with the day shared: its issue, its date and its shape.

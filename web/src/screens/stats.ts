@@ -5,8 +5,8 @@
 import { api } from "../lib/api.ts";
 
 export interface Stats {
-  /** The player's avatar, as others see it (a shape). */
-  avatar: string;
+  /** The player's face, as others see it. */
+  face: number;
   /** Each chapter's ink, as the book has it (its Алманах card's number): Профил's seals say it. */
   ink?: Record<string, number>;
   streak: number;

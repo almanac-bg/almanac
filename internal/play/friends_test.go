@@ -256,7 +256,7 @@ func TestFriendsOnTheDaysQuestions(t *testing.T) {
 		if f.Name != order[i].Name {
 			t.Fatalf("friend %d is %q, the board has %q", i, f.Name, order[i].Name)
 		}
-		if len(f.Marks) != Length || strings.Trim(f.Marks, "01") != "" || f.Avatar == "" {
+		if len(f.Marks) != Length || strings.Trim(f.Marks, "01") != "" {
 			t.Fatalf("friend %d: %+v", i, f)
 		}
 		// Each one's marks as they played: right answers first, as many as their score.

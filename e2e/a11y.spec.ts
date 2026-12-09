@@ -125,7 +125,7 @@ for (const scheme of ["light", "dark"] as const) {
       tag,
       rights: rights.filter((p) => p === 1).length,
       done: true,
-      look: { avatar: "hare" },
+      look: { face: 3 },
       marks: rights.map((p) => ({ right: p === 1, close: p === 2 })),
     });
     const duel = {

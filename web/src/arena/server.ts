@@ -230,7 +230,7 @@ export const arena = {
   home: (look = false) =>
     look ? call<Home>("GET", "/api/arena?look=1", undefined, 3) : call<Home>("GET", "/api/arena", undefined, 3),
   board: () => call<Board>("GET", "/api/arena/board", undefined, 3),
-  face: (face: number) => call<{ face: number }>("POST", "/api/arena/face", { face }),
+  face: (face: number) => call<{ face: number }>("PATCH", "/api/me/face", { face }),
   start: (seated: string[], faces: number[]) => call<Room>("POST", "/api/arena/matches", { seated, faces }),
   room: (id: string) => call<Room>("GET", `/api/arena/matches/${encodeURIComponent(id)}/room`, undefined, 3),
   startNow: (id: string) => call<Room>("POST", `/api/arena/matches/${encodeURIComponent(id)}/start`, {}, 2),

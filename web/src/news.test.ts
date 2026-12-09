@@ -36,7 +36,7 @@ test("asks less often while nothing changes, never in a game or out of view, and
     await settle();
     await settle();
   };
-  user.set({ id: 1, name: "Сова 123", tag: "sova123" });
+  user.set({ id: 1, name: "Сова 123", tag: "sova123", face: 0 });
   watchNews();
   await settle();
   await settle();

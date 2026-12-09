@@ -75,9 +75,6 @@ var mergeSteps = []mergeStep{
 		SELECT ?1, kind, wanted FROM mail_prefs WHERE user_id = ?2`},
 	{carries: []string{"streak_mails.user_id"}, sql: `UPDATE OR IGNORE streak_mails SET user_id = ?1 WHERE user_id = ?2`},
 	{carries: []string{"day_mails.user_id"}, sql: `UPDATE OR IGNORE day_mails SET user_id = ?1 WHERE user_id = ?2`},
-	// The guest's avatar, where the account hasn't chosen one.
-	{carries: []string{"users.avatar"}, sql: `UPDATE users SET avatar = coalesce(users.avatar, g.avatar)
-		FROM (SELECT avatar FROM users WHERE id = ?2) g WHERE users.id = ?1`},
 	// Friend requests: the guest's become the account's, but one to the account, by its id or its address: it would be
 	// a request to itself.
 	{sql: `DELETE FROM friend_requests WHERE from_id = ?2 AND to_email = (SELECT email FROM users WHERE id = ?1)`},
@@ -88,8 +85,8 @@ var mergeSteps = []mergeStep{
 	// The links the guest has asked by (AskSharer), still asked by: asking again by one takes no more of it.
 	{carries: []string{"share_asks.from_id"}, sql: `UPDATE OR IGNORE share_asks SET from_id = ?1 WHERE from_id = ?2`},
 	{sql: `DELETE FROM share_asks WHERE from_id = ?2`},
-	// The Арена: the row with more matches is the player's (its face, опит, numbers and line), the other goes with its
-	// face (a guest who has only opened it has one, and none played: the account's, if it has one); every match comes
+	// The Арена: the row with more matches is the player's (its опит, numbers and line), the other goes (a guest who
+	// has only opened it has one, and none played: the account's, if it has one); every match comes
 	// along, with the questions it served (arena_answers, by its match), still seen.
 	{sql: `DELETE FROM arena_log WHERE user_id = CASE WHEN ` + guestArenaKept + ` THEN ?1 ELSE ?2 END`},
 	{carries: []string{"arena_log.user_id"}, sql: `UPDATE arena_log SET user_id = ?1 WHERE user_id = ?2`},
@@ -125,6 +122,7 @@ var mergeLeft = map[string]string{
 	"users.tag":        "the account's (friends know it by it), or the guest's with its chosen name (account.fold)",
 	"users.name_key":   "users.name's, which it goes with (account.fold)",
 	"users.email":      "the account's (a guest has none)",
+	"users.face":       "the account's: friends know it by it, and the guest's goes free with them",
 	"users.admin":      "the account's (a guest is never one)",
 	"sessions.user_id": "a guest's sessions end: the browser that signed in gets the account's (account.Verify)",
 	"handoffs.user_id": "a link that moves the guest to another device: nothing to move once it's the account",

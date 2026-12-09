@@ -215,7 +215,7 @@ type FriendRequest struct {
 // Requests are a player's friend requests: those waiting for their answer, and those they sent.
 func (g *Game) Requests(ctx context.Context, userID int64) (in, out []FriendRequest, err error) {
 	db := g.DB.Read
-	rows, err := db.QueryContext(ctx, `SELECT r.id, r.at, coalesce(r.via_issue, 0), u.id, u.name, u.tag, `+lookColumns+`
+	rows, err := db.QueryContext(ctx, `SELECT r.id, r.at, coalesce(r.via_issue, 0), u.id, u.name, u.tag, `+faceColumn+`
 		FROM friend_requests r JOIN users u ON u.id = r.from_id
 		WHERE (r.to_id = ?1 OR r.to_email = (SELECT email FROM users WHERE id = ?1)) AND NOT r.declined
 		ORDER BY r.at DESC`, userID)
@@ -226,12 +226,12 @@ func (g *Game) Requests(ctx context.Context, userID int64) (in, out []FriendRequ
 	for rows.Next() {
 		var r FriendRequest
 		var id int64
-		var avatar string
-		if err := rows.Scan(&r.ID, &r.At, &r.Via, &id, &r.Name, &r.Tag, &avatar); err != nil {
+		var face int
+		if err := rows.Scan(&r.ID, &r.At, &r.Via, &id, &r.Name, &r.Tag, &face); err != nil {
 			rows.Close()
 			return nil, nil, err
 		}
-		look := g.lookOf(id, avatar)
+		look := Look{Face: face}
 		r.Look = &look
 		in = append(in, r)
 	}
@@ -458,7 +458,7 @@ type Friend struct {
 // FriendsOf lists a player's friends by name (how each did today is the day's board's: FriendsBoard).
 func (g *Game) FriendsOf(ctx context.Context, userID int64) ([]Friend, error) {
 	db := g.DB.Read
-	rows, err := db.QueryContext(ctx, `SELECT u.id, u.name, u.tag, f.since, `+lookColumns+`
+	rows, err := db.QueryContext(ctx, `SELECT u.id, u.name, u.tag, f.since, `+faceColumn+`
 		FROM friends f JOIN users u ON u.id = f.friend_id
 		WHERE f.user_id = ?`, userID)
 	if err != nil {
@@ -468,12 +468,12 @@ func (g *Game) FriendsOf(ctx context.Context, userID int64) ([]Friend, error) {
 	at := map[int64]int{}
 	for rows.Next() {
 		var f Friend
-		var avatar string
-		if err := rows.Scan(&f.ID, &f.Name, &f.Tag, &f.Since, &avatar); err != nil {
+		var face int
+		if err := rows.Scan(&f.ID, &f.Name, &f.Tag, &f.Since, &face); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		f.Look = g.lookOf(f.ID, avatar)
+		f.Look = Look{Face: face}
 		at[f.ID] = len(list)
 		list = append(list, f)
 	}
@@ -551,7 +551,7 @@ func (g *Game) friendsBoard(ctx context.Context, day string, userID int64, trail
 	// From the player and their friends to each one's game of the day (runs_one_a_day): CROSS JOIN keeps that order,
 	// so it costs as many as they are, not as many as the day has players.
 	rows, err := g.DB.Read.QueryContext(ctx, `SELECT r.id, u.id, u.name, u.tag, r.rights, r.closeness,
-			`+countedOf("r.questions")+`, `+lookColumns+`
+			`+countedOf("r.questions")+`, `+faceColumn+`
 		FROM (SELECT ?2 AS id UNION SELECT friend_id FROM friends WHERE user_id = ?2) f
 		CROSS JOIN runs r ON r.user_id = f.id AND r.kind = 'day' AND r.day = ?1
 		JOIN users u ON u.id = r.user_id
@@ -567,11 +567,11 @@ func (g *Game) friendsBoard(ctx context.Context, day string, userID int64, trail
 	for rows.Next() {
 		var s Score
 		var run, id int64
-		var avatar string
-		if err := rows.Scan(&run, &id, &s.Name, &s.Tag, &s.Rights, &s.tie.closeness, &s.Of, &avatar); err != nil {
+		var face int
+		if err := rows.Scan(&run, &id, &s.Name, &s.Tag, &s.Rights, &s.tie.closeness, &s.Of, &face); err != nil {
 			return nil, err
 		}
-		s.Me, s.Look = id == userID, g.lookOf(id, avatar)
+		s.Me, s.Look = id == userID, Look{Face: face}
 		others, played = others || !s.Me, played || s.Me
 		board, runs = append(board, s), append(runs, run)
 	}
@@ -606,8 +606,8 @@ func (g *Game) friendsBoard(ctx context.Context, day string, userID int64, trail
 // how each of the ten went for them.
 type FriendDay struct {
 	Name string `json:"name"`
-	// Avatar is their face (a shape).
-	Avatar string `json:"avatar"`
+	// Face is their face.
+	Face int `json:"face"`
 	// Marks are the ten in the issue's order, as a share says them (Share.Shape): '1' right, '2' close (not right),
 	// '0' wrong or not answered, '3' a question that counts for nobody.
 	Marks string `json:"marks"`
@@ -644,7 +644,7 @@ func (g *Game) FriendsOn(ctx context.Context, userID, runID int64) ([]FriendDay,
 	out := []FriendDay{}
 	for _, s := range board {
 		if !s.Me {
-			out = append(out, FriendDay{Name: s.Name, Avatar: s.Avatar, Marks: shapeOf(s.Trail)})
+			out = append(out, FriendDay{Name: s.Name, Face: s.Face, Marks: shapeOf(s.Trail)})
 		}
 	}
 	return out, nil

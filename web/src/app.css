@@ -165,7 +165,7 @@
     --i-share: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4M7.5 8.5L12 4l4.5 4.5'/%3E%3Cpath d='M5 13v6h14v-6'/%3E%3C/svg%3E");
     --i-nib: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5c2.6 3 5 6.2 5 9.3 0 2-1.1 3.4-2.6 4.1V18H9.6v-2.1C8.1 15.2 7 13.8 7 11.8c0-3.1 2.4-6.3 5-9.3zm0 6.3a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM8.6 19.4h6.8v2.1H8.6z'/%3E%3C/svg%3E");
     --i-gear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M9.75 4.74L9.97 2h4.06l.22 2.74 1.3.54 2.09-1.78 2.86 2.86-1.78 2.09.54 1.3 2.74.22v4.06l-2.74.22-.54 1.3 1.78 2.09-2.86 2.86-2.09-1.78-1.3.54-.22 2.74H9.97l-.22-2.74-1.3-.54-2.09 1.78-2.86-2.86 1.78-2.09-.54-1.3L2 14.03V9.97l2.74-.22.54-1.3-1.78-2.09 2.86-2.86 2.09 1.78z'/%3E%3Ccircle cx='12' cy='12' r='3.2'/%3E%3C/svg%3E");
-    --i-pencil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17z'/%3E%3Cpath d='M13.5 8.5l2 2'/%3E%3C/svg%3E");
+    --i-again: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.6h-4.6'/%3E%3C/svg%3E");
     --i-today: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3'/%3E%3Cpath d='M8 3v4M16 3v4M3.5 10h17'/%3E%3Ccircle cx='12' cy='15.25' r='1.75' fill='%23000' stroke='none'/%3E%3C/svg%3E");
     --i-book: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 18.5V5.5A2.5 2.5 0 0 1 7.5 3H19v14H7.5A2.5 2.5 0 0 0 5 19.5 1.5 1.5 0 0 0 6.5 21H19'/%3E%3Cpath d='M9 7.5h6'/%3E%3C/svg%3E");
     --i-friends: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.25'/%3E%3Cpath d='M3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5'/%3E%3Cpath d='M15.5 4.9a3.25 3.25 0 0 1 0 6.2M17.5 14.3c2 .6 3.5 2.4 3.5 5.2'/%3E%3C/svg%3E");
@@ -486,8 +486,8 @@
     --i: var(--i-gear);
   }
 
-  .i-pencil {
-    --i: var(--i-pencil);
+  .i-again {
+    --i: var(--i-again);
   }
 
   .i-today {
@@ -4571,22 +4571,8 @@
     stroke: var(--k5);
   }
 
-  /* An avatar's own accents (an iris, a beak, antlers), each set with its other inks (.tone-natural.sh-<shape>). */
-  .ka {
-    fill: var(--ka, var(--k3));
-  }
-  .kb {
-    fill: var(--kb, var(--k4));
-  }
-  .la {
-    fill: none;
-    stroke: var(--ka, var(--k3));
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  /* ---- Avatars: the drawn animal in its own colours, on a rounded tile of its scene (a card's corner, 28% of its
-     size: glyphs have it too), nothing on it ---- */
+  /* ---- Avatars: a player's face (art/face.ts), bold shapes on a dark disc of its own tint, lit from the top left,
+     no frame: its depth is its shadow; nothing on it ---- */
 
   .avatar {
     --size: 40px;
@@ -4595,201 +4581,26 @@
     flex: none;
     width: var(--size);
     height: var(--size);
-    border-radius: 28%;
+    border-radius: 50%;
   }
 
-  .avatar-tile {
+  .avatar-disc {
     position: absolute;
     inset: 0;
     overflow: hidden;
-    border-radius: inherit;
-    background: var(--tone, var(--surface-2));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 25%, var(--d1, #2a2445), var(--d2, #0e0c18) 70%);
+    box-shadow: 0 4px 10px -5px rgb(0 0 0 / 0.5);
   }
 
-  .avatar-pic {
-    position: absolute;
-    inset: 6%;
-    width: 88%;
-    height: 88%;
+  .avatar-disc > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 
   .bar-me .avatar {
     --size: 32px;
-  }
-
-  /* The natural tone: no tone over the picture, every part in its own colour, as the thing looks (a fox orange with a
-     white chest, a stork white with a black wing and a red beak), on a tile of its own scene (a meadow, the sky, the
-     sand). Each shape sets its inks: its furs and pale parts (k1, k2, k4, k5) and its own accents (ka, kb: an iris, a
-     beak, a nose, a shell), which art/pictures.ts paints its parts with by name, never by a part's place among the
-     picture's layers. pictures.test.ts holds every avatar coloured. */
-  .tone-natural {
-    --tone: #9fd0f2;
-  }
-
-  .tone-natural.sh-fox {
-    --tone: #75caf2;
-  }
-
-  .tone-natural.sh-fox .avatar-pic {
-    --k1: #a3461c;
-    --k2: #ea7a2c;
-    --k5: #fff5e8;
-  }
-
-  .tone-natural.sh-bear {
-    --tone: #abd2fe;
-  }
-
-  .tone-natural.sh-bear .avatar-pic {
-    --k1: #5a3a22;
-    --k2: #8d5b34;
-    --k4: #d4a877;
-  }
-
-  .tone-natural.sh-cat {
-    --tone: #c8b9f9;
-  }
-
-  .tone-natural.sh-cat .avatar-pic {
-    --k1: #c4651f;
-    --k2: #f29a45;
-    --k4: #f6c1a6;
-    --k5: #fff7ec;
-    --ka: #b9d03c;
-    --kb: #e5808f;
-  }
-
-  .tone-natural.sh-hare {
-    --tone: #f6b9d7;
-  }
-
-  .tone-natural.sh-hare .avatar-pic {
-    --k1: #7d6048;
-    --k2: #b08d6e;
-    --k4: #f2c2c2;
-    --k5: #f6efe6;
-    --ka: #e5808f;
-  }
-
-  .tone-natural.sh-hedgehog {
-    --tone: #eedc84;
-  }
-
-  .tone-natural.sh-hedgehog .avatar-pic {
-    --k1: #4f3c2e;
-    --k2: #86684f;
-    --k4: #f0a39a;
-    --k5: #ecd6b8;
-  }
-
-  .tone-natural.sh-dog {
-    --tone: #7bdada;
-  }
-
-  .tone-natural.sh-dog .avatar-pic {
-    --k1: #7a4a26;
-    --k2: #d99b5c;
-    --k5: #fff6ea;
-    --ka: #ee7c8b;
-  }
-
-  .tone-natural.sh-deer {
-    --tone: #c0de8d;
-  }
-
-  .tone-natural.sh-deer .avatar-pic {
-    --k1: #7a4f2e;
-    --k2: #b8784a;
-    --k4: #f4e7d4;
-    --ka: #a67c4e;
-  }
-
-  .tone-natural.sh-stork {
-    --tone: #9adaa3;
-  }
-
-  .tone-natural.sh-stork .avatar-pic {
-    --k5: #fbfbfd;
-    --ka: #e14a2c;
-  }
-
-  .tone-natural.sh-frog {
-    --tone: #d9a5e1;
-  }
-
-  .tone-natural.sh-frog .avatar-pic {
-    --k1: #2a7a36;
-    --k2: #55b84f;
-    --k4: #f1a3a0;
-    --k5: #eaf6c6;
-  }
-
-  .tone-natural.sh-mouse {
-    --tone: #f9c197;
-  }
-
-  .tone-natural.sh-mouse .avatar-pic {
-    --k1: #6b6f78;
-    --k2: #9aa0aa;
-    --k4: #f2a7b4;
-    --k5: #f4efe8;
-  }
-
-  .tone-natural.sh-squirrel {
-    --tone: #7bceb4;
-  }
-
-  .tone-natural.sh-squirrel .avatar-pic {
-    --k1: #8a3b14;
-    --k2: #c8642a;
-    --k4: #e89a5c;
-    --k5: #fbeedd;
-  }
-
-  .tone-natural.sh-sheep {
-    --tone: #e99989;
-  }
-
-  .tone-natural.sh-sheep .avatar-pic {
-    --k1: #4a3d38;
-    --k2: #a38a7d;
-    --k5: #f7f3ea;
-  }
-
-  .tone-natural.sh-turtle {
-    --tone: #fba0b0;
-  }
-
-  .tone-natural.sh-turtle .avatar-pic {
-    --k1: #5f7a3c;
-    --k2: #8fa65a;
-    --k4: #c3d48a;
-    --ka: #6b4a24;
-    --kb: #b8893f;
-  }
-
-  .tone-natural.sh-badger {
-    --tone: #ebbb6e;
-  }
-
-  .tone-natural.sh-badger .avatar-pic {
-    --k1: #3f3d4a;
-    --k2: #7d7f86;
-    --k5: #f5f3ee;
-  }
-
-  .tone-natural.sh-lynx {
-    --tone: #a6b7f5;
-  }
-
-  .tone-natural.sh-lynx .avatar-pic {
-    --k1: #6b4a2b;
-    --k2: #c99a5e;
-    --k4: #f0dcbc;
-    --k5: #fbf3e6;
-    --ka: #b9c43c;
-    --kb: #a8563f;
   }
 
   .avatar.s {
@@ -4800,8 +4611,7 @@
     --size: 72px;
   }
 
-  /* ---- Профил: the avatar, the name, the tag and the streak now; the seals; Настройки (the avatars on a
-     sheet: screens/avatar.ts). A player's page is laid out the same (.screen.me): the head, how you stand with them,
+  /* ---- Профил: the face (a tap for another), the name, the tag and the streak now; the seals; Настройки. A player's page is laid out the same (.screen.me): the head, how you stand with them,
      the seals ---- */
 
   .me-intro,
@@ -4818,8 +4628,7 @@
     gap: 18px;
   }
 
-  /* The avatar; on one's own Профил a button, „Смени“ under it as a
-     link, the whole of it a tap that opens the animals. */
+  /* The face; on one's own Профил a button, the whole of it a tap for another face. */
   .me-avatar {
     display: flex;
     flex: none;
@@ -4838,8 +4647,8 @@
     cursor: pointer;
   }
 
-  /* The pencil on the avatar's top corner: on a phone always, on a big screen as the
-     pointer comes over the avatar or the keyboard reaches it. */
+  /* The ↻ on the face's corner: on a phone always, on a big screen as the pointer comes over the face or the keyboard
+     reaches it. */
   .me-avatar-edit {
     position: absolute;
     top: -6px;
@@ -4870,14 +4679,20 @@
     }
   }
 
-  /* The avatars' sheet: a title and „Затвори“, the animals under it, scrolling inside the sheet where they don't fit. */
-  .avatar-sheet .sheet-panel {
-    display: grid;
-    gap: var(--space-4);
-  }
-
   .me-avatar .avatar.l {
     --size: 96px;
+  }
+
+  /* Another face, as it comes. */
+  .me-avatar .avatar.fresh {
+    animation: face-in 0.35s ease-out;
+  }
+
+  @keyframes face-in {
+    from {
+      opacity: 0;
+      scale: 0.9;
+    }
   }
 
   .me-who {
@@ -5149,63 +4964,6 @@
   .result-actions .btn {
     padding-inline: var(--space-4);
     white-space: nowrap;
-  }
-
-  /* The avatars, each with its name under it, on their sheet (screens/avatar.ts): as many to a row as its width holds;
-     the one worn ringed in ink. */
-  .picker {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(4.5rem, 45%), 1fr));
-    gap: var(--space-4) var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .pick {
-    appearance: none;
-    display: grid;
-    /* Its column the button's width, never its name's longest word (twice the text on a laptop ran past the page). */
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    gap: var(--space-2);
-    width: 100%;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--ink-3);
-    font: var(--t-fine);
-    cursor: pointer;
-  }
-
-  /* Its name under it, centred, on as many lines as it takes. */
-  .pick-name {
-    max-width: 100%;
-    text-align: center;
-    overflow-wrap: break-word;
-    hyphens: auto;
-  }
-
-  .pick .avatar {
-    --size: 56px;
-  }
-
-  .pick[aria-pressed="true"] {
-    color: var(--ink);
-    font-weight: 700;
-  }
-
-  /* The one worn ringed in ink, the ring following the tile's corners. */
-  .pick[aria-pressed="true"] .avatar {
-    box-shadow:
-      0 0 0 3px var(--surface),
-      0 0 0 5px var(--ink);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .pick:hover:not([aria-pressed="true"]) .avatar {
-      box-shadow: 0 0 0 2px var(--line-2);
-    }
   }
 
   /* ---- Алманах: the book's head, its chapters as cards in their colours; a chapter's page ---- */
@@ -7481,15 +7239,6 @@
     .playing .option {
       --row: 4.75rem;
       font-size: 1.375rem;
-    }
-
-    /* The avatar's choice: bigger looks to choose from, more to a row. */
-    .picker {
-      grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-    }
-
-    .picker .avatar {
-      --size: 56px;
     }
   }
 

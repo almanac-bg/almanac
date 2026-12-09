@@ -61,7 +61,12 @@ type User struct {
 	Tag   string `json:"tag"`
 	Email string `json:"email,omitempty"`
 	Admin bool   `json:"admin,omitempty"`
+	// Face is the player's face (play.SetFace changes it), as their own pages show it in the corner.
+	Face int `json:"face"`
 }
+
+// userFace is a player's face in a query over users u: theirs, or, past FaceCount players, their id's (play.faceColumn).
+var userFace = `coalesce(u.face, u.id % ` + strconv.Itoa(FaceCount) + `)`
 
 // Guest is a player without an email yet: their progress lives on this browser only.
 func (u *User) Guest() bool { return u.Email == "" }
@@ -268,9 +273,9 @@ func sessionUser(tx *sql.Tx, token string) (*User, error) {
 	}
 	var u User
 	var email sql.NullString
-	err := tx.QueryRow(`SELECT u.id, u.name, u.tag, u.email, u.admin FROM sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.token_hash = ? AND s.expires_at > ?`, hashToken(token), store.Now()).
-		Scan(&u.ID, &u.Name, &u.Tag, &email, &u.Admin)
+	err := tx.QueryRow(`SELECT u.id, u.name, u.tag, u.email, u.admin, `+userFace+` FROM sessions s
+		JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?`, hashToken(token), store.Now()).
+		Scan(&u.ID, &u.Name, &u.Tag, &email, &u.Admin, &u.Face)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -331,8 +336,8 @@ func (a *Accounts) Guest(ctx context.Context) (User, string, error) {
 	return u, token, err
 }
 
-// createUser makes a player with a name and a tag drawn for them, until they choose their own: one animal for both,
-// the one their avatar starts as (Animals), and a number.
+// createUser makes a player with a name and a tag drawn for them, until they choose their own (one animal for both,
+// and a number: Animals), and the lowest face nobody has (none past FaceCount).
 func createUser(tx *sql.Tx, email string) (User, error) {
 	now := store.Now()
 	var mail any
@@ -357,12 +362,23 @@ func createUser(tx *sql.Tx, email string) (User, error) {
 	if u.ID == 0 {
 		return User{}, errors.New("no free tag")
 	}
+	if _, err := tx.Exec(`UPDATE users SET face = (SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM users WHERE face = 0) THEN 0
+		ELSE (SELECT min(a.face) + 1 FROM users a WHERE a.face IS NOT NULL AND a.face + 1 < ?2
+			AND NOT EXISTS (SELECT 1 FROM users b WHERE b.face = a.face + 1)) END) WHERE id = ?1`, u.ID, FaceCount); err != nil {
+		return User{}, err
+	}
+	if err := tx.QueryRow(`SELECT `+userFace+` FROM users u WHERE u.id = ?`, u.ID).Scan(&u.Face); err != nil {
+		return User{}, err
+	}
 	var err error
 	u.Name, u.Tag, err = draw(tx, u.ID)
 	return u, err
 }
 
-// draw gives a player the name and tag drawn for them: their animal (the one their avatar starts as: Animals) and a
+// FaceCount is how many faces there are (play.FaceCount: web/src/art/face.ts draws face n of them).
+const FaceCount = 62400
+
+// draw gives a player the name and tag drawn for them: their animal (Animals) and a
 // number, each free. Every tag of the animal taken, the tag is "new" and nine digits.
 func draw(tx *sql.Tx, id int64) (name, tag string, err error) {
 	if name, err = drawName(tx, id); err != nil {
@@ -416,9 +432,9 @@ func (a *Accounts) Session(ctx context.Context, token string) (*User, bool, erro
 	var u User
 	var email sql.NullString
 	var seen, expires int64
-	err := a.DB.Read.QueryRowContext(ctx, `SELECT u.id, u.name, u.tag, u.email, u.admin, s.seen_at, s.expires_at
-		FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, hash,
-	).Scan(&u.ID, &u.Name, &u.Tag, &email, &u.Admin, &seen, &expires)
+	err := a.DB.Read.QueryRowContext(ctx, `SELECT u.id, u.name, u.tag, u.email, u.admin, `+userFace+`, s.seen_at,
+		s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, hash,
+	).Scan(&u.ID, &u.Name, &u.Tag, &email, &u.Admin, &u.Face, &seen, &expires)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
@@ -865,8 +881,8 @@ func (a *Accounts) Verify(ctx context.Context, p Proof, session string) (User, s
 
 		var owner User
 		var fold, upgraded bool
-		err = tx.QueryRow(`SELECT id, name, tag, admin FROM users WHERE email = ?`, email).
-			Scan(&owner.ID, &owner.Name, &owner.Tag, &owner.Admin)
+		err = tx.QueryRow(`SELECT u.id, u.name, u.tag, u.admin, `+userFace+` FROM users u WHERE u.email = ?`, email).
+			Scan(&owner.ID, &owner.Name, &owner.Tag, &owner.Admin, &owner.Face)
 		switch {
 		case err == nil:
 			owner.Email = email
@@ -918,7 +934,7 @@ func (a *Accounts) Verify(ctx context.Context, p Proof, session string) (User, s
 
 // fold moves what player `from` has into player `to` (Merge), and deletes `from`. A name `from` chose becomes `to`'s
 // if `to` still has the one drawn for it (Drawn), and a tag `from` chose likewise (TagDrawn), each on its own, since
-// they're chosen apart (Rename): the player's own look, as the avatar is (Merge), chosen beats drawn. The tag is taken
+// they're chosen apart (Rename): chosen beats drawn (the face is the account's: play.Merge). The tag is taken
 // once `from` is gone, since a tag is one player's.
 func (a *Accounts) fold(tx *sql.Tx, from, to int64) error {
 	guest, account := User{ID: from}, User{ID: to}
@@ -949,22 +965,19 @@ func (a *Accounts) fold(tx *sql.Tx, from, to int64) error {
 	return err
 }
 
-// Animal is what a new player starts as, until they choose: a name (with a number), a tag (with digits) and the
-// avatar of the same animal.
+// Animal is what a new player is named after, until they choose: a name (with a number) and a tag (with digits).
 type Animal struct {
-	Name  string // in Bulgarian, as players read it
-	Tag   string // in Latin letters, as tags are
-	Shape string // the avatar's shape (play.Starters, in the same order)
+	Name string // in Bulgarian, as players read it
+	Tag  string // in Latin letters, as tags are
 }
 
-// Animals are what new players start as: the starters' animals, in play.Starters's order (a test keeps it).
+// Animals are what new players are named after.
 var Animals = []Animal{
-	{"Лисица", "fox", "fox"}, {"Мечка", "bear", "bear"}, {"Котка", "cat", "cat"}, {"Заек", "hare", "hare"},
-	{"Таралеж", "hedgehog", "hedgehog"}, {"Куче", "dog", "dog"}, {"Елен", "deer", "deer"},
-	{"Щъркел", "stork", "stork"}, {"Жаба", "frog", "frog"},
+	{"Лисица", "fox"}, {"Мечка", "bear"}, {"Котка", "cat"}, {"Заек", "hare"}, {"Таралеж", "hedgehog"}, {"Куче", "dog"},
+	{"Елен", "deer"}, {"Щъркел", "stork"}, {"Жаба", "frog"},
 }
 
-// AnimalOf is the animal a player starts as: the same one play.DefaultAvatar draws for them.
+// AnimalOf is the animal a player is named after, by their id.
 func AnimalOf(userID int64) Animal { return Animals[max(userID, 0)%int64(len(Animals))] }
 
 // digits are n random digits, the first not a zero.
