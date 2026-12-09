@@ -119,26 +119,22 @@ func TestScriptedDayIsTheirsAlone(t *testing.T) {
 		w.befriend(pair[0], pair[1])
 	}
 	today := w.g.Today()
-	has := func(b Board, name string) bool {
-		return slices.ContainsFunc(b.Top, func(s Score) bool { return s.Name == name })
-	}
 	_, _ = w.db.Write.Exec(`UPDATE users SET name = 'Бот' WHERE id = ?`, bot)
 	_, _ = w.db.Write.Exec(`UPDATE users SET name = 'Ана' WHERE id = ?`, ana)
 
 	b, err := w.g.BoardOf(ctx, today, cy)
-	if err != nil || b.Players != 2 || len(b.Top) != 2 || has(b, "Бот") || b.Top[0].Name != "Ана" || b.Place != 2 {
+	if err != nil || b.Players != 2 || b.Place != 2 {
 		t.Fatalf("the day as Cy sees it: %+v %v", b, err)
 	}
-	if b, _ := w.g.BoardOf(ctx, today, ana); b.Players != 2 || b.Place != 1 || has(b, "Бот") {
+	if b, _ := w.g.BoardOf(ctx, today, ana); b.Players != 2 || b.Place != 1 {
 		t.Fatalf("the day as Ana sees it: %+v", b)
 	}
-	if b, _ := w.g.BoardOf(ctx, today, 0); b.Players != 2 || has(b, "Бот") {
+	if b, _ := w.g.BoardOf(ctx, today, 0); b.Players != 2 {
 		t.Fatalf("the day as nobody signed in sees it: %+v", b)
 	}
 	// The script's player sees the day as any day: all three, and first place, their own.
 	b, err = w.g.BoardOf(ctx, today, bot)
-	if err != nil || b.Players != 3 || len(b.Top) != 3 || !b.Top[0].Me || b.Place != 1 || b.Mine == nil ||
-		b.Mine.Rights != Length {
+	if err != nil || b.Players != 3 || b.Place != 1 {
 		t.Fatalf("the day as the script's player sees it: %+v %v", b, err)
 	}
 	// Friends: the script's day is in no friend's board, and in its player's own.

@@ -244,7 +244,7 @@ export function today() {
       national: y.national,
       chapters: y.chapters,
       run: y.run,
-      board: { day: y.day, players: 0, of: y.run.total - (y.run.void ?? 0), top: [] },
+      board: { day: y.day, players: 0, of: y.run.total - (y.run.void ?? 0) },
       friends: null,
       yesterday: undefined,
       late: { until: y.until, today },

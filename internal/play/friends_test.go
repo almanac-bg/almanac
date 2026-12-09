@@ -208,7 +208,7 @@ func TestFriendsOnTheDaysQuestions(t *testing.T) {
 	w.at(15, 20, 0, 0)
 	ana, stranger, bot := w.user(), w.user(), w.user()
 	// More friends than the board shows the squares of, each with a few right: the i-th gets the first i%(Length+1).
-	friends := make([]int64, BoardTop+3)
+	friends := make([]int64, FriendTrails+3)
 	for i := range friends {
 		friends[i] = w.user()
 		w.befriend(ana, friends[i])

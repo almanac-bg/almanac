@@ -47,11 +47,6 @@ func TestNoSealOnTheFace(t *testing.T) {
 	}
 	faceless("a friend's row", friends)
 	today := w.g.Today()
-	b, err := w.g.BoardOf(ctx, today, bo)
-	if err != nil || len(b.Top) != 2 {
-		t.Fatalf("the day's board: %+v %v", b, err)
-	}
-	faceless("the day's board", b)
 	fb, err := w.g.FriendsBoard(ctx, today, bo)
 	if err != nil || len(fb) != 2 {
 		t.Fatalf("the friends' board: %+v %v", fb, err)
