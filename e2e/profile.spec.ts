@@ -173,11 +173,11 @@ test("a link to oneself goes to Профил, wherever one's name is: never to o
   await startDay(page);
   await playRun(page);
   const me = await page.evaluate(async () => (await (await fetch("/api/me")).json()).user as { tag: string });
-  // The day's board names the player among the others, the name a link: to Профил.
-  const board = page.locator(".day-board");
-  await expect(board.locator(".rank-row.me a")).toHaveAttribute("href", "/me");
+  // The result, with its rivals: nowhere a link to the player's own page by its tag; their face in the corner is the
+  // way to Профил.
+  await expect(page.locator(".rivals")).toBeVisible();
   await expect(page.locator(`a[href="/players/${me.tag}"]`)).toHaveCount(0);
-  await board.locator(".rank-row.me a").first().click();
+  await page.locator(".bar-me").click();
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.getByRole("button", { name: "Друго лице" })).toBeVisible();
 });

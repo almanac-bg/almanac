@@ -289,7 +289,7 @@ test("every duel to play is in one stack, the first challenged on top, played fr
   await expect(landed).toHaveClass(/s-(won|lost|draw)/);
   await expect(landed).toBeInViewport();
 
-  // His day played: the result's action is the next duel waiting, sharing a quiet link beside the tiles.
+  // His day played: the result's action is the next duel waiting, sharing a quiet link under the dial.
   await b.goto("/");
   await startDay(b);
   await playRun(b);

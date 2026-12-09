@@ -525,9 +525,9 @@ for (const size of sizes)
         await expect(page.locator(".summary")).toBeVisible({ timeout: 10_000 });
         await settled(page);
         expect(await byDayAndNight(page, () => sideways(page)), "the day's result").toEqual([]);
-        // The score's ten tiles a finger's size: on the smallest phone two rows of five, not ten specks in one.
-        const tile = await page.locator(".score-leaf .tile").first().boundingBox();
-        expect.soft(tile?.width ?? 0, "the result's tiles too small").toBeGreaterThanOrEqual(small ? 40 : 24);
+        // The dial with the score in it large enough to read its ten on the smallest phone.
+        const ring = await page.locator(".result-dial").boundingBox();
+        expect.soft(ring?.width ?? 0, "the result's dial too small").toBeGreaterThanOrEqual(200);
 
         // A new player's places, the day played.
         for (const path of ["/almanac", "/me", "/friends", "/settings"]) {
@@ -795,12 +795,12 @@ for (const size of sizes)
           await settled(page);
           expect.soft(await byDayAndNight(page, () => placeFlaws(page)), `ten of ten, a rank risen${at}`).toEqual([]);
           const lines = await page.evaluate(() =>
-            [".score-n", ".score-kicker", ".rankup-name"].map((s) => {
+            [".score-n", ".rankup-name"].map((s) => {
               const el = document.querySelector(s);
               if (!el) return `${s} missing`;
               const r = el.getBoundingClientRect();
               const n = Math.round(r.height / Number.parseFloat(getComputedStyle(el).lineHeight));
-              return n === 1 || (s === ".score-kicker" && n <= 2) ? "" : `${s} on ${n} lines: „${el.textContent}“`;
+              return n === 1 ? "" : `${s} on ${n} lines: „${el.textContent}“`;
             }),
           );
           expect.soft(lines.filter(Boolean), `the big moments' words${at}`).toEqual([]);
@@ -1371,22 +1371,22 @@ test.describe("the questions gone over, twice the text, 320 × 568", () => {
   });
 });
 
-// The day's board's rows, on a phone and on a laptop: every row's ten squares start in one column, whatever its
-// score's digits („10 от 10“ is wider than „9 от 10“), on both its tabs.
+// The day's rivals, on a phone and on a laptop: every row's score ends in one column, whatever its digits („9:10“ is
+// wider than „9:9“), and the open row's two lanes start their ten in one column.
 for (const width of [390, 1366])
-  test.describe(`the day's board at ${width} px`, () => {
+  test.describe(`the day's rivals at ${width} px`, () => {
     test.use({
       viewport: { width, height: 900 },
       colorScheme: "light",
       ...(width > 1000 ? { isMobile: false, hasTouch: false } : {}),
     });
 
-    test("every row's squares start in one column", async ({ page }) => {
+    test("the rivals' scores end in one column, and the two lanes' squares start in one", async ({ page }) => {
       test.setTimeout(120_000);
       await page.goto("/");
       await startDay(page);
       await playRun(page);
-      await expect(page.locator(".day-board")).toBeVisible();
+      await expect(page.locator(".rivals")).toBeVisible();
       // The day as the server says it: a row of every width of score, each with its squares; Днес opened again from
       // another place, so that it asks for the day.
       const row = (name: string, rights: number, place: number, me = false) => ({
@@ -1409,13 +1409,14 @@ for (const width of [390, 1366])
       const places = page.locator(":is(nav.places, nav.places-foot):visible");
       await places.getByRole("link", { name: "Алманах" }).click();
       await places.getByRole("link", { name: "Днес" }).click();
-      for (const tab of ["Приятели", "Всички"]) {
-        await page.locator(".day-board").getByRole("tab", { name: tab }).click();
-        const minis = page.locator(".day-board .rank-row .mini");
-        await expect(minis).toHaveCount(4);
-        await expect(page.locator(".day-board .rank-row .rank-score").first()).toHaveText(/^10\sот\s10$/);
-        const lefts = await minis.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left));
-        expect(Math.max(...lefts) - Math.min(...lefts), `${tab}: the squares start at ${lefts}`).toBeLessThanOrEqual(1);
-      }
+      const scores = page.locator(".rivals .m-score");
+      await expect(scores).toHaveCount(3);
+      await expect(scores.first()).toHaveText(/^\d+:10$/);
+      const rights = await scores.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().right));
+      expect(Math.max(...rights) - Math.min(...rights), `the scores end at ${rights}`).toBeLessThanOrEqual(1);
+      const firsts = page.locator(".rivals details[open] .lane > i:first-of-type");
+      await expect(firsts).toHaveCount(2);
+      const lefts = await firsts.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left));
+      expect(Math.max(...lefts) - Math.min(...lefts), `the squares start at ${lefts}`).toBeLessThanOrEqual(1);
     });
   });

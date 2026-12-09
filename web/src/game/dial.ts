@@ -7,7 +7,7 @@
 
 import { type Child, h } from "../lib/dom.ts";
 import { heatOf } from "../lib/heat.ts";
-import { glyph } from "../ui.ts";
+import { chapterName, glyph, tileOf, tileWords } from "../ui.ts";
 import type { Mark } from "./types.ts";
 
 const ns = "http://www.w3.org/2000/svg";
@@ -22,8 +22,16 @@ function segment(i: number, of: number): string {
   return `M${at(100, a0)} A100 100 0 0 1 ${at(100, a1)} L${at(66, a1)} A66 66 0 0 0 ${at(66, a0)} Z`;
 }
 
-/** The dial of an issue's `chapters` (in the order asked), with the `marks` of those answered so far, `middle` in it. */
-export function dial(chapters: string[], marks: Mark[], middle: Child, cls = ""): HTMLElement {
+/** The dial of an issue's `chapters` (in the order asked), with the `marks` of those answered so far, `middle` in it;
+ * `open`, each answered one a button to its question gone over (a result's), saying how it went („3. История:
+ * вярно“). */
+export function dial(
+  chapters: string[],
+  marks: Mark[],
+  middle: Child,
+  cls = "",
+  open?: (n: number) => void,
+): HTMLElement {
   const of = Math.max(chapters.length, 1);
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 220 220");
@@ -41,12 +49,26 @@ export function dial(chapters: string[], marks: Mark[], middle: Child, cls = "")
     // Its mark, in the middle of the segment: the chapter's glyph before it's played, then ✓ or ✕.
     const a = ((i + 0.5) / of) * 2 * Math.PI;
     const place = (v: number) => `${(50 + (83 / 220) * 100 * v).toFixed(2)}%`;
+    const where = { left: place(Math.sin(a)), top: place(-Math.cos(a)) };
+    const sign = !m
+      ? glyph(id, 30, "dial-glyph")
+      : state === "void"
+        ? null
+        : h("span", { class: `dial-sign ${state}` });
     at.push(
-      h(
-        "span",
-        { class: `dial-at ${heat}`, style: { left: place(Math.sin(a)), top: place(-Math.cos(a)) } },
-        !m ? glyph(id, 30, "dial-glyph") : state === "void" ? null : h("span", { class: `dial-sign ${state}` }),
-      ),
+      open && m
+        ? h(
+            "button",
+            {
+              class: `dial-at dial-tap ${heat}`,
+              type: "button",
+              style: where,
+              "aria-label": `${i + 1}. ${chapterName(id)}: ${tileWords[tileOf(m)]}`,
+              onclick: () => open(i),
+            },
+            sign,
+          )
+        : h("span", { class: `dial-at ${heat}`, style: where }, sign),
     );
   });
   return h("div", { class: cls ? `dial ${cls}` : "dial" }, svg, at, h("div", { class: "dial-mid" }, middle));

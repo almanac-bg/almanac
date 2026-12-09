@@ -37,14 +37,11 @@ packages' doc comments; this file holds only what must not drift.
   evidence, security), whose last round found no flaw in it. *Every day ten questions; each one a player gets right in
   the issue writes its fact in ink in their Алманах; their rank in a chapter says how much of it the book holds in ink;
   played alone, with friends, and beside all of Bulgaria.* Not to drift:
-  - **Three places:** Днес (the issue and, on its result, the day's board), Алманах (the book), Приятели (friends,
-    duels). Профил and Настройки open from the avatar. Nothing else gets a place. The board is about the day's issue,
-    so it is Днес's (2026-11-22), and Приятели is what it says, the people and the duels, on one page with no tabs
-    (2026-11-22, the owner: both in sight at once): who asks to be friends, the duels waiting, the friends, the duels
-    played. The board is one card on the result with two tabs, Всички first, then Приятели, where it opens once the
-    player has friends (2026-11-22, the owner: a „Класация“ link to a page of its own was a detour): it takes the place
-    of „Приятели днес“ and „България днес“, so the
-    result holds no more than before, and it has no page of its own.
+  - **Three places:** Днес (the issue and, on its result, the day's rivals), Алманах (the book), Приятели (friends,
+    duels). Профил and Настройки open from the avatar. Nothing else gets a place. The day among friends is about the
+    day's issue, so it is Днес's (2026-11-22), and Приятели is what it says, the people and the duels, on one page with
+    no tabs (2026-11-22, the owner: both in sight at once): who asks to be friends, the duels waiting, the friends, the
+    duels played. The day has no board of its own and no page of its own (see „The day after play“).
   - **The issue is asked once.** Its score is the number right out of 10; a close answer is „близо“, not right. No
     points and no bonus. No played question is asked again (no Втори шанс, no past issues), and a share link opened
     after its day opens today's issue.
@@ -115,8 +112,8 @@ packages' doc comments; this file holds only what must not drift.
     „Играй“ beside it; once the day is played, it is the result's action, „Сподели“ then a quiet link. It's the one
     piece of others' news on Днес: a duel waits on the player, and asks for the same few minutes the day does.
   - **Friends** are added by username or email, a request the other says yes to, or from a day someone shared with
-    you (owner, 2026-11-24): having played that day by its link, a player with no friends yet has on the board's
-    Приятели one action, „Покани човека, който ти прати връзката“, a request to whoever shared it, within the
+    you (owner, 2026-11-24): having played that day by its link, a player with no friends yet has among the day's
+    rivals one action, „Покани човека, който ти прати връзката“, a request to whoever shared it, within the
     request's limits and from at most 20 people by one link; they see it with the link's issue, and its sender learns
     who it was only if they say yes: nothing they can see or do tells them before, whatever username they guess (a
     request by a link stands apart from one by username, and a no to it leaves it waiting on the sender's side). The share was the one way a new person came, and it left them with no friends, so the
@@ -133,11 +130,11 @@ packages' doc comments; this file holds only what must not drift.
   - **Sharing:** the score and its tiles, never the answers, unsigned, with a way into the same ten. Unsigned means
     nothing the link shows, nor anything the game answers about it, says whose it is: a request by it (Friends) names
     nobody to its sender until it's accepted (2026-11-24).
-  - **A result has a budget:** the score and tiles, what the day wrote in the book (its ink by chapter, a rank risen:
-    2026-11-22, no single question picked out of the ten), the streak with today's in it (2026-11-23, the owner: it
-    grew out of sight once the „Утре“ card went), one action (a friend's duel waiting, else „Сподели“: 2026-11-23, the
-    owner), the
-    day's board (no „Утре“ card, nothing of tomorrow's issue: 2026-11-22, the owner: superfluous) (Всички · Приятели); with a crowd, how Bulgaria did that day („средно 6,2“). Everything else is in the
+  - **A result has a budget:** the score in the issue's dial, what the day wrote in the book (its ink by chapter, a
+    rank risen: 2026-11-22, no single question picked out of the ten), the streak with today's in it (2026-11-23, the
+    owner: it grew out of sight once the „Утре“ card went), one action (a friend's duel waiting, else „Сподели“:
+    2026-11-23, the owner), the day's rivals, how Bulgaria did on average, and the player's place in one line (no
+    „Утре“ card, nothing of tomorrow's issue: 2026-11-22, the owner: superfluous). Everything else is in the
     questions' dialog, off the page: one dialog for every game's questions (the day's, a chapter's game's, a
     duel's), opened by „Прегледай въпросите“, by the score's card, and by a tile at its question (2026-11-22, the
     owner: the list in the page made the result long, and a duel had a second kind of it). A
@@ -259,6 +256,13 @@ packages' doc comments; this file holds only what must not drift.
   Арена's faces, bold shapes on a dark disc, everywhere a player shows, no two players alike. A new player is given
   the first free one; a tap on it on Профил gives another free one, as many times as they like. Nothing on a face,
   ever (no seal).
+- **The day after play** (owner, 2026-12-09, the same prototype, replacing the day's board): the result is the cover
+  played, on the stage (black, the climb's top, once the last question that counts was right; else blue): the masthead, and the score in the middle of the issue's dial,
+  its ten round it as they went. Beside it „Днешните съперници“: each friend who played, by first name and face, the
+  player's score against theirs („7:9“) and who won, decided as a duel is (right answers, then the closer number;
+  still equal, a draw), the first opened to the ten side by side; then „Средно за България днес: 6,2“, and one line,
+  „В България: 312-о място от 2418“, said whatever the place (the owner's prototype says a low one too). No board of
+  everyone, no tabs, no spread: the day is played against friends and beside the country.
 - **Art never changes the rules.** Asked for pictures, draw pictures; a drawing doesn't change what the game gives
   because it exists (#234, undone in #236).
 - **The mark is the rosette, leaning** (owner, 2026-12-09: its four petals at 45°, the upper right gold): abstract, not a

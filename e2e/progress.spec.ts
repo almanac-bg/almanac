@@ -124,7 +124,7 @@ test("the result lands still: its action drawn once, under what the day wrote, a
   await expect(page.locator("h1.score")).toBeFocused();
   const action = page.locator(".result-share");
   await expect(action.getByRole("button", { name: "Сподели" })).toBeEnabled();
-  await expect(page.locator(".day-board")).toBeVisible();
+  await expect(page.locator(".rivals")).toBeVisible();
   const first = JSON.parse((await page.locator("body").getAttribute("data-action")) ?? "{}");
   expect(first.news).toBe(true);
   expect(await action.evaluate((a) => Math.round(a.getBoundingClientRect().top + scrollY))).toBe(first.at);

@@ -6,51 +6,40 @@ test("friends on the day: who has played it, and how each went", async ({ browse
   const a = await (await browser.newContext()).newPage();
   const b = await (await browser.newContext()).newPage();
 
-  // Ana plays the day with no friends yet: the day's board on her result opens on all България; among friends it says
-  // she has none, with the way to Приятели to add some.
+  // Ana plays the day with no friends yet: her rivals say she has none, with the way to Приятели to add some.
   await a.goto("/");
   await startDay(a);
   await playRun(a);
   await playedFair(a);
   await a.reload();
-  const hersBoard = a.locator(".day-board");
-  await expect(hersBoard.getByRole("tab", { name: "Всички" })).toHaveAttribute("aria-selected", "true");
-  await hersBoard.getByRole("tab", { name: "Приятели" }).click();
-  await expect(hersBoard).toContainText("Още нямаш приятели.");
-  await expect(hersBoard.getByRole("link", { name: "Добави приятели" })).toHaveAttribute("href", "/friends");
-  // Her own day is on the board all the same.
-  await expect(hersBoard.locator(".rank-row.me")).toHaveCount(1);
+  const alone = a.locator(".rivals");
+  await expect(alone).toContainText("Още нямаш приятели.");
+  await expect(alone.getByRole("link", { name: "Добави приятели" })).toHaveAttribute("href", "/friends");
   const ana = await a.evaluate(async () => (await (await fetch("/api/me")).json()).user.name as string);
 
-  // Bo asks her by her username, and she says yes. Днес is the day alone: the day's board comes with his result.
+  // Bo asks her by her username, and she says yes. Днес is the day alone: the rivals come with his result.
   await befriend(a, b);
   await b.goto("/");
-  await expect(b.locator(".day-board")).toHaveCount(0);
+  await expect(b.locator(".rivals")).toHaveCount(0);
 
-  // He plays the day: one gold action, and under his result the day's board, open among friends: both of them, in
-  // places, each with their score and squares, his own row marked.
+  // He plays the day: one gold action, and under his result his rival: Ana, by her first name and face, his score
+  // against hers and who won, opened to the ten side by side.
   await startDay(b);
   await playRun(b);
   await expect(b.locator(".summary .score-n")).toBeVisible();
   await expect(b.locator(".summary .btn.primary")).toHaveCount(1);
-  const friends = b.locator(".day-board");
-  await expect(friends.getByRole("heading", { name: "Класация" })).toBeVisible();
-  await expect(friends.getByRole("tab", { name: "Приятели" })).toHaveAttribute("aria-selected", "true");
-  await expect(friends.locator(".rank-row")).toHaveCount(2);
-  await expect(friends.locator(".rank-row .rank-place")).toHaveCount(2);
-  await expect(friends.locator(".rank-row .mini")).toHaveCount(2);
-  await expect(friends.locator(".rank-row.me .rank-you")).toHaveText(" ти");
-  await expect(friends.locator(".rank-row").filter({ hasText: ana }).locator(".rank-score")).toHaveText(
-    /^\d+\sот\s10$/,
-  );
-  // A face and a name, no seal on either (the owner, 2026-11-22).
-  const row = friends.locator(".rank-row").filter({ hasText: ana });
+  const rivals = b.locator(".rivals");
+  await expect(rivals.getByRole("heading", { name: "Днешните съперници" })).toBeVisible();
+  const row = rivals.locator(".match-list > li");
+  await expect(row).toHaveCount(1);
+  await expect(row.locator(".m-name")).toContainText(ana.split(" ")[0] ?? ana);
+  await expect(row.locator(".m-score")).toHaveText(/^\d+:\d+$/);
+  await expect(row.locator(".m-word")).toHaveText(/^(Победа|Загуба|Равно)/);
+  await expect(row.locator(".lane")).toHaveCount(2);
+  await expect(row.locator(".lane").first().locator("i")).toHaveCount(10);
+  // A face and a name, no seal (the owner, 2026-11-22).
   await expect(row.locator(".avatar")).toHaveCount(1);
   await expect(row.locator(".seal")).toHaveCount(0);
-  // All България a tap away, on the same card, the two of them on it.
-  await friends.getByRole("tab", { name: "Всички" }).click();
-  await expect(friends.locator(".rank-row").filter({ hasText: ana })).toHaveCount(1);
-  await expect(friends.locator(".rank-row.me")).toHaveCount(1);
 
   // His questions gone over: under how Bulgaria did with each, how his friend did, as she played it: her face, her
   // sign and her name, in ink where she got it right; a „близо“ isn't right.
@@ -108,10 +97,10 @@ test("friends on the day: who has played it, and how each went", async ({ browse
   await review.getByRole("button", { name: "Затвори" }).click();
   await b.unroute("**/api/runs/*/friends");
 
-  // Приятели is the people and the duels: the day's board isn't there.
+  // Приятели is the people and the duels: the day's rivals aren't there.
   await b.goto("/friends");
   await expect(b.locator(".friend")).toHaveCount(1);
-  await expect(b.locator(".day-board")).toHaveCount(0);
+  await expect(b.locator(".rivals")).toHaveCount(0);
 });
 
 test("friends by tag: a name and a tag of one's own, a request, a yes", async ({ browser }, info) => {
@@ -300,7 +289,7 @@ test("a request turned down, a friend removed", async ({ browser }) => {
   await expect(b.getByText(/^Още нямаш приятели тук\. С приятел можете да играете дуели/)).toBeVisible();
 });
 
-test("a friend just accepted is on the day's board at once", async ({ browser }) => {
+test("a friend just accepted is among the day's rivals at once", async ({ browser }) => {
   test.setTimeout(240_000);
   const a = await (await browser.newContext()).newPage();
   const b = await (await browser.newContext()).newPage();
@@ -311,19 +300,18 @@ test("a friend just accepted is on the day's board at once", async ({ browser })
     await playedFair(p);
   }
   const bo = await b.evaluate(async () => (await (await fetch("/api/me")).json()).user.name as string);
-  // Ana says yes in Приятели (befriend), and the day's board on her result is among the two of them, Bo on it.
+  // Ana says yes in Приятели (befriend), and Bo is her rival on her result.
   await befriend(a, b);
   await a.goto("/");
-  const board = a.locator(".day-board");
-  await expect(board.getByRole("tab", { name: "Приятели" })).toHaveAttribute("aria-selected", "true");
-  await expect(board.locator(".rank-row").filter({ hasText: bo })).toHaveCount(1);
-  await expect(board.locator(".rank-row")).toHaveCount(2);
+  const rows = a.locator(".rivals .match-list > li");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.locator(".m-name")).toContainText(bo.split(" ")[0] ?? bo);
 });
 
-// On the narrowest phone, at the usual text and at twice it, the day played: the day's board's rows hold their score
-// and small squares on both its tabs, nothing goes sideways, and Приятели holds the way to add a friend, still without
+// On the narrowest phone, at the usual text and at twice it, the day played: a rival's row holds the names, the
+// scores and the ten side by side, nothing goes sideways, and Приятели holds the way to add a friend, still without
 // one.
-test("the day's board at 320 px, the day played: the rows hold their squares, and a friend is a field away", async ({
+test("the day's rivals at 320 px: a row holds its scores and its ten, and a friend is a field away", async ({
   browser,
 }) => {
   test.setTimeout(120_000);
@@ -331,6 +319,16 @@ test("the day's board at 320 px, the day played: the rows hold their squares, an
   await page.goto("/");
   await startDay(page);
   await playRun(page);
+  // A rival with a long name, as the server would give one who played the day.
+  await page.route("**/api/day", async (route) => {
+    const day = await (await route.fetch()).json();
+    const trail = Array.from({ length: 10 }, (_, i) => ({ right: i % 3 !== 0 }));
+    day.friends = [
+      { name: "Александрина Константинова", tag: "aleksandrina", rights: 7, of: 10, place: 1, face: 3, trail },
+      { ...day.board.mine, me: true, place: 2 },
+    ];
+    await route.fulfill({ json: day });
+  });
   for (const percent of [100, 200]) {
     // Twice the text from the page's start, as a phone set to large text gives it (CSP lets the test add a style).
     if (percent !== 100)
@@ -349,66 +347,46 @@ test("the day's board at 320 px, the day played: the rows hold their squares, an
     }
     await expect(page.locator(".add-friend").getByRole("textbox")).toBeVisible();
     await expect(page.getByRole("tab")).toHaveCount(0);
-    await page.goto("/");
-    for (const tab of ["Приятели", "Всички"]) {
-      await page.locator(".day-board").getByRole("tab", { name: tab }).click();
-      const rows = page.locator(".day-board .rank-row");
-      await expect(rows.first().locator(".mini")).toBeVisible();
-      const flaws = await page.evaluate(() => {
-        const out: string[] = [];
-        if (document.documentElement.scrollWidth > innerWidth)
-          out.push(`the page ${document.documentElement.scrollWidth}px`);
-        for (const row of document.querySelectorAll(".day-board .rank-row")) {
-          const edge = row.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(row).paddingRight);
-          for (const el of row.querySelectorAll("*"))
-            if (el.getBoundingClientRect().right > edge + 1) out.push(`${el.className} past its row`);
-        }
-        return out;
-      });
-      expect(flaws, `${tab} at ${percent} %`).toEqual([]);
-    }
+    // Днес by its place, so that it asks for the day (a page loaded anew has it in its HTML).
+    await page.locator("nav.places-foot").getByRole("link", { name: "Днес" }).click();
+    await expect(page.locator(".rivals .lane")).toHaveCount(2);
+    const flaws = await page.evaluate(() => {
+      const out: string[] = [];
+      if (document.documentElement.scrollWidth > innerWidth)
+        out.push(`the page ${document.documentElement.scrollWidth}px`);
+      for (const row of document.querySelectorAll(".match-list > li")) {
+        const edge = row.getBoundingClientRect().right;
+        for (const el of row.querySelectorAll("*"))
+          if (el.getBoundingClientRect().right > edge + 1) out.push(`${el.className} past its row`);
+      }
+      return out;
+    });
+    expect(flaws, `at ${percent} %`).toEqual([]);
   }
 });
 
-test("a day isn't rubbed in: a place on the board of all България only in its upper half, past a first day", async ({
-  page,
-}) => {
+test("where the player stands in all България: one line under the rivals, from two players", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/");
   await startDay(page);
   await playRun(page);
-  // The day as the server says it, its board as 53 played it, the player's own row with 3 right or none, high or
-  // low, on a first day or past it; Днес opened again from another place, so that it asks for the day. Only a place in
-  // the upper half, with some right, past a first day, is said: else how many played.
-  const row = (name: string, rights: number, me = false) => ({ name, rights, of: 10, me });
-  for (const [rights, place, firstDay] of [
-    [3, 20, false],
-    [0, 53, false],
-    [3, 20, true],
-    [3, 40, false],
+  // The day as the server says it, with 53 played it or the player alone, high or low, with none right or some;
+  // Днес opened again from another place, so that it asks for the day.
+  for (const [players, place, said] of [
+    [53, 20, /^В България: 20\S+ място от 53$/],
+    [53, 53, /^В България: 53\S+ място от 53$/],
+    [1, 1, null],
   ] as const) {
     await page.route("**/api/day", async (route) => {
       const day = await (await route.fetch()).json();
-      day.friends = [];
-      day.befriended = false;
-      day.firstDay = firstDay;
-      day.board = {
-        ...day.board,
-        players: 53,
-        place,
-        top: [row("Ана", 9), row("Бо", 8)],
-        mine: row("Аз", rights, true),
-      };
+      day.board = { ...day.board, players, place };
       await route.fulfill({ json: day });
     });
     await page.locator("nav.places-foot").getByRole("link", { name: "Алманах" }).click();
     await page.locator("nav.places-foot").getByRole("link", { name: "Днес" }).click();
-    // No friends: the board opens on all България.
-    const board = page.locator(".day-board");
-    await expect(board.getByRole("tab", { name: "Всички" })).toHaveAttribute("aria-selected", "true");
-    await expect(board.locator(".board-note")).toHaveText(
-      rights && place === 20 && !firstDay ? /^В България си на 20\S* място от 53\.$/ : "Днес играха 53 души.",
-    );
+    await expect(page.locator(".rivals")).toBeVisible();
+    if (said) await expect(page.locator(".place-line")).toHaveText(said);
+    else await expect(page.locator(".place-line")).toHaveCount(0);
     await page.unroute("**/api/day");
   }
 });

@@ -126,8 +126,8 @@ test("a first day asks for the reminder only, not yet to keep the game; „Не 
   // A newcomer may not know yet that the ten are new every day: said first.
   await expect(ask).toContainText("Всеки ден излизат нови десет. Да ти пишем, ако броят още те чака?");
   await expect(ask).not.toContainText("само на това устройство");
-  // Sharing stays, a quiet link beside the tiles.
-  await expect(page.locator(".score-leaf .result-share-link")).toBeVisible();
+  // Sharing stays, a quiet link under the dial.
+  await expect(page.locator(".result-head .result-share-link")).toBeVisible();
   await ask.getByRole("button", { name: "Не сега" }).click();
   await expect(page.locator(".summary")).not.toContainText("Да ти пишем");
   await page.reload();

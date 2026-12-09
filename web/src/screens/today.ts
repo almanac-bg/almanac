@@ -2,10 +2,10 @@
 // large, the issue's dial with „Играй“ in its middle (left half-way, its answers so far and „Продължи“; come by a
 // shared day's link, the shared answers on it), and the friends who've played. A new visitor has the cover alone; a
 // player has under it the streak and a friend's duel waiting. Once the day is played, the issue is its
-// result (as it lands, and on every later visit): the score and its shape, how it went among everyone, sharing it
+// result (as it lands, and on every later visit): the cover played, the score in the middle of its dial, sharing it
 // (game/share.ts, in a sheet with its card and its text), what its right answers wrote in the book (its ink, by
-// chapter, and a rank risen: game/news.ts), the streak with today's in it, the reminder's ask,
-// and the day's board, among friends and of all България (dayBoard). A wrong game is
+// chapter, and a rank risen: game/news.ts), the streak with today's in it, the reminder's ask, the day's rivals
+// (the friends who played it, each against the player: rivals) and the player's place in all България. A wrong game is
 // never celebrated. A chapter is played from its page in the Алманах, duels from Приятели (a friend's yes is its line);
 // a friend's duel waiting is on Днес too, under the streak, and the result's action once the day is played. Once, under the streak: what came of the days just missed. Once, over the day:
 // what came of a step just taken (a profile signed in to, a game brought here). In an app's own browser the result's action
@@ -36,20 +36,7 @@ import { pushable, pushOn, turnOn } from "../lib/push.ts";
 import { go, goBack, hold, release, title } from "../lib/router.ts";
 import { count, dateWords, issueOf, onDay, stakeHour, weekday, withWord } from "../lib/words.ts";
 import { cover, notice, player, playing, user } from "../state.ts";
-import {
-  avatar,
-  chapterName,
-  failure,
-  formatNumber,
-  leaf,
-  nameWords,
-  scoreRow,
-  segmented,
-  sheet,
-  stakeLine,
-  textWords,
-  tiles,
-} from "../ui.ts";
+import { avatar, chapterName, failure, formatNumber, nameWords, sheet, stakeLine, textWords, tiles } from "../ui.ts";
 import {
   app,
   coverExit,
@@ -442,23 +429,14 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, go: Child): Child
   const sharedMarks: Mark[] = lead
     ? [...lead.shape].map((c) => ({ right: c === "1", close: c === "2", void: c === "3" }))
     : [];
-  // Friends by their first names, unless two share one: then theirs are whole.
+  // Friends by their first names, in the alphabet's order, never the board's: who played is said, not how they did.
   const friends = (t.friends ?? []).filter((f) => !f.me).map((f) => f.name);
-  // In the alphabet's order, never the board's: who played is said, not how they did.
   friends.sort((a, b) => a.localeCompare(b, "bg"));
-  const firsts = friends.map(shortName);
-  const played = friends.map((n, i) => (firsts.filter((f) => f === firsts[i]).length > 1 ? n : (firsts[i] ?? n)));
+  const played = firstNames(friends);
   return h(
     "div",
     { class: "issue day" },
-    h(
-      "p",
-      { class: "masthead" },
-      h("span", { class: "issue-n" }, `Брой ${t.issue ?? issueOf(t.day)}`),
-      h("span", { class: "issue-weekday" }, t.late ? "вчерашният" : weekday(t.day).toLowerCase()),
-      // A national day's name („Освобождението“): the questions dated to it come first, one a chapter still.
-      t.national ? h("span", { class: "issue-national" }, t.national) : null,
-    ),
+    masthead(t),
     h(
       "h1",
       { class: "issue-date" },
@@ -486,6 +464,24 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, go: Child): Child
         ? h("p", { class: "issue-played" }, `Днес играха ${formatNumber(players)}\u00a0души`)
         : null,
   );
+}
+
+/** The issue's masthead, over its cover and its result: its number, the weekday (or that it's yesterday's, finished
+ * late), and a national day's name („Освобождението“: the questions dated to it come first, one a chapter still). */
+function masthead(t: Today): HTMLElement {
+  return h(
+    "p",
+    { class: "masthead" },
+    h("span", { class: "issue-n" }, `Брой ${t.issue ?? issueOf(t.day)}`),
+    h("span", { class: "issue-weekday" }, t.late ? "вчерашният" : weekday(t.day).toLowerCase()),
+    t.national ? h("span", { class: "issue-national" }, t.national) : null,
+  );
+}
+
+/** Friends' names as Днес says them: the first name (shortName), unless two share one: then theirs are whole. */
+function firstNames(names: string[]): string[] {
+  const firsts = names.map(shortName);
+  return names.map((n, i) => (firsts.filter((f) => f === firsts[i]).length > 1 ? n : (firsts[i] ?? n)));
 }
 
 /** Names in a line, as Bulgarian lists them: „Васил“, „Васил и Мария“, „Васил, Мария и Калин“; past four, „и още N“. */
@@ -562,8 +558,8 @@ function streakSection(t: Today, stats: () => Stats | null, done: boolean, said?
 /** How many a day's right answers are out of: all but those that count for nobody (Mark.void). */
 const outOf = (s: State) => s.total - (s.void ?? 0);
 
-/** The day played, as a page, in its budget's order (DESIGN.md, „The result“), the HTML's order too; the day's board
- * last (dayBoard).
+/** The day played, as a page, in its budget's order (DESIGN.md, „The result“), the HTML's order too; the day's
+ * rivals last (rivals).
  *
  * Everything else (the questions and their facts) is in the questions' dialog (results.ts, reviewSheet), opened by
  * „Прегледай въпросите“, by a tap on the score's card, and by a tile, at its question. As it's
@@ -578,6 +574,10 @@ function result(
   shared: Shared | null = null,
   sharerAsked = signal(false),
 ): Child {
+  // On the night of the climb's top, the tenth's black, once the player got the last that counts right; else on the
+  // blue where it began. Never pink or fire: muted words fail to read on them.
+  const last = run.trail.findLastIndex((m) => !m?.void);
+  onStage(last >= 0 && run.trail[last]?.right ? "h4" : "h1");
   const fresh = signal<Today>(t);
   // The day's questions, once they're here (the tenth's line; none right, those missed): set before what waits for
   // them is drawn (known, below), so it's drawn with them.
@@ -611,8 +611,6 @@ function result(
   // Come by that day's link, someone else's: on the board's Приятели while the player has no friends, the one way to
   // whoever sent it (askSharer).
   const sharer = shared && !shared.mine ? askSharer(shared.link, sharerAsked) : null;
-  // The day's board's tab, as the player chose it (none yet: dayBoard opens it).
-  const among = signal<Among | null>(null);
   // The day's questions in their dialog, at one of them (`at`: a tile's); asked again if they failed (reviewOf keeps
   // only a review that came). With them, how the friends who finished the day did with each, asked each time it opens
   // (a friend may have played since); not asked of a player without friends.
@@ -646,40 +644,30 @@ function result(
   // A friend's duel waiting: the result's action, once the first results are past (owner, 2026-11-23); none for
   // yesterday's issue finished late, whose way on is today's.
   const duel = () => (first || t.late ? null : (fresh().duel ?? null));
-  // While the action is another (the ask, the way out, a duel), sharing stays a quiet link beside the tiles.
+  // While the action is another (the ask, the way out, a duel), sharing stays a quiet link under the dial.
   const shareQuiet = () =>
     away || duel() || (askFirst && (ask?.deciding() || ask?.showing())) ? shareLink(run, t, streak, known) : null;
-  // 1. The score, the cover's heavy numeral on the sheet of the issue's first chapter.
+  // 1. The score in the middle of the issue's dial, its ten as they went round it, under the masthead as the cover had
+  // it: the cover, played. A tap on it opens the questions.
   const score = h(
     "h1",
     { class: "score" },
     h("b", { class: "score-n" }, String(run.rights)),
     h("span", { class: "score-of" }, `от ${of}`),
-    closeLine(run.trail) ? h("span", { class: "score-close" }, closeLine(run.trail)) : null,
   );
-  const hero = leaf(
-    order[0] ?? "general",
-    [
-      perfect ? perfectHead() : null,
-      h(
-        "p",
-        { class: "kicker score-kicker" },
-        `Брой\u00a0${t.issue ?? issueOf(t.day)}\u00a0· ${dateWords(t.day).replace(" ", "\u00a0")}`,
-      ),
-      score,
-      tiles(run.trail, order, run.total, undefined, openReview),
-      // Under the tiles, with what goes under the score (known).
-      when(known, () => [
-        shareQuiet,
-        tenthLine(questions),
-        () => {
-          const avg = fresh().board.average;
-          return avg ? h("p", { class: "score-bg" }, `България днес: средно ${averageWords(avg)}`) : null;
-        },
-        shared ? h("p", { class: "score-bg" }, `По връзката: ${sharedWords(shared.shape)}`) : null,
-      ]),
-    ],
-    "result-score score-leaf",
+  const hero = h(
+    "section",
+    { class: "result-head" },
+    masthead(t),
+    perfect ? perfectHead() : null,
+    dial(order, run.trail, score, "result-dial", (n) => openReview(n)),
+    closeLine(run.trail) ? h("p", { class: "score-close" }, closeLine(run.trail)) : null,
+    // Under the dial, with what goes under the score (known).
+    when(known, () => [
+      shareQuiet,
+      tenthLine(questions),
+      shared ? h("p", { class: "score-shared" }, `По връзката: ${sharedWords(shared.shape)}`) : null,
+    ]),
   );
   opensReview(hero, () => openReview());
   if (just) {
@@ -715,7 +703,7 @@ function result(
         },
   );
   // The left page is the player's own day: the score, what it wrote in the book, the action; the right page
-  // is everyone's, the day's board, with the room to itself. On a phone, one column in that order.
+  // is the others', the rivals and the place. On a phone, one column in that order.
   const page = h(
     "section",
     { class: "screen result summary spread" },
@@ -749,8 +737,10 @@ function result(
     h(
       "div",
       { class: "result-side page-2" },
-      // 5. The day's board (none for yesterday's issue finished late: Днес hasn't its board).
-      t.late ? null : () => dayBoard(fresh(), run, among, sharer),
+      // 5. The day's rivals, the player's friends who played it, and where the player stands in all of България (none
+      // for yesterday's issue finished late: Днес hasn't its board).
+      t.late ? null : () => rivals(fresh(), run, sharer),
+      t.late ? null : () => placeLine(fresh().board),
     ),
   );
   return page;
@@ -921,65 +911,106 @@ function tenthLine(questions: () => Reviewed[] | null): Child {
   };
 }
 
-/** Where the day's board looks: among the player and their friends, or at all of България. */
-type Among = "friends" | "all";
-
-/** The day's board, one card on the result (DESIGN.md, The result): „Класация“ and two tabs, Всички first, then
- * Приятели. It opens among friends all the same, or on all България for a player with none yet (`among` keeps the
- * tab chosen while the result is open). Nothing until the day as it stands with the game played is here: before,
- * the board doesn't name its players to the player, nor show anyone's squares (play.FriendsBoard). */
-function dayBoard(t: Today, run: State, among: Signal<Among | null>, sharer: (() => Child) | null): Child {
+/** The day's rivals (DESIGN.md, The result): each friend who played it, best first, the player's score against theirs
+ * („8 : 9“, the player's in gold) and who won, as a duel is decided (play/board.go: right answers, then who came
+ * closer on the number; still equal, a draw); the first opened to the ten side by side, those they differ on marked.
+ * Then how all of България did on average. No friend has played yet: why there's nobody (no friends at all: the way
+ * to Приятели, or, come by someone's link to the day, the way to ask them: `sharer`). Nothing until the day as it
+ * stands with the game played is here: before, the board doesn't name its players to the player (play.FriendsBoard). */
+function rivals(t: Today, run: State, sharer: (() => Child) | null): Child {
   if (!t.run?.done) return null;
-  const opens: Among = t.friends?.length || t.befriended ? "friends" : "all";
-  const now = () => among() ?? opens;
+  const all = t.friends ?? [];
+  const me = all.find((s) => s.me);
+  const others = all.filter((s) => !s.me);
+  const names = firstNames(others.map((s) => s.name));
+  const avg = t.board.average;
   return h(
     "section",
-    { class: "sect day-board" },
-    h("div", { class: "sect-head" }, h("h2", null, "Класация")),
-    segmented<Among>(
-      "Класация сред",
-      [
-        ["all", "Всички"],
-        ["friends", "Приятели"],
-      ],
-      now,
-      (v) => among.set(v),
-    ),
-    () => (now() === "all" ? everyone(t, run) : ofFriends(t, sharer)),
+    { class: "rivals" },
+    h("h2", { class: "rivals-head" }, "Днешните съперници"),
+    others.length
+      ? h(
+          "ol",
+          { class: "match-list" },
+          others.map((s, i) => matchRow(s, names[i] ?? s.name, me, run, i === 0)),
+        )
+      : t.befriended === false && sharer
+        ? h("div", { class: "rivals-empty board-ask" }, h("p", null, "Още нямаш приятели."), sharer)
+        : t.befriended === false
+          ? h(
+              "p",
+              { class: "rivals-empty" },
+              "Още нямаш приятели. ",
+              h("a", { href: "/friends" }, "Добави приятели"),
+              " и всеки ден ще виждаш как се справят.",
+            )
+          : h("p", { class: "rivals-empty" }, "Още никой от приятелите ти не е играл днес."),
+    avg ? h("p", { class: "rivals-avg" }, `Средно за България днес: ${averageWords(avg)}`) : null,
   );
 }
 
-/** The day among the player's friends: each who played, best first, the player among them. A row says what places
- * it: the right answers („8 от 10“; a tie between them broken as play/board.go says, never by time: those still equal
- * share a place, the server's); the player's own row washed, „ти“ after the name. No friend has played yet: the
- * player's own row all the same, and why it's alone (no friends at all: the way to Приятели to add some, or, come by
- * someone's link to the day, the way to ask them: `sharer`). */
-function ofFriends(t: Today, sharer: (() => Child) | null): Child {
-  const rows = t.friends ?? [];
-  if (!rows.length) {
-    const mine = t.board.mine ?? t.board.top.find((s) => s.me);
-    // Why the row is alone, on the board's card under it: the board's own words, not a line beside it.
+/** A friend against the player on the day: their name as Днес says it (`name`: firstNames; a link to their page) and face, the two scores, who won and,
+ * equal in right answers, why; `open`, the ten side by side under it (lanes), as each row opens to them. */
+function matchRow(s: Score, name: string, me: Score | undefined, run: State, open: boolean): Child {
+  // Both scores as the board has them, the player's own row's beside the friend's (the run's until it's on it).
+  const mine = me?.rights ?? run.rights;
+  const word =
+    mine > s.rights
+      ? "Победа"
+      : mine < s.rights
+        ? "Загуба"
+        : me?.place && s.place && me.place < s.place
+          ? "Победа · ти си по-близо до числото"
+          : me?.place && s.place && me.place > s.place
+            ? `Загуба · ${name} е по-близо до числото`
+            : "Равно";
+  // A row that opens is its summary, nothing in it to tap but itself; one that doesn't, the name a link to them.
+  const parts = (named: Child) => [
+    h("b", { class: "m-name" }, named),
+    avatar(s.face, { size: "s", name: s.name }),
+    h("span", { class: "m-score" }, h("em", null, String(mine)), ":", String(s.rights)),
+    h("span", { class: "m-word" }, word),
+  ];
+  if (!s.trail?.length)
     return h(
-      "ol",
-      { class: "rows ranks" },
-      mine ? scoreRow({ ...mine, me: true }, 1) : null,
-      t.befriended === false && sharer
-        ? h("li", { class: "board-empty board-ask" }, h("p", null, "Още нямаш приятели."), sharer)
-        : t.befriended === false
-          ? h(
-              "li",
-              { class: "board-empty" },
-              "Още нямаш приятели. ",
-              h("a", { href: "/friends" }, "Добави приятели"),
-              " и сравнявайте резултатите си всеки ден.",
-            )
-          : h("li", { class: "board-empty" }, "Още никой от приятелите ти не е играл днес."),
+      "li",
+      null,
+      h("div", { class: "m-row" }, parts(s.tag ? h("a", { href: `/players/${s.tag}` }, name) : name)),
     );
-  }
   return h(
-    "ol",
-    { class: "rows ranks" },
-    rows.map((s, i) => scoreRow(s, s.place ?? i + 1)),
+    "li",
+    null,
+    h(
+      "details",
+      { class: "m-open", open },
+      h("summary", { class: "m-row" }, parts(name)),
+      lanes(run.trail, s.trail, name, run.total),
+    ),
+  );
+}
+
+/** The player's ten and a friend's side by side, ✓ or ✕ each, those they differ on underlined in gold. */
+function lanes(mine: Mark[], theirs: Mark[], name: string, total: number): HTMLElement {
+  const sign = (m: Mark | undefined) => (!m || m.void ? "void" : m.right ? "r" : "w");
+  const row = (who: string, m: Mark[], other: Mark[], you: boolean) =>
+    h(
+      "div",
+      { class: you ? "lane mine" : "lane", style: { "--n": String(total) } },
+      h("span", null, who),
+      Array.from({ length: total }, (_, i) =>
+        h("i", { class: sign(m[i]) !== sign(other[i]) ? `${sign(m[i])} diff` : sign(m[i]) }),
+      ),
+    );
+  const differ = Array.from({ length: total }, (_, i) => sign(mine[i]) !== sign(theirs[i])).filter(Boolean).length;
+  return h(
+    "div",
+    {
+      class: "lanes",
+      role: "img",
+      "aria-label": differ ? `Различни отговори на ${count(differ, "въпрос", "въпроса")}` : "Еднакви отговори",
+    },
+    row("Ти", mine, theirs, true),
+    row(name, theirs, mine, false),
   );
 }
 
@@ -1016,84 +1047,17 @@ function askSharer(link: string, asked: Signal<boolean>): () => Child {
         ];
 }
 
-/** The day among everyone who played it: how they spread (spreadChart), where the player stands, then the best twenty
- * and the player's own place under them if further down. Alone on the board, a place says nothing; with none right,
- * on a first day, or in the lower half, it would only rub the day in („34-то място от 35“ to a new player): how many
- * played instead (the chart and the rows still show where the player is). */
-function everyone(t: Today, run: State): Child {
-  const b = t.board;
-  const mine = b.mine && b.place && !b.top.some((s) => s.me) ? b.mine : null;
-  const placeSaid = !!b.place && !!b.mine?.rights && !t.firstDay && b.place <= Math.ceil(b.players / 2);
-  return [
-    spreadChart(b, run),
-    b.players < 2
-      ? null
-      : b.place && placeSaid
-        ? h(
-            "p",
-            { class: "board-note" },
-            `В България си на ${ordinal(b.place, "n")} място от ${formatNumber(b.players)}.`,
-          )
-        : h("p", { class: "board-note" }, `Днес играха ${formatNumber(b.players)} души.`),
-    b.top.length
-      ? h(
-          "ol",
-          { class: "rows ranks" },
-          b.top.map((s, i) => scoreRow(s, s.place ?? i + 1)),
-          mine && b.place ? ownRow(mine, b.place, b.top.length) : null,
-        )
-      : null,
-  ];
-}
-
-/** The player's own row under the best (`shown` of them), at its place; further down than the next, a quiet „…“
- * over it, in the places' column: the places between are left out, not missing. */
-function ownRow(mine: Score, place: number, shown: number): Child {
-  const apart = place > shown + 1;
-  return [apart ? h("li", { class: "rank-skip", "aria-hidden": "true" }, "…") : null, scoreRow(mine, place, apart)];
-}
-
-/** How all of България did with the day: how many got each count of right answers, the player's own bar in ink with
- * „ти“ over it and the average dashed. From ten players (play.Board.Spread: people only). */
-function spreadChart(b: Board, run: State): Child {
-  const spread = b.spread;
-  if (!spread?.length) return null;
-  const most = Math.max(1, ...spread);
-  const avg = b.average ?? 0;
-  const mine = Math.min(run.rights, spread.length - 1);
-  return h(
-    "div",
-    {
-      class: "spread-chart",
-      role: "img",
-      "aria-label": `Колко играчи имат по колко верни отговора: най-много имат ${spread.indexOf(Math.max(...spread))}. Ти: ${run.rights}.`,
-    },
-    h(
-      "div",
-      { class: "spread-bars" },
-      spread.map((n, i) =>
-        h("i", { class: i === mine ? "me" : undefined, style: { height: `${Math.max(1, (100 * n) / most)}%` } }),
-      ),
-      avg
-        ? h(
-            "span",
-            { class: "spread-avg", style: { left: `${((avg + 0.5) / spread.length) * 100}%` } },
-            h("span", null, `средно ${averageWords(avg)}`),
-          )
-        : null,
-    ),
-    h(
-      "div",
-      { class: "spread-ticks", "aria-hidden": "true" },
-      spread.map((_, i) => h("span", { class: i === mine ? "me" : undefined }, String(i))),
-    ),
-  );
+/** Where the player stands in all of България on the day, in one line under the rivals: from two players, once the
+ * board has placed them. */
+function placeLine(b: Board): Child {
+  if (b.players < 2 || !b.place) return null;
+  return h("p", { class: "place-line" }, `В България: ${ordinal(b.place, "n")} място от ${formatNumber(b.players)}`);
 }
 
 /** „Сподели резултата“: the sheet with the day's card and its text (game/share.ts), „Сподели“ (the device's share
  * sheet, where there is one), „Копирай текста“ and the card on its own. Held until the streak with today's is
  * `known` (the text says it). */
-/** Sharing as a quiet link beside the tiles, where the result's action is another (the first results): the same sheet
+/** Sharing as a quiet link under the dial, where the result's action is another (the first results): the same sheet
  * as „Сподели“. */
 function shareLink(run: State, t: Today, streak: () => number, known: () => boolean): Child {
   return h(

@@ -16,7 +16,7 @@ test("a player who comes back: the day played one short card, its questions a ta
   const card = page.locator(".result");
   await expect(card).toBeVisible();
   await expect(page.locator(".news-open")).toHaveCount(0);
-  await expect(card.locator(".tiles")).toBeVisible();
+  await expect(card.locator(".result-dial")).toBeVisible();
   const gold = page.locator(".btn.primary");
   await expect(gold).toHaveCount(1);
   await expect(gold).toHaveText("Сподели");

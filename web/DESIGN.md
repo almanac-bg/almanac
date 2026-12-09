@@ -104,14 +104,16 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   - Nothing over the issue but what came of the player's own step (a profile signed in to, a game brought here).
     Others' news is Приятели's (its dot for a request, a duel or a duel's result since the last look, its line for a
     friend's yes), but for a friend's duel waiting, under the streak.
-- **The day's result** (Днес once the day is played). On a big screen the player's own day (1–5) is the left page and
-  the day's board (6) the right one, the room to itself:
-  1. The score on a sheet of the issue's first chapter: „Брой 9 · 20 ноември“, the score as the hero numeral „7 от
-     10“, the tiles, „На десетия въпрос вярно отговарят 14 %“ (nothing before a crowd: the tenth is
-     always the hardest), and with a crowd „България днес: средно 6,2“ (the average always to one decimal: „6,0“); come by that day's shared link (or opened it having played), „По връзката: 2 от 10“ under it, for the page's life, nothing kept. Ten of ten:
-     the game's mark drawn large beside the score (64–128px, as much as the score leaves room for), „Всички
-     верни“ under it at the date's size. The card opens the day's questions (below): a tap anywhere on it,
-     and each tile at its own question. None right: right under the score, „Въпросите“ open
+- **The day's result** (Днес once the day is played), on the stage: black (the tenth's, the climb's top) once the
+  last question that counts was right, else blue (where the climb began); never pink or fire, where muted words don't
+  read. On a big screen the player's own day (1–5) is the left page and the rivals (6)
+  the right one:
+  1. The cover, played: its masthead, then the score in the middle of the issue's dial (`.result-dial`), the numeral
+     in the player's yellow, „от 10“ under it, the dial's ten as they went (✓ on its heat, ✕ in pencil), drawn in round
+     from the top as the result lands (feel.ts); „2 близо“ under it if any; „На десетия въпрос вярно отговарят 14 %“
+     (nothing before a crowd: the tenth is always the hardest); come by that day's shared link (or opened it having
+     played), „По връзката: 2 от 10“, for the page's life, nothing kept. Ten of ten: the game's mark drawn large above
+     the dial, „Всички верни“ under it, in white. The dial's ten answered are buttons, each at its own question. The dial opens the day's questions (below). None right: right under the score, „Въпросите“ open
      (`.missed-day`): the first four, each its dashed tile, the question, the right answer (an order, a match, a split
      in lines) and its fact, and „Прегледай въпросите“ under them; no word of praise. A best rank risen, the big moment, right
      under the score, on its chapter's sheet: „Нов печат“, the seal set large, the rank's name, what made it („40
@@ -120,7 +122,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   2. On the first results (a guest's first day, a game just brought here, an app's own browser): the action, right
      under what the day wrote in the book (3: what keeping the game keeps, in the first screen) — keeping the game and being reminded, or the way out to the phone's browser (a button: on Android
      it opens the phone's browser, elsewhere it copies the link for it; the app's menu named under it, „Или от менюто
-     на приложението: ··· → Отвори в Safari“); sharing then stays a quiet link beside the tiles („Сподели резултата“).
+     на приложението: ··· → Отвори в Safari“); sharing then stays a quiet link under the dial („Сподели резултата“).
   3. What the day wrote in the book, „Днес в Алманаха“ (`game/news.ts`), on a card: the whole of its ink at a glance,
      „+6 с мастило“ (a tap from the Алманах), and under it the chapters it went to, in the order the issue asked them,
      a row of their tiles (a right answer's, as the score has them), each with its „+1“ (or „+2“; a tap from those facts in its chapter, marked there for a moment: `/almanac/<chapter>?fact=<id>`); „Един от въпросите вече беше в твоя
@@ -129,35 +131,29 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
      single question picked out of the ten (the day's ten are all a tap away, in their dialog), and no one chapter's
      bar beside the day's whole ink: next to it, either reads as the day's ink.
   4. The action, past the first results: „Сподели“; while a friend's duel waits, that duel (whose it is on a line over it, „Иво ти изпрати дуел.“
-     as the cover says it, then „Играй дуела“: a long name in the button broke it in two; the first sent), sharing then the quiet link beside the tiles (owner, 2026-11-23). Over it, the streak as the cover has
+     as the cover says it, then „Играй дуела“: a long name in the button broke it in two; the first sent), sharing then the quiet link under the dial (owner, 2026-11-23). Over it, the streak as the cover has
      it, lit, with today's in it („30 дни без прекъсване“; owner, 2026-11-23: it grew out of sight).
   5. Nothing of tomorrow (no „Утре“ card: the result is the day's). Past the first results, a guest's ask to keep the
      game and the reminder's ask while reminders are off, a player with a profile's too (a plain button, never a second
      action; three times at most, once a day), in a card of their own with no heading, none when neither is asked.
      Yesterday's issue finished after midnight has today's in their place („Вече излезе.“, „Към днешния брой“).
-  6. The day's board (`.day-board`, `dayBoard()`): one card, „Класация“ and two tabs, Всички and Приятели (in that order; the first not „България“, which names the questions about Bulgaria; among
-     friends once the player has any; with none, on all България). It's there once the day as it stands with the game
-     played has come (before, the board names nobody to the player and shows no squares), never for yesterday's issue
-     finished late, and never before the day is played: Днес is then the issue alone. Among friends: each who played,
-     best first, the player among them; with none, the player's own row and why it's alone (no friends yet: „Още нямаш
-     приятели. Добави приятели и сравнявайте резултатите си всеки ден.“, „Добави приятели“ a link to Приятели; come by
-     someone else's link to that day, „Още нямаш приятели.“ and in its place one `.btn.inline`, „Покани човека, който ти
-     прати връзката“, a quiet line under it, „Ще види поканата в Приятели. Кой е, ще разбереш, ако я приеме.“, then
-     „Поканата е изпратена. Ако я приеме, ще се появи в приятелите ти.“: the request names nobody to its sender
-     (DECISIONS.md, Friends); else „Още никой от приятелите ти не е играл днес.“). All България: how it spread (eleven bars, 0 to 10, the player's in
-     ink with „ти“ over it, the average a thin line with its label in a row over the bars, clear of „ти“; from ten
-     players; the ticks no bigger than their columns hold, so „10“ never runs into „9“ with large text), the player's
-     place („В България си на 20-о място от 53.“; with none right, on a first day or in the lower half only „Днес
-     играха 53 души.“, alone on the board nothing), then the best twenty and the player's own row under them if further down. A row: the place (shared by
-     those as many right and as close on the number, never told apart by time: 1, 2, 2, 4; the player first among
-     their equals), then the row built as a friend's (`scoreRow()`): the avatar, the name with the row's
-     width and „ти“ after it, and on one line under the name the score (a heavy numeral as a friend's, never
-     display-sized) and the small squares after it, under the score only where the line is too narrow (under 360 px;
-     in large text, as a friend's day, the line runs under the place and the avatar too). The tab chosen stays while
-     the result is open. Nothing else of a board's: no page of its own, no link to one.
+  6. „Днешните съперници“ (`.rivals`, `rivals()`): each friend who played the day, best first, on one sheet of paper
+     (`.match-list`): the first name in the display face (a link to their page), their face, the player's score against
+     theirs („7:9“, the player's in dark gold) and under it who won: „Победа“, „Загуба“, „Равно“, and, equal in right
+     answers, why („Загуба · Мария е по-близо до числото“: a duel's rule). The first row opens to the ten side by side
+     (`lanes()`: „Ти“ and the friend, ✓ or ✕ each, those they differ on underlined in gold); every row opens and closes
+     to them (a `details`). With no friend played: why (no friends yet: „Още нямаш приятели. Добави приятели и всеки
+     ден ще виждаш как се справят.“, „Добави приятели“ a link to Приятели; come by someone else's link to that day,
+     „Още нямаш приятели.“ and in its place one `.btn.inline`, „Покани човека, който ти прати връзката“, a quiet line
+     under it, „Ще види поканата в Приятели. Кой е, ще разбереш, ако я приеме.“, then „Поканата е изпратена. Ако я
+     приеме, ще се появи в приятелите ти.“: the request names nobody to its sender (DECISIONS.md, Friends); else „Още
+     никой от приятелите ти не е играл днес.“). Under the sheet, with a crowd, „Средно за България днес: 6,2“ (always
+     to one decimal: „6,0“); then, centred, the player's place in one line, „В България: 312-о място от 2418“, from two
+     players. Nothing of a board of everyone: no list, no tabs, no page. Never for yesterday's issue finished late,
+     and never before the day is played: Днес is then the issue alone.
 
   Everything else is in the questions' dialog, opened by „Прегледай въпросите“ (`.more`: under the action, on the
-  player's own page, never under the board), by a tap on the score's card, and by a tile, at its question.
+  player's own page, never under the rivals), and by a tap on the dial.
 - **The questions gone over** (`reviewSheet()`, `.review-sheet`): one dialog for every game (the day's issue, a
   chapter's game, a duel), on the game's sheet: „Въпросите“ and „Затвори“ at its head, which stays as the questions
   scroll under it; under it whose they are („Брой 11 · 22 ноември · 7 от 10“, „История · 6 от 10“, „Дуел с Иво ·
@@ -469,8 +465,8 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
   at rest (its row or place says whose it is), and under a pointer underlined whole.
 - **What a tap brings up** under it (an ask, an answer: „Нова връзка“, „Добави“, „Изтрий профила“) is scrolled into
   sight whole, clear of a phone's places at the foot (`inSight()`).
-- **Rows of players:** `who()` (the avatar and the name), `playerRow()` (a friend's
-  `.friend` and a board's `.rank-row`, one build: Приятели and the day's board). A duel in a list is a card, not a row (`.duel-card`). **Avatars** (`avatar()`): the player's
+- **Rows of players:** `who()` (the avatar and the name), `playerRow()` (a friend's `.friend`, on Приятели); the
+  day's rivals are rows of their own (`.match-list`). A duel in a list is a card, not a row (`.duel-card`). **Avatars** (`avatar()`): the player's
   face (`art/face.ts`, the Арена's: bold shapes on a dark disc of its own tint, a soft shadow under it, no frame),
   nothing on it; a player gone, a bare disc.
 - **What went wrong** is never a dead end: `failure()` says what happened, offers „Опитай пак“ where it can help, and

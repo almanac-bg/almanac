@@ -282,7 +282,8 @@ export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 
   const moving: Animation[] = [];
   const timers: number[] = [];
   const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
-  const pips = [...hero.querySelectorAll<HTMLElement>(".trail li, .tiles .tile")];
+  // A game's pips, or the signs round the day's dial from the top (game/dial.ts: ✕ is `missed` there).
+  const pips = [...hero.querySelectorAll<HTMLElement>(".trail li, .tiles .tile, .dial-sign")];
   // Each pluck a step up the scale for each right answer before it: a good game climbs as its score does, a
   // wrong one thuds where the climb stands. The score lands as the last pip fills.
   let rights = 0;
@@ -303,7 +304,7 @@ export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 
     );
     const lift = rights;
     if (li.classList.contains("right")) rights++;
-    at(i * gap, () => play(li.classList.contains("wrong") ? "dud" : "pip", lift));
+    at(i * gap, () => play(li.matches(".wrong, .missed") ? "dud" : "pip", lift));
   });
   const lands = Math.max(700, (pips.length - 1) * gap + 160);
   // The numeral alone lands: „от 10“ beside it is there from the start, the place it fills (the whole score hidden
