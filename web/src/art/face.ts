@@ -377,61 +377,113 @@ const orients: [number, boolean][][] = compositions.map((c) =>
 /** Whether a composition has a third colour. */
 const third = compositions.map((c) => c.make("#a", "#b", "#z", 0.5).some((m) => m.c === "#z"));
 
-/** The faces in the order they are given: most different first. */
+/** The faces in the order they are given, most different first: blocks of a kind, each a turn (o) and a third colour (z),
+ * all of them six times over (k), each face's tint turning by one from pass to pass, so every face meets every tint
+ * once, and the first faces given already stand on discs of all six hues. A block is only made when a face in it is
+ * asked for (every page draws faces, a few of the 62400). */
 type Code = [c: number, p: number, z: number, o: number, t: number];
-let order: Code[] | null = null;
-function faces(): Code[] {
-  if (order) return order;
-  order = [];
-  const most = Math.max(...orients.map((o) => o.length));
-  // six passes, each face's tint turning by one from pass to pass: every face meets every tint once, and the first faces
-  // given already stand on discs of all six hues
+const most = Math.max(...orients.map((o) => o.length));
+const kinds = paints.length - 2;
+/** How many faces the block of turn o and third colour z holds (the same in every pass). */
+const blockSize = (o: number, z: number): number =>
+  compositions.reduce(
+    (n, _, c) => n + (o < (orients[c] as unknown[]).length && (z === 0 || third[c]) ? pairs.length * 2 : 0),
+    0,
+  );
+const blocks = new Map<number, Code[]>();
+function block(k: number, o: number, z: number): Code[] {
+  const key = (k * most + o) * kinds + z;
+  let made = blocks.get(key);
+  if (made) return made;
+  made = [];
+  for (let p = 0; p < pairs.length * 2; p++)
+    for (let c = 0; c < compositions.length; c++)
+      if (o < (orients[c] as unknown[]).length && (z === 0 || third[c]))
+        made.push([c, p, z, o, (k + c + p + z + o) % tints.length]);
+  // shuffled within its kind, the same way every time, so faces given one after another differ in colour too
+  const r = prng(1 + k * 100 + o * 10 + z);
+  for (let i = made.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [made[i], made[j]] = [made[j] as Code, made[i] as Code];
+  }
+  blocks.set(key, made);
+  return made;
+}
+/** The code of face n (0 ≤ n < faceCount()). */
+function codeAt(n: number): Code {
+  let i = n;
   for (let k = 0; k < tints.length; k++)
     for (let o = 0; o < most; o++)
-      for (let z = 0; z < paints.length - 2; z++) {
-        const block: Code[] = [];
-        for (let p = 0; p < pairs.length * 2; p++)
-          for (let c = 0; c < compositions.length; c++)
-            if (o < (orients[c] as unknown[]).length && (z === 0 || third[c]))
-              block.push([c, p, z, o, (k + c + p + z + o) % tints.length]);
-        // shuffled within its kind, the same way every time, so faces given one after another differ in colour too
-        const r = prng(1 + k * 100 + o * 10 + z);
-        for (let i = block.length - 1; i > 0; i--) {
-          const j = Math.floor(r() * (i + 1));
-          [block[i], block[j]] = [block[j] as Code, block[i] as Code];
-        }
-        order.push(...block);
+      for (let z = 0; z < kinds; z++) {
+        const size = blockSize(o, z);
+        if (i < size) return block(k, o, z)[i] as Code;
+        i -= size;
       }
-  return order;
+  throw new RangeError(`no face ${n}`);
 }
+let count = 0;
 
 /** How many different faces there are. */
-export const faceCount = (): number => faces().length;
+export function faceCount(): number {
+  if (!count) for (let o = 0; o < most; o++) for (let z = 0; z < kinds; z++) count += tints.length * blockSize(o, z);
+  return count;
+}
 
 /** The face with number `n` (0 the first). */
 export function faceSpec(n: number): Spec {
-  const all = faces();
-  const [c, p, z, o, t] = all[((n % all.length) + all.length) % all.length] as Code;
+  const all = faceCount();
+  const [c, p, z, o, t] = codeAt(((n % all) + all) % all);
   const pair = pairs[p >> 1] as [string, string];
   const [a, b] = p & 1 ? ([pair[1], pair[0]] as [string, string]) : pair;
   const [turn, mirror] = (orients[c] as [number, boolean][])[o] as [number, boolean];
   return { c, a, b, z: paints.filter((x) => x !== a && x !== b)[z] as string, turn, mirror, t, v: prng(n + 1)() };
 }
 
-/** A face's number from its parts (for a face kept from before numbers): -1 if there is none. */
-export function faceNumber(s: Pick<Spec, "c" | "a" | "b" | "z" | "turn" | "mirror" | "t">): number {
-  return faces().findIndex(([c, p, z, o, t]) => {
-    const pair = pairs[p >> 1] as [string, string];
-    const [a, b] = p & 1 ? [pair[1], pair[0]] : pair;
-    const [turn, mirror] = (orients[c] as [number, boolean][])[o] as [number, boolean];
-    return (
-      c === s.c &&
-      a === s.a &&
-      b === s.b &&
-      t === s.t &&
-      turn === s.turn &&
-      mirror === s.mirror &&
-      paints.filter((x) => x !== a && x !== b)[z] === s.z
-    );
-  });
+/** The compositions the player has just been shown, newest last: another face is none of them. */
+const shownLately: number[] = [];
+
+/** Another face for the player to ask for: a long step through the numbers each time, round to the start at the end,
+ * until one unlike what they had: a composition not shown in the last eight, and other colours. `skip`: those taken. */
+function anotherFace(from: number, skip: Set<number>): number {
+  const all = faceCount();
+  let n = from;
+  const was = faceSpec(from);
+  for (let tries = 0; tries < all; tries++) {
+    n = (n + 4099) % all;
+    if (skip.has(n)) continue;
+    const s = faceSpec(n);
+    if (!shownLately.includes(s.c) && s.a !== was.a && s.a !== was.b && s.b !== was.a && s.b !== was.b) return n;
+  }
+  return n;
+}
+
+/** Another face for the player, one nobody has: `ask` has the server give them face n, and the next is tried while
+ * it says someone has it (`isTaken`), eight times at most; nor one of `taken` (the others the page shows: theirs stays
+ * theirs). The face they have now, at the end. */
+export async function takeAnother(
+  from: number,
+  taken: Iterable<number>,
+  ask: (n: number) => Promise<number>,
+  isTaken: (e: unknown) => boolean,
+): Promise<number> {
+  shownLately.push(faceSpec(from).c);
+  if (shownLately.length > 8) shownLately.shift();
+  const skip = new Set([from, ...taken]);
+  for (let i = 0; i < 8; i++) {
+    const n = anotherFace(from, skip);
+    try {
+      return await ask(n);
+    } catch (e) {
+      if (!isTaken(e)) throw e;
+      skip.add(n);
+    }
+  }
+  return from;
+}
+
+/** A face for someone the page has no number for: drawn from their name, the same every time. */
+export function faceFromName(name: string): number {
+  let n = 0;
+  for (const c of name) n = (n * 31 + (c.codePointAt(0) ?? 0)) >>> 0;
+  return n % faceCount();
 }

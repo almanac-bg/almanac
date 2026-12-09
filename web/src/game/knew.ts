@@ -8,7 +8,7 @@ import { listWords } from "../lib/words.ts";
  * a share says it ('1' right, '2' близо, '0' wrong or not answered, '3' one that counts for nobody); their face. */
 export interface FriendDay {
   name: string;
-  avatar?: string;
+  face?: number;
   marks: string;
 }
 

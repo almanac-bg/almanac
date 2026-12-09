@@ -49,16 +49,16 @@ func (g *Game) ProfileOf(ctx context.Context, tag string, viewer int64) (Profile
 	db := g.DB.Read
 	var p Profile
 	var id int64
-	var avatar string
-	err := db.QueryRowContext(ctx, `SELECT u.id, u.name, u.tag, `+lookColumns+` FROM users u WHERE u.tag = ?`, tag).
-		Scan(&id, &p.Name, &p.Tag, &avatar)
+	var face int
+	err := db.QueryRowContext(ctx, `SELECT u.id, u.name, u.tag, `+faceColumn+` FROM users u WHERE u.tag = ?`, tag).
+		Scan(&id, &p.Name, &p.Tag, &face)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, ErrNoPlayer
 	}
 	if err != nil {
 		return p, err
 	}
-	p.Me, p.Look = id == viewer, g.lookOf(id, avatar)
+	p.Me, p.Look = id == viewer, Look{Face: face}
 	if p.Ranks, err = g.RanksOf(ctx, id); err != nil {
 		return p, err
 	}

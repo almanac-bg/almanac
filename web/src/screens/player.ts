@@ -18,7 +18,7 @@ interface Profile {
   name: string;
   tag: string;
   me?: boolean;
-  avatar: string;
+  face: number;
   ranks: ChapterRank[];
   // The streak as it is now (none: none runs).
   streak?: number;
@@ -66,7 +66,7 @@ export function playerProfile([tag]: string[]): Child {
       "div",
       { class: "me-intro" },
       profileHead(
-        h("span", { class: "me-avatar" }, avatar(p.avatar, { size: "l", name: p.name })),
+        h("span", { class: "me-avatar" }, avatar(p.face, { size: "l", name: p.name })),
         nameWords(p.name),
         p.tag,
         () => p.streak,

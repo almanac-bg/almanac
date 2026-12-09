@@ -254,8 +254,8 @@ export function reviewSheet(o: ReviewOf): void {
 /** A duel's two sides, for its questions gone over (reviewSheet): each one's avatar, the other's name, and how each
  * question went for the other (none: a duel that ran out, a player gone since). */
 export interface Versus {
-  mine?: string;
-  theirs?: string;
+  mine?: number;
+  theirs?: number;
   name: string;
   marks: TheirMark[];
 }
@@ -283,7 +283,7 @@ export function verdictWord(kind: Verdict, view: View, given?: Answer | null, va
 }
 
 /** One side of a duel on one question: whose (the avatar; the name for a screen reader) and how it went. */
-function side(name: string, look: string | undefined, kind: Verdict, word: string): Child {
+function side(name: string, look: number | undefined, kind: Verdict, word: string): Child {
   const sign = verdicts[kind][0];
   return h(
     "span",
@@ -378,7 +378,7 @@ function friendsOn(friends: FriendDay[], n: number, view: View): Child {
             return h(
               "span",
               { class: kind === "right" ? "duel-q-side right" : "duel-q-side" },
-              avatar(f.avatar, { size: "s", name: f.name }),
+              avatar(f.face, { size: "s", name: f.name }),
               h("span", { class: "duel-q-sign", "aria-hidden": "true" }, sign),
               shortName(f.name),
               h("span", { class: "sr" }, `: ${word}`),
@@ -418,7 +418,7 @@ function friendsGroup(list: FriendDay[], knew: boolean, n: number): Child {
       h(
         "span",
         { class: "friends-faces", "aria-hidden": "true" },
-        list.slice(0, 5).map((f) => avatar(f.avatar, { size: "s", name: f.name })),
+        list.slice(0, 5).map((f) => avatar(f.face, { size: "s", name: f.name })),
       ),
       h("span", { class: "duel-q-sign", "aria-hidden": "true" }, knew ? "✓" : "✕"),
       h("span", { class: "sr" }, knew ? "Познаха: " : "Не познаха: "),
@@ -434,7 +434,7 @@ function friendsGroup(list: FriendDay[], knew: boolean, n: number): Child {
         return h(
           "li",
           { class: "friends-chip" },
-          avatar(f.avatar, { size: "s", name: f.name }),
+          avatar(f.face, { size: "s", name: f.name }),
           close ? h("span", { class: "duel-q-sign", "aria-hidden": "true" }, verdicts.close[0]) : null,
           f.name,
           close ? h("span", { class: "sr" }, `: ${verdicts.close[1]}`) : null,

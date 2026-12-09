@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/almanac-bg/almanac/internal/account"
@@ -49,26 +50,38 @@ func (s *Server) streakTold(w http.ResponseWriter, r *http.Request) error {
 	return ok(w, map[string]any{"fresh": fresh})
 }
 
-// setLook changes the player's avatar (play.SetAvatar).
-func (s *Server) setLook(w http.ResponseWriter, r *http.Request) error {
+// The faces one player may ask for in an hour (facesPlayer), and one network and its site (facesNet, facesSite): a
+// player taps for another until they like one (the client skips those taken), a school or an office behind one address
+// as many, and one /48 can't keep the server writing.
+const (
+	facesPlayer = 300
+	facesNet    = 1500
+	facesSite   = 5000
+)
+
+// setFace gives the player another face ({"face": n}), if nobody has it (409: the client tries another; play.SetFace).
+func (s *Server) setFace(w http.ResponseWriter, r *http.Request) error {
 	u, err := s.mustUser(r)
 	if err != nil {
 		return err
 	}
 	var in struct {
-		Avatar string `json:"avatar"`
+		Face *int `json:"face"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
-	if err := s.game.SetAvatar(r.Context(), u.ID, in.Avatar); err != nil {
+	if in.Face == nil {
+		return errBadRequest
+	}
+	if !s.limits.allow("face:"+strconv.FormatInt(u.ID, 10), facesPlayer, time.Hour) ||
+		!s.allowFrom(r, "face", facesNet, facesSite, time.Hour) {
+		return errTooMany
+	}
+	if err := s.game.SetFace(r.Context(), u.ID, *in.Face); err != nil {
 		return err
 	}
-	look, err := s.game.LookOf(r.Context(), u.ID)
-	if err != nil {
-		return err
-	}
-	return ok(w, look)
+	return ok(w, play.Look{Face: *in.Face})
 }
 
 // profile is a player as anyone sees them, by their tag: and, to a signed-in viewer, how the two stand.

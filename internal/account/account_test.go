@@ -140,7 +140,7 @@ func TestGuestSigningInMergesIntoAccount(t *testing.T) {
 }
 
 // A guest who chose a name or a tag signs in to an account still with the one drawn for it: what the guest chose is
-// the player's after (audit 2026-11-24, A25b-6), as the guest's avatar is; what the account chose stays. Name and tag
+// the player's after (audit 2026-11-24, A25b-6); what the account chose stays. Name and tag
 // are chosen apart (Настройки saves each on its own), so each is decided on its own.
 func TestSignInKeepsTheChosenName(t *testing.T) {
 	a, _, out, in := setup(t)
@@ -893,8 +893,8 @@ func TestCleanUpIdleGuests(t *testing.T) {
 	exec(`INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, ?), (?, ?, ?)`, friended, recent, old, recent, friended, old)
 	exec(`INSERT INTO friend_requests (from_id, to_email, at) VALUES (?, 'x@example.com', ?)`, asked, old)
 	looked, matched := guest(old), guest(old)
-	exec(`INSERT INTO arena_players (user_id, face) VALUES (?, 7)`, looked)
-	exec(`INSERT INTO arena_players (user_id, face, games) VALUES (?, 8, 1)`, matched)
+	exec(`INSERT INTO arena_players (user_id) VALUES (?)`, looked)
+	exec(`INSERT INTO arena_players (user_id, games) VALUES (?, 1)`, matched)
 	c := code(t, a, out, in, "kept@example.com")
 	profile, _, err := a.Verify(ctx, c, "")
 	if err != nil {
@@ -914,10 +914,6 @@ func TestCleanUpIdleGuests(t *testing.T) {
 		if (n == 1) != want {
 			t.Errorf("player %d kept: %v, want %v", id, n == 1, want)
 		}
-	}
-	var faces int
-	if err := db.Read.QueryRowContext(ctx, `SELECT count(*) FROM arena_players WHERE face = 7`).Scan(&faces); err != nil || faces != 0 {
-		t.Errorf("the face of a guest gone: %d %v", faces, err)
 	}
 }
 

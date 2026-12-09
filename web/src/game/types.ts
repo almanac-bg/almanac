@@ -223,7 +223,7 @@ export interface Score {
   /** The row's place on its board (play.Score.Place): shared by those as many right and as close on the number. */
   place?: number;
   me?: boolean;
-  avatar?: string;
+  face?: number;
   /** How each of the ten went: on the friends' board, once the viewer has finished the day. */
   trail?: Mark[];
 }

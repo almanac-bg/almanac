@@ -1,11 +1,12 @@
 package play
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"errors"
-	"slices"
+	"strconv"
+
+	"github.com/almanac-bg/almanac/internal/account"
 )
 
 // Progress is ink and the streak (DECISIONS.md, „The direction“): the player's Алманах, a chapter for each of the
@@ -17,55 +18,53 @@ import (
 // What a game brings is told once, at its end (NewsOf): what it wrote in the book, the ranks it raised, or the
 // chapter nearest its next. A bad game brings no praise: what it's told is what's true of it.
 //
-// Every animal is every player's from the first day (Shapes), and nothing else is an avatar: a chapter's seal is never
-// one, and never on one (the owner, 2026-11-22: a face, nothing over it).
+// A player's face is theirs alone (users.face): one of the faces web/src/art/face.ts draws, numbered, given as they come
+// (account.createUser: the lowest nobody has) and changed for another nobody has (SetFace). Nothing else is a face: a
+// chapter's seal is never one, and never on one (the owner, 2026-11-22: a face, nothing over it).
 
-// ErrNoAvatar is an avatar there's no such thing as.
-var ErrNoAvatar = errors.New("no such avatar")
-
-// An avatar is a picture, by its shape alone (web/src/art/pictures.ts draws them; a "shape" is a picture's id): every
-// part in its own colour, as the thing looks (a fox orange with a white chest; web/src/app.css, .tone-natural).
 var (
-	// Starters are the animals a new player is given one of (DefaultAvatar), in account.Animals's order (their drawn
-	// names say the same animal: a test keeps it).
-	Starters = []string{"fox", "bear", "cat", "hare", "hedgehog", "dog", "deer", "stork", "frog"}
-	// Shapes are every animal a player may choose, the starters first.
-	Shapes = append(slices.Clone(Starters), "mouse", "squirrel", "sheep", "turtle", "badger", "lynx")
+	ErrFaceTaken = errors.New("someone has that face")
+	ErrNoFace    = errors.New("no such face")
 )
 
-// DefaultAvatar is the avatar the game gives a player until they choose one: a starter, from their id, turning with
-// it (account.AnimalOf: the animal of their drawn name).
-func DefaultAvatar(userID int64) string { return Starters[max(userID, 0)%int64(len(Starters))] }
+// FaceCount is how many faces there are (web/src/art/face.ts draws face n of them). Past it, a newcomer gets none and
+// shows the face of their id's remainder (faceColumn): one someone else has.
+const FaceCount = account.FaceCount
 
-// Look is how a player shows to others: their avatar (a shape), the face beside their name. Nothing else: a player's
-// seals are on their profile, never on the face.
+// faceColumn is a player's face in a query over users u: theirs, or, past FaceCount players, their id's (0 where
+// there's no player: a duel's side with nobody yet, which shows none).
+var faceColumn = `coalesce(u.face, u.id % ` + strconv.Itoa(FaceCount) + `, 0)`
+
+// Look is how a player shows to others: their face, beside their name. Nothing else: a player's seals are on their
+// profile, never on the face.
 type Look struct {
-	Avatar string `json:"avatar"`
-}
-
-// lookColumns read a player's look in a query over users u, for lookOf: the avatar chosen.
-const lookColumns = `coalesce(u.avatar, '')`
-
-// lookOf makes a look from what lookColumns read: the avatar chosen, or the one the game gives.
-func (g *Game) lookOf(userID int64, avatar string) Look {
-	return Look{Avatar: cmp.Or(avatar, DefaultAvatar(userID))}
+	Face int `json:"face"`
 }
 
 // LookOf is how a player shows to others.
 func (g *Game) LookOf(ctx context.Context, userID int64) (Look, error) {
-	var read string
-	err := g.DB.Read.QueryRowContext(ctx, `SELECT `+lookColumns+` FROM users u WHERE u.id = ?`, userID).Scan(&read)
-	return g.lookOf(userID, read), err
+	var l Look
+	err := g.DB.Read.QueryRowContext(ctx, `SELECT `+faceColumn+` FROM users u WHERE u.id = ?`, userID).Scan(&l.Face)
+	return l, err
 }
 
-// SetAvatar changes a player's avatar: an animal of Shapes ("fox"). An avatar is a face, so an animal only
-// (DECISIONS.md).
-func (g *Game) SetAvatar(ctx context.Context, userID int64, shape string) error {
-	if !slices.Contains(Shapes, shape) {
-		return ErrNoAvatar
+// SetFace gives the player another face, if nobody has it (ErrFaceTaken).
+func (g *Game) SetFace(ctx context.Context, userID int64, face int) error {
+	if face < 0 || face >= FaceCount {
+		return ErrNoFace
 	}
-	_, err := g.DB.Write.ExecContext(ctx, `UPDATE users SET avatar = ? WHERE id = ?`, shape, userID)
-	return err
+	return g.DB.Tx(ctx, func(tx *sql.Tx) error {
+		var whose int64
+		err := tx.QueryRow(`SELECT id FROM users WHERE face = ?`, face).Scan(&whose)
+		if err == nil && whose != userID {
+			return ErrFaceTaken
+		}
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		_, err = tx.Exec(`UPDATE users SET face = ? WHERE id = ?`, face, userID)
+		return err
+	})
 }
 
 // FirstDay is whether day is a player's first: no game of theirs finished before it. It stays so all day, whatever they

@@ -189,8 +189,8 @@ export function duelOne(params: string[]) {
     const faces = h(
       "span",
       { class: "start-faces", "aria-hidden": "true" },
-      avatar(d.you?.look?.avatar, { size: "l", name: d.you?.name ?? "" }),
-      avatar(d.opponent?.look?.avatar, { size: "l", name: d.opponent?.name ?? "" }),
+      avatar(d.you?.look?.face, { size: "l", name: d.you?.name ?? "" }),
+      avatar(d.opponent?.look?.face, { size: "l", name: d.opponent?.name ?? "" }),
     );
     screen.show(() =>
       startScreen(

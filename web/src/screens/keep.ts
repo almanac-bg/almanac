@@ -15,7 +15,7 @@ import { type Child, computed, h, onCleanup, signal, slot, when } from "../lib/d
 import { embedded, handMark, handToken, outsideLink } from "../lib/embedded.ts";
 import { askToKeep } from "../lib/keep.ts";
 import { fragment } from "../lib/router.ts";
-import { notice, setLook, type User, user } from "../state.ts";
+import { notice, type User, user } from "../state.ts";
 import { emailWords } from "../ui.ts";
 import { noEmail, noEmailLine, signIn } from "./signin.ts";
 
@@ -361,9 +361,8 @@ export function takeHand(token: string, done: () => void): Child {
   };
   const take = async () => {
     const before = user.peek();
-    const r = await api<{ user: User; avatar?: string }>("POST", "/api/auth/hand", { token });
+    const r = await api<{ user: User }>("POST", "/api/auth/hand", { token });
     const same = before?.id === r.user.id;
-    setLook(r.avatar ?? "", r.user.id);
     user.set(r.user);
     if (!same) handedIn.set(true);
     finish(same ? "" : "Готово: играта ти е тук.");

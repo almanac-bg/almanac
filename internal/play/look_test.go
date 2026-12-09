@@ -18,7 +18,7 @@ func (w *world) kept(user int64, ranks ...ChapterRank) {
 	}
 }
 
-// A player's face is their avatar alone, wherever others see their name — their friends' list, the day's boards, a
+// A player's face is theirs alone, wherever others see their name — their friends' list, the day's boards, a
 // friend request, a duel, their profile: no seal on it, whatever their ranks (the owner, 2026-11-22). Their seals are
 // on their profile, as its ranks.
 func TestNoSealOnTheFace(t *testing.T) {
@@ -42,7 +42,7 @@ func TestNoSealOnTheFace(t *testing.T) {
 	}
 
 	friends, err := w.g.FriendsOf(ctx, bo)
-	if err != nil || len(friends) != 1 || friends[0].Avatar == "" {
+	if err != nil || len(friends) != 1 || friends[0].Face != int(ana%FaceCount) {
 		t.Fatalf("Bo's friends: %+v %v", friends, err)
 	}
 	faceless("a friend's row", friends)

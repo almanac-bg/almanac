@@ -67,8 +67,6 @@ const (
 	// arenaSlack is what a reveal allows for the clocks of the screen and the server: a question is still open for
 	// anyone this much before its last answer is due.
 	arenaSlack = 500 * time.Millisecond
-	// FaceCount is how many faces there are (the client's avatar.ts draws face n of them).
-	FaceCount = 62400
 
 	// A room (arena_play.go) starts ArenaAlone after it opens when its first person is alone and nobody else is about
 	// (looking at the front page in the last ArenaAbout, not in a match); with others about, ArenaGather, and ArenaJoined more
@@ -123,8 +121,6 @@ var (
 	ErrJoker        = errors.New("the joker can't be used now")
 	ErrNotAlone     = errors.New("others are in the room")
 	ErrBehind       = errors.New("the match went on without the player")
-	ErrFaceTaken    = errors.New("someone has that face")
-	ErrNoFace       = errors.New("no such face")
 )
 
 // arenaSeat is a seat of a match: a simulated player (its name, how much more or less than most they know, and how

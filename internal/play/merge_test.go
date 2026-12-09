@@ -75,9 +75,9 @@ func TestMergeCarriesTheRest(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, q := range []string{
-		`UPDATE users SET avatar = 'lynx', streak_told = 'forgiven:2026-11-12',
+		`UPDATE users SET face = 7, streak_told = 'forgiven:2026-11-12',
 			created_at = 5, seen_at = 900, friends_seen_at = 700 WHERE id = ?2`,
-		`UPDATE users SET streak_told = 'ended:2026-11-01', created_at = 10,
+		`UPDATE users SET face = 3, streak_told = 'ended:2026-11-01', created_at = 10,
 			seen_at = 100, friends_seen_at = 50 WHERE id = ?1`,
 		`INSERT INTO reports (question_id, user_id, text, at) VALUES ('his-001', ?2, 'Грешен отговор', 1)`,
 		`INSERT INTO push_reminded (user_id, day, at) VALUES (?2, '2026-11-11', 1), (?1, '2026-11-11', 2), (?2, '2026-11-10', 3)`,
@@ -96,20 +96,21 @@ func TestMergeCarriesTheRest(t *testing.T) {
 	}
 
 	var reports, reminded, queued int
-	var avatar, streak string
+	var face int
+	var streak string
 	var created, seen, looked int
 	if err := w.db.Read.QueryRow(`SELECT
 		(SELECT count(*) FROM reports WHERE user_id = ?1), (SELECT count(*) FROM push_reminded WHERE user_id = ?1),
 		(SELECT count(*) FROM push_queue WHERE user_id = ?1),
-		avatar, streak_told, created_at, seen_at, friends_seen_at FROM users WHERE id = ?1`, owner).
-		Scan(&reports, &reminded, &queued, &avatar, &streak, &created, &seen, &looked); err != nil {
+		face, streak_told, created_at, seen_at, friends_seen_at FROM users WHERE id = ?1`, owner).
+		Scan(&reports, &reminded, &queued, &face, &streak, &created, &seen, &looked); err != nil {
 		t.Fatal(err)
 	}
 	if reports != 1 || reminded != 2 || queued != 2 {
 		t.Fatalf("%d reports, reminded on %d days, %d pushes on the way", reports, reminded, queued)
 	}
-	if avatar != "lynx" || streak != "forgiven:2026-11-12" {
-		t.Fatalf("look and told: %s, %q", avatar, streak)
+	if face != 3 || streak != "forgiven:2026-11-12" {
+		t.Fatalf("the face, the account's, and told: %d, %q", face, streak)
 	}
 	if created != 5 || seen != 900 || looked != 700 {
 		t.Fatalf("came at %d, seen %d, looked at Приятели %d", created, seen, looked)

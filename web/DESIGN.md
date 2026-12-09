@@ -265,8 +265,8 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   player is a card as every card is, no frame of its own, „Приеми“ and „Откажи“ under the name, on its edge; one by the player's shared link says so under the name, „Иска да сте приятели. По връзката ти от Брой 13.“ Only two friends of one name show their @username. The
   questions' dialog (above) says under its head whose duel it is and its score, each question with how it went for
   the two.
-- **Профил:** one column, on a big screen too: the avatar with a pencil on its top corner (a phone: always; a big screen: as the pointer
-  comes over it, with the tooltip „Смени аватара“), the
+- **Профил:** one column, on a big screen too: the player's face with ↻ on its corner (a phone: always; a big screen: as
+  the pointer comes over it, with the tooltip „Друго лице“), the
   name, the @username and under it the streak as it is now, a quiet line, its number heavy, no flame („Играеш от 58
   дни без прекъсване“, „Играе от …“ on another's page; never an ended one's, nothing while none runs; no card of its
   own). No day they started: the streak says how long they've kept at it. What the week
@@ -281,10 +281,9 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   stands (`standing()`); a view of the ranks: nothing to tap, none ringed, no single chapter's ladder; Настройки
   last. No way to the page as others see it: it is this one
   without what's one's own. No list of past games (a
-  game isn't gone over after its day). No duplicate avatar in the bar's corner on this page. The avatars, the fifteen
-  animals and nothing else (an avatar is a face: never a seal, on it or as it), are a choice made rarely,
-  so never on the page: a sheet (`screens/avatar.ts`) opened by the avatar (one button, its pencil on it), the one
-  worn ringed; a tap wears one and, once it's kept, puts the sheet away. Another player's page (`/players/<tag>`) is
+  game isn't gone over after its day). No duplicate face in the bar's corner on this page. The face is the button: a tap gives
+  another nobody has, at once, fading in, as many times as the player likes; no sheet, no list to choose from (62 400
+  faces). Never a seal on it. Another player's page (`/players/<tag>`) is
   laid out the same, one column (`profileHead`, `sealsSection`): the same head without a way to change it, their streak under the @username as Профил has it, said of them („Играе
   от 58 дни без прекъсване“; only as it is now: never the
   longest nor an ended one's, nothing while none runs, and not what the week forgives: that's theirs), right under
@@ -381,8 +380,8 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
 ## Shape and space
 
 - **Radii:** 10px (`--r-1`, a letter's box), 16px (`--r-2`, an answer, a button, a row card), 24px (`--r-3`, a card, a
-  sheet). Avatars and glyphs are rounded tiles, their corners 28% of their size (a card's corner, small); seals are
-  round (a seal is round).
+  sheet). Glyphs are rounded tiles, their corners 28% of their size (a card's corner, small); faces and seals are
+  round.
 - **A box in a box sits evenly:** a letter's box in its answer, the player's row on a board's card, as far from the
   edges it's near as from each other (an answer's height sets its padding, `--row`: `.option`); a well that meets its
   card's corner has the card's corner drawn that far in (the card's 24px, 8px in: 16px).
@@ -471,8 +470,9 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
 - **What a tap brings up** under it (an ask, an answer: „Нова връзка“, „Добави“, „Изтрий профила“) is scrolled into
   sight whole, clear of a phone's places at the foot (`inSight()`).
 - **Rows of players:** `who()` (the avatar and the name), `playerRow()` (a friend's
-  `.friend` and a board's `.rank-row`, one build: Приятели and the day's board). A duel in a list is a card, not a row (`.duel-card`). **Avatars** (`avatar()`): the drawn animal
-  on a rounded tile of its scene, nothing on it. Only the fifteen animals: an avatar is a face.
+  `.friend` and a board's `.rank-row`, one build: Приятели and the day's board). A duel in a list is a card, not a row (`.duel-card`). **Avatars** (`avatar()`): the player's
+  face (`art/face.ts`, the Арена's: bold shapes on a dark disc of its own tint, a soft shadow under it, no frame),
+  nothing on it; a player gone, a bare disc.
 - **What went wrong** is never a dead end: `failure()` says what happened, offers „Опитай пак“ where it can help, and
   always a way on.
 
@@ -590,41 +590,24 @@ short beep for the clock's last seconds. One sound per moment, only game moments
 
 ## Pictures
 
-Drawn by hand as paths (`art/pictures.ts`), placed with `picture(id)`, loaded as a file of their own: fifteen animals
-(everyone's avatars), a picture per chapter (its glyph), the book, the duels, Рила for България, the flame. One style:
+Drawn by hand as paths (`art/pictures.ts`), placed with `picture(id)`, loaded as a file of their own: a picture per
+chapter (its glyph), the book, the duels, Рила for България, the flame. One style:
 flat shapes with depth, lit from the top left, no outlines, painted from one tone in its inks (`k0`–`k5`, `kw`, `ks`,
 `kh`, `kt`). Art never changes the rules. A new picture is checked at its smallest (24px) in both themes.
 
 Every picture is drawn to one sheet, so that none stands out as another hand's:
 
-- **An avatar is a bust, front on**, on a rounded tile of its scene (the picture 88% of the tile, set in 6%; the tile's
-  corners 28% of it; the body runs past its foot). Its skull, without ears, wool or quills, is 34–38 wide about x = 32,
-  its eyes at y 32–36 and 7–9 from the middle; ears, antlers and tufts start inside the skull, so nothing floats. An ear
-  is the head's own fur and one shape with it: its sides curve into the head's edge, its tip is round, its inner part a
-  soft shape set in, drawn over the head; never a triangle set on it. Whatever the body is, it covers the tile's foot
-  from corner to corner, with no ground under it. Its body is the same shoulders for all, in its darkest fur; what
-  stands in for them keeps their place (the turtle's shell, the sheep's wool, the stork's breast). Only what the animal
-  is changes this: the stork is in profile, the frog's eyes are on top.
-- **One eye:** a night-ink circle (radius 2.3–2.8) with a white glint up and to its left, on both eyes alike; the cat
-  and the lynx have it on an iris. No lids, brows or whites.
-- **One light**, from the top left: a crescent of light inside the head's upper left edge, the head's shadow on the
-  chest under the chin, the glint. A white animal takes a crescent of shade down its right instead.
-- **Filled shapes, never outlines.** A stroke is only what is a line in life (a whisker, a mouth, an antler, a seam),
-  round-ended, 1.2 wide or more. Symmetric parts are drawn once and mirrored; only the light is one-sided.
-- **Colours by name:** an animal's furs and pale parts are its inks (`k1`, `k2`, `k4`, `k5`), its own accents `ka` and
-  `kb` (an iris, a beak), all set under `.tone-natural.sh-<shape>`; never by a part's place among the layers
-  (`pictures.test.ts`).
-- **At 32px** (a friend's row; a grid unit is under half a pixel) an avatar is its silhouette (ears, antlers, a tail,
-  a beak, each 6 or more wide where it starts), two eyes and one pale muzzle or mask. Finer detail may fade there, but
-  not break into specks; fur and tile differ in hue and in lightness.
-- **Each animal its own tile colour** (`--tone` under `.tone-natural.sh-<shape>`), none repeated (`pictures.test.ts`):
-  fifteen soft tones round the wheel, of a lightness and strength that sit together, each chosen against its animal's
-  main colour (the orange fox on sky blue, the green frog on orchid, the black-and-white badger on amber), never a near
-  match; the same by day and by night.
+- **One light**, from the top left: a highlight up left, a shade down right.
+- **Filled shapes, never outlines.** A stroke is only what is a line in life, round-ended, 1.2 wide or more.
+  Symmetric parts are drawn once and mirrored; only the light is one-sided.
 - **A glyph** is one object, upright, within the ground (30 from the middle), in the chapter's tone with its dark and
   white, never pale on pale; a highlight up left, a shade down right.
 
 Look at all of them together after changing one: 200, 64, 40 and 32px, by day and by night.
+
+A player's face isn't one of these: `art/face.ts` composes it from numbers (one of 24 compositions laid out by hand,
+two or three of the stage's bright colours, a turn, the disc's tint), so that no two players' are alike; face n is
+the same forever (`face.test.ts`).
 
 ## The share
 

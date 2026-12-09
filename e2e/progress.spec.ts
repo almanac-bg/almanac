@@ -1,7 +1,7 @@
 import { openGame, playedBefore, playRun, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
-test("a chapter's game never tells how well the chapter is known, and the avatar is anyone's to choose", async ({
+test("a chapter's game never tells how well the chapter is known, and sounds stay off once turned off", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -13,24 +13,6 @@ test("a chapter's game never tells how well the chapter is known, and the avatar
   // achievements: the game has none (DECISIONS.md, „The direction“).
   await expect(page.locator(".summary")).toBeVisible();
   await expect(page.locator(".summary")).not.toContainText(/XP|[Нн]иво \d|[Пп]остижени|оценка|Познавач|Новак/);
-
-  // The avatar, on its sheet over Профил: every animal, none locked, and nothing else (never a seal).
-  await page.goto("/me");
-  await page.getByRole("button", { name: "Смени аватара" }).click();
-  const sheet = page.getByRole("dialog", { name: "Аватар" });
-  await expect(sheet.locator(".pick")).toHaveCount(15);
-  await expect(sheet.locator(".pick:disabled")).toHaveCount(0);
-  await sheet.getByRole("button", { name: "Рис", exact: true }).click();
-  await expect(sheet).toHaveCount(0);
-  // Avatars are pictures (art/pictures.ts): the lynx is drawn on its tile.
-  await expect(page.locator(".me-head .avatar.sh-lynx .avatar-pic path").first()).toBeAttached();
-  // Kept: Профил shows it.
-  await page.goto("/me");
-  await expect(page.locator(".me-head .avatar.sh-lynx")).toBeVisible();
-  // The frame's way to Профил wears it too, everywhere but on Профил itself (its head shows it there).
-  await expect(page.locator(".bar-me")).toBeHidden();
-  await page.goto("/almanac");
-  await expect(page.locator(".bar-me .avatar.sh-lynx")).toBeVisible();
 
   // Sounds are on until turned off, and stay off on this device.
   await page.goto("/settings");

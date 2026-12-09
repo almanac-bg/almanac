@@ -16,6 +16,8 @@ export interface User {
   admin?: boolean;
   /** Still the name drawn for them (an animal and three digits): asked for one of their own (screens/name.ts). */
   drawn?: boolean;
+  /** Their face (its number: art/face.ts), theirs alone. */
+  face: number;
 }
 
 export interface Chapter {
@@ -58,25 +60,8 @@ export function player(): Promise<User> {
   return making;
 }
 
-/** The animals a new player is given one of, by their id (play.Starters): their avatar until they choose one; and
- * the one shown for someone without one of their own, by their name (ui.ts, avatar). */
-export const starters = ["fox", "bear", "cat", "hare", "hedgehog", "dog", "deer", "stork", "frog"];
-
-/** The player's avatar as the server last said it (the page's, a sign-in's, a choice made since: screens/avatar.ts),
- * or "", and whose it is: a sign-in, a sign-out, a game brought here make the player another, whose it isn't. */
-const avatarSaid = signal({ id: boot.user?.id ?? 0, avatar: boot.avatar ?? "" });
-
-/** The player's avatar, as the corner of every page shows it: as the server said for this player, or the one a new
- * player is given; never the player's before. */
-export const look = (): string => {
-  const said = avatarSaid();
-  const u = user();
-  if (!u) return "";
-  return (said.id === u.id && said.avatar) || starters[u.id % starters.length] || "";
-};
-
-/** The player's avatar, chosen just now, or said by the server as they signed in (`id`: whose). */
-export const setLook = (avatar: string, id = user.peek()?.id ?? 0) => avatarSaid.set({ id, avatar });
+/** The player's face, as the corner of every page shows it: the one the server says they have, with the player. */
+export const myFace = (): number | undefined => user()?.face;
 
 /** Днес is a new visitor's cover (the day alone, before any game begun: screens/today.ts): the frame's places step
  * aside. */

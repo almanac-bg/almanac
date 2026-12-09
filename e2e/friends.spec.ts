@@ -83,7 +83,7 @@ test("friends on the day: who has played it, and how each went", async ({ browse
       json: {
         friends: ["Стоян Тодоров", "Огнян Ангелов", "Мария", "Niki", "Йордан", "Елена99"].map((name, i) => ({
           name,
-          avatar: "fox",
+          face: i,
           marks: (i < 2 ? "1" : i === 2 ? "2" : "0").repeat(10),
         })),
       },
