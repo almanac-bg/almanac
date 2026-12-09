@@ -128,11 +128,9 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 	if err != nil {
 		return nil, err
 	}
-	// The day's board names its players only to one who has played the day: never to a visitor, nor on a new
-	// player's cover, nor where a shared day's link lands (share.go), where a score shared beside the names would say
-	// whose it is. How many played, and how well on average, is anyone's.
+	// The player's place is told once they've played the day. How many played, and how well on average, is anyone's.
 	if !done {
-		board.Top, board.Mine, board.Place = []play.Score{}, nil, 0
+		board.Place = 0
 	}
 	out["board"] = board
 	if u != nil {

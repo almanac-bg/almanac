@@ -122,36 +122,35 @@ func bootOf(t *testing.T, p *player, path string) map[string]any {
 	return v
 }
 
-// The day's board names its players only to one who has finished the day: a visitor, a new player's cover and the
-// page a shared day's link opens carry how many played, never who (a score shared beside the names would say whose
-// it is).
-func TestDayBoardNamesOnlyThoseWhoPlayedIt(t *testing.T) {
+// The day's board in all of България is how many played it, how well on average, and the viewer's place once they've
+// played it: never who the others are, to anyone.
+func TestDayBoardNamesNobody(t *testing.T) {
 	g := start(t)
 	ana, _ := g.guest()
 	_, run := ana.call("POST", "/api/day", map[string]any{})
 	playRun(ana, run)
-	top := func(day map[string]any) []any {
+	board := func(day map[string]any) map[string]any {
 		b, _ := day["board"].(map[string]any)
 		if b == nil {
 			t.Fatalf("no board: %v", day)
 		}
-		list, _ := b["top"].([]any)
-		return list
+		for key := range b {
+			if !slices.Contains([]string{"day", "players", "of", "place", "average"}, key) {
+				t.Fatalf("the board says %q: %v", key, b)
+			}
+		}
+		return b
 	}
 	visitor := g.player()
-	if day, _ := bootOf(t, visitor, "/")["day"].(map[string]any); len(top(day)) != 0 {
-		t.Fatalf("a visitor's Днес names who played: %v", top(day))
+	if day, _ := bootOf(t, visitor, "/")["day"].(map[string]any); board(day)["place"] != nil {
+		t.Fatalf("a visitor's Днес has a place: %v", day["board"])
 	}
 	_, day := visitor.call("GET", "/api/day", nil)
-	if len(top(day)) != 0 || day["board"].(map[string]any)["players"] != float64(1) {
-		t.Fatalf("a visitor's day: %v", day["board"])
+	if b := board(day); b["players"] != float64(1) || b["place"] != nil {
+		t.Fatalf("a visitor's day: %v", b)
 	}
-	bo, _ := g.guest()
-	if _, day := bo.call("GET", "/api/day", nil); len(top(day)) != 0 {
-		t.Fatalf("before the day is played: %v", top(day))
-	}
-	if _, day := ana.call("GET", "/api/day", nil); len(top(day)) != 1 {
-		t.Fatalf("once it's played: %v", top(day))
+	if _, day := ana.call("GET", "/api/day", nil); board(day)["place"] != float64(1) {
+		t.Fatalf("once it's played: %v", day["board"])
 	}
 }
 

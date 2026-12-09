@@ -233,11 +233,8 @@ export interface Board {
   players: number;
   /** How many of the day's questions count (ten, but for one that counts for nobody): what `average` is out of. */
   of: number;
-  top: Score[];
+  /** The player's place among all, once they've played the day. */
   place?: number;
-  mine?: Score;
   /** The day's right answers on average, once ten have played it. */
   average?: number;
-  /** How many played the day to each count of right answers, 0 to `of`, once ten have (people only). */
-  spread?: number[];
 }

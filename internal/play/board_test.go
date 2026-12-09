@@ -9,7 +9,7 @@ import (
 )
 
 // A day's board is counted once for a while, for everyone; the viewer's own game is in it at once, finished since or
-// not.
+// not: their place, and them among the players.
 func TestBoardKeptAWhile(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
@@ -27,25 +27,24 @@ func TestBoardKeptAWhile(t *testing.T) {
 	}
 	today := w.g.Today()
 	day(ana, 5)
-	if b, err := w.g.BoardOf(ctx, today, vi); err != nil || b.Players != 1 || len(b.Top) != 1 || b.Place != 0 {
+	if b, err := w.g.BoardOf(ctx, today, vi); err != nil || b.Players != 1 || b.Place != 0 {
 		t.Fatalf("the first count: %+v %v", b, err)
 	}
-	// Bo finishes ahead of Ana after the count: Bo sees their game first, and their place, at once.
+	// Bo finishes ahead of Ana after the count: Bo sees their place at once, among two.
 	day(bo, 9)
 	b, err := w.g.BoardOf(ctx, today, bo)
-	if err != nil || b.Players != 2 || len(b.Top) != 2 || !b.Top[0].Me || b.Top[0].Rights != 9 || b.Place != 1 ||
-		b.Mine == nil || b.Top[1].Me {
+	if err != nil || b.Players != 2 || b.Place != 1 {
 		t.Fatalf("the day as Bo sees it, just played: %+v %v", b, err)
 	}
-	if b, _ := w.g.BoardOf(ctx, today, ana); b.Players != 1 || b.Place != 1 || !b.Top[0].Me {
+	if b, _ := w.g.BoardOf(ctx, today, ana); b.Players != 1 || b.Place != 1 {
 		t.Fatalf("the day as Ana sees it, from the count kept: %+v", b)
 	}
 	// Once it's due, it's counted again, for all.
 	boardStale = 0
-	if b, _ := w.g.BoardOf(ctx, today, ana); b.Players != 2 || b.Place != 2 || !b.Top[1].Me || b.Top[0].Me {
+	if b, _ := w.g.BoardOf(ctx, today, ana); b.Players != 2 || b.Place != 2 {
 		t.Fatalf("the day as Ana sees it, counted again: %+v", b)
 	}
-	if b, _ := w.g.BoardOf(ctx, today, bo); b.Players != 2 || b.Place != 1 || !b.Top[0].Me || len(b.Top) != 2 {
+	if b, _ := w.g.BoardOf(ctx, today, bo); b.Players != 2 || b.Place != 1 {
 		t.Fatalf("the day as Bo sees it, counted again: %+v", b)
 	}
 }
@@ -153,10 +152,6 @@ func TestDayBoardsRankRightsFirst(t *testing.T) {
 		return out
 	}
 	want := []int64{nine, quick, slow}
-	b, err := w.g.BoardOf(ctx, today, quick)
-	if err != nil || !slices.Equal(order(b.Top), want) || b.Place != 2 || !b.Top[1].Me {
-		t.Fatalf("the day's board, as Bo sees it: %v place %d %v", order(b.Top), b.Place, err)
-	}
 	for user, place := range map[int64]int{nine: 1, quick: 2, slow: 3} {
 		if b, _ := w.g.BoardOf(ctx, today, user); b.Place != place {
 			t.Fatalf("player %d's place: %d, not %d", user, b.Place, place)
@@ -202,40 +197,6 @@ func TestFriendsBoardTrails(t *testing.T) {
 	}
 	if rights != 4 || !b[1].Trail[0].Right || b[1].Trail[Length-1].Right {
 		t.Fatalf("Ana's trail: %+v", b[1].Trail)
-	}
-}
-
-// The board of all of България shows how each of the best went, and the viewer's own, once the viewer has finished the
-// day: never before, nor to nobody signed in.
-func TestBoardTrails(t *testing.T) {
-	w := setup(t)
-	ctx := t.Context()
-	ana, bo := w.user(), w.user()
-	today := w.g.Today()
-	s, _ := w.g.StartDay(ctx, ana)
-	w.play(ana, s.ID, append(repeat(w.right, 4), repeat(w.wrong, Length-4)...)...)
-	for _, viewer := range []int64{0, bo} {
-		b, err := w.g.BoardOf(ctx, today, viewer)
-		if err != nil || len(b.Top) != 1 || b.Top[0].Trail != nil {
-			t.Fatalf("the board to %d before playing: %+v %v", viewer, b, err)
-		}
-	}
-	s, _ = w.g.StartDay(ctx, bo)
-	w.play(bo, s.ID, repeat(w.right, Length)...)
-	b, err := w.g.BoardOf(ctx, today, bo)
-	if err != nil || len(b.Top) != 2 || b.Mine == nil || len(b.Mine.Trail) != Length {
-		t.Fatalf("the board once Bo played: %+v %v", b, err)
-	}
-	for _, row := range b.Top {
-		if len(row.Trail) != Length {
-			t.Fatalf("a row without its trail: %+v", row)
-		}
-	}
-	if ana := b.Top[1]; !ana.Trail[0].Right || ana.Trail[Length-1].Right {
-		t.Fatalf("Ana's trail: %+v", ana.Trail)
-	}
-	if b2, _ := w.g.BoardOf(ctx, today, 0); b2.Top[0].Trail != nil {
-		t.Fatal("a trail to nobody signed in")
 	}
 }
 
@@ -291,14 +252,8 @@ func TestBoardAverage(t *testing.T) {
 		if i < DayCrowdFrom-1 && b.Average != 0 {
 			t.Fatalf("an average of %d players: %v", i+1, b.Average)
 		}
-		if i < DayCrowdFrom-1 && b.Spread != nil {
-			t.Fatalf("the spread of %d players: %v", i+1, b.Spread)
-		}
 		if i == DayCrowdFrom-1 && b.Average != 2.9 {
 			t.Fatalf("the average of %d players: %v", i+1, b.Average)
-		}
-		if want := []int{2, 2, 1, 1, 1, 1, 1, 1, 0, 0, 0}; i == DayCrowdFrom-1 && !slices.Equal(b.Spread, want) {
-			t.Fatalf("the spread: %v, want %v", b.Spread, want)
 		}
 	}
 }
@@ -380,11 +335,17 @@ func TestBoardSharesPlaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	check("as Slow sees it", b.Top, b.Place, 2, []int64{nine, slow, quick}, []int{1, 2, 2})
+	placed := func(what string, b Board, place, players int) {
+		t.Helper()
+		if b.Place != place || b.Players != players {
+			t.Fatalf("%s: place %d of %d; want %d of %d", what, b.Place, b.Players, place, players)
+		}
+	}
+	placed("as Slow sees it", b, 2, 3)
 	b, _ = w.g.BoardOf(ctx, today, quick)
-	check("as Quick sees it", b.Top, b.Place, 2, []int64{nine, quick, slow}, []int{1, 2, 2})
+	placed("as Quick sees it", b, 2, 3)
 	b, _ = w.g.BoardOf(ctx, today, 0)
-	check("as a guest sees it", b.Top, b.Place, 0, []int64{nine, slow, quick}, []int{1, 2, 2})
+	placed("as a guest sees it", b, 0, 3)
 
 	// Counted with three, the board is kept; a fourth, behind the two, comes after both, counted or not yet.
 	boardPatience, boardStale = 1<<30, time.Hour
@@ -393,14 +354,10 @@ func TestBoardSharesPlaces(t *testing.T) {
 	}
 	finish(four, 8, 400, 10_000)
 	b, _ = w.g.BoardOf(ctx, today, four)
-	check("as the fourth sees it, not counted yet", b.Top, b.Place, 4, []int64{nine, slow, quick, four},
-		[]int{1, 2, 2, 4})
-	if b.Players != 4 || b.Mine == nil || b.Mine.Place != 4 {
-		t.Fatalf("the fourth: %d players, %+v", b.Players, b.Mine)
-	}
+	placed("as the fourth sees it, not counted yet", b, 4, 4)
 	boardStale = 0
 	b, _ = w.g.BoardOf(ctx, today, four)
-	check("as the fourth sees it, counted", b.Top, b.Place, 4, []int64{nine, slow, quick, four}, []int{1, 2, 2, 4})
+	placed("as the fourth sees it, counted", b, 4, 4)
 
 	f, err := w.g.FriendsBoard(ctx, today, nine)
 	if err != nil {
@@ -449,10 +406,10 @@ func TestSecondPlayOffOthersBoards(t *testing.T) {
 	w.play(ana, s.ID, repeat(w.right, Length)...)
 	w.dayGame(bo, nil)
 	today := w.g.Today()
-	if b, _ := w.g.BoardOf(ctx, today, bo); b.Players != 1 || len(b.Top) != 1 || !b.Top[0].Me {
+	if b, _ := w.g.BoardOf(ctx, today, bo); b.Players != 1 || b.Place != 1 {
 		t.Fatalf("the board, as Bo sees it: %+v", b)
 	}
-	if b, _ := w.g.BoardOf(ctx, today, ana); b.Place != 1 || b.Mine == nil {
+	if b, _ := w.g.BoardOf(ctx, today, ana); b.Place != 1 {
 		t.Fatalf("the board, as Ana sees it: %+v", b)
 	}
 	if f, _ := w.g.FriendsBoard(ctx, today, bo); len(f) != 0 {

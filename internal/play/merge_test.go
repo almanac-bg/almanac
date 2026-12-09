@@ -340,7 +340,7 @@ func TestMergeBringsAGuestsDay(t *testing.T) {
 	if f, err := w.g.FriendsBoard(ctx, day, rival); err != nil || len(f) != 2 {
 		t.Fatalf("the day among the account's friend: %+v %v", f, err)
 	}
-	if b, err := w.g.BoardOf(ctx, day, owner); err != nil || b.Place != 1 || b.Mine == nil {
+	if b, err := w.g.BoardOf(ctx, day, owner); err != nil || b.Place != 1 {
 		t.Fatalf("the board as the account sees it: %+v %v", b, err)
 	}
 	if s, err := w.g.Streak(ctx, owner); err != nil || s != 1 {
