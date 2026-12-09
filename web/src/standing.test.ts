@@ -1,7 +1,7 @@
-// Where a chapter stands (ui.ts, standing), in words and as a bar: the rank held (none before a first seal) and what's
-// left to the next, past Летопис as well; and the bar, in steps a glance counts, filled for the chapter's ink out of the
-// next rank's (past Летопис, within its hundred), never the whole while the next isn't held. Its colours hold their contrast: the bar's fill
-// against its track and the page, by day and by night, and on a chapter's sheet.
+// Where a chapter stands (ui.ts, standing), in words and as a bar: the grade held (none before a first) and what's
+// left to the next, nothing past Отличен; and the bar, in steps a glance counts, filled for the chapter's ink out of
+// the next grade's, never the whole while the next isn't held, whole at Отличен. Its colours hold their contrast: the
+// bar's fill against its track and the page, by day and by night, and on a chapter's sheet.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -21,17 +21,16 @@ const at = (level: number, ink: number, from: number, nextAt: number) => ({
   nextAt,
 });
 
-test("the words say the rank held and what's left to the next", () => {
-  const sp = (s: string) => s.replaceAll(" ", " ");
-  assert.deepEqual(standingWords(at(2, 7, 5, 15)).map(sp), ["Страница", "още 8 до „Тетрадка“"]);
-  assert.deepEqual(standingWords(at(1, 1, 1, 5)).map(sp), ["Бележка", "още 4 до „Страница“"]);
-  assert.deepEqual(standingWords(at(0, 0, 0, 1)).map(sp), ["Още без печат", "още 1 до „Бележка“"]);
-  assert.deepEqual(standingWords(at(6, 250, 250, 350)).map(sp), ["Летопис", "още 100 до „Летопис · 2“"]);
-  assert.deepEqual(standingWords(at(7, 413, 350, 450)).map(sp), ["Летопис · 2", "още 37 до „Летопис · 3“"]);
-  // The next rank's ink reached but not yet counted (a day's count holds it): one still to come, never none.
-  assert.deepEqual(standingWords(at(3, 40, 15, 40)).map(sp), ["Тетрадка", "още 1 до „Книга“"]);
-  // The next rank's name never breaks inside it.
-  assert.ok(standingWords(at(7, 413, 350, 450))[1]?.includes("Летопис · 3"));
+test("the words say the grade held and what's left to the next", () => {
+  const sp = (s: string) => s.replaceAll("\u00a0", " ");
+  assert.deepEqual(standingWords(at(1, 7, 5, 20)).map(sp), ["Среден 3", "още 13 до „Добър 4“"]);
+  assert.deepEqual(standingWords(at(0, 2, 0, 5)).map(sp), ["Още без оценка", "още 3 до „Среден 3“"]);
+  assert.deepEqual(standingWords(at(3, 60, 50, 150)).map(sp), ["Много добър 5", "още 90 до „Отличен 6“"]);
+  assert.deepEqual(standingWords(at(4, 213, 150, 0)).map(sp), ["Отличен 6", ""]);
+  // The next grade's ink reached but not yet counted (a day's count holds it): one still to come, never none.
+  assert.deepEqual(standingWords(at(2, 50, 20, 50)).map(sp), ["Добър 4", "още 1 до „Много добър 5“"]);
+  // The next grade never breaks inside it.
+  assert.ok(standingWords(at(2, 30, 20, 50))[1]?.includes("Много добър\u00a05"));
 });
 
 test("the way is halved at its right end until five steps or fewer are left, those one ink each", () => {
@@ -57,7 +56,7 @@ test("the way is halved at its right end until five steps or fewer are left, tho
 /** How full each step is, to a hundredth. */
 const fills = (s: ReturnType<typeof at>) => barOf(s).map((b) => Math.round(b.fill * 100) / 100);
 
-test("the bar is the ink out of the next rank's, step by step", () => {
+test("the bar is the ink out of the next grade's, step by step", () => {
   // 1 of 5: never empty just past a rank, so a first ink shows on the bar.
   assert.deepEqual(fills(at(1, 1, 1, 5)), [1, 0, 0, 0, 0]);
   assert.deepEqual(fills(at(1, 3, 1, 5)), [1, 1, 1, 0, 0]);
@@ -88,12 +87,9 @@ test("each step takes half the bar the one before it does, the last two alike", 
     );
 });
 
-test("past Летопис, each rank a further hundred, the bar is the ink within its hundred", () => {
-  assert.deepEqual(fills(at(7, 413, 350, 450)), [1, 0.52, 0, 0, 0, 0, 0, 0]);
-  assert.deepEqual(fills(at(7, 350, 350, 450)), [0, 0, 0, 0, 0, 0, 0, 0]);
-  // Held at one to come, and ink fallen under its rank's: never full, never less than empty.
-  assert.deepEqual(fills(at(7, 460, 350, 450)), [1, 1, 1, 1, 1, 1, 1, 0]);
-  assert.deepEqual(fills(at(8, 440, 450, 550)), [0, 0, 0, 0, 0, 0, 0, 0]);
+test("at Отличен, the highest, the bar is whole", () => {
+  assert.deepEqual(fills(at(4, 150, 150, 0)), [1]);
+  assert.deepEqual(fills(at(4, 413, 150, 0)), [1]);
 });
 
 const css = readFileSync(new URL("./app.css", import.meta.url), "utf8");

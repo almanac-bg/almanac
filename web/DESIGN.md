@@ -37,14 +37,14 @@ redrawn keeps the rules after this section until its turn. On the stage:
 - **Right and wrong lead with shape and fill:** right is ink, filled, with a solid ✓; wrong is hollow and dashed, a ✕
   in a dashed ring; близо is half filled (a square its upper left half, ◩). Colour is never their only sign. **Dashes
   mean wrong**, and only that.
-- **The almanac's forms, never a paper texture:** the issue's coloured sheet and its turned corner, ink and grey in
+- **The almanac's forms, never a paper texture:** the issue's coloured sheet and its turned corner, ink and pencil in
   the book. The folded corner belongs to the issue's cover and the Алманах's chapter cards, nothing else.
 - **One obvious action per screen:** `.btn.primary`, a full-width bar of ink, raised a little („Започни“, „Напред“,
   „Сподели“). Everything else is an outlined `.btn` or a `.link`.
 - **Numerals are the heroes:** the date, the score, the question's number, a chapter's ink, the streak, in Sofia Sans
   Extra Condensed, heavy.
 - **Only what the game counts:** the score is the number right out of ten; ink per chapter, its seal; the streak.
-  Nothing else adds up. A wrong game is never celebrated; a best rank rising and ten of ten are the big moments.
+  Nothing else adds up. A wrong game is never celebrated; a best grade rising and ten of ten are the big moments.
 - **The seal is the only ornament.** It is never the logo (the rosette's four petals).
 - **The mark has one version:** the leaning rosette light on an ink tile, its upper right petal gold (the icons, the browser's tab, the bar by night); by day on the page its petals are ink. One gold, the game's. The icons are drawn by `internal/card/icon.go`, never by hand.
 - **Few taps; leaving asks.** Every game starts one tap from where it's offered, and only a tap starts one
@@ -61,9 +61,9 @@ Three places: **Днес** (`/`, the day's board on its result), **Алмана�
 Профил and Настройки open from the avatar in the bar (`/me`, `/settings`). Each screen holds its budget, in this order **in the HTML** (a big screen
 places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/layout.spec.ts` holds Днес's).
 
-- **The frame** (`app.ts`): the bar holds the rosette and „АЛМАНАХ“ in spaced capitals (a way to Днес); on a big
-  screen the three places as an icon and a word on pills (`.places`; Днес a calendar, Алманах a book, Приятели two
-  people; every name bold); the player's avatar
+- **The frame** (`app.ts`): the bar holds the rosette and „АЛМАНАХ“ in the display face (a way to Днес); on a big
+  screen the three places as an icon and a word (`.places`; Днес a calendar, Алманах a book, Приятели two people),
+  their words in the display face on every page, on the stage or off it, so that they never move between them; the player's avatar
   (`.bar-me`), or „Вход“ (the sign-in page, `/signin`); in the bar too on any short wide screen (a phone on its side, a
   laptop at 200 % zoom: one at the foot covered Днес's action). On a phone upright the places float at the foot (`.places-foot`): a
   pill clear of every edge, its icon over its name, the current one on a well, a dot on Приятели while something has come there since the player last looked (a request, a
@@ -115,10 +115,10 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
      played), „По връзката: 2 от 10“, for the page's life, nothing kept. Ten of ten: the game's mark drawn large above
      the dial, „Всички верни“ under it, in white. The dial's ten answered are buttons, each at its own question. The dial opens the day's questions (below). None right: right under the score, „Въпросите“ open
      (`.missed-day`): the first four, each its dashed tile, the question, the right answer (an order, a match, a split
-     in lines) and its fact, and „Прегледай въпросите“ under them; no word of praise. A best rank risen, the big moment, right
-     under the score, on its chapter's sheet: „Нов печат“, the seal set large, the rank's name, what made it („40
-     факта от Кино и телевизия са с мастило в твоя Алманах.“), the ladder from Бележка to Летопис (`ladder()`), and
-     other ranks risen with it in a line.
+     in lines) and its fact, and „Прегледай въпросите“ under them; no word of praise. A best grade risen, the big moment, right
+     under the score, on its chapter's sheet: „Нова оценка“, the seal set large, the grade („Много добър 5“), what
+     made it („Вече знаеш 50 факта по История.“), the ladder from Среден 3 to Отличен 6 (`ladder()`), and other
+     grades risen with it in a line.
   2. On the first results (a guest's first day, a game just brought here, an app's own browser): the action, right
      under what the day wrote in the book (3: what keeping the game keeps, in the first screen) — keeping the game and being reminded, or the way out to the phone's browser (a button: on Android
      it opens the phone's browser, elsewhere it copies the link for it; the app's menu named under it, „Или от менюто
@@ -126,8 +126,8 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   3. What the day wrote in the book, „Днес в Алманаха“ (`game/news.ts`), on a card: the whole of its ink at a glance,
      „+6 с мастило“ (a tap from the Алманах), and under it the chapters it went to, in the order the issue asked them,
      a row of their tiles (a right answer's, as the score has them), each with its „+1“ (or „+2“; a tap from those facts in its chapter, marked there for a moment: `/almanac/<chapter>?fact=<id>`); „Един от въпросите вече беше в твоя
-     Алманах и остава в сиво.“; ranks risen, their seals and one line, each rank once with its chapters, their names the
-     links („Нови печати: „Страница“ в География и в Технологии и игри.“; one chapter's: its ladder under it). No
+     Алманах и остава в молив.“; grades risen, their seals and one line, each grade once with its chapters, their names
+     the links („Нови оценки: Среден 3 по География и по Технологии и игри.“; one chapter's: its ladder under it). No
      single question picked out of the ten (the day's ten are all a tap away, in their dialog), and no one chapter's
      bar beside the day's whole ink: next to it, either reads as the day's ink.
   4. The action, past the first results: „Сподели“; while a friend's duel waits, that duel (whose it is on a line over it, „Иво ти изпрати дуел.“
@@ -169,20 +169,20 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   second and a half; nothing moves. With less motion it shows as long and goes at once, with no fade. A chapter reads
   the facts from its address once (`?fact=<id>`, one for each), opens on the page that holds them, the first of them
   in sight, and the address becomes the chapter's own: a reload or the way back marks nothing.
-- **Алманах:** its head (whose book it is and what ink and grey mean, nothing to play there: a game is a chapter's, from its page; no lifetime totals), then the chapters, each a folded
-  card in its colour with its seal as the badge (40px), its ink („180 с мастило“), its rank over its bar and what's left to
-  the next under it („Тетрадка“, the bar, „още 15 до „Книга““: a card has no room for both under the bar); a counter at zero is hidden, and the head says once how ink is written; a
-  chapter's card before its first rank has its glyph for the badge and the same foot as the others, „Още без печат“
-  over its bar, empty, and „още 1 до „Бележка““ under it (never a blank block of colour), as tall as the row it stands
-  in, the foot at the card's foot.
-  Two across on a phone, five on a big screen (the page's whole width, the head a reading width).
+- **Алманах:** a book on the stage's night blue (`onStage("book")`), its leaves paper (`.book-leaf`, ink on
+  `--paper`, a hard shadow of `--deep`). The left leaf is its title page (the avatar, „Алманахът на“, the name in the
+  display face, and three numbers: знам, в молив in grey, дни без прекъсване; a visitor's says how ink is written)
+  and „Съдържание“, a line a chapter: its seal (40px), its name in the display face, dots to the right, its grade in
+  words („Добър 4“, none before a first) and its ink, big. The right leaf is the chapter last written in, its head
+  and four latest entries, „Цялата глава ›“, and the book's fore-edge down its side, a band a chapter, as thick as
+  its ink. On a phone the two leaves are one under the other; from 56.25rem a spread, a shadow at the spine.
   The chapters in their numbers' order (Глава 1, 2, …), always: a book's contents, never resorted. A chapter's game
   left is over: nothing waits here for it (a reload of its page alone goes back into it); mid-question, the way out
   asks „Ако излезеш сега, играта свършва.“
-- **A chapter:** its head on its sheet (glyph, name, the seal, its ink, and under them as wide as the head its bar,
-  the rank and „още 16 до „Книга““ under it: `standing()`), „Играй 10 въпроса“, then its facts, the latest first, each as tall as it holds:
-  ink black on a white card, a straight bar of ink down its left edge; facts met in grey (a hairline, `--line`, lighter
-  text: quieter than ink, never a control's frame). An entry reads in the order it was lived:
+- **A chapter:** one leaf of the book, „‹ Съдържание“ over it: its head (the seal, 64px; „Глава 3“; the name; „Много
+  добър 5 · 50 знам · 2 в молив“; a rule under it), what's left to the next grade in a line („Още 15 факта с мастило
+  до Добър 4.“, none at Отличен), „Играй 10 въпроса“, then its facts, the latest first: ink ruled down the left in the
+  chapter's colour, pencil dashed in grey and lighter. An entry reads in the order it was lived:
   the dateline, the question small and muted (a kicker), the answer as the headword (big, bold) between it and the
   fact, then the fact in body text; a statement has no question, its headword right under the dateline; an answer of
   parts a line each. A picture question shows its picture (a choice of pictures, its answer's) beside the question and
@@ -196,9 +196,9 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   either side of „Страница 2 от 4“ (at large text that on a line of its own, the two under it), each off at its end, each page a link of its own (back is the page before;
   owner, 2026-11-23). From ten facts, a search over them („Търси факт“); fewer are read at a
   glance. What a search found is marked in each entry (its question, headword and fact) in a soft tone of the
-  chapter's colour under the full ink, never split by a soft hyphen. What ink and grey are is said at the book's head only, never again over a chapter's facts (each entry's chip says which it is).
-  Its game's result: on the chapter's sheet its chip, the score and its tiles; under it, with no number (grey is never
-  counted), „Фактите от играта са в твоя Алманах, в сиво.“ While the day's issue waits, „Към днешния брой“ is the
+  chapter's colour under the full ink, never split by a soft hyphen. Each entry's dateline says which it is: „Знам го · 20 ноем. · Брой 9“ in ink, „В молив · …“ in pencil.
+  Its game's result: on the chapter's sheet its chip, the score and its tiles; under it, with no number, „Фактите от играта са в
+  твоя Алманах, в молив.“ While the day's issue waits, „Към днешния брой“ is the
   action, the streak's stake under it; once it's played, „Още десет въпроса“ the action. The other ways on are quiet
   links in a line: „Още десет въпроса“, „Прегледай въпросите“, „Към темата“. On a big screen the result is a spread, as the day's: the sheet on the left page, the
   action, the ways on and that line on the right. „Прегледай въпросите“, the sheet and each tile open the questions'
@@ -269,12 +269,12 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   forgives is no line of the page: the streak's `title`, for a pointer resting on it (that it's used up, only while a
   streak runs); a phone is told it where it matters, when a day missed is forgiven. A guest's ways in one quiet line
   under it („Играта ти е само на това устройство. Запази я с имейл · Имаш профил? Влез“: the first opens its form in
-  the line's place, the second is the sign-in page); „Печати“, and beside it at the right the book's whole ink, the
+  the line's place, the second is the sign-in page); „Оценки“, and beside it at the right the book's whole ink, the
   rows' summed („47 факта с мастило“, „1 факт с мастило“; nothing at none: ink only, so no second score), one list on
-  a card (`sealList()`), a row a chapter with a rank (only those earned), the most ink first, then the bank's order:
+  a card (`sealList()`), a row a chapter with a grade (only those earned), the most ink first, then the bank's order:
   its seal; its name with its
   ink at the line's end („27 с мастило“, the book's count; under the name where they don't fit); under them where it
-  stands (`standing()`); a view of the ranks: nothing to tap, none ringed, no single chapter's ladder; Настройки
+  stands (`standing()`); a view of the grades: nothing to tap, none ringed, no single chapter's ladder; Настройки
   last. No way to the page as others see it: it is this one
   without what's one's own. No list of past games (a
   game isn't gone over after its day). No duplicate face in the bar's corner on this page. The face is the button: a tap gives
@@ -411,40 +411,28 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
   answer at most (the hard number), so one ◩ at most.
 - **The pips** (`.trail`): a run's ten, a bar each: done right filled in ink, близо half, wrong hollow, the one asked in
   its chapter's colour and ringed, the ones to come quiet with a `--line-2` edge.
-- **The seal** (`seal()`, `seal.ts`): a chapter's rank drawn, its colour and its glyph, one silhouette per rank and
-  never a gear's teeth:
+- **The seal** (`seal()`, `seal.ts`): a chapter's grade drawn, a teacher's mark: wax in the chapter's colour, its lip
+  in beads, a darker disc pressed in it and the grade in white, italic, in the display face, a hard shadow under it.
+  Before a first grade, an empty ring dashed in the text's colour. 24px at the least.
 
-  | Rank     | Ink from | Silhouette                                   |
-  | -------- | -------- | -------------------------------------------- |
-  | Бележка  | 1        | an open ring                                 |
-  | Страница | 5        | a solid disc                                 |
-  | Тетрадка | 15       | six shallow scallops                         |
-  | Книга    | 40       | the six scallops, a 2px ink ring inside them |
-  | Том      | 100      | ten shallow scallops and a ribbon's tail     |
-  | Летопис  | 250      | the same with two tails                      |
+  | Grade         | Level | Ink from |
+  | ------------- | ----- | -------- |
+  | Среден 3      | 1     | 5        |
+  | Добър 4       | 2     | 20       |
+  | Много добър 5 | 3     | 50       |
+  | Отличен 6     | 4     | 150      |
 
-  Then „Летопис · N“ for each further 100, its number on a tab from 32px. 24px at the least. How far towards the next
-  rank is said and drawn by one component, `standing()`, everywhere (Профил's seals, a chapter's page and card, the
-  result's line): a bar of steps filled for the chapter's ink out of the next rank's (1 of 5, 40 of 100: a first ink
-  shows), past Летопис the ink within its hundred (`from`, `nextAt`: play.ChapterRank), never full while the next
-  isn't held. The steps are counted at a glance, never read: the way halved, and its right end halved again, until
-  five or fewer are left, those one ink each (5: 1·1·1·1·1; 15: 8·4·1·1·1; 250: nine steps, 125 to 1), each step half
-  as wide as the one before, the last two alike, none narrower than round (`barOf`); under it its two ends named:
-  at the left the rank held, bold, in ink („Страница“, „Летопис · 2“; before a first seal „Още без печат“), at the
-  right what's left to the next („още 8 до „Тетрадка““, breaking only between „още 8“ and „до „Тетрадка““). On a
-  card, too narrow for both, the rank over the bar and the right one alone under it. With large text the right goes
-  under the left, never cut. On the page the bar is the chapter's deep colour over a track of it; on a chapter's
-  sheet the sheet's ink (`standing.test.ts` holds both 3:1, day and night). The seal itself never shows it. By day a fine
-  outline in the deep colour; on a sheet (its own colour, often) a 2px ink rim (`.rimmed`), and a filled seal there a
-  lighter disc of its colour, so Бележка, a thin open ring, shows the sheet through it and Страница doesn't. A
-  player's seals are on their profile („Печати“) and in their Алманах, never beside their name nor on their avatar
-  (the owner, 2026-11-22: a face, nothing over it). The word is the Алманах's, Профил's and a rank-up's. A seal's
-  reward is the seal itself: it unlocks nothing.
-- **The ladder** (`ladder()`, `.ladder`): a chapter's six ranks in a row, each its seal and name; the one reached ringed
-  in ink, its name heavy; those to come faded (with large text, two rows of three). On a rank-up. Six equal
-  columns, the reached seal's ring inside its own; sized by the ladder's own width (a container query), so that under
-  24rem only the reached one is named, over its neighbours' room (from the ladder's edge at a row's end); every seal
-  stays.
+  A grade is written with its number held to its word by a no-break space („Много добър 5“). How far towards the next
+  grade: on a chapter's leaf a line („Още 15 факта с мастило до Добър 4.“); on Профил one component, `standing()`, a
+  bar of steps filled for the chapter's ink out of the next grade's (the way halved, and its right end halved again,
+  until five or fewer are left, those one ink each: `barOf`), whole at Отличен; under it at the left the grade held,
+  bold („Добър 4“; before a first „Още без оценка“), at the right what's left („още 8 до „Много добър 5““), nothing at
+  Отличен. With large text the right goes under the left, never cut (`standing.test.ts` holds its colours 3:1). A
+  player's grades are on their profile („Оценки“) and in their Алманах, never beside their name nor on their avatar
+  (the owner, 2026-11-22: a face, nothing over it). A seal's reward is the seal itself: it unlocks nothing.
+- **The ladder** (`ladder()`, `.ladder`): a chapter's four grades in a row, each its seal and its words; the one reached
+  ringed in ink, its words heavy; those to come faded. On a grade risen. Sized by the ladder's own width (a container
+  query), so that under 24rem only the reached one is named; every seal stays.
 - **Buttons:** `.btn` (outlined in `--line-2`), `.btn.primary` (the one action), `.btn.danger`, `.link` (`.tap` for a
   finger's height). Fields (`input`) are white boxes with a 2px `--line-2` frame, a button's height. `.segmented`: tabs
   or a setting's few choices on a well, the chosen one a raised surface, both fully round (pills), of one width unless
@@ -569,7 +557,7 @@ to show it whole; nothing over the question.
 
 ## Motion
 
-- **At most 400ms an animation;** two big moments (DECISIONS.md): a best rank risen (the seal set large, `rankup`)
+- **At most 400ms an animation;** two big moments (DECISIONS.md): a best grade risen (the seal set large, `rankup`)
   and ten of ten (the mark drawn petal by petal); on the rare day both come, both show, each told as it is. A right answer pops (360ms, to 1.04), a wrong one shakes once (320ms, 4px); an
   answer comes into place in one movement (240ms, `settle`); a pip lands (200ms).
 - **A result lands, once** (`feel.ts`): the tiles fill one by one with a pluck on the scale for each right one, and
@@ -628,15 +616,15 @@ the same forever (`face.test.ts`).
 - **Standard Bulgarian,** to one player with „ти“, short plain sentences, gender-neutral („ако броят още те чака“).
   Bulgarian words, not Russian ones, and not loanwords where a Bulgarian word is in common use (`language.test.ts`).
 - **Buttons are verbs:** „Започни“, „Продължи“, „Напред“, „Сподели“, „Играй 10 въпроса“.
-- **The nouns are a closed list** (DECISIONS.md): Брой, близо, серия, тема, Алманах (глави, факти, мастило), печат, игра
+- **The nouns are a closed list** (DECISIONS.md): Брой, близо, серия, тема, Алманах (глави, факти, мастило, молив), печат, оценка, игра
   по тема, приятели, класация, дуел, споделяне, профил, напомняне. What questions are about is a „тема“; „глава“ only
-  in the Алманах itself („Глава 1“ over a chapter's name), never out of the book (`language.test.ts`). A rank's six names are the
-  seal's states; „звание“ is not a word the game uses.
+  in the Алманах itself („Глава 1“ over a chapter's name), never out of the book (`language.test.ts`). A seal's states are a teacher's grades,
+  Среден 3 to Отличен 6; „звание“ is not a word the game uses.
 - **A chapter's name is in quotes only right after the word „тема“ (or „глава“ in the book):** „тема „История““,
   „Носиш печата на тема „Наука““. Standing alone it's bare: „Печат: История“, „Печатът на История“
   (`language.test.ts`).
-- **Copy promises nothing the game doesn't do:** ink is „вярно отговорени“ in the issue, never „знаеш“; a counter at
-  zero is hidden; an ended streak's number is never named.
+- **Copy promises nothing the game doesn't do:** ink is a right answer in the issue, and the book says it as known
+  („знам“, „Знам го“, „Вече знаеш 50 факта“: the v7 book, the owner, 2026-12-09); a counter at zero is hidden; an ended streak's number is never named.
 - **„със“ before с and з** („със Стефан Баторий“, „със 7“), „с“ before the rest; before a name, a number or anything
   that comes in, through `withWord()` (the server's `withWord` in words.go): `language.test.ts`.
 - **Numbers the Bulgarian way** (`formatNumber()`): a space between thousands from 10 000; a decimal comma; „38 %“

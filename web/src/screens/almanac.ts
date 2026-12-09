@@ -1,29 +1,30 @@
-// Алманах, one of the three places: the player's book (DESIGN.md, Places). Its head — whose book it is, what ink and
-// grey mean — then its chapters, each a card in its colour with its seal as the badge and its ink („22 с мастило“),
-// in their numbers' order. A chapter (/almanac/<chapter>) is its head
-// on its sheet (the seal, its ink, the rank and the way to the next), „Игра по тема“, and its facts, ink and grey, the
-// latest first, a page at a time, found by their words. How well a player knows a chapter (mastery) is the game's own,
-// never shown.
+// Алманах, one of the three places: the player's book (DESIGN.md, Places), on the stage's night blue. Its title page
+// (whose book, what it knows, what's in pencil, the days in a row) and its contents, a line a chapter: the chapter's
+// seal (its grade, wax in its colour), its name, dots, the grade in words and its facts in ink. Beside them (under
+// them on a phone) the chapter last written in, its latest few entries. A chapter (/almanac/<chapter>) is a leaf of
+// the book: its head (the seal, the grade, what it knows and has in pencil, what's left to the next grade),
+// „Игра по тема“, and its entries, ink („Знам го“) and pencil („В молив“), the latest first, a page at a time, found
+// by their words. How well a player knows a chapter (mastery) is the game's own, never shown.
 
 import type { Credit, Picture } from "../game/types.ts";
 import { api, lastOf, setIfNew } from "../lib/api.ts";
 import { dayInBulgaria } from "../lib/day.ts";
 import { type Child, h, lifetime, onCleanup, signal } from "../lib/dom.ts";
+import { onStage } from "../lib/heat.ts";
 import { rename, title } from "../lib/router.ts";
-import { dateWords, searchWords } from "../lib/words.ts";
+import { count, dateWords, searchWords } from "../lib/words.ts";
+import { rankName } from "../seal.ts";
 import { chapters, user } from "../state.ts";
 import {
+  avatar,
   back,
   chapterName,
   failure,
   formatNumber,
-  glyph,
-  leaf,
   nameWords,
   pictureCredit,
   seal,
   sheet,
-  standing,
   textWords,
 } from "../ui.ts";
 import { missing } from "./missing.ts";
@@ -33,7 +34,7 @@ interface Rank {
   chapter: string;
   level: number;
   name: string;
-  /** The ink its rank starts at: past Летопис, its bar is the way from here to `nextAt` (ui.ts, barOf). */
+  /** The ink its grade starts at. */
   from: number;
   ink: number;
   next: string;
@@ -62,16 +63,18 @@ interface Learned {
   credit?: Credit;
 }
 
-/** A page of the book (play.Almanac): its facts, how many the chapter (and the search) lists, each chapter's ink (its
- * one number: grey is listed, never counted); with the first page, each chapter's rank and the day the book began. */
+/** A page of the book (play.Almanac): its facts, how many the chapter (and the search) lists, each chapter's ink and
+ * pencil; with the first page, each chapter's grade, the day the book began and the player's days in a row. */
 interface Page {
   facts: Learned[];
   /** Which page this is, from 0: the one asked for, or the one that holds the fact asked for. */
   page?: number;
   found: number;
   ink: Record<string, number>;
+  pencil?: Record<string, number>;
   ranks?: Rank[];
   since?: string;
+  streak?: number;
 }
 
 /** How many facts a page shows (play.AlmanacPage). */
@@ -87,6 +90,7 @@ const nameOf = (id: string) => chapterName(id) || id;
 /** Алманах: the book's head, then its chapters. */
 export function almanac(): Child {
   title("Алманах");
+  onStage("book");
   // Not a player yet: the book as it starts, its chapters each a way to play one.
   if (!user.peek()) return book({ facts: [], found: 0, ink: {} });
   // Come back to, the book as it was last shown, at once, and anew in place if it has changed (api.ts, lastOf).
@@ -109,73 +113,122 @@ export function almanac(): Child {
   };
 }
 
-/** The book as a page: its head, and its chapters, in their numbers' order. */
+const sum = (by: Record<string, number> | undefined) => Object.values(by ?? {}).reduce((a, b) => a + b, 0);
+
+/** A seal for the eye only, where the words beside it say its grade. */
+function quietSeal(id: string, level: number, size: number): Element {
+  const s = seal(id, level, size);
+  s.removeAttribute("role");
+  s.removeAttribute("aria-label");
+  s.setAttribute("aria-hidden", "true");
+  return s;
+}
+
+/** The book: its title page and its contents on the left leaf, and on the right the chapter last written in, as far
+ * as the page has its entries (a phone has the two one under the other). */
 function book(p: Page): Child {
-  const name = user.peek()?.name;
+  const me = user.peek();
   const rankOf = (id: string) => p.ranks?.find((r) => r.chapter === id);
-  // The chapters in their numbers' order (Глава 1, 2, …), always the same: a book's contents, never resorted. A row's
-  // cards are as tall as its tallest, so a card with no ink yet leaves no hole beside an inked one.
-  const order = chapters.map((c) => c.id);
+  const num = (n: number, words: string, cls?: string) =>
+    h("p", { class: cls }, h("b", { class: "num" }, formatNumber(n)), h("span", null, words));
+  const title = h(
+    "header",
+    { class: "title-page" },
+    me ? avatar(me.face, { size: "l" }) : null,
+    me ? h("p", { class: "kicker" }, "Алманахът на") : null,
+    h("h1", null, me ? nameWords(me.name) : "Алманахът ти"),
+    // Its numbers, each only once it isn't zero (DESIGN.md, Copy); none yet, how ink is written.
+    me && (sum(p.ink) || sum(p.pencil) || p.streak)
+      ? h(
+          "div",
+          { class: "tp-nums" },
+          sum(p.ink) ? num(sum(p.ink), "знам") : null,
+          sum(p.pencil) ? num(sum(p.pencil), "в молив", "pen") : null,
+          p.streak ? num(p.streak, p.streak === 1 ? "ден без прекъсване" : "дни без прекъсване") : null,
+        )
+      : h("p", { class: "deck" }, "Всеки верен отговор в броя на деня записва един факт с мастило в твоя Алманах."),
+  );
+  // The chapters in their numbers' order (Глава 1, 2, …), always the same: a book's contents, never resorted.
+  const contents = h(
+    "ol",
+    { class: "toc", "aria-label": "Съдържание" },
+    chapterIds().map((id) => {
+      const level = rankOf(id)?.level ?? 0;
+      return h(
+        "li",
+        null,
+        h(
+          "a",
+          { class: `ch-${id}`, href: `/almanac/${id}` },
+          quietSeal(id, level, 40),
+          h(
+            "span",
+            { class: "toc-line" },
+            h("span", { class: "toc-name" }, nameOf(id)),
+            h("span", { class: "toc-dots", "aria-hidden": "true" }),
+          ),
+          level ? h("span", { class: "toc-grade" }, rankName(level)) : null,
+          h(
+            "b",
+            { class: "toc-n num", "aria-label": count(p.ink[id] ?? 0, "факт", "факта") },
+            formatNumber(p.ink[id] ?? 0),
+          ),
+        ),
+      );
+    }),
+  );
+  const latest = p.facts[0]?.chapter;
   return h(
     "section",
     { class: "screen book" },
     h(
-      "header",
-      { class: "book-head" },
-      h("h1", null, name ? ["Алманахът на ", nameWords(name)] : "Алманахът ти"),
-      h(
-        "p",
-        { class: "deck" },
-        // At zero, said once here, not on each chapter.
-        Object.values(p.ink).some(Boolean)
-          ? "С мастило са фактите от верните ти отговори в броя на деня. Всички други, които срещнеш, са в сиво."
-          : "Всеки верен отговор в броя на деня вписва един факт с мастило в твоя Алманах.",
-      ),
-    ),
-    h(
-      "ol",
-      { class: "chapters", "aria-label": "Главите" },
-      order.map((id) => h("li", null, card(id, p.ink[id] ?? 0, rankOf(id)))),
+      "div",
+      { class: "book-spread" },
+      h("div", { class: "book-leaf left" }, title, h("h2", { class: "book-h" }, "Съдържание"), contents),
+      latest ? lastWritten(latest, p, rankOf(latest)) : null,
     ),
   );
 }
 
-/** A chapter's card: its colour, its seal as the badge (or its glyph, before a rank) over its name, its ink, and its
- * rank over its bar, and under the bar what's left to the next („Тетрадка“, the bar, „още 15 до „Книга““: ui.ts,
- * standing; before a rank, „Още без печат“, the bar empty, „още 1 до „Бележка““). The corner turned, as a page of the
- * book. */
-function card(id: string, ink: number, r: Rank | undefined): Child {
-  // The rank as counted when the last issue was over, what's left to the next from the ink shown (written answer by
-  // answer, an issue under way too), as Профил has it.
-  const ranked = r && r.level > 0 ? { ...r, ink } : null;
-  // Before its first rank, the same foot: „Още без печат“ over an empty bar, and what's left to „Бележка“ under it.
-  const way = ranked ?? { chapter: id, level: 0, ink, from: 0, nextAt: r?.nextAt || 1 };
+/** The chapter last written in, on the book's right leaf: its head and its latest few entries, the way to the rest,
+ * and the book's fore-edge down its side, a band a chapter as thick as its ink. */
+function lastWritten(id: string, p: Page, r: Rank | undefined): Child {
+  const facts = p.facts.filter((f) => f.chapter === id).slice(0, 4);
   return h(
-    "a",
-    { class: "chapter-card", href: `/almanac/${id}` },
-    leaf(
-      id,
-      [
-        h(
-          "span",
-          { class: "card-top" },
-          ranked ? seal(id, ranked.level, 40) : glyph(id, 40),
-          h("span", { class: "card-name" }, nameOf(id)),
-        ),
-        // A counter at zero is hidden: the book's head says once how ink is written.
-        ink
-          ? h("span", { class: "card-ink" }, h("b", { class: "num" }, formatNumber(ink)), h("span", null, "с мастило"))
-          : null,
-        // A card is too narrow for both ends' words under the bar: the rank goes over it, what's left under it.
-        h(
-          "span",
-          { class: "card-rank" },
-          ranked ? h("b", null, ranked.name) : h("b", { class: "none" }, "Още без печат"),
-          standing(way, false),
-        ),
-      ],
-      "card-leaf",
-      { next: "" },
+    "div",
+    { class: "book-leaf right" },
+    chapterHead(id, r?.level ?? 0, p.ink[id] ?? 0, p.pencil?.[id] ?? 0, "h2"),
+    h(
+      "ol",
+      { class: "entries" },
+      facts.map((f) => entry(f, [])),
+    ),
+    h("a", { class: "book-more", href: `/almanac/${id}` }, "Цялата глава ›"),
+    h(
+      "div",
+      { class: "fore-edge", "aria-hidden": "true" },
+      chapterIds().map((c) => h("i", { class: `ch-${c}`, style: { "flex-grow": String(Math.max(p.ink[c] ?? 0, 1)) } })),
+    ),
+  );
+}
+
+/** A chapter's head on its leaf: its seal, „Глава 3“, its name, and its grade, what it knows and what it has in pencil
+ * („Много добър 5 · 50 знам · 2 в молив“). */
+function chapterHead(id: string, level: number, ink: number, pencil: number, tag: "h1" | "h2", known = true): Child {
+  // Nothing said until the player's numbers are in (a visitor has none; a player's come in a moment).
+  const said = known
+    ? [level ? rankName(level) : null, `${formatNumber(ink)} знам`, pencil ? `${formatNumber(pencil)} в молив` : null]
+    : [];
+  return h(
+    "header",
+    { class: "ch-head" },
+    quietSeal(id, level, 64),
+    h(
+      "div",
+      null,
+      h("p", { class: "kicker" }, `Глава ${chapterIds().indexOf(id) + 1}`),
+      h(tag, { class: "ch-name" }, nameOf(id)),
+      said.length ? h("p", { class: "ch-sub" }, said.filter(Boolean).join(" · ")) : null,
     ),
   );
 }
@@ -193,6 +246,7 @@ export function chapter([id = ""]: string[]): Child {
   let toFacts = turned;
   turned = false;
   title(name);
+  onStage("book");
   const at = new URLSearchParams(location.search);
   // The facts to open at, and mark: the latest of them (the last named) is the highest on its page.
   let marked = at.getAll("fact");
@@ -301,7 +355,6 @@ export function chapter([id = ""]: string[]): Child {
     if (query.peek().trim()) shown.set("q", query.peek().trim());
     return `/almanac/${id}${shown.toString() ? `?${shown}` : ""}`;
   };
-  const index = chapterIds().indexOf(id);
   const finder = user.peek()
     ? h(
         "label",
@@ -321,106 +374,82 @@ export function chapter([id = ""]: string[]): Child {
     : null;
   return h(
     "section",
-    { class: `screen chapter spread ch-${id}` },
+    { class: `screen book chapter-book ch-${id}` },
+    back("/almanac", "Съдържание"),
     h(
       "div",
-      { class: "chapter-side page-1" },
-      back("/almanac", "Алманах"),
-      leaf(
-        id,
-        [
-          h(
-            "header",
-            { class: "chapter-head" },
-            h("span", { class: "chapter-art" }, glyph(id, 72)),
-            h(
-              "div",
-              { class: "chapter-title" },
-              h("p", { class: "kicker" }, `Глава ${index + 1}`),
-              h("h1", null, name),
-            ),
-          ),
-          // Nothing of where it stands until its numbers have come: drawn before them, it said „no ink yet“ for a moment,
-          // right after a day's „+1 с мастило“ led here.
-          () => {
-            const f = first();
-            return f || !user.peek()
-              ? stand(
-                  id,
-                  f?.ranks?.find((r) => r.chapter === id),
-                  f?.ink[id] ?? 0,
-                )
-              : null;
-          },
-        ],
-        "chapter-leaf",
-      ),
-      h("div", { class: "chapter-play" }, h("a", { class: "btn primary", href: `/play/${id}` }, "Играй 10 въпроса")),
-    ),
-    h(
-      "section",
-      { class: "sect chapter-facts page-2" },
-      h("div", { class: "sect-head" }, h("h2", null, "Фактите"), () => {
-        const p = data();
-        // A count at zero is hidden (DESIGN.md, Copy); one fact has no order to name.
-        return p && (p.found > 0 || query().trim())
-          ? h(
-              "span",
-              { class: "sect-note" },
-              query().trim()
-                ? `намерени: ${formatNumber(p.found)}`
-                : p.found === 1
-                  ? "1\u00a0факт"
-                  : `${formatNumber(p.found)}\u00a0факта, най-новите първи`,
-            )
-          : null;
-      }),
-      // The search, once the chapter has facts enough to look through (or comes searched).
-      () => (finder && (total() >= searchFrom || query.peek().trim()) ? finder : null),
-      (): Child => {
-        if (!user())
-          return h("p", { class: "entries-none" }, "Изиграй първите си въпроси и фактите им ще се записват тук.");
-        const p = data();
-        if (!p) return failed() ? failure(failed(), load, null) : h("p", { class: "muted" }, "…");
-        if (!p.facts.length)
-          return h(
-            "p",
-            { class: "entries-none" },
-            query().trim()
-              ? "Нищо не е намерено. Опитай с друга дума."
-              : "Тук още няма факти. Всеки въпрос от тази тема, който срещнеш, записва тук своя факт.",
-          );
-        // What ink and grey are is said once, at the book's head, not again over each chapter's facts (each entry
-        // says which it is on its chip).
-        return [
-          h(
-            "ol",
-            { class: "entries" },
-            p.facts.map((f) => entry(f, find)),
-          ),
-          pager(page(), Math.ceil(p.found / perPage), pageHref),
-        ];
+      { class: "book-leaf single" },
+      // Nothing of where it stands until its numbers have come: drawn before them, it said „no ink yet“ for a moment,
+      // right after a day's „+1 с мастило“ led here.
+      () => {
+        const f = first();
+        if (!f) return chapterHead(id, 0, 0, 0, "h1", false);
+        const r = f?.ranks?.find((r) => r.chapter === id);
+        const ink = f?.ink[id] ?? 0;
+        return [chapterHead(id, r?.level ?? 0, ink, f?.pencil?.[id] ?? 0, "h1"), r ? nextGrade(r, ink) : null];
       },
+      h("div", { class: "chapter-play" }, h("a", { class: "btn primary", href: `/play/${id}` }, "Играй 10 въпроса")),
+      h(
+        "section",
+        { class: "sect chapter-facts page-2" },
+        h("div", { class: "sect-head" }, h("h2", null, "Фактите"), () => {
+          const p = data();
+          // A count at zero is hidden (DESIGN.md, Copy); one fact has no order to name.
+          return p && (p.found > 0 || query().trim())
+            ? h(
+                "span",
+                { class: "sect-note" },
+                query().trim()
+                  ? `намерени: ${formatNumber(p.found)}`
+                  : p.found === 1
+                    ? "1\u00a0факт"
+                    : `${formatNumber(p.found)}\u00a0факта, най-новите първи`,
+              )
+            : null;
+        }),
+        // The search, once the chapter has facts enough to look through (or comes searched).
+        () => (finder && (total() >= searchFrom || query.peek().trim()) ? finder : null),
+        (): Child => {
+          if (!user())
+            return h("p", { class: "entries-none" }, "Изиграй първите си въпроси и фактите им ще се записват тук.");
+          const p = data();
+          if (!p) return failed() ? failure(failed(), load, null) : h("p", { class: "muted" }, "…");
+          if (!p.facts.length)
+            return h(
+              "p",
+              { class: "entries-none" },
+              query().trim()
+                ? "Нищо не е намерено. Опитай с друга дума."
+                : "Тук още няма факти. Всеки въпрос от тази тема, който срещнеш, записва тук своя факт.",
+            );
+          // What ink and grey are is said once, at the book's head, not again over each chapter's facts (each entry
+          // says which it is on its chip).
+          return [
+            h(
+              "ol",
+              { class: "entries" },
+              p.facts.map((f) => entry(f, find)),
+            ),
+            pager(page(), Math.ceil(p.found / perPage), pageHref),
+          ];
+        },
+      ),
     ),
   );
 }
 
-/** Where a chapter stands: its seal beside its ink (the book's, as its card shows it), and under them, as wide as the
- * head, its bar with the rank under its left end and the ink still to come under its right (ui.ts, standing). Before a
- * rank, what writes its first: a right answer in the day's issue. */
-function stand(id: string, r: Rank | undefined, ink: number): Child {
-  const ranked = r && r.level > 0 ? { ...r, ink } : null; // what's left counted from the ink shown (card)
+/** What's left to the chapter's next grade, in facts in ink („Още 13 факта до Добър 4.“); before a first, what writes
+ * them; nothing at Отличен. */
+function nextGrade({ level, nextAt }: Rank, ink: number): Child {
+  if (!nextAt) return null;
+  // Never none: the next grade's ink reached waits for the day's count (play.StepOf).
+  const left = Math.max(1, nextAt - ink);
   return h(
-    "div",
-    { class: "chapter-stand" },
-    ranked ? h("span", { class: "chapter-seal" }, seal(id, ranked.level, 64, "rimmed")) : null,
-    h(
-      "div",
-      { class: "chapter-words" },
-      ink ? h("p", { class: "chapter-ink" }, h("b", { class: "num" }, formatNumber(ink)), " с мастило") : null,
-      ranked ? null : h("p", { class: "chapter-next" }, "Всеки верен отговор в броя на деня вписва факт с мастило."),
-    ),
-    ranked ? standing(ranked) : null,
+    "p",
+    { class: "ch-next" },
+    level
+      ? `Още ${count(left, "факт", "факта")} с мастило до ${rankName(level + 1)}.`
+      : `Още ${count(left, "факт", "факта")} с мастило до първата оценка, ${rankName(1)}. Всеки верен отговор в броя на деня записва един.`,
   );
 }
 
@@ -436,23 +465,16 @@ function whence(f: Learned): string {
  * question and headword on a big screen. */
 const entryPicSizes = "(min-width: 56.25rem) 112px, 88px";
 
-/** A fact as an entry of the book, in the order it was lived: its dateline, the question small (a kicker), the answer
- * as its headword between it and the fact (a statement to judge is its own headword, „Невярно:“ before one that isn't
- * so; an answer of parts a line each), then the fact. Ink (a card with an ink edge and „с мастило“), or grey („в сиво“,
- * outlined thin, lighter). A picture question's picture beside the question and headword (a tap shows it large:
- * showPicture), its credit at the foot. What
- * a search found (`find`) is marked. */
+/** A fact as an entry of the book, in the order it was lived: its dateline („Знам го · 20 ноем. · Брой 9“ in ink,
+ * „В молив · …“ in pencil), the question small, the answer as its headword between it and the fact (a statement to
+ * judge is its own headword, „Невярно:“ before one that isn't so; an answer of parts a line each), then the fact. Ink
+ * is ruled down its side in the chapter's colour; pencil dashed in grey, lighter. A picture question's picture beside
+ * the question and headword (a tap shows it large: showPicture), its credit at the foot. What a search found (`find`)
+ * is marked. */
 function entry(f: Learned, find: string[]): Child {
   const im = f.image;
   const head = [
-    h(
-      "p",
-      { class: "entry-when" },
-      f.ink
-        ? h("span", { class: "tag ink" }, h("span", { class: "i i-nib", "aria-hidden": "true" }), "с мастило")
-        : h("span", { class: "tag grey" }, "в сиво"),
-      whence(f),
-    ),
+    h("p", { class: "entry-when" }, f.ink ? "Знам го" : "В молив", ` ·\u00a0${whence(f)}`),
     f.question ? h("p", { class: "entry-q" }, textWords(f.question, find)) : null,
     f.lines?.length
       ? h(

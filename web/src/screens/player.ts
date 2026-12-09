@@ -1,7 +1,7 @@
 // Another player's profile, by their tag (/players/tag), laid out as Профил is (screens/me.ts: one column, on a big
 // screen too): the same head (their avatar, their name and tag, and their streak as it is now under them, never an
 // ended one's), a card of how you stand with
-// them under it (friends: the duels between you and „Дуел“; or the request either way), and the same „Печати“ (ui.ts:
+// them under it (friends: the duels between you and „Дуел“; or the request either way), and the same „Оценки“ (ui.ts:
 // profileHead, sealsSection). Nothing that's only theirs (play/profile.go: no week's forgiving), and nothing that's
 // only one's own (Смени, Настройки). One's own, opened by its tag, is Профил: the page goes there (ui.ts, profileHref,
 // links there already).
@@ -72,7 +72,7 @@ export function playerProfile([tag]: string[]): Child {
         () => p.streak,
       ),
       relation(p, load),
-      sealsSection(p.ranks, h("p", { class: "seals-none" }, "Още няма печат.")),
+      sealsSection(p.ranks, h("p", { class: "seals-none" }, "Още няма оценка.")),
     );
   });
 }

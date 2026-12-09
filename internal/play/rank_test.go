@@ -12,16 +12,16 @@ import (
 	"testing"
 )
 
-// The ladder: Бележка 1, Страница 5, Тетрадка 15, Книга 40, Том 100, Летопис 250, then „Летопис · N“ for each
-// further 100.
+// The ladder: Среден 3 at 5 facts in ink, Добър 4 at 20, Много добър 5 at 50, Отличен 6 at 150, the top; none
+// under 5, and nothing past Отличен.
 func TestRankLadder(t *testing.T) {
 	for _, c := range []struct {
 		ink, level int
 		name       string
 	}{
-		{0, 0, ""}, {1, 1, "Бележка"}, {4, 1, "Бележка"}, {5, 2, "Страница"}, {14, 2, "Страница"}, {15, 3, "Тетрадка"},
-		{39, 3, "Тетрадка"}, {40, 4, "Книга"}, {99, 4, "Книга"}, {100, 5, "Том"}, {249, 5, "Том"},
-		{250, 6, "Летопис"}, {349, 6, "Летопис"}, {350, 7, "Летопис · 2"}, {450, 8, "Летопис · 3"},
+		{0, 0, ""}, {1, 0, ""}, {4, 0, ""}, {5, 1, "Среден\u00a03"}, {19, 1, "Среден\u00a03"}, {20, 2, "Добър\u00a04"},
+		{49, 2, "Добър\u00a04"}, {50, 3, "Много добър\u00a05"}, {149, 3, "Много добър\u00a05"}, {150, 4, "Отличен\u00a06"},
+		{1000, 4, "Отличен\u00a06"},
 	} {
 		if l := RankAt(c.ink); l != c.level || RankName(l) != c.name {
 			t.Errorf("%d ink: level %d %q, want %d %q", c.ink, l, RankName(l), c.level, c.name)
@@ -30,6 +30,19 @@ func TestRankLadder(t *testing.T) {
 			t.Errorf("level %d starts at %d, which makes %d", c.level, RankFrom(c.level), RankAt(RankFrom(c.level)))
 		}
 	}
+	if RankName(5) != "" || RankFrom(5) != 0 {
+		t.Errorf("a level past Отличен: %q from %d", RankName(5), RankFrom(5))
+	}
+}
+
+// lowLadder lowers the ladder for a test: the same four grades, from 1, 5, 15 and 40 facts in ink, so that a day's
+// issue makes a grade. Call it before setup: its cleanup then puts the ladder back only after the game's background
+// work is done (newGame). Never in a parallel test: Ranks is the package's.
+func lowLadder(t *testing.T) {
+	t.Helper()
+	was := Ranks
+	t.Cleanup(func() { Ranks = was })
+	Ranks = []Rank{{was[0].Name, 1}, {was[1].Name, 5}, {was[2].Name, 15}, {was[3].Name, 40}}
 }
 
 // The client draws the ladder's names itself (seal.ts, rankNames), and shows the server's beside them: the two lists
@@ -56,18 +69,19 @@ func TestRankNamesAreTheClients(t *testing.T) {
 	}
 }
 
-// A rank as the client gets it says the way to the next one: the ink its rank starts at, the chapter's ink and the
-// ink the next starts at, the bar between them (web/src/ui.ts, standing), before a first rank and past Летопис too.
+// A rank as the client gets it says the way to the next one: the ink its grade starts at, the chapter's ink and the
+// ink the next starts at, the bar between them (web/src/ui.ts, standing), before a first grade too; at Отличен, the
+// top, there's no next.
 func TestRankSaysItsWay(t *testing.T) {
 	for _, c := range []struct {
 		k    keptRank
 		want string
 	}{
-		{keptRank{}, `{"chapter":"history","level":0,"name":"","from":0,"ink":0,"next":"Бележка","nextAt":1}`},
-		{keptRank{level: 2, ink: 13}, `{"chapter":"history","level":2,"name":"Страница","from":5,"ink":13,` +
-			`"next":"Тетрадка","nextAt":15}`},
-		{keptRank{level: 7, ink: 413}, `{"chapter":"history","level":7,"name":"Летопис · 2","from":350,"ink":413,` +
-			`"next":"Летопис · 3","nextAt":450}`},
+		{keptRank{}, `{"chapter":"history","level":0,"name":"","from":0,"ink":0,"next":"Среден 3","nextAt":5}`},
+		{keptRank{level: 2, ink: 33}, `{"chapter":"history","level":2,"name":"Добър 4","from":20,"ink":33,` +
+			`"next":"Много добър 5","nextAt":50}`},
+		{keptRank{level: 4, ink: 413}, `{"chapter":"history","level":4,"name":"Отличен 6","from":150,"ink":413,` +
+			`"next":"","nextAt":0}`},
 	} {
 		got, err := json.Marshal(chapterRank("history", c.k))
 		if err != nil || string(got) != c.want {
@@ -182,8 +196,8 @@ func TestRanksFromInk(t *testing.T) {
 		w.countRanks(u)
 	}
 	for _, u := range []int64{tapper, reader} {
-		if r := w.rankIn(u, "geography"); r.Level != 3 || r.Name != "Тетрадка" || r.Ink != 20 ||
-			r.Next != "Книга" || r.NextAt != 40 {
+		if r := w.rankIn(u, "geography"); r.Level != 2 || r.Name != "Добър\u00a04" || r.Ink != 20 ||
+			r.Next != "Много добър\u00a05" || r.NextAt != 50 {
 			t.Fatalf("player %d's geography: %+v", u, r)
 		}
 	}
@@ -199,14 +213,15 @@ func TestRanksFromInk(t *testing.T) {
 		q.Extra().Retired, q.Extra().RetiredWhy = true, "wrong"
 	}
 	w.countRanks(reader)
-	if r := w.rankIn(reader, "geography"); r.Level != 3 || r.Ink != 10 {
+	if r := w.rankIn(reader, "geography"); r.Level != 2 || r.Ink != 10 {
 		t.Fatalf("a rank after its ink fell: %+v", r)
 	}
 }
 
-// The day's issue finishing counts the ranks; a game of a chapter doesn't (it writes grey). A rank risen is told
-// once, as one with any other, with the art Страница brings; Бележка alone is never told.
+// The day's issue finishing counts the ranks; a game of a chapter doesn't (it writes grey). A grade risen is told
+// once, as one with any other, the first too (on a low ladder, so that a day makes one).
 func TestRanksToldOnce(t *testing.T) {
+	lowLadder(t)
 	w := setup(t)
 	ctx := t.Context()
 	ana := w.user()
@@ -216,16 +231,21 @@ func TestRanksToldOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n.Rose != nil {
-		t.Fatalf("Бележка told: %+v", n.Rose)
-	}
 	ranks, _ := w.g.RanksOf(ctx, ana)
 	some := 0
 	for _, r := range ranks {
-		some += r.Level
+		some += min(r.Level, 1)
+	}
+	if some == 0 || n.Rose == nil || len(n.Rose.Ranks) != some || !n.Rose.Best {
+		t.Fatalf("the first grades, told: %+v, of ranks %+v", n.Rose, ranks)
+	}
+	for _, r := range n.Rose.Ranks {
+		if r.From != 0 || r.To != 1 || r.Name != "Среден\u00a03" {
+			t.Fatalf("a first grade told: %+v", r)
+		}
 	}
 	step, err := w.g.StepOf(ctx, ana)
-	if err != nil || some == 0 || step == nil || step.Left < 1 || step.Next != "Страница" || step.Level != 1 {
+	if err != nil || step == nil || step.Left < 1 || step.Next != "Добър\u00a04" || step.Level != 1 {
 		t.Fatalf("after a day: ranks %+v, step %+v %v", ranks, step, err)
 	}
 	// The step's rank and the way to the next are its chapter's, as kept.
@@ -234,7 +254,7 @@ func TestRanksToldOnce(t *testing.T) {
 			t.Fatalf("the step %+v, its chapter %+v", step, r)
 		}
 	}
-	// Five facts of geography in ink, and seven of history: two chapters at Страница, told as one.
+	// Seven facts of geography in ink, and seven of history: two chapters at Добър 4, told as one.
 	var all []answered
 	for _, chapter := range []string{"geography", "history"} {
 		k := 0
@@ -247,7 +267,7 @@ func TestRanksToldOnce(t *testing.T) {
 	w.dayHistory(ana, all)
 	w.countRanks(ana)
 	n, _ = w.g.NewsOf(ctx, ana, 0)
-	if n.Rose == nil || len(n.Rose.Ranks) != 2 || !n.Rose.Best || n.Rose.Ranks[0].Name != "Страница" {
+	if n.Rose == nil || len(n.Rose.Ranks) != 2 || !n.Rose.Best || n.Rose.Ranks[0].Name != "Добър\u00a04" {
 		t.Fatalf("two chapters risen: %+v", n.Rose)
 	}
 	for _, r := range n.Rose.Ranks {
@@ -271,23 +291,23 @@ func TestRanksToldOnce(t *testing.T) {
 }
 
 // A guest's game brought to an account writes the book again from both, and counts its ranks again from it there and
-// then: ten facts of geography the account had and five the guest had are Тетрадка at once, told once, never
-// „15 с мастило · Страница“ until the next day's issue.
+// then: fifteen facts of geography the account had and five the guest had are Добър 4 at once, told once, never
+// „20 с мастило · Среден 3“ until the next day's issue.
 func TestMergeCountsRanksAgain(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	owner, guest := w.user(), w.user()
 	var facts []answered
 	for _, q := range w.b.Live("geography", "") {
-		if q.Extra().Fact != "" && len(facts) < 15 {
+		if q.Extra().Fact != "" && len(facts) < 20 {
 			facts = append(facts, answered{q.Base().ID, true})
 		}
 	}
-	if len(facts) != 15 {
+	if len(facts) != 20 {
 		t.Fatalf("the sample has %d geography facts", len(facts))
 	}
-	w.dayHistory(owner, facts[:10])
-	w.dayHistory(guest, facts[10:])
+	w.dayHistory(owner, facts[:15])
+	w.dayHistory(guest, facts[15:])
 	// The guest's day is another than the account's: a day the account played stays the account's.
 	if _, err := w.db.Write.Exec(`UPDATE runs SET day = '2024-06-01' WHERE user_id = ?`, guest); err != nil {
 		t.Fatal(err)
@@ -298,21 +318,21 @@ func TestMergeCountsRanksAgain(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if r := w.rankIn(owner, "geography"); r.Level != 2 {
+	if r := w.rankIn(owner, "geography"); r.Level != 1 {
 		t.Fatalf("the account's geography before: %+v", r)
 	}
 	if err := w.db.Tx(ctx, func(tx *sql.Tx) error { return w.g.Merge(tx, guest, owner) }); err != nil {
 		t.Fatal(err)
 	}
-	if r := w.rankIn(owner, "geography"); r.Level != 3 || r.Name != "Тетрадка" || r.Ink != 15 || r.Next != "Книга" {
+	if r := w.rankIn(owner, "geography"); r.Level != 2 || r.Name != "Добър\u00a04" || r.Ink != 20 || r.Next != "Много добър\u00a05" {
 		t.Fatalf("the account's geography after the guest's game came: %+v", r)
 	}
 	n, err := w.g.NewsOf(ctx, owner, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n.Rose == nil || len(n.Rose.Ranks) != 1 || n.Rose.Ranks[0].Chapter != "geography" || n.Rose.Ranks[0].From != 2 ||
-		n.Rose.Ranks[0].To != 3 {
+	if n.Rose == nil || len(n.Rose.Ranks) != 1 || n.Rose.Ranks[0].Chapter != "geography" || n.Rose.Ranks[0].From != 1 ||
+		n.Rose.Ranks[0].To != 2 {
 		t.Fatalf("the rank risen by the merge, told: %+v", n.Rose)
 	}
 	if n, _ = w.g.NewsOf(ctx, owner, 0); n.Rose != nil {
@@ -328,12 +348,15 @@ func TestMergeLeavesAnIssueUnfinishedToItsEnd(t *testing.T) {
 	owner, guest := w.user(), w.user()
 	var facts []answered
 	for _, q := range w.b.Live("geography", "") {
-		if q.Extra().Fact != "" && len(facts) < 15 {
+		if q.Extra().Fact != "" && len(facts) < 20 {
 			facts = append(facts, answered{q.Base().ID, true})
 		}
 	}
-	w.dayHistory(owner, facts[:10])
-	w.dayHistory(guest, facts[10:])
+	if len(facts) != 20 {
+		t.Fatalf("the sample has %d geography facts", len(facts))
+	}
+	w.dayHistory(owner, facts[:15])
+	w.dayHistory(guest, facts[15:])
 	// The guest's issue is today's, still being played.
 	if _, err := w.db.Write.Exec(`UPDATE runs SET day = ?, finished_at = NULL WHERE user_id = ?`,
 		w.g.Today(), guest); err != nil {
@@ -343,10 +366,10 @@ func TestMergeLeavesAnIssueUnfinishedToItsEnd(t *testing.T) {
 	if err := w.db.Tx(ctx, func(tx *sql.Tx) error { return w.g.Merge(tx, guest, owner) }); err != nil {
 		t.Fatal(err)
 	}
-	if r := w.rankIn(owner, "geography"); r.Level != 2 || r.Ink != 10 {
+	if r := w.rankIn(owner, "geography"); r.Level != 1 || r.Ink != 15 {
 		t.Fatalf("the rank with the guest's issue still being played: %+v", r)
 	}
-	if ink, _ := w.g.InkOf(ctx, owner); ink["geography"] != 15 {
+	if ink, _ := w.g.InkOf(ctx, owner); ink["geography"] != 20 {
 		t.Fatalf("the book's ink: %v", ink)
 	}
 	if _, err := w.db.Write.Exec(`UPDATE runs SET finished_at = 2000 WHERE user_id = ? AND day = ?`,
@@ -354,14 +377,16 @@ func TestMergeLeavesAnIssueUnfinishedToItsEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.countRanks(owner)
-	if r := w.rankIn(owner, "geography"); r.Level != 3 || r.Ink != 15 {
+	if r := w.rankIn(owner, "geography"); r.Level != 2 || r.Ink != 20 {
 		t.Fatalf("the rank once the issue finished: %+v", r)
 	}
 }
 
 // An issue left unfinished counts once its day is over: its ink stays in the book, and the ranks (and the step to the
-// next, as the reminders say it) count it at the next count after it can't be played on, never while it can.
+// next, as the reminders say it) count it at the next count after it can't be played on, never while it can. On a low
+// ladder, so that half a day's ink makes a grade, and the ranks hold all of it.
 func TestIssueLeftUnfinishedCountsOnceItsDayIsOver(t *testing.T) {
+	lowLadder(t)
 	w := setup(t)
 	ctx := t.Context()
 	ana := w.user()

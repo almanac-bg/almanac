@@ -1,29 +1,31 @@
 import { daysPlayed, playedBefore, playRun, ranked, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
-test("Профил: one list of seals, never chosen, none on the face", async ({ page }) => {
+test("Профил: one list of grades, never chosen, none on the face", async ({ page }) => {
   await page.goto("/");
-  // Every chapter at Тетрадка: music with the most ink, history next, the rest at the rank's first (15).
-  await ranked(page, 3, { music: 30, history: 20 });
+  // Every chapter at Добър 4: music with the most ink, history next, the rest at the grade's first (20).
+  await ranked(page, 2, { music: 40, history: 25 });
   await page.goto("/me");
-  // One list, a row a chapter: its seal, its name and its ink, and under them a bar of its ink out of the next rank's
-  // in steps (40: 20, 10, 5 and five of one; 20 of 40 fills the first), the rank under its left end and what's left under its right. Nothing to
-  // tap, nothing ringed as worn, no way to choose; no single chapter's ladder over it.
+  // One list, a row a chapter: its seal (the grade pressed in its wax), its name and its ink, and under them a bar of
+  // its ink out of the next grade's in steps (50: 25, 13, 6, 3 and three of one; 25 of 50 fills the first), the grade
+  // under its left end and what's left under its right. Nothing to tap, nothing ringed as worn, no way to choose; no
+  // single chapter's ladder over it.
   const rows = page.locator(".me-seals .seal-list .seal-row");
   await expect(rows).toHaveCount(10);
   const history = rows.filter({ hasText: "История" });
   await expect(history.locator(".seal")).toHaveClass(/\bch-history\b/);
+  await expect(history.locator(".seal .seal-grade")).toHaveText("4");
   await expect(history.locator(".seal-row-name")).toHaveText("История");
-  await expect(history.locator(".seal-row-ink")).toHaveText("20 с мастило");
-  await expect(history.locator(".standing-now")).toHaveText("Тетрадка");
-  await expect(history.locator(".standing-next")).toHaveText(/^още\s20\sдо\s„Книга“$/);
+  await expect(history.locator(".seal-row-ink")).toHaveText("25 с мастило");
+  await expect(history.locator(".standing-now")).toHaveText(/^Добър\s4$/);
+  await expect(history.locator(".standing-next")).toHaveText(/^още\s25\sдо\s„Много\sдобър\s5“$/);
   await expect(history.locator(".standing-bar")).toBeVisible();
   expect(
     await history
       .locator(".standing-bar > span > i")
       .evaluateAll((is) => is.map((i) => (i as HTMLElement).style.width)),
-  ).toEqual(["100%", "0%", "0%", "0%", "0%", "0%", "0%", "0%"]);
-  // The most ink first, then the bank's order. Beside „Печати“, the book's whole ink, the rows' summed.
+  ).toEqual(["100%", "0%", "0%", "0%", "0%", "0%", "0%"]);
+  // The most ink first, then the bank's order. Beside „Оценки“, the book's whole ink, the rows' summed.
   await expect(rows.locator(".seal-row-name")).toHaveText([
     "Музика",
     "История",
@@ -36,10 +38,10 @@ test("Профил: one list of seals, never chosen, none on the face", async ({
     "Изкуство и литература",
     "Природа и животни",
   ]);
-  await expect(page.locator(".me-seals .sect-head h2")).toHaveText("Печати");
-  await expect(page.locator(".me-seals .sect-note")).toHaveText("170 факта с\u00a0мастило");
+  await expect(page.locator(".me-seals .sect-head h2")).toHaveText("Оценки");
+  await expect(page.locator(".me-seals .sect-note")).toHaveText("225 факта с\u00a0мастило");
   await expect(page.locator(".me-seals button, .ladder")).toHaveCount(0);
-  await expect(page.locator(".screen")).not.toContainText(/избери|Носиш|Печатът на/);
+  await expect(page.locator(".screen")).not.toContainText(/избери|Носиш|Печатът на|Оценката на/);
   // The face, nothing on it (the owner, 2026-11-22): no seal, here or in the bar.
   await expect(page.locator(".avatar .seal")).toHaveCount(0);
   // No day they started: the streak says how long they've kept at it.
@@ -95,7 +97,7 @@ test("a player's profile: asked to be friends from it, and friends there", async
   // Her face is hers to change, not his: no way to it here.
   await expect(b.getByRole("button", { name: "Друго лице" })).toHaveCount(0);
   // A chapter's game writes no rank and no streak: nothing yet, and no lifetime totals nor how well she knows a chapter.
-  await expect(b.getByText("Още няма печат.")).toBeVisible();
+  await expect(b.getByText("Още няма оценка.")).toBeVisible();
   await expect(b.locator(".me-streak")).toHaveCount(0);
   await expect(b.locator(".me-head")).not.toContainText("Ниво");
   await expect(b.locator(".screen")).not.toContainText(/изиграна игра|верни отговори|Колко знае/);

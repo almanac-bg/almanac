@@ -10,7 +10,7 @@ import { hourInBulgaria } from "./lib/day.ts";
 import { append, type Child, h, listen, onCleanup, scope, signal } from "./lib/dom.ts";
 import { calm, type Scheme, scheme, setScheme } from "./lib/prefs.ts";
 import { count, formatNumber, formatValue, found, hyphenate, keepNumbers, keepShort, stakeWords } from "./lib/words.ts";
-import { glyphBox, rankName, rankNames, sealParts } from "./seal.ts";
+import { empty, gradeOf, press, rankName, rankNames, wax } from "./seal.ts";
 import { chapters, chaptersAndMix, user } from "./state.ts";
 
 export { formatNumber, formatValue };
@@ -204,40 +204,35 @@ export function mini(marks: { right: boolean; close?: boolean; void?: boolean }[
 
 const svgNS = "http://www.w3.org/2000/svg";
 
-/** A chapter's seal (seal.ts): its rank as its silhouette, the chapter's glyph in its middle, `size` across (24 at the
- * least; from 32, Летопис's number past the first). Named for a screen reader: „История: Тетрадка“. */
+/** A chapter's seal (seal.ts): its grade pressed in wax of its colour, or before one an empty dashed ring; read
+ * aloud as „История: Добър 4“. */
 export function seal(chapter: string, rank: number, size = 32, cls = ""): SVGSVGElement {
   const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("viewBox", "0 0 48 48");
+  const g = gradeOf(rank);
+  svg.setAttribute("viewBox", "0 0 64 64");
   svg.setAttribute("width", String(size));
   svg.setAttribute("height", String(size));
-  svg.setAttribute("class", ["seal", `ch-${chapter}`, cls].filter(Boolean).join(" "));
+  svg.setAttribute("class", ["seal", `ch-${chapter}`, g ? "" : "none", cls].filter(Boolean).join(" "));
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", `${chapterName(chapter)}: ${rankName(rank)}`);
-  for (const p of sealParts(rank)) {
-    const path = document.createElementNS(svgNS, "path");
-    path.setAttribute("d", p.d);
-    path.setAttribute("class", [p.fill && `f-${p.fill}`, p.stroke && `s-${p.stroke}`].filter(Boolean).join(" "));
-    if (p.width) path.setAttribute("stroke-width", String(p.width));
-    svg.append(path);
+  svg.setAttribute("aria-label", `${chapterName(chapter)}: ${g ? rankName(rank) : "още без оценка"}`);
+  const path = (d: string, c: string) => {
+    const p = document.createElementNS(svgNS, "path");
+    p.setAttribute("d", d);
+    p.setAttribute("class", c);
+    svg.append(p);
+  };
+  if (!g) {
+    path(empty, "seal-empty");
+    return svg;
   }
-  const art = picture(`chapter-${chapter}`, `ch-${chapter}`);
-  art.setAttribute("x", String(glyphBox.x));
-  art.setAttribute("y", String(glyphBox.y));
-  art.setAttribute("width", String(glyphBox.size));
-  art.setAttribute("height", String(glyphBox.size));
-  svg.append(art);
-  // Летопис · 2 and on: its number on a tab at the corner, where it can be read.
-  if (rank >= 7 && size >= 32) {
-    const tab = document.createElementNS(svgNS, "rect");
-    for (const [k, v] of Object.entries({ x: 29, y: 30, width: 18, height: 14, rx: 4, class: "seal-tab" }))
-      tab.setAttribute(k, String(v));
-    const n = document.createElementNS(svgNS, "text");
-    for (const [k, v] of Object.entries({ x: 38, y: 41, "text-anchor": "middle", class: "seal-n" }))
-      n.setAttribute(k, String(v));
-    n.textContent = String(rank - 5);
-    svg.append(tab, n);
-  }
+  path(wax, "seal-wax");
+  path(press, "seal-press");
+  const n = document.createElementNS(svgNS, "text");
+  for (const [k, v] of Object.entries({ x: 32, y: 32, "text-anchor": "middle", "dominant-baseline": "central" }))
+    n.setAttribute(k, String(v));
+  n.setAttribute("class", "seal-grade");
+  n.textContent = String(g);
+  svg.append(n);
   return svg;
 }
 
@@ -271,12 +266,13 @@ export function stepsOf(way: number): number[] {
 }
 
 /** A chapter's bar as steps (stepsOf), each with how full it is, 0 to 1, and its share of the bar: the way is its ink
- * out of the next rank's (1 of 5, 40 of 100: never empty just past a rank); past Летопис, where each rank is a further
- * hundred, the ink within its hundred. Each step takes half the bar the one before it does, the last two alike (1/2,
- * 1/4, 1/8, 1/8): the big ones far from the rank, the small ones near it. Never the whole: the next rank isn't held
- * yet. */
+ * out of the next grade's (1 of 5, 40 of 50: never empty just past a grade). Each step takes half the bar the one
+ * before it does, the last two alike (1/2, 1/4, 1/8, 1/8): the big ones far from the grade, the small ones near it.
+ * Never the whole while the next grade isn't held; whole at Отличен, the highest. */
 export function barOf(s: Standing): { fill: number; share: number }[] {
-  const start = s.level > rankNames.length ? s.from : 0;
+  // Отличен, the highest: the whole bar.
+  if (!s.nextAt) return [{ fill: 1, share: 1 }];
+  const start = 0;
   const steps = stepsOf(s.nextAt - start);
   let done = Math.max(0, s.nextAt - leftOf(s) - start);
   return steps.map((n, i) => {
@@ -286,12 +282,12 @@ export function barOf(s: Standing): { fill: number; share: number }[] {
   });
 }
 
-/** Where a chapter stands, in words: the rank it holds („Страница“, „Летопис · 2“; before a first, „Още без печат“),
- * and what's left to the next („още 8 до „Тетрадка““). */
+/** Where a chapter stands, in words: the grade it holds („Добър 4“; before a first, „Още без оценка“), and what's left
+ * to the next („още 8 до „Много добър 5““; nothing at Отличен). */
 export function standingWords(s: Standing): [now: string, next: string] {
-  const next = rankName(s.level + 1).replaceAll(" ", " ");
-  // Where it must break, between its halves: „още 8“, „до „Тетрадка““.
-  return [s.level > 0 ? rankName(s.level) : "Още без печат", `още ${leftOf(s)} до „${next}“`];
+  const next = rankName(s.level + 1);
+  // Where it must break, between its halves: „още 8“, „до „Добър 4““. Отличен has nothing past it.
+  return [s.level > 0 ? rankName(s.level) : "Още без оценка", next ? `още ${leftOf(s)} до „${next}“` : ""];
 }
 
 /** Where a chapter stands, one way everywhere (Профил's seals, a chapter's head and card, the result's line): a bar in
@@ -369,18 +365,19 @@ function streakLine(days: number | undefined, why: string | undefined, own: bool
   );
 }
 
-/** „Печати“, one section on Профил and on a player's page: the seals' list (sealList), or `none` before a first seal;
+/** „Оценки“, one section on Профил and on a player's page: the seals' list (sealList), or `none` before a first grade;
  * beside the heading the book's whole ink, the rows' summed („47 факта с мастило“; nothing at none). */
 export function sealsSection(ranks: ChapterRank[], none: Child): HTMLElement {
   const had = sealsHad(ranks);
-  const ink = had.reduce((n, r) => n + r.ink, 0);
+  // The book's whole ink, every chapter's, graded or not yet.
+  const ink = ranks.reduce((n, r) => n + r.ink, 0);
   return h(
     "section",
     { class: "sect me-seals" },
     h(
       "div",
       { class: "sect-head" },
-      h("h2", null, "Печати"),
+      h("h2", null, "Оценки"),
       ink > 0 ? h("span", { class: "sect-note seals-ink" }, `${count(ink, "факт", "факта")} с мастило`) : null,
     ),
     sealList(had) ?? none,
@@ -396,8 +393,8 @@ function sealsHad(ranks: ChapterRank[]): ChapterRank[] {
 }
 
 /** A player's seals, one list, a row a chapter with a rank, the most ink first (sealsHad): the seal (its glyph in
- * it); the chapter's name with its ink at the row's end; under them where it stands (standing: its bar, „Страница“
- * under its left end and „още 8 до „Тетрадка““ under its right). A view, never a choice. Nothing before a first seal:
+ * it); the chapter's name with its ink at the row's end; under them where it stands (standing: its bar, „Добър 4“
+ * under its left end and „още 8 до „Много добър 5““ under its right). A view, never a choice. Nothing before a first seal:
  * the page says what brings one. */
 function sealList(had: ChapterRank[]): Child {
   if (!had.length) return null;
@@ -436,8 +433,8 @@ function sealList(had: ChapterRank[]): Child {
   );
 }
 
-/** The ladder of a chapter's ranks, Бележка to Летопис, each its seal and its name: the one reached (`rank`; Летопис
- * for „Летопис · 2“ and on, named so) ringed in ink and its name heavy, those below as they are, those to come faded.
+/** The ladder of a chapter's grades, Среден 3 to Отличен 6, each its seal and its name: the one reached (`rank`)
+ * ringed in ink and its name heavy, those below as they are, those to come faded.
  * On a rank-up and Профил. A narrow ladder names only the reached one, by its own width (app.css, a container
  * query); every seal stays. */
 export function ladder(chapter: string, rank: number, size = 24): HTMLElement {
@@ -445,13 +442,13 @@ export function ladder(chapter: string, rank: number, size = 24): HTMLElement {
   return h(
     "ol",
     { class: `ladder ch-${chapter}`, "aria-label": `${chapterName(chapter)}: ${rankName(rank)}` },
-    rankNames.map((name, i) => {
+    rankNames.map((_, i) => {
       const step = i + 1;
       return h(
         "li",
         { class: step < at ? "past" : step === at ? "now" : "later", "aria-current": step === at ? "step" : undefined },
         seal(chapter, step, size),
-        h("span", { class: "ladder-name" }, step === at ? rankName(rank) : name),
+        h("span", { class: "ladder-name" }, rankName(step)),
       );
     }),
   );

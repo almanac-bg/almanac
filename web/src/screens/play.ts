@@ -45,8 +45,8 @@ export function chapter([id = ""]: string[]) {
         { class: "screen" },
         // What was played, where the day's result has its date: every result laid out the same. (The day's state is
         // in long before a game ends: as it was then, never drawing the result again.)
-        // The chapter's sheet: its chip, the score and its tiles; under it where the game wrote, with no number (grey
-        // is never counted: DECISIONS.md).
+        // The chapter's sheet: its chip, the score and its tiles; under it where the game wrote, with no number (it
+        // wrote in pencil, which counts toward no grade: DECISIONS.md).
         summary(
           s,
           null,
@@ -55,7 +55,7 @@ export function chapter([id = ""]: string[]) {
             also: [() => nextOf(day(), again, id).also],
             quiet: true,
           },
-          [h("p", { class: "news-met" }, "Фактите от играта са в твоя Алманах, в сиво."), just ? news(s.id) : null],
+          [h("p", { class: "news-met" }, "Фактите от играта са в твоя Алманах, в молив."), just ? news(s.id) : null],
           just,
           id,
         ),
