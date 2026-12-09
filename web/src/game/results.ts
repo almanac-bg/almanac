@@ -8,7 +8,7 @@ import { api, errorText } from "../lib/api.ts";
 import { type Child, h, signal } from "../lib/dom.ts";
 import { calm } from "../lib/prefs.ts";
 import { play } from "../lib/sound.ts";
-import { avatar, chapterName, chip, fact, type Look, leaf, sheet, tiles, who } from "../ui.ts";
+import { avatar, chapterName, chip, fact, type Look, leaf, markPetals, sheet, tiles, who } from "../ui.ts";
 import { type FriendDay, fewFriends, friendsLine, groupWords, markAt, shortName } from "./knew.ts";
 import { closeLine, closeWords } from "./numbers.ts";
 import { answered, crowdLine, picture } from "./questions.ts";
@@ -162,20 +162,22 @@ export function perfectHead(): HTMLElement {
   return h("div", { class: "perfect" }, perfectMark(), h("p", { class: "kicker perfect-words" }, "Всички верни"));
 }
 
-/** The logo's rosette: four petals, the gold one last, on the sheet in its ink in both themes. */
+/** The logo's rosette, leaning (ui.ts, markPetals): four petals, drawn one by one round from the gold one, which is
+ * drawn last (feel.ts, as the motif's last note), on the sheet in its ink in both themes. */
 function perfectMark(): SVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 64 64");
+  svg.setAttribute("viewBox", "4 5 56 54");
   svg.setAttribute("class", "perfect-mark");
   svg.setAttribute("aria-hidden", "true");
-  for (const turn of [45, 135, 225, -45]) {
-    // Turned by its group, so the petal itself is free to grow (feel.ts) about the centre.
+  for (const p of [...markPetals.slice(1), markPetals[0]]) {
+    if (!p) continue;
+    // Turned and placed by its group, so the petal itself is free to grow (feel.ts) about the centre.
     const group = document.createElementNS(ns, "g");
-    group.setAttribute("transform", `rotate(${turn} 32 32)`);
+    group.setAttribute("transform", p.transform);
     const path = document.createElementNS(ns, "path");
     path.setAttribute("d", petal);
-    path.setAttribute("class", turn < 0 ? "petal gold" : "petal");
+    path.setAttribute("class", p.gold ? "petal gold" : "petal");
     path.style.transformOrigin = "32px 32px";
     group.append(path);
     svg.append(group);

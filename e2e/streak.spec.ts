@@ -10,7 +10,7 @@ test("a streak that ended is told as a new one beginning, once, never as the los
   await expect(page.locator(".streak-notice")).toHaveText("Днес започва нова серия.");
   await expect(page.locator(".streak-notice")).not.toContainText(/\d/);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Започни" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Играй" })).toBeVisible();
   await expect(page.locator(".streak-notice")).toHaveCount(0);
 });
 

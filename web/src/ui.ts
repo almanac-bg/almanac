@@ -520,18 +520,27 @@ export function avatar(id: string | undefined, opts: { size?: "s" | "l"; name?: 
   );
 }
 
-/** The mark: the rosette, four petals, the gold one up and to the left (web/public/favicon.svg, bare). */
+/** The mark's four petals, leaning as the wordmark's letters do: each petal the same shape, grown a little and moved
+ * out from the middle, the top two shifted right and the bottom two left (tan 11° of their height); the gold one leads,
+ * up and to the right (web/public/favicon.svg, internal/card: the same numbers). */
+export const markPetals: { turn: number; gold: boolean; transform: string }[] = [45, 135, 225, 315].map((turn) => ({
+  turn,
+  gold: turn === 45,
+  transform: `translate(${turn === 45 || turn === 315 ? 2.4 : -2.4} 0) rotate(${turn} 32 32) translate(0 -2) translate(32 32) scale(1.14) translate(-32 -32)`,
+}));
+
+/** The mark: the rosette leaning, its gold petal up and to the right (web/public/favicon.svg, bare). */
 export function rosette(): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "5 5 54 54");
+  svg.setAttribute("viewBox", "4 5 56 54");
   svg.setAttribute("class", "rosette");
   svg.setAttribute("aria-hidden", "true");
-  for (const turn of [-45, 45, 135, 225]) {
+  for (const p of markPetals) {
     const path = document.createElementNS(ns, "path");
     path.setAttribute("d", petal);
-    path.setAttribute("transform", `rotate(${turn} 32 32)`);
-    path.setAttribute("class", turn < 0 ? "petal gold" : "petal");
+    path.setAttribute("transform", p.transform);
+    path.setAttribute("class", p.gold ? "petal gold" : "petal");
     svg.append(path);
   }
   return svg;

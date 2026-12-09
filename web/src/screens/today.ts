@@ -1,7 +1,7 @@
-// Днес, the first of the three places: the day's issue. Its dateline („Брой 9“ · „Петък, 20 ноември“), the date set
-// large, „Десет въпроса за днес.“ and „Започни“ (left half-way, where the player stopped and „Продължи“; come by a
-// shared day's link, the score shared over the same ten). A new visitor has the cover alone; a player has beside it
-// the streak and this week, a friend's duel waiting, and the way to their book. Once the day is played, the issue is its
+// Днес, the first of the three places: the day's issue, on the stage. Its masthead („Брой 9 · петък“), the date set
+// large, the issue's dial with „Играй“ in its middle (left half-way, its answers so far and „Продължи“; come by a
+// shared day's link, the shared answers on it), and the friends who've played. A new visitor has the cover alone; a
+// player has under it the streak and a friend's duel waiting. Once the day is played, the issue is its
 // result (as it lands, and on every later visit): the score and its shape, how it went among everyone, sharing it
 // (game/share.ts, in a sheet with its card and its text), what its right answers wrote in the book (its ink, by
 // chapter, and a rank risen: game/news.ts), the streak with today's in it, the reminder's ask,
@@ -14,7 +14,8 @@
 // is then the ask to keep it and be reminded.
 
 import { picture } from "../art/picture.ts";
-import type { FriendDay } from "../game/knew.ts";
+import { dial } from "../game/dial.ts";
+import { type FriendDay, shortName } from "../game/knew.ts";
 import { news } from "../game/news.ts";
 import { closeLine, percent, withOwn } from "../game/numbers.ts";
 import { answerWords } from "../game/questions.ts";
@@ -28,6 +29,7 @@ import { dayInBulgaria, hourInBulgaria } from "../lib/day.ts";
 import { type Child, h, lifetime, onCleanup, type Signal, signal, slot, when } from "../lib/dom.ts";
 import { handToken } from "../lib/embedded.ts";
 import { reportProblem } from "../lib/errors.ts";
+import { onStage } from "../lib/heat.ts";
 import { type RemindAsks, remindAnswered, remindAsks } from "../lib/keep.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { pushable, pushOn, turnOn } from "../lib/push.ts";
@@ -39,7 +41,6 @@ import {
   chapterName,
   failure,
   formatNumber,
-  glyph,
   leaf,
   nameWords,
   scoreRow,
@@ -67,9 +68,9 @@ export interface Today {
   day: string;
   /** The day's issue: its number from the first day of the day's ten (play/issue.go), the same for everyone. */
   issue?: number;
-  /** The issue's chapters, in the order its ten are asked (play.IssueChapters): „В броя“. */
+  /** The issue's chapters, in the order its ten are asked (play.IssueChapters): the issue's dial. */
   chapters?: string[] | null;
-  /** On a national day, its name (bank.NationalName: „Освобождението“): the cover says it under the date, and the
+  /** On a national day, its name (bank.NationalName: „Освобождението“): the cover's masthead says it, and the
    * share after the issue. */
   national?: string;
   streak: number;
@@ -167,7 +168,11 @@ export function today() {
   // the address at once and taken here (takeHand), not in an app's browser (the one it came from, reloaded).
   const hand = handToken(location.hash);
   if (hand) history.replaceState(history.state, "", `${location.pathname}${location.search}`);
-  const screen = slot(() => h("p", { class: "muted" }, "…"));
+  // Днес comes on the stage at once: its first paint never flashes the old page before the cover.
+  const screen = slot(() => {
+    onStage("h1");
+    return h("p", { class: "muted" }, "…");
+  });
   // When yesterday's issue, offered first (lateView), can no longer be finished.
   let lateEnds: ReturnType<typeof setTimeout> | undefined;
   // How many times Днес has asked the day again since yesterday's time was over, and still had it (a question shown
@@ -393,35 +398,40 @@ export function today() {
       );
     const first = !user.peek();
     const marks = run?.trail ?? [];
-    // Днес's budget (DESIGN.md): the issue, its action, the streak; on a big screen the issue's contents under them.
+    onStage("h1");
+    // Днес's budget (DESIGN.md): the issue, its action in its dial, the streak and what waits for the player.
     return h(
       "section",
-      { class: first ? "screen today first spread" : "screen today spread" },
+      { class: first ? "screen today first" : "screen today" },
       h("div", { class: "notices" }, notices),
-      issue(t, marks, shared?.day === t.day ? shared : null, first),
+      issue(
+        t,
+        marks,
+        shared?.day === t.day ? shared : null,
+        h("button", { class: "issue-go", onclick: start(t) }, marks.length ? "Продължи" : "Играй"),
+      ),
       h(
         "div",
-        { class: "today-side page-2" },
-        issueGo(start(t), marks.length, failed, first),
+        { class: "today-side" },
+        issueGo(marks.length, failed, first),
         first ? null : streakSection(t, stats, false, streakSaid),
         first || t.streak >= streakFrom || !streakSaid
           ? null
           : h("p", { class: "streak-notice", role: "status" }, streakSaid.long),
         first ? null : duelWaiting(t),
         first ? null : untold(t),
-        // On a big screen the issue's contents, a new visitor's too (their right page had „Започни“ and two lines).
-        contents(t),
       ),
     );
   }
 }
 
-/** The day's ten, not played yet, as the day's issue: a stack of ten sheets in the colours of its ten chapters, the top
- * one the first question's, its corner turned on the second's. On it the issue's number and weekday, the date set
- * large, „Десет въпроса за днес“, the ten chapters' glyphs, and how long it takes; left half-way (`marks`), where the
- * player stopped and its tiles so far. Come by a shared day's link (`shared`), whoever shared it and how they did, and
- * the question is the player's. Before play there's no shape: it would measure nothing yet. */
-function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean): Child {
+/** The day's ten, not played yet, as the day's issue, on the stage: its masthead (the issue's number, the weekday, a
+ * national day's name), the date set large, and the issue's dial: the ten in the order asked, each its heat and
+ * chapter's glyph, the action (`go`) in its middle. Under it what the ten are, and who of the player's friends has
+ * played (by name, never how they did: that's for after). Left half-way (`marks`), the dial has the answers so far and
+ * the line says where the player stopped. Come by a shared day's link (`shared`), how whoever shared it did, and the
+ * question is the player's. */
+function issue(t: Today, marks: Mark[], shared: Shared | null, go: Child): Child {
   const players = t.board.players;
   const at = marks.length;
   // A question of it with its time running (shown on another device, or left): the line says so (leftLine).
@@ -429,140 +439,74 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean): 
   const lead = shared && !at ? shared : null;
   const order = t.chapters?.length ? t.chapters : [];
   const [, , date = 1] = t.day.split("-").map(Number);
-  const top = order[0] ?? "general";
   const sharedMarks: Mark[] = lead
     ? [...lead.shape].map((c) => ({ right: c === "1", close: c === "2", void: c === "3" }))
     : [];
+  // Friends by their first names, unless two share one: then theirs are whole.
+  const friends = (t.friends ?? []).filter((f) => !f.me).map((f) => f.name);
+  // In the alphabet's order, never the board's: who played is said, not how they did.
+  friends.sort((a, b) => a.localeCompare(b, "bg"));
+  const firsts = friends.map(shortName);
+  const played = friends.map((n, i) => (firsts.filter((f) => f === firsts[i]).length > 1 ? n : (firsts[i] ?? n)));
   return h(
     "div",
-    { class: "issue day page-1" },
-    // The sheets under the top one, each its chapter's colour, a little narrower and lower than the one over it.
+    { class: "issue day" },
     h(
-      "div",
-      { class: "issue-stack", "aria-hidden": "true" },
-      order
-        .slice(1)
-        .map((id, i) => h("span", { class: `stack-leaf ch-${id}`, style: { "--i": String(order.length - 1 - i) } })),
+      "p",
+      { class: "masthead" },
+      h("span", { class: "issue-n" }, `Брой ${t.issue ?? issueOf(t.day)}`),
+      h("span", { class: "issue-weekday" }, t.late ? "вчерашният" : weekday(t.day).toLowerCase()),
+      // A national day's name („Освобождението“): the questions dated to it come first, one a chapter still.
+      t.national ? h("span", { class: "issue-national" }, t.national) : null,
     ),
-    leaf(
-      top,
-      [
-        h(
-          "p",
-          { class: "issue-top" },
-          h("span", { class: "issue-n" }, `Брой ${t.issue ?? issueOf(t.day)}`),
-          h("span", { class: "issue-weekday" }, weekday(t.day).toLowerCase()),
-        ),
-        h(
-          "p",
-          { class: "issue-date" },
-          h("time", { datetime: t.day }, h("b", { class: "issue-day" }, String(date))),
-          " ",
-          h("span", { class: "issue-month" }, dateWords(t.day).split(" ")[1] ?? ""),
-          // A national day's name under its date („3 март“, „Освобождението“), quietly: the questions dated to it
-          // come first, one a chapter still.
-          t.national ? [" ", h("span", { class: "issue-national" }, t.national)] : null,
-        ),
-        h(
-          "div",
-          { class: "issue-body" },
-          h(
-            "h1",
-            { class: "issue-title" },
-            t.late
-              ? "Десет въпроса от вчера"
-              : lead
-                ? `Някой позна ${sharedWords(lead.shape)}. А ти?`
-                : "Десет въпроса за днес",
-          ),
-          at
-            ? [h("p", { class: "issue-deck" }, leftLine(at, 10, running)), tiles(marks, order)]
-            : lead
-              ? h("div", { class: "shared-score" }, tiles(sharedMarks, order, sharedMarks.length))
-              : order.length
-                ? h(
-                    "ol",
-                    { class: "issue-toc", "aria-label": "В броя" },
-                    order.map((id, i) => h("li", { "aria-label": `${i + 1}. ${chapterName(id)}` }, glyph(id, 36))),
-                  )
-                : null,
-          h(
-            "p",
-            { class: t.late || at || players >= crowdFrom ? "issue-meta" : "issue-meta issue-time" },
-            // Yesterday's, begun or not: until when it can be finished.
-            t.late
-              ? `Вчерашният брой. Довърши го до ${clockAt(t.late.until)}.`
-              : at
-                ? "Довърши броя до полунощ."
-                : // Who has played today, once enough have for it to say something.
-                  players >= crowdFrom
-                  ? [
-                      // With large text, how long it takes gives way to the cover (app.css, .issue-time).
-                      h("span", { class: "issue-time" }, "Около три минути ·\u00a0"),
-                      `Днес играха ${formatNumber(players)}\u00a0души`,
-                    ]
-                  : "Около три минути",
-          ),
-        ),
-      ],
-      first ? "issue-leaf first" : "issue-leaf",
-      { next: order[1] ?? "" },
+    h(
+      "h1",
+      { class: "issue-date" },
+      h("time", { datetime: t.day }, `${date}\u00a0${dateWords(t.day).split(" ")[1] ?? ""}`),
     ),
+    lead ? h("h2", { class: "issue-lead" }, `Някой позна ${sharedWords(lead.shape)}. А\u00a0ти?`) : null,
+    dial(order, at ? marks : sharedMarks, go, "issue-dial"),
+    h(
+      "p",
+      { class: "issue-deck" },
+      t.late
+        ? `Вчерашният брой. Довърши го до ${clockAt(t.late.until)}.`
+        : at
+          ? leftLine(at, 10, running)
+          : "Едни и същи 10 въпроса за цяла България",
+    ),
+    played.length
+      ? h(
+          "p",
+          { class: "issue-played" },
+          h("b", null, listWords(played)),
+          played.length === 1 ? " вече игра" : " вече играха",
+        )
+      : players >= crowdFrom && !at && !t.late
+        ? h("p", { class: "issue-played" }, `Днес играха ${formatNumber(players)}\u00a0души`)
+        : null,
   );
+}
+
+/** Names in a line, as Bulgarian lists them: „Васил“, „Васил и Мария“, „Васил, Мария и Калин“; past four, „и още N“. */
+function listWords(names: string[]): string {
+  const shown = names.length > 4 ? names.slice(0, 3) : names;
+  const rest = names.length - shown.length;
+  if (rest) return `${shown.join(", ")} и още ${rest}`;
+  return shown.length < 2 ? (shown[0] ?? "") : `${shown.slice(0, -1).join(", ")} и ${shown.at(-1)}`;
 }
 
 /** From how many players today's count is said on the cover: below it, a count says little but that it's early. */
 const crowdFrom = 100;
 
-/** The issue's action beside it: „Започни“ (or, left half-way, „Продължи“), what went wrong starting it (`error`),
- * and for a new visitor what the ten are, first. */
-function issueGo(start: () => void, at: number, error: string, first: boolean): Child {
+/** Under the issue's dial (whose middle has the action): what went wrong starting it (`error`), and for a new
+ * visitor the way out of an app's own browser and that it needs no profile. */
+function issueGo(at: number, error: string, first: boolean): Child {
   return [
-    h("button", { class: "btn primary issue-go", onclick: start }, at ? "Продължи" : "Започни"),
     first && !at ? coverExit() : null,
     error ? h("p", { class: "bad", role: "alert" }, error) : null,
-    // A new visitor: what the ten are, under the action (which stays high on the screen).
-    first && !at
-      ? h(
-          "div",
-          { class: "issue-words" },
-          h("h2", null, "Нови десет всеки ден, едни и същи за цяла България."),
-          h(
-            "p",
-            { class: "deck" },
-            // Said by „В броя“ under it on a big screen: there, only „Без регистрация.“
-            h("span", { class: "issue-words-ten" }, "По един въпрос от всяка от десетте теми, от лесен към труден. "),
-            "Без регистрация.",
-          ),
-        )
-      : null,
+    first && !at ? h("p", { class: "issue-words" }, "Без регистрация.") : null,
   ];
-}
-
-/** The issue's contents on a big screen („В броя“): its ten chapters in their order, each with its glyph, the tenth
- * named the hard number. */
-function contents(t: Today): Child {
-  const list = t.chapters ?? [];
-  if (list.length < 2) return null;
-  return h(
-    "section",
-    { class: "sect contents-issue" },
-    h("div", { class: "sect-head" }, h("h2", null, "В броя"), h("span", { class: "sect-note" }, "от лесен към труден")),
-    h(
-      "ol",
-      { class: "contents-list" },
-      list.map((id, i) =>
-        h(
-          "li",
-          { class: "contents-row" },
-          h("span", { class: "contents-n" }, String(i + 1)),
-          glyph(id, 30),
-          h("span", { class: "contents-name" }, chapterName(id)),
-          i === list.length - 1 ? h("span", { class: "contents-hard" }, "най-трудният") : null,
-        ),
-      ),
-    ),
-  );
 }
 
 /** Whether the streak ends at midnight without today's issue, and it's the evening (stakeWords): no day left to forgive. */

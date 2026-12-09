@@ -1,11 +1,33 @@
 # Design
 
-АЛМАНАХ looks like **a bright almanac** (DECISIONS.md, „How it looks and speaks“): a game, bright and alive. Every day
-is an issue („Брой 31“), a stack of ten coloured sheets, one per chapter; what a player has got right in the issue is
-written in ink in their Алманах. This file holds the rules. The values live in `web/src/app.css` (the tokens at its
+АЛМАНАХ is being redrawn as **a stage** (DECISIONS.md, „How it looks and speaks“; „The stage“ below), place by place;
+until a place's turn comes it keeps the bright almanac's look the rest of this file describes. Every day is an issue
+(„Брой 31“) of ten questions; what a player has got right in the issue is written in ink in their Алманах. This file holds the rules. The values live in `web/src/app.css` (the tokens at its
 top; the admin pages in `admin.css`), the pieces several screens share in
 `web/src/ui.ts`, and the seal in `web/src/seal.ts`. Follow all of them when you add or change a screen. A change to
 this file passes the rule for later (DECISIONS.md).
+
+## The stage
+
+The game is being redrawn, place by place (owner, 2026-12-09: DECISIONS.md, „How it looks and speaks“), as a **stage**:
+the look of the Арена brought to the whole game. A screen drawn on it says its heat on the page (`lib/heat.ts`,
+`onStage`: `html[data-heat]`), and everything of the stage is scoped under it at the end of `app.css`; a screen not yet
+redrawn keeps the rules after this section until its turn. On the stage:
+
+- **Two materials.** The stage: one saturated colour lit from above, darker toward the foot, its words white. Paper:
+  warm (`--paper`), set in ink, on a hard shadow of the stage's dark (`--deep`), never a soft one. Nothing else.
+- **Colour is intensity.** The day's ten climb: questions 1–3 cobalt (`h1`), 4–6 pink (`h2`), 7–9 fire (`h3`), the
+  tenth black (`h4`), two lamps over it, one gold. Днес and „Приготви се“ are `h1`. **Lime is only right** (with its
+  ✓); a miss is pencil (`--pencil`) with its ✕; **yellow is only the player** (`--you`: their streak, the place here);
+  **red is only the clock** near its end, and what's live.
+- **The display face** is Sofia Sans Extra Condensed, italic, heavy, in capitals: the date, the masthead, verdicts,
+  buttons, the places, numbers. Questions, answers and facts stay in Sofia Sans, upright.
+- **The issue's dial** (`game/dial.ts`): the day's ten as ten segments of a ring, clockwise from the top in the order
+  asked, each its heat with its chapter's glyph; answered, a right one keeps its heat with a ✓, a missed one turns to
+  pencil with a ✕. Its middle holds what it frames: „Играй“ (`.issue-go`) on Днес.
+- **The mark leans** (`rosette()`, the icons, `favicon.svg`): four petals at 45°, pushed apart, the upper right gold.
+- **Buttons:** the one action a slab of paper; the others a white outline; the places words in the display face, the
+  one here underlined in the player's yellow.
 
 ## Principles
 
@@ -24,7 +46,7 @@ this file passes the rule for later (DECISIONS.md).
 - **Only what the game counts:** the score is the number right out of ten; ink per chapter, its seal; the streak.
   Nothing else adds up. A wrong game is never celebrated; a best rank rising and ten of ten are the big moments.
 - **The seal is the only ornament.** It is never the logo (the rosette's four petals).
-- **The mark has one version:** the rosette light on an ink tile, its upper left petal gold (the icons, the browser's tab, the bar by night); by day on the page its petals are ink. One gold, the game's. The icons are drawn by `internal/card/icon.go`, never by hand.
+- **The mark has one version:** the leaning rosette light on an ink tile, its upper right petal gold (the icons, the browser's tab, the bar by night); by day on the page its petals are ink. One gold, the game's. The icons are drawn by `internal/card/icon.go`, never by hand.
 - **Few taps; leaving asks.** Every game starts one tap from where it's offered, and only a tap starts one
   (`startScreen()`). While leaving costs something (a question's time running), every way out asks first
   (`guardLeaving()`).
@@ -43,7 +65,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   screen the three places as an icon and a word on pills (`.places`; Днес a calendar, Алманах a book, Приятели two
   people; every name bold); the player's avatar
   (`.bar-me`), or „Вход“ (the sign-in page, `/signin`); in the bar too on any short wide screen (a phone on its side, a
-  laptop at 200 % zoom: one at the foot covered „Започни“). On a phone upright the places float at the foot (`.places-foot`): a
+  laptop at 200 % zoom: one at the foot covered Днес's action). On a phone upright the places float at the foot (`.places-foot`): a
   pill clear of every edge, its icon over its name, the current one on a well, a dot on Приятели while something has come there since the player last looked (a request, a
   duel sent, a duel's result), gone as it opens. One frame, the same everywhere: the mark is always at the left. It
   steps aside in a game (`html.playing`); on a new visitor's cover and on the sign-in page it is bare (`html.bare`):
@@ -54,22 +76,19 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   says what came of it). Every way in by name points here: the bar's and the cover's „Вход“, Профил's „Имаш профил?
   Влез“, a player's page's „Влез“. A player signed in already who opens it lands on Профил; Профил with nobody on the
   device is this page. The forms that keep a guest's game with an email stay where they are asked.
-- **Днес** (`screens/today.ts`): the issue; its action; the streak.
-  - The issue (`.issue`): a stack of ten sheets (`.stack-leaf`) in the colours of its ten chapters, the top one the
-    first question's, its corner turned on the second's (`leaf(…, { next })`). On it „Брой N“ on an ink pill, the
-    weekday, the date set large with its month, „Десет въпроса за днес“, the ten glyphs (`.issue-toc`), and „Около
-    три минути · Днес играха N души“ (the count from 100 players). Left half-way: „Следва въпрос 4 от 10.“ and its
-    tiles so far, and „Продължи“; yesterday's left so just before midnight, while the game lets it be finished
-    (`play.DayGrace`), comes first, with its date and „Вчерашният брой. Довърши го до 00:15.“ Come by a shared link:
-    „Някой позна 7 от 10. А ти?“ and the shared tiles.
-  - On a national day (`bank.NationalDays`) its name is one quiet line under the date, in the weekday's type
-    (`.issue-national`: „3 март“, „Освобождението“), and the share and the card say it after the issue; nothing else
-    marks it. The questions dated to the day come first in its draw, but the issue stays one question a chapter, never
-    a themed ten, and those of them on the date have their „На този ден“, as any day's.
-  - On a phone the cover is under half the screen (its date sized by the height), so that „Започни“ is whole by 500px
-    on 320 × 568 and 540px on 375 × 600 (`layout.spec.ts`). With large text its display type stays near its usual size
-    (the date by the height) and „Около три минути“ gives way (`.issue-time`), so the cover never fills the screen.
-  - The streak (`.streak-chip`): the flame (unlit while the day waits: its outline alone, hollow, in `--ink-3`), the
+- **Днес** (`screens/today.ts`), on the stage (`h1`): the issue, its action in its dial, the streak.
+  - The issue (`.issue`): its masthead between two rules (`.masthead`: „Брой N · сряда“, a national day's name after
+    them), the date set large in the display face („9 декември“, `.issue-date`), the issue's dial with „Играй“ in its
+    middle, then „Едни и същи 10 въпроса за цяла България“ (`.issue-deck`) and the friends who have played today by
+    their first names in the alphabet's order, never how they did („Васил и Мария вече играха“; from five, „и още N“; with none, „Днес играха N
+    души“ from 100 players). Left half-way: the dial with the answers so far, „Продължи“ in it, and „Следва въпрос 4
+    от 10.“; yesterday's left so just before midnight, while the game lets it be finished (`play.DayGrace`), comes
+    first, with its date and „Вчерашният брой. Довърши го до 00:15.“ Come by a shared link: „Някой позна 7 от 10. А
+    ти?“ over the dial, the dial with the shared answers.
+  - On a national day (`bank.NationalDays`) its name is in the masthead, and the share and the card say it after the
+    issue; nothing else marks it. The questions dated to the day come first in its draw, but the issue stays one
+    question a chapter, never a themed ten, and those of them on the date have their „На този ден“, as any day's.
+  - The streak (`.streak-chip`): the flame (unlit while the day waits: its outline alone, hollow), the
     number (two digits wide, so the words stay put) and „дни без прекъсване“ (one: „ден“), from its first day (owner,
     2026-11-23: a player's second day showed nothing of the first; now „1 ден без прекъсване · С днешния брой серията
     ти става 2.“); under it one line: what came of the days just missed (told once), a day the week forgave, or while
@@ -78,12 +97,10 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   - A friend's duel waiting (`.duel-waiting`, owner, 2026-11-23), under the streak: the sender's avatar, „Иво ти
     изпрати дуел.“ („Още 2 те чакат.“, a link to Приятели, while more do) and „Играй“ at its end, an outlined button to
     the first sent (`/duel/<id>`): never the cover's action, which is the day's ten.
-  - On a big screen, under them, „В броя“: the ten chapters in their order, as a book's table of contents on the
-    page (no card, no lines between: nothing in it opens).
-  - A new visitor: the cover, „Започни“, and under it „Нови десет всеки ден, едни и същи за цяла България.“ (on a big screen „В броя“ under
-    it, as a player's, and the line under the words only „Без регистрация.“). In an app's own browser, one
-    line under „Започни“: on Android „Имаш игра в браузъра? Отвори я там“, a tap that opens it; on an iPhone, where no
-    link can, „Имаш игра в браузъра? Отвори я там: ··· → Отвори в Safari“, no button (`coverExit`).
+  - Under the dial, on the stage, each a line between hairlines: the streak and a friend's duel waiting.
+  - A new visitor: the cover and under it „Без регистрация.“ In an app's own browser, one line under the dial: on
+    Android „Имаш игра в браузъра? Отвори я там“, a tap that opens it; on an iPhone, where no link can, „Имаш игра в
+    браузъра? Отвори я там: ··· → Отвори в Safari“, no button (`coverExit`).
   - Nothing over the issue but what came of the player's own step (a profile signed in to, a game brought here).
     Others' news is Приятели's (its dot for a request, a duel or a duel's result since the last look, its line for a
     friend's yes), but for a friend's duel waiting, under the streak.
@@ -337,23 +354,23 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
   Sofia Sans draws the Bulgarian letter forms (д, л, т): keep them.
 - **Scale** (phone / big screen; display type grows at half the rate the text does, Large text):
 
-  | Role                                 | Size                         | Weight                 |
-  | ------------------------------------ | ---------------------------- | ---------------------- |
-  | The date on the cover                | 64–152px by height / 240px   | numeral 900, line 0.82 |
-  | The score                            | 128px (34vw at most) / 192px | numeral 900            |
-  | A big figure (streak, ink, tomorrow) | 48–52px                      | numeral 900            |
-  | The question's number in a run       | 32px                         | numeral 900            |
-  | `h1`                                 | 32 / 44px                    | 900, −0.01em           |
-  | The question                         | 26 / 38px (18px under 620px) | 900                    |
-  | `h2`, a section's heading            | 22px, 20px                   | 900                    |
-  | An answer                            | 18px                         | 800                    |
-  | Body (a fact)                        | 17px, line 1.45              | 500                    |
-  | A note: a sentence under a thing     | 14px, line 1.4 (`--t-note`)  | 600                    |
-  | A label: a short meta line           | 14px, line 1.3 (`--t-label`) | 700, `--ink-3`         |
-  | A compact card's fine print          | 13px, line 1.3 (`--t-fine`)  | 600                    |
-  | A kicker (`.kicker`)                 | 12px                         | 800, capitals, 0.12em  |
-  | „ти“ beside the player's own         | 12px                         | 800, capitals, 0.08em  |
-  | The name in the bar                  | 15 / 17px                    | 900, capitals, 0.2em   |
+  | Role                                 | Size                         | Weight                        |
+  | ------------------------------------ | ---------------------------- | ----------------------------- |
+  | The date on the cover                | 40–144px by width and height | display italic 900, line 0.86 |
+  | The score                            | 128px (34vw at most) / 192px | numeral 900                   |
+  | A big figure (streak, ink, tomorrow) | 48–52px                      | numeral 900                   |
+  | The question's number in a run       | 32px                         | numeral 900                   |
+  | `h1`                                 | 32 / 44px                    | 900, −0.01em                  |
+  | The question                         | 26 / 38px (18px under 620px) | 900                           |
+  | `h2`, a section's heading            | 22px, 20px                   | 900                           |
+  | An answer                            | 18px                         | 800                           |
+  | Body (a fact)                        | 17px, line 1.45              | 500                           |
+  | A note: a sentence under a thing     | 14px, line 1.4 (`--t-note`)  | 600                           |
+  | A label: a short meta line           | 14px, line 1.3 (`--t-label`) | 700, `--ink-3`                |
+  | A compact card's fine print          | 13px, line 1.3 (`--t-fine`)  | 600                           |
+  | A kicker (`.kicker`)                 | 12px                         | 800, capitals, 0.12em         |
+  | „ти“ beside the player's own         | 12px                         | 800, capitals, 0.08em         |
+  | The name in the bar                  | 15 / 17px                    | 900, capitals, 0.2em          |
 - **Case:** sentence case everywhere; capitals only through `.kicker`, „ти“ and the wordmark.
 - **Under the body's size, a role, never a look of its own:** a note, a label or fine print (the tokens above); a
   control's words (a tab, a chip, „Назад“) 15px 800; a number's unit beside its figure („от 10“) and a picture's tag
@@ -374,7 +391,7 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
 - **Cards** (`.card`, `.rows`) are white surfaces on the page; rows have a hairline between them and are 48px or more.
   What's on a surface starts 16px in from its side, on every card, list and box alike, so that cards one under
   another share their edge: a card 16px all round, a small box (a notice, a request, a row to tap) 12px over and under
-  its words. The issue's sheet keeps its own.
+  its words.
 - **Depth:** the primary action is raised by a 4px shadow below (`--lift`); the answer's panel docked at a phone's
   foot casts a soft shadow up. Nothing else.
 - **Touch targets** are at least 44px; anything drawn smaller gets its room around it (`e2e/layout.spec.ts`).
@@ -538,7 +555,7 @@ to show it whole; nothing over the question.
 - **Fit** (`e2e/layout.spec.ts`, at 320 × 568, 375 × 600, 390 × 664 and 1366 × 900, by day and by night; every kind of
   question at its longest in the sample bank, and beside them the real bank's longest orders, pairs, choices, clues,
   numbers and groups and its longest choice under a portrait where it's here (`private/`; CI has only the sample),
-  answered right, wrong and close: `e2e/kinds.ts`, `e2e/bank.ts`): nothing scrolls sideways; Днес shows „Започни“
+  answered right, wrong and close: `e2e/kinds.ts`, `e2e/bank.ts`): nothing scrolls sideways; Днес shows „Играй“
   whole and high; from 375 × 600 a question shows every answer or its pad and its action
   whole; at 320 × 568 every control is a scroll away, under nothing, the first answer in sight; a picture never under
   120px; once answered, the player's row, the right one, the verdict and „Напред“ are in sight, nothing under „Напред“,
@@ -547,9 +564,9 @@ to show it whole; nothing over the question.
   in rem from `<html>`; display type grows at half the rate (half px, half rem) and a big numeral is capped by the
   screen's width or height. One-column grids are `minmax(0, 1fr)`; a row of things wraps. `lib/prefs.ts` puts `tight`
   and `tighter` on `<html>` when the column holds few words, and rows give way to columns there. With `tighter`, an
-  order's or pairs' line on how to answer is read, not shown (the first rows show over „Готово“). With `tight`, Днес's
-  cover leaves out its row of glyphs, and the places' bar at a phone's foot grows at most a quarter, so „Започни“
-  stays over it. A media query's rem
+  order's or pairs' line on how to answer is read, not shown (the first rows show over „Готово“). With `tight`, the
+  places' bar at a phone's foot grows at most a quarter, so „Играй“ stays over it; Днес's date and dial are sized by
+  the screen, not the text. A media query's rem
   is the browser's own size, so a short screen is a phone on its side only with `(orientation: landscape)` too, and any
   short wide window is laid out as one, with a mouse as with a finger (a laptop at 200 % zoom is 640 × 400).
   `e2e/layout.spec.ts` holds it at every size above.

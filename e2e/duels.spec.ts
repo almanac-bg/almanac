@@ -256,7 +256,7 @@ test("every duel to play is in one stack, the first challenged on top, played fr
   await expect(onDay).toContainText(`${ana} ти изпрати дуел. Още 3 те чакат.`);
   await expect(onDay.getByRole("link", { name: /^Играй/ })).toHaveAttribute("href", `/duel/${sentIds[0]}`);
   await expect(onDay.getByRole("link", { name: /^Играй/ })).not.toHaveClass(/primary/);
-  await expect(b.getByRole("button", { name: "Започни" })).toHaveClass(/primary/);
+  await expect(b.getByRole("button", { name: "Играй" })).toHaveClass(/issue-go/);
 
   // Bo: all four in one stack, whoever sent them, the first challenged on top with „Играй“, the edges of more under it.
   await b.goto("/friends");

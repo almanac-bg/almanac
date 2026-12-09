@@ -144,7 +144,7 @@ export async function openGame(page: Page, path: string): Promise<void> {
 }
 
 /** Starts the day's ten from Днес (or the rest of them: „Продължи“), cutting its count short. */
-export async function startDay(page: Page, button = "Започни"): Promise<void> {
+export async function startDay(page: Page, button = "Играй"): Promise<void> {
   await page.getByRole("button", { name: button, exact: true }).click();
   await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
   await page.getByRole("button", { name: "Веднага" }).click();

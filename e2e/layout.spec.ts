@@ -1,7 +1,7 @@
 // The look fits (DESIGN.md, Fit and Large text), held in one place: at a 320 × 568 phone, Safari's 375 × 600 and
 // 390 × 664, and a 1366 × 900 laptop, at the usual text and at twice it (a phone's own setting), each screen looked at by day and by night:
 //
-// - Днес keeps its budget in the HTML's order and shows „Започни“ whole and high; the day's first question (its head
+// - Днес keeps its budget in the HTML's order and shows „Играй“ whole and high; the day's first question (its head
 //   has the issue and the clock), its answer and the day's result scroll nowhere sideways, the clock never over the count, the answer's panel never squeezed.
 // - Every kind of question (the longest the tests' bank has, the real bank's orders, pairs, choices and a portrait
 //   where it's here: kinds.ts, bank.ts), answered right, wrong and close: from 375 × 600 at the usual
@@ -482,13 +482,13 @@ for (const size of sizes)
               .map((el) => el.className)
               .filter((c) => !c.includes("notices")),
           );
-          if (parts.join(" | ") !== "issue day page-1 | today-side page-2") out.push(`Днес's parts: ${parts}`);
+          if (parts.join(" | ") !== "issue day | today-side") out.push(`Днес's parts: ${parts}`);
           const go = await page
             .locator(".issue-go")
             .first()
             .evaluate((el) => el.getBoundingClientRect().toJSON());
           if (!big && (go.top < 0 || go.bottom > size.go))
-            out.push(`„Започни“ not whole, high enough: ${Math.round(go.top)}–${Math.round(go.bottom)}`);
+            out.push(`„Играй“ not whole, high enough: ${Math.round(go.top)}–${Math.round(go.bottom)}`);
           return out;
         });
         expect(today, "Днес").toEqual([]);
@@ -670,13 +670,13 @@ for (const size of sizes)
                   ),
                 );
               expect.soft(out, `the streak's words past its card${at}`).toBe(false);
-              // „Започни“ (or „Продължи“) on the first screen, over the places' bar, at every text size.
+              // „Играй“ (or „Продължи“) on the first screen, over the places' bar, at every text size.
               const go = await page.evaluate(() => {
                 const bar = document.querySelector(".places-foot")?.getBoundingClientRect();
                 const go = document.querySelector(".issue-go")?.getBoundingClientRect();
                 return go ? go.bottom - (bar?.height ? bar.top : innerHeight) : 0;
               });
-              expect.soft(go, `„Започни“ under the places' bar${at}`).toBeLessThanOrEqual(1);
+              expect.soft(go, `„Играй“ under the places' bar${at}`).toBeLessThanOrEqual(1);
             }
           }
           // A new visitor's cover: the mark where the bar always has it, the name and „Вход“ apart; the sign-in page
@@ -764,8 +764,8 @@ for (const size of sizes)
               duel: (words?.getBoundingClientRect().width ?? 0) / em,
             };
           });
-          expect.soft(cover.go[0] ?? -1, `„Започни“ over the screen's top${at}`).toBeGreaterThanOrEqual(0);
-          expect.soft(cover.go[1] ?? 1, `„Започни“ under the places' bar${at}`).toBeLessThanOrEqual(1);
+          expect.soft(cover.go[0] ?? -1, `„Играй“ over the screen's top${at}`).toBeGreaterThanOrEqual(0);
+          expect.soft(cover.go[1] ?? 1, `„Играй“ under the places' bar${at}`).toBeLessThanOrEqual(1);
           // The duel's line a line's width, not a word or two to a line.
           expect.soft(cover.duel, `the duel's line in em${at}`).toBeGreaterThanOrEqual(5);
           await page.goto("/almanac/geography");
@@ -1156,11 +1156,11 @@ test.describe("a list's pages, twice the text, 375 × 667", () => {
 });
 
 // A laptop at 200 % zoom (1280 × 800 is 640 × 400), a mouse: laid out as a phone on its side, the places in the bar at
-// the top (one at the foot took „Започни“ under it), the game's question within the height.
+// the top (one at the foot took „Играй“ under it), the game's question within the height.
 test.describe("a short wide window with a mouse, 640 × 400", () => {
   test.use({ viewport: { width: 640, height: 400 }, isMobile: false, hasTouch: false });
 
-  test("„Започни“ in sight, nothing over it; a question within the height", async ({ page }) => {
+  test("„Играй“ in sight, nothing over it; a question within the height", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(".issue-go")).toBeVisible();
     const go = await page.evaluate(() => {
@@ -1168,7 +1168,7 @@ test.describe("a short wide window with a mouse, 640 × 400", () => {
       const go = document.querySelector(".issue-go")?.getBoundingClientRect();
       return go ? go.bottom - (bar?.height ? bar.top : innerHeight) : 0;
     });
-    expect(go, "„Започни“ under the places or the screen's foot").toBeLessThanOrEqual(1);
+    expect(go, "„Играй“ under the places or the screen's foot").toBeLessThanOrEqual(1);
     expect(await sideways(page)).toEqual([]);
     await startDay(page);
     await expect(page.locator(".question-head")).toContainText("1 от 10");
@@ -1176,8 +1176,9 @@ test.describe("a short wide window with a mouse, 640 × 400", () => {
   });
 });
 
-// A phone on its side: the count's „Отказ“ and a duel's „Започни“ in sight, the screen's height not grown past by the
-// ring centred for an upright phone, nor by the faces over a duel's start (the review of #712 found both below it).
+// A phone on its side: from Днес's „Играй“, the count's „Отказ“, and a duel's „Започни“ in sight, the screen's height
+// not grown past by the ring centred for an upright phone, nor by the faces over a duel's start (the review of #712
+// found both below it).
 for (const viewport of [
   { width: 568, height: 320 },
   { width: 844, height: 390 },
@@ -1193,7 +1194,7 @@ for (const viewport of [
 
     test("the count's „Отказ“ and a duel's „Започни“ within the screen", async ({ page, browser }) => {
       await page.goto("/");
-      await page.getByRole("button", { name: "Започни", exact: true }).click();
+      await page.getByRole("button", { name: "Играй", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
       expect(await inSight(page, ".get-ready .actions .btn:last-child"), "„Отказ“").toBe(true);
 

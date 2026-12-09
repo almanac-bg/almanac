@@ -13,6 +13,7 @@
 
 import { type ApiError, api, tries } from "../lib/api.ts";
 import { append, type Child, computed, effect, h, listen, onCleanup, type Signal, signal, slot } from "../lib/dom.ts";
+import { heatOf, onStage } from "../lib/heat.ts";
 import { calm, tickOn } from "../lib/prefs.ts";
 import { beforeLeaving, hold, release } from "../lib/router.ts";
 import { play, playAnswer, playCount } from "../lib/sound.ts";
@@ -238,6 +239,7 @@ function takeGivenUp(run: number): GivenUp | null {
 /** A question given up by leaving, as the run comes back: what it asked, its answer marked, the fact behind it, and
  * the way on. No points: it's what was missed. */
 function givenUp(g: GivenUp, total: number, on: () => void): Child {
+  onStage(heatOf(g.n, total));
   const go = h("button", { class: "btn primary big", type: "button", onclick: on }, "Напред");
   requestAnimationFrame(() => {
     if (go.isConnected) go.focus({ preventScroll: true });
@@ -260,6 +262,7 @@ function givenUp(g: GivenUp, total: number, on: () => void): Child {
  * a phone, the header and the bar of places step aside), and keeps it while its first question comes (starting, in
  * its place): should none come (it failed to start), the screen is given back with what shows instead. */
 export function getReady(what: string, start: () => void, cancel: () => void): Child {
+  onStage("h1");
   const seconds = 3;
   const left = signal(seconds);
   let gone = false;
@@ -305,6 +308,8 @@ export function getReady(what: string, start: () => void, cancel: () => void): C
 /** A game's first question on its way, once its count has run (its run being made, the player first if need be): the
  * game keeps the whole screen meanwhile (playingWhile), and gives it back if what shows next isn't the game. */
 export function starting(): Child {
+  // Between the count and the first question, still on the stage: the page doesn't drop back for the moment.
+  onStage("h1");
   playingWhile();
   return h("p", { class: "muted" }, "…");
 }
@@ -379,6 +384,7 @@ function svg(name: string, attrs: Record<string, string | number>): SVGElement {
 /** A run that couldn't take its next step: in its own frame (the head with its arrow out, the pips), what went wrong
  * and „Опитай пак“, tried again by itself as the line comes back. */
 function stuckAt(s: State, err: unknown, retry: () => void): Child {
+  onStage(heatOf(s.at, s.total));
   return h(
     "article",
     { class: "question run-question" },
@@ -631,6 +637,7 @@ function question(
   taken: (now: State) => void,
   via: string,
 ): Child {
+  onStage(heatOf(q.n, s.total));
   const problem = slot();
   const after = h("div", { class: "after", hidden: true });
   let progress = trail(s.trail, s.total, q.n);
