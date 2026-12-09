@@ -12,10 +12,10 @@ import (
 // Ink and grey (DECISIONS.md, „The direction“, as the Fable review amended it): every question a player meets puts its
 // fact in their Алманах once, and how says where. A right answer in the day's issue, the first time the player meets
 // that question, writes it in ink („мастило“, the one word for it): the one mark of the day's ten, the same that
-// counts in its score. Every other fact met is in the book in grey, as met: a miss in the issue, any answer (right or
+// counts in its score. Every other fact met is in the book in grey („в молив“), as met: a miss in the issue, any answer (right or
 // not, or let run out) in a chapter's game, a duel, and a right answer in the issue to a question met
 // before, in any game or in the Арена (a question it served, answered or watched: arena_answers; the Арена itself
-// writes nothing in the book). Grey is never counted and never turns to ink: nothing is ink twice, and nothing played before is ink at
+// writes nothing in the book). Grey counts toward no grade and never turns to ink: nothing is ink twice, and nothing played before is ink at
 // all. A game played at a script's speed (ShadowScript, fair.go) writes nothing. A question that counts for nobody in
 // its day (Pick.Void, day.go) writes nothing, and what it wrote goes when it's voided. The issue played a second
 // time in one browser (runs.pencil: SecondPlay, the day's answers in sight there) writes grey. A fact is written once.
@@ -27,8 +27,8 @@ import (
 // writing as answers come are one rule: TestFactsAsTheRule plays them against each other.
 //
 // What the book shows of a fact is the bank's: a question whose fact turned out untrue (bank.Tail.Untrue) shows
-// nowhere, and one without a fact has nothing to show; neither counts in a chapter's ink. A chapter shows one number,
-// its ink („180 с мастило“): grey is listed, never counted, and nothing is out of anything (no denominator).
+// nowhere, and one without a fact has nothing to show; neither counts in a chapter's ink. A chapter shows its ink
+// („180 знам“) and its grey beside it („7 в молив“, Almanac.Pencil), and nothing is out of anything (no denominator).
 
 // shadowWrites is, in SQL over runs r, whether a run's answers write the book: any but a script's game.
 var shadowWrites = `r.shadow <> ` + strconv.Itoa(ShadowScript)
@@ -56,8 +56,8 @@ var factsRule = `WITH met AS (
 
 // rewriteBook writes a player's book again from their answers (rewriteFacts) and counts their ranks again from it
 // (countRanksIn): a rank never falls, and one risen by it is told with the next news, as any
-// is. Whatever writes a book again does it so, so that a chapter's seal is never behind its ink („15 с мастило ·
-// Страница“), but for the ink of a day's issue still being played: it counts as that issue finishes, as any issue's
+// is. Whatever writes a book again does it so, so that a chapter's seal is never behind its ink („20 с мастило ·
+// Добър 4“), but for the ink of a day's issue still being played: it counts as that issue finishes, as any issue's
 // does, or once its day is over (ranks change only then: the privacy page says so).
 func rewriteBook(ctx context.Context, tx *sql.Tx, b *bank.Bank, userID int64, now time.Time) error {
 	if err := rewriteFacts(tx, userID); err != nil {

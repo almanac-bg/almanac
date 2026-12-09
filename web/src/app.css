@@ -1482,81 +1482,45 @@
     box-shadow: inset 0 0 0 1.5px var(--line-2);
   }
 
-  /* ---- The seal (seal.ts, ui.ts): a chapter's rank, in its colour, with its glyph in the middle; 24px at the least.
-     By day its edge has a fine outline in the chapter's deep colour, so the light chapters keep their shape on white;
-     by night none. On its own chapter's colour (a sheet), a 2px ink rim. ---- */
+  /* ---- The seal (seal.ts, ui.ts): a chapter's grade, wax in its colour with the grade pressed in white; before a
+     first, an empty ring dashed in the text's colour. 24px at the least. ---- */
 
   .seal {
-    --seal-outline: var(--td);
     display: block;
     flex: none;
     overflow: visible;
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-scheme="day"]) .seal {
-      --seal-outline: transparent;
-    }
+  .seal:not(.none) {
+    filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.25));
   }
 
-  :root[data-scheme="night"] .seal {
-    --seal-outline: transparent;
-  }
-
-  /* The glyph, an <svg> inside the seal's, kept to its own box: every picture is drawn inside its 64 × 64, and
-     Firefox measures a nested <svg> that may overflow as far wider than it paints (past a card's edge). */
-  .seal .pic {
-    overflow: hidden;
-  }
-
-  .seal .f-vivid {
+  .seal-wax {
     fill: var(--tv);
   }
 
-  .seal .f-core {
+  /* The press, the chapter's colour darkened to a little over half (the white grade 4.5:1 on yellow and lime too). */
+  .seal-press {
+    fill: color-mix(in srgb, var(--tv) 55%, #000);
+    stroke: color-mix(in srgb, var(--tv) 55%, #fff);
+    stroke-width: 1.5;
+  }
+
+  .seal-grade {
     fill: #fff;
+    stroke: rgb(0 0 0 / 0.35);
+    stroke-width: 1.5px;
+    paint-order: stroke;
+    font: italic 900 32px var(--display, "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif);
   }
 
-  .seal .f-none {
+  .seal-empty {
     fill: none;
-  }
-
-  .seal .s-vivid {
-    stroke: var(--tv);
-  }
-
-  .seal .s-ink {
-    stroke: #16132b;
-  }
-
-  .seal .s-outline {
-    stroke: var(--seal-outline);
+    stroke: currentColor;
+    stroke-opacity: 0.4;
+    stroke-width: 2px;
+    stroke-dasharray: 5 4;
     vector-effect: non-scaling-stroke;
-  }
-
-  /* On a sheet of a chapter's colour (its own, most often), the seal keeps its edge with a rim of ink, and a filled
-     one is a lighter disc of its colour: so Бележка, an open ring, shows the sheet through it, and Страница, a disc,
-     doesn't (on its own sheet the two would otherwise be the same ink circle). */
-  .leaf .seal .s-outline,
-  .seal.rimmed .s-outline {
-    stroke: #16132b;
-    stroke-width: 2;
-  }
-
-  .leaf .seal .f-vivid,
-  .seal.rimmed .f-vivid {
-    fill: color-mix(in srgb, var(--tv) 40%, #fff);
-  }
-
-  .seal-tab {
-    fill: #16132b;
-    stroke: var(--bg);
-    stroke-width: 1.6;
-  }
-
-  .seal-n {
-    fill: var(--tv);
-    font: 900 12.5px var(--font-numeral);
   }
 
   /* Where a chapter stands (ui.ts, standing): a bar of steps filled for the chapter's ink out of the next rank's, and under it
@@ -4965,226 +4929,7 @@
     white-space: nowrap;
   }
 
-  /* ---- Алманах: the book's head, its chapters as cards in their colours; a chapter's page ---- */
-
-  .book,
-  .chapter {
-    align-items: start;
-  }
-
-  .book-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3);
-  }
-
-  /* The chapters: two to a row on a phone, five on a big screen, each a page of the book in its colour, its corner
-     turned; the one nearest its next rank first. */
-  .chapters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .chapter-card {
-    display: block;
-    height: 100%;
-    color: var(--on-sheet);
-    text-decoration: none;
-  }
-
-  .chapter-card .leaf-wrap {
-    height: 100%;
-  }
-
-  /* A column whose foot (its ink, its rank and bar) sits at the card's foot: a name on two lines never puts one card's
-     numbers lower than its neighbours'. */
-  .card-leaf {
-    --fold: 34px;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    height: 100%;
-    gap: 8px;
-    padding: 14px;
-  }
-
-  .card-leaf:has(.card-ink) {
-    min-height: 10.5rem;
-  }
-
-  .card-leaf > .fold {
-    border-top-left-radius: 8px;
-  }
-
-  /* The badge over the name, the name the card's whole width. */
-  .card-top {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: start;
-    gap: 8px;
-    padding-bottom: 18px;
-  }
-
-  /* A chapter's name breaks between its words, never inside one. */
-  .card-name {
-    min-width: 0;
-    font: 900 1.0625rem / 1.15 var(--font-sans);
-    overflow-wrap: normal;
-    text-wrap: balance;
-  }
-
-  .card-ink {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 6px;
-    margin-top: auto;
-    font: 800 0.875rem / 1 var(--font-sans);
-  }
-
-  .card-ink .num {
-    font-size: 2.75rem;
-    line-height: 0.85;
-  }
-
-  /* The rank over its bar, what's left under it (.standing), clear of the turned corner. */
-  .card-rank {
-    display: grid;
-    gap: 5px;
-    padding-right: 22px;
-    font: 900 0.8125rem / 1.25 var(--font-sans);
-  }
-
-  /* Before a first rank, with no ink to stand over it, the foot at the card's foot as on the others. */
-  .card-top + .card-rank {
-    margin-top: auto;
-  }
-
-  .card-rank .none {
-    font-weight: 700;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .chapter-card:hover .card-name {
-      text-decoration: underline;
-      text-decoration-thickness: 2px;
-      text-underline-offset: 3px;
-    }
-  }
-
-  /* A narrow phone: the cards' numbers a size down. */
-  @media (max-width: 23.75rem) {
-    .chapters {
-      gap: 8px;
-    }
-
-    .card-leaf {
-      padding: 12px;
-    }
-
-    .card-ink .num {
-      font-size: 2.125rem;
-    }
-  }
-
-  /* A chapter: its head on its sheet (its glyph, its name, the seal, its ink, where it stands), „Игра по
-     тема“, then its facts. */
-  .chapter-side {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-    align-content: start;
-  }
-
-  .chapter-leaf {
-    gap: var(--space-4);
-    padding: 18px 18px 20px;
-  }
-
-  .chapter-head {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-  }
-
-  .chapter-head .glyph {
-    --g: 72px;
-  }
-
-  .chapter-title .kicker {
-    color: var(--on-sheet);
-  }
-
-  /* Display type, growing at half the text's rate, and never wider than a phone's column holds its longest word. */
-  .chapter-title {
-    min-width: 0;
-  }
-
-  .chapter-title h1 {
-    font-size: min(calc(14px + 1.125rem), 10.5vw);
-  }
-
-  /* The seal beside the ink (the ink under it, with too little room beside it), and under them where it stands
-     (.standing), as wide as the box. */
-  .chapter-stand {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 14px 16px;
-    padding: var(--space-4);
-    border-radius: var(--r-2);
-    background: rgb(255 255 255 / 0.72);
-    color: #16132b;
-  }
-
-  .chapter-seal {
-    flex: none;
-  }
-
-  .chapter-words {
-    display: grid;
-    flex: 1 1 8rem;
-    gap: 4px;
-    min-width: 0;
-  }
-
-  .chapter-stand > .standing {
-    flex: 1 1 100%;
-  }
-
-  .chapter-stand .standing-words {
-    font-size: 0.9375rem;
-  }
-
-  .chapter-stand .standing-now {
-    font-size: 1.125rem;
-  }
-
-  .chapter-ink {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 6px;
-    font: 800 0.9375rem / 1 var(--font-sans);
-  }
-
-  .chapter-ink .num {
-    font-size: calc(28px + 1.75rem);
-    line-height: 0.85;
-  }
-
-  .chapter-next {
-    font: var(--t-note);
-  }
-
-  .chapter-play {
-    display: grid;
-    gap: var(--space-2);
-  }
+  /* ---- Алманах: a chapter's entries (the book's leaves are drawn on the stage, below) ---- */
 
   /* Finding a fact. */
   .search {
@@ -5208,6 +4953,11 @@
 
   .search input::-webkit-search-cancel-button {
     -webkit-appearance: none;
+  }
+
+  .chapter-play {
+    display: grid;
+    gap: var(--space-2);
   }
 
   /* The facts: ink a card with an ink edge, grey a thin solid outline and lighter words. An entry reads in the order
@@ -5405,22 +5155,6 @@
     box-decoration-break: clone;
   }
 
-  .tag.ink {
-    background: var(--ink);
-    color: var(--bg);
-  }
-
-  .tag.ink .i {
-    width: 12px;
-    height: 12px;
-  }
-
-  .tag.grey {
-    background: transparent;
-    box-shadow: inset 0 0 0 1.5px var(--line-2);
-    color: var(--grey);
-  }
-
   .entries-none {
     color: var(--ink-3);
     font: var(--t-note);
@@ -5432,46 +5166,6 @@
   }
 
   @media (min-width: 56.25rem) {
-    /* The book on a big screen: the page's whole width, its chapters five across; its head a reading width. */
-    #main:has(.screen.book) {
-      max-width: calc(var(--page) + 2 * var(--gutter));
-      padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
-    }
-
-    .book-head {
-      max-width: 45rem;
-    }
-
-    .chapters {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 14px;
-    }
-
-    .card-leaf:has(.card-ink) {
-      min-height: 12.5rem;
-    }
-
-    /* The chapter's head stays beside its facts as they scroll (a long chapter is thousands of pixels): never a half
-       screen left empty. Only where the screen is tall enough to hold it whole, its „Играй“ with it. */
-    .chapter.spread > .page-1 {
-      grid-column: 1 / span 5;
-    }
-
-    @media (min-height: 37.5rem) {
-      .chapter.spread > .page-1 {
-        position: sticky;
-        top: var(--space-4);
-      }
-    }
-
-    /* The facts in one column, a reading width (its head and search with it): a book reads top to bottom, the latest
-       first exactly, and no hole beside a tall entry (two across left them; columns would read down then across). */
-    .chapter.spread > .page-2 {
-      grid-column: 6 / span 7;
-      width: 100%;
-      max-width: 44rem;
-    }
-
     .entry-pic {
       width: 112px;
       max-height: 168px;
@@ -5890,14 +5584,12 @@
     color: inherit;
   }
 
-  /* The ladder of a chapter's ranks (ui.ts, ladder): each seal and its name, the one reached ringed in ink, those to
-     come faded. Six equal columns, each seal and its ring inside its own (a seal shrinks before its ring would touch
-     the next); sized by the ladder's own width (it's a container), wherever it stands: under 24rem, where six names
-     can't stand apart, only the reached one is named, over its neighbours' empty room, inside the ladder at its ends. */
+  /* The ladder of a chapter's grades (ui.ts, ladder): each seal and its words, the one reached ringed in ink, those
+     to come faded. Four equal columns, each seal and its ring inside its own (a seal shrinks before its ring would
+     touch the next); a grade's words wrap in their column („Много добър 5“ on two lines where it must). */
   .ladder {
-    container: ladder / inline-size;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
     width: 100%;
     margin: 0;
@@ -5926,7 +5618,7 @@
     color: var(--ink-3);
     font: 700 0.75rem / 1.15 var(--font-sans);
     letter-spacing: -0.01em;
-    white-space: nowrap;
+    text-wrap: balance;
   }
 
   .ladder > .now .ladder-name {
@@ -5960,33 +5652,10 @@
     outline-color: #16132b;
   }
 
-  /* Large text: the ladder in two rows of three. */
+  /* Large text: the ladder in two rows of two. */
   .tight .ladder {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 10px;
-  }
-
-  /* A narrow ladder (six of the widest name, „Страница“, and room between them: 24rem): only the reached rank named,
-     centred under its seal, over its neighbours' empty room where it's wider than its column; at a row's end, where
-     that would run past the ladder, from the ladder's edge inwards (`safe`: a row's last step aligns from the right). */
-  @container ladder (width < 24rem) {
-    .ladder > :not(.now) .ladder-name {
-      visibility: hidden;
-    }
-
-    .ladder > .now:is(:first-child, :last-child) .ladder-name,
-    .tight .ladder > .now:is(:nth-child(3n + 1), :nth-child(3n)) .ladder-name {
-      justify-self: safe center;
-    }
-
-    .ladder > .now:last-child,
-    .tight .ladder > .now:nth-child(3n) {
-      direction: rtl;
-    }
-
-    .ladder > .now .ladder-name {
-      direction: ltr;
-    }
   }
 
   .result-share {
@@ -7042,8 +6711,8 @@
       margin-inline: auto;
     }
 
-    /* The book: its chapters five across, the page's width. */
-    main > :is(.screen.book, :has(.screen.book)) {
+    /* The book: its spread as wide as it is drawn (a chapter's one leaf keeps its own reading width). */
+    main > :is(.screen.book:not(.chapter-book), :has(> .screen.book:not(.chapter-book))) {
       max-width: none;
     }
 
@@ -7660,24 +7329,6 @@
     margin-top: 0;
   }
 
-  /* The Алманах's chapters one to a row once a chapter's longest word no longer fits half the column. */
-  .tight .chapters {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .tight .card-leaf {
-    min-height: 0;
-  }
-
-  /* A chapter's head: its glyph over its name, which has the sheet's width. */
-  .tight .chapter-head {
-    flex-wrap: wrap;
-  }
-
-  .tight .chapter-title {
-    flex-basis: 100%;
-  }
-
   /* A title's long word breaks where it must, wherever the title sits. */
   .tight h1,
   .tight h2 {
@@ -7905,9 +7556,9 @@
     white-space: normal;
   }
 
-  /* A best rank risen: its name whole on a line, the longest („Страница“, „Тетрадка“) on a 320px phone. */
+  /* A best grade risen: its words whole on a line, the longest („Много добър 5“) on a 320px phone. */
   .tight .rankup-name {
-    font-size: calc(12px + 0.875rem);
+    font-size: min(calc(12px + 0.875rem), 8.5vw);
   }
 
   /* A name whose last word holds no syllable to break at (a name ending in figures) breaks where it must, „ти“ still
@@ -7997,6 +7648,12 @@
   --you: var(--gold);
 }
 
+:root[data-heat="book"] {
+  --stage: #101634;
+  --deep: #04061a;
+  --you: var(--gold);
+}
+
 /* Paper: set in ink, whatever stage it's on. */
 :root[data-heat]
   :is(
@@ -8014,7 +7671,8 @@
     .streak-notice,
     .inkline,
     .news-facts,
-    .missed-day .missed
+    .missed-day .missed,
+    .book-leaf
   ) {
   --ink: #17141f;
   --ink-2: #3d3946;
@@ -8031,6 +7689,10 @@
 /* The stage's light: a glow from above, darker toward the foot; on black, two lamps, one gold. */
 :root[data-heat] {
   --glow: radial-gradient(70% 50% at 50% -10%, rgb(255 255 255 / 0.14), transparent 70%);
+}
+
+:root[data-heat="book"] {
+  --glow: radial-gradient(60% 40% at 50% -5%, rgb(255 220 150 / 0.14), transparent 70%);
 }
 
 :root[data-heat="h4"] {
@@ -8074,11 +7736,19 @@
     background: var(--glow), linear-gradient(to bottom, transparent 45%, rgb(0 0 0 / 0.22));
   }
 
-  /* The frame on the stage: the name slanted as the mark leans. */
-  :where(:root[data-heat]) .brand {
-    color: #fff;
+  /* The frame: the name slanted as the mark leans, in the stage's face on every page (the places beside it stand
+     still between a page on the stage and one off it); white on the stage. */
+  :root {
+    --display: "Sofia Sans Extra Condensed", "Arial Narrow", "Sofia Sans", sans-serif;
+  }
+
+  .brand {
     font: italic 900 min(1.5rem, 24px, 6.5vw) / 1 var(--display);
     letter-spacing: 0.02em;
+  }
+
+  :where(:root[data-heat]) .brand {
+    color: #fff;
   }
 
   :where(:root[data-heat]) .rosette .petal {
@@ -8274,21 +7944,26 @@
   }
 
   /* The places on the stage: words in the stage's own light, the one here underlined in the player's yellow; on a phone
-     a dark bar at the foot. */
+     a bar at the foot in the stage's deep colour, dark enough that its words read over a paper leaf scrolled under it. */
   :where(:root[data-heat]) .places-foot {
     border-color: rgb(255 255 255 / 0.14);
-    background: rgb(0 0 0 / 0.42);
+    background: color-mix(in srgb, var(--deep) 86%, transparent);
     backdrop-filter: blur(12px);
     box-shadow: none;
   }
 
-  :where(:root[data-heat]) :is(.places-foot, .places) a {
-    color: rgb(255 255 255 / 0.78);
+  /* The places' words are the stage's on every page, so that they stand still between a page on the stage and one
+     off it. */
+  :is(.places-foot, .places) a {
     font-family: var(--display);
     font-style: italic;
     font-weight: 900;
     letter-spacing: 0.02em;
     text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) :is(.places-foot, .places) a {
+    color: rgb(255 255 255 / 0.78);
   }
 
   :where(:root[data-heat]) :is(.places-foot, .places) a[aria-current="page"] {
@@ -8840,5 +8515,320 @@
   :where(:root[data-heat]) .ready-n {
     font-family: var(--display);
     font-style: italic;
+  }
+
+  /* ---- Алманах on the stage (screens/almanac.ts): the book, its leaves paper on the night blue. Its title page and
+     contents on the left leaf, the chapter last written in on the right with the fore-edge down its side; one under
+     the other on a phone, a spread from 56.25rem. A chapter is one leaf. ---- */
+
+  .book-spread {
+    display: grid;
+    gap: 18px;
+    width: 100%;
+    max-width: 40rem;
+    margin-inline: auto;
+  }
+
+  .book-leaf {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    padding: 22px 20px;
+    border-radius: 6px;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 6px 0 var(--deep);
+  }
+
+  .book-leaf.right {
+    padding-right: 34px;
+  }
+
+  .title-page {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding-bottom: 18px;
+    margin-bottom: 14px;
+    border-bottom: 2px solid var(--ink);
+    text-align: center;
+  }
+
+  .title-page .kicker {
+    margin: 0;
+  }
+
+  .title-page h1 {
+    margin: 0 0 8px;
+    font: italic 900 clamp(2.4rem, 11vw, 3.5rem) / 0.95 var(--display);
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+
+  .title-page .deck {
+    margin: 0;
+    color: var(--ink-3);
+  }
+
+  .tp-nums {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .tp-nums p {
+    display: grid;
+    margin: 0;
+  }
+
+  .tp-nums b {
+    font: italic 900 2.4rem / 1 var(--display);
+  }
+
+  /* Large text: the numbers one under the other. */
+  .tight .tp-nums {
+    grid-auto-flow: row;
+  }
+
+  .tp-nums span {
+    color: var(--ink-3);
+    font: var(--t-note);
+  }
+
+  .tp-nums .pen b {
+    color: var(--grey);
+  }
+
+  .book-h {
+    margin: 0 0 10px;
+    font: italic 900 1.9rem / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  .toc {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .toc li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  /* A line of the contents: the seal, the name with its dots, the grade and the ink, on one line; where the leaf is
+     narrow (a phone, large text), the grade under the name. */
+  .toc {
+    container: toc / inline-size;
+  }
+
+  .toc a {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 12px;
+    min-height: 58px;
+    padding-block: 6px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .toc-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  @container toc (width < 26rem) {
+    .toc a {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .toc a > .seal {
+      grid-row: span 2;
+    }
+
+    .toc-grade {
+      grid-row: 2;
+      grid-column: 2;
+    }
+
+    .toc-n {
+      grid-row: 1 / span 2;
+      grid-column: 3;
+    }
+  }
+
+  .toc-name {
+    min-width: 0;
+    font: italic 900 1.3rem / 1.05 var(--display);
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .toc a:hover .toc-name,
+    .book-more:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+    }
+  }
+
+  .toc-dots {
+    flex: 1;
+    min-width: 12px;
+    align-self: center;
+    margin-top: 0.6em;
+    border-bottom: 2px dotted var(--line-2);
+  }
+
+  .toc-grade {
+    color: var(--ink-3);
+    font: var(--t-note);
+    white-space: nowrap;
+  }
+
+  .toc-n {
+    min-width: 2ch;
+    font: italic 900 1.6rem / 1 var(--display);
+    text-align: right;
+  }
+
+  .ch-head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 14px;
+    margin-bottom: 4px;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .ch-head .kicker,
+  .ch-head p {
+    margin: 0;
+  }
+
+  .ch-name {
+    margin: 0;
+    font: italic 900 clamp(2.1rem, 11vw, 2.75rem) / 0.95 var(--display);
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+
+  .ch-sub {
+    color: var(--ink-3);
+    font: var(--t-note);
+  }
+
+  .ch-next {
+    margin: 6px 0 0;
+    color: var(--ink-3);
+    font: var(--t-note);
+  }
+
+  .book-leaf .chapter-play {
+    margin-block: 12px 18px;
+  }
+
+  /* The entries: ink ruled down the side in the chapter's colour, pencil dashed in grey and lighter. */
+  .book-leaf .entries {
+    gap: 0;
+  }
+
+  .book-leaf .entry {
+    gap: 3px;
+    padding: 16px 0 16px 14px;
+    border-radius: 0;
+    background: none;
+    border-bottom: 1px solid var(--line);
+    border-left: 5px solid var(--tv);
+  }
+
+  .book-leaf .entry.ink::before {
+    content: none;
+  }
+
+  .book-leaf .entry.met {
+    border-left: 5px dashed var(--line-2);
+    box-shadow: none;
+    color: var(--ink-3);
+  }
+
+  .book-leaf .entry-when,
+  .book-leaf .kicker {
+    margin: 0;
+    color: var(--ink-3);
+    font: var(--t-label);
+    font-family: var(--display);
+    font-style: italic;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .book-leaf .entry-word {
+    font: italic 900 1.75rem / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  .book-leaf .entry.met .entry-word {
+    color: var(--ink-3);
+  }
+
+  .book-more {
+    justify-self: start;
+    margin-top: 12px;
+    color: var(--ink);
+    font: italic 900 1.2rem / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  .fore-edge {
+    position: absolute;
+    top: 10px;
+    right: 6px;
+    bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: 12px;
+  }
+
+  .fore-edge i {
+    border-radius: 2px;
+    background: var(--tv);
+  }
+
+  .chapter-book {
+    display: grid;
+    gap: 14px;
+    width: 100%;
+    max-width: 47.5rem;
+    margin-inline: auto;
+  }
+
+  .chapter-book > .back {
+    color: var(--ink);
+  }
+
+  @media (min-width: 56.25rem) {
+    .book-spread {
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      max-width: 70rem;
+    }
+
+    .book-leaf.left:not(:only-child) {
+      border-radius: 6px 0 0 6px;
+      background: linear-gradient(to left, rgb(0 0 0 / 0.09), transparent 26px), var(--paper);
+    }
+
+    .book-leaf.right {
+      padding-left: 34px;
+      border-radius: 0 6px 6px 0;
+      background: linear-gradient(to right, rgb(0 0 0 / 0.11), transparent 30px), var(--paper);
+    }
   }
 }

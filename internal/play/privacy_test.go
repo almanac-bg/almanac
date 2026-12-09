@@ -15,8 +15,10 @@ func ranked(ranks []ChapterRank) bool {
 
 // A profile, anyone's to see, shows the ranks by chapter (DECISIONS.md, „The direction“), and the streak
 // only as it is now (TestProfileShowsTheStreakNow): no lifetime totals and nothing of mastery. The ranks are kept as a
-// day's issue finishes, so a game under way never shows; nor does the day they started.
+// day's issue finishes, so a game under way never shows; nor does the day they started. On a low ladder, so that the
+// day makes a grade.
 func TestProfileShowsRanks(t *testing.T) {
+	lowLadder(t)
 	w := setup(t)
 	ctx := t.Context()
 	ana := w.user()

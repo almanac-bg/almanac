@@ -260,7 +260,7 @@ const factsRule = `WITH met AS (
 	SELECT ?1, question_id, ink, at, run_id FROM ranked WHERE k = 1`;
 
 /** Makes the player one who has answered these questions right (in a game of nothing), straight in the test server's
- * database: their facts are in the Алманах (play/ink.go), in grey, or in `ink`, written at a moment (`at`, ms; now
+ * database: their facts are in the Алманах (play/ink.go), in pencil (grey), or in `ink`, written at a moment (`at`, ms; now
  * if not given). */
 export async function knows(page: Page, ids: string[], at = Date.now(), ink = false): Promise<void> {
   await inDB(page, (db, id) => {
@@ -294,14 +294,17 @@ export const chapters = [
   "nature",
 ];
 
-/** Makes the player (a guest, made now if there's none) one with a seal of `level` in every chapter (2 Страница, 3
- * Тетрадка …), its rank told, straight in the test server's database: Профил's seals, a long name („Изкуство и
- * литература“) among them. Each chapter's ink is its rank's first, or as `ink` gives it. */
+/** The ink each grade starts at, by level (play.Ranks): none, Среден 3, Добър 4, Много добър 5, Отличен 6. */
+const gradeFrom = [0, 5, 20, 50, 150];
+
+/** Makes the player (a guest, made now if there's none) one with a grade of `level` in every chapter (1 Среден 3, 2
+ * Добър 4, 3 Много добър 5, 4 Отличен 6), its rank told, straight in the test server's database: Профил's grades, a
+ * long name („Изкуство и литература“) among them. Each chapter's ink is its grade's first, or as `ink` gives it. */
 export async function ranked(page: Page, level = 3, ink: Record<string, number> = {}): Promise<void> {
   await inDB(page, (db, id) => {
     const add = db.prepare(`INSERT OR REPLACE INTO ranks (user_id, chapter, level, ink, told)
       VALUES (?, ?, ?, ?, ?)`);
-    for (const c of chapters) add.run(id, c, level, ink[c] ?? [0, 1, 5, 15, 40][level] ?? 15, level);
+    for (const c of chapters) add.run(id, c, level, ink[c] ?? gradeFrom[level] ?? 50, level);
   });
 }
 
@@ -341,13 +344,13 @@ export const longestNational = [
   .map((m) => m[1] ?? "")
   .reduce((a, b) => (b.length > a.length ? b : a), "");
 
-/** Makes the player's rank in these chapters `level`, risen from the one under it and not yet told: the next news
- * tells it (play.roseOf), as the player's best rank risen if no chapter is higher (after ranked(page, level - 1)). */
+/** Makes the player's grade in these chapters `level`, risen from the one under it and not yet told: the next news
+ * tells it (play.roseOf), as the player's best grade risen if no chapter is higher (after ranked(page, level - 1)). */
 export async function rose(page: Page, level: number, risen: string[]): Promise<void> {
   await inDB(page, (db, id) => {
     const add = db.prepare(`INSERT OR REPLACE INTO ranks (user_id, chapter, level, ink, told)
       VALUES (?, ?, ?, ?, ?)`);
-    for (const c of risen) add.run(id, c, level, [0, 1, 5, 15, 40][level] ?? 15, level - 1);
+    for (const c of risen) add.run(id, c, level, gradeFrom[level] ?? 50, level - 1);
   });
 }
 
@@ -429,7 +432,7 @@ export function mailedCode(email: string): string {
   }
 }
 
-/** A player kept a while, as their places show them: a seal in every chapter, a friend of a long name with seals too,
+/** A player kept a while, as their places show them: a grade in every chapter, a friend of a long name with seals too,
  * a duel with the friend played to its end, the keys to /admin. Returns the friend's username and the duel. */
 export async function keptPlayer(page: Page, browser: Browser): Promise<{ tag: string; duel: number }> {
   const other = await (await browser.newContext()).newPage();
@@ -491,7 +494,9 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
     // A name in a wide row whole: never clipped or ended with „…“. A name set inline (its words wrapping in its row)
     // has no box of its own to be cut in: its row's box is the one measured (and an inline box's own widths are
     // nothing to go by: Chromium has none, Firefox its words' run against a clientWidth of 0).
-    for (const el of document.querySelectorAll(".friend-name, .duel-card-name, .me-who h1, .seal-row-name")) {
+    for (const el of document.querySelectorAll(
+      ".friend-name, .duel-card-name, .me-who h1, .seal-row-name, .toc-name",
+    )) {
       let box: Element = el;
       while (box.parentElement && getComputedStyle(box).display === "inline") box = box.parentElement;
       const style = getComputedStyle(box);
@@ -501,10 +506,8 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
     // A friend's @username only where two share a name.
     for (const el of document.querySelectorAll(".friend-tag:not(.same)"))
       if ((el as HTMLElement).offsetParent !== null) out.push(`a tag shown ${say(el)}`);
-    // Inside its card: a seal's name, a friend's day, a chapter's words.
-    for (const card of document.querySelectorAll(
-      ".seal-row, .friend, .duel-card, .chapter-stand, .entry, .way, .card-leaf",
-    )) {
+    // Inside its card: a seal's name, a friend's day, a chapter's words, a line of the book's contents.
+    for (const card of document.querySelectorAll(".seal-row, .friend, .duel-card, .ch-head, .entry, .way, .toc a")) {
       const box = card.getBoundingClientRect();
       for (const el of card.querySelectorAll("*")) {
         // What shows of it: a box that clips (a bar's fill) cuts it to its own.
@@ -527,7 +530,7 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
       for (const b of seals.slice(i + 1))
         if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
           out.push("two seals over each other");
-    // A ladder of ranks: its names apart („СтраницаТетрадка“ once), each inside the ladder, and the reached seal's
+    // A ladder of grades: its names apart („Среден 3Добър 4“ once), each inside the ladder, and the reached seal's
     // ring (5.5px outside it) inside its own column, clear of the next seal.
     for (const ladder of document.querySelectorAll(".ladder")) {
       const box = ladder.getBoundingClientRect();

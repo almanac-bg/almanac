@@ -77,7 +77,7 @@ test("just played, the day's ink is told whole, by its chapters", async ({ page 
     "href",
     "/almanac/geography?fact=geo-961",
   );
-  await expect(news.locator(".news-met")).toHaveText("Един от въпросите вече беше в твоя Алманах и остава в сиво.");
+  await expect(news.locator(".news-met")).toHaveText("Един от въпросите вече беше в твоя Алманах и остава в молив.");
   await expect(page.locator(".summary .day-entry, .summary .entry-q, .summary .standing")).toHaveCount(0);
   await expect(page.locator(".summary .btn.primary")).toHaveCount(1);
 });

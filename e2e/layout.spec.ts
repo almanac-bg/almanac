@@ -707,9 +707,9 @@ for (const size of sizes)
       });
 
       // What a fresh game never draws: the cover on the longest national day with a friend's duel waiting, a chapter of
-      // several pages, and the day's two big moments at once (ten of ten, a best rank risen to „Страница“, the longest
-      // rank's name), the player's name ending in figures beside „ти“ on the day's board.
-      test("a long-time player's moments: a national day, a chapter's pages, ten of ten and a best rank risen", async ({
+      // several pages, and the day's two big moments at once (ten of ten, a best grade risen to „Много добър 5“, the
+      // longest grade's name), the player's name ending in figures beside „ти“ on the day's board.
+      test("a long-time player's moments: a national day, a chapter's pages, ten of ten and a best grade risen", async ({
         page,
       }) => {
         test.setTimeout(150_000);
@@ -740,7 +740,7 @@ for (const size of sizes)
           await route.fulfill({ response: res, json: p });
         });
         await page.goto("/");
-        await ranked(page, 1);
+        await ranked(page, 2);
         await daysPlayed(page, 1, 2, 3);
         await knows(page, ["geo-001"], Date.now(), true);
         await page.request.patch("/api/me", { data: { name: own("Константинова2009") } });
@@ -781,19 +781,21 @@ for (const size of sizes)
             );
           expect.soft(off, `a chapter's pages past the screen${at}`).toEqual([]);
         }
-        // The day played (as the server has it, none right; drawn all right), three chapters risen to „Страница“,
-        // the best rank with them.
+        // The day played (as the server has it, none right; drawn all right), three chapters risen to „Много добър 5“,
+        // the best grade with them: its ladder the four grades, the one reached named.
         const run = (await (await page.request.post("/api/day", { data: {} })).json()) as { id: number };
         await givenUp(page, run.id);
         for (const percent of passes) {
           if (big) await textNow(page, percent);
           const at = big ? `, ${percent} %` : "";
-          await rose(page, 2, ["history", "movies", "sports"]);
+          await rose(page, 3, ["history", "movies", "sports"]);
           await page.goto("/");
           await expect(page.locator(".result .perfect")).toBeVisible();
-          await expect(page.locator(".rankup .rankup-name")).toHaveText("Страница");
+          await expect(page.locator(".rankup .rankup-name")).toHaveText(/^Много\sдобър\s5$/);
+          await expect(page.locator(".rankup .ladder > li")).toHaveCount(4);
+          await expect(page.locator(".rankup .ladder > .now .ladder-name")).toHaveText(/^Много\sдобър\s5$/);
           await settled(page);
-          expect.soft(await byDayAndNight(page, () => placeFlaws(page)), `ten of ten, a rank risen${at}`).toEqual([]);
+          expect.soft(await byDayAndNight(page, () => placeFlaws(page)), `ten of ten, a grade risen${at}`).toEqual([]);
           const lines = await page.evaluate(() =>
             [".score-n", ".rankup-name"].map((s) => {
               const el = document.querySelector(s);

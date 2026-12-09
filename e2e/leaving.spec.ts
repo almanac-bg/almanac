@@ -192,7 +192,7 @@ test("a chapter counts in only after a tap; a reload goes back to its question, 
   await expect(page.getByRole("heading", { name: "Приготви се" })).toHaveCount(0);
   // Back goes to the chapter, where the tap was; forward comes to the result again.
   await page.goBack();
-  await expect(page.locator(".chapter")).toBeVisible();
+  await expect(page.locator(".chapter-book")).toBeVisible();
   await page.goForward();
   await expect(page.locator(".summary .score-n")).toHaveText(score);
 });
@@ -298,7 +298,7 @@ test("a game's page left before it's ready holds nothing over the page come to",
   await page.goto("/");
   await dealt(page, "history", [kinds()[0].q.id]);
   await page.goto("/almanac/history");
-  await expect(page.locator(".chapter")).toBeVisible();
+  await expect(page.locator(".chapter-book")).toBeVisible();
   await page.getByRole("link", { name: "Играй 10 въпроса" }).click();
   await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
   await page.goBack();

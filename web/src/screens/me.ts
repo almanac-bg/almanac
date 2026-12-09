@@ -1,7 +1,7 @@
 // Профил: who you are in the game, in its budget's order (DESIGN.md, Places): your face (a tap on it, its ↻ on it, gives
 // another nobody has), your name and tag, and the streak as it is now under them, as
 // another's page has it; your seals, one list, a row a chapter with its rank, its progress to the next and its ink, the
-// most ink first, the book's whole ink beside „Печати“; and Настройки, last. One column, on a big screen too. A guest
+// most ink first, the book's whole ink beside „Оценки“; and Настройки, last. One column, on a big screen too. A guest
 // is asked to keep their game, and the way in for a profile from elsewhere is apart from it (the sign-in page:
 // screens/signin.ts, signInPage). Nobody on this device yet: that page instead. No lifetime totals but
 // the book's ink (DECISIONS.md: ink, summed, earned only by the day's issue). No way to the page
@@ -169,11 +169,11 @@ function seals(ranks: ChapterRank[] | null, s: Stats | null): Child {
   return sealsSection(
     ranks.map((r) => ({ ...r, ink: s?.ink?.[r.chapter] ?? r.ink })),
     [
-      h("p", { class: "seals-none" }, "Още нямаш печат."),
+      h("p", { class: "seals-none" }, "Още нямаш оценка."),
       h(
         "p",
         { class: "small" },
-        "Печат за тема получаваш с първия ѝ факт с мастило — при верен отговор в броя на деня.",
+        "Първата оценка по тема, Среден 3, идва с петия ѝ факт с мастило. Всеки верен отговор в броя на деня записва един.",
       ),
     ],
   );

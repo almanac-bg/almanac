@@ -62,7 +62,7 @@ test("the day: ten questions, the result, the review, and one try only", async (
   await expect(page.locator(".summary").getByRole("tab")).toHaveCount(0);
   await page.goto("/me");
   await expect(page.locator(".me-seals")).toBeVisible();
-  // The seals one list, a row a chapter with a rank; none on the avatar.
+  // The grades one list, a row a chapter with a grade; none on the avatar.
   await expect(page.locator(".avatar .seal")).toHaveCount(0);
   if (await page.locator(".me-seals .seal-row").count()) {
     await expect(page.locator(".me-seals .seal-row").first().locator(".standing-bar")).toBeVisible();

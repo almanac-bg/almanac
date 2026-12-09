@@ -44,8 +44,9 @@ func (w *world) sundayLate(user int64) int64 {
 }
 
 // What follows a run is judged by the run, not by when it's done: the sweep's retry after midnight still counts the
-// ranks from the Sunday issue's ink, however late it comes.
+// ranks from the Sunday issue's ink, however late it comes. On a low ladder, so that the issue makes a grade.
 func TestAfterRetryAcrossMidnight(t *testing.T) {
+	lowLadder(t)
 	w := setup(t)
 	ctx := context.Background()
 	ana, bo := w.user(), w.user()

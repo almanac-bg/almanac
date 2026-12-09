@@ -60,7 +60,7 @@ test("a streak at stake: unlit till the day lights it, pointed to from a chapter
   await playRun(page);
   await expect(page.getByRole("button", { name: "Още десет въпроса" })).toHaveClass(/primary/);
   await expect(page.getByRole("link", { name: "Към днешния брой" })).toHaveCount(0);
-  await expect(page.locator(".summary")).toContainText("Фактите от играта са в твоя Алманах, в сиво.");
+  await expect(page.locator(".summary")).toContainText("Фактите от играта са в твоя Алманах, в молив.");
 });
 
 test("a week's streak on Днес, and the day played: no sheet over the result, no note of it", async ({ page }) => {

@@ -50,14 +50,16 @@ const AlmanacPage = 30
 const AlmanacSearch = 60
 
 // Almanac is a page of a player's book (a chapter, or all of it), the latest written first; each chapter's ink (Ink:
-// the one number a chapter says; grey is listed, never counted); and where the next page starts (none after the
-// last). The first page has each chapter's rank too.
+// what it knows) and grey (Pencil: met, not yet known); and where the next page starts (none after the last). The
+// first page has each chapter's grade too.
 type Almanac struct {
 	Facts []Learned `json:"facts"`
 	// Found is how many entries the page's chapter (and the search) lists: its pages are Found / AlmanacPage.
 	Found int            `json:"found"`
 	Ink   map[string]int `json:"ink"`
-	Next  string         `json:"next,omitempty"`
+	// Pencil is each chapter's facts in grey (ink.go): „в молив“, as the book counts them.
+	Pencil map[string]int `json:"pencil"`
+	Next   string         `json:"next,omitempty"`
 	// Page is which page of the chapter this is, from 0: the one asked for, or the one that holds the fact asked for
 	// (AlmanacQuery.Fact).
 	Page int `json:"page,omitempty"`
@@ -65,6 +67,8 @@ type Almanac struct {
 	Ranks []ChapterRank `json:"ranks,omitempty"`
 	// Since is the day the player's book began: their first game's.
 	Since string `json:"since,omitempty"`
+	// Streak is the player's days in a row (runs.go), as the book's title page says it. The first page only.
+	Streak int `json:"streak,omitempty"`
 }
 
 // AlmanacQuery is what a page of the book is asked for: a chapter ("": all of it), where the page before ended (its
@@ -125,7 +129,7 @@ func hasWords(q bank.Question, words []string) bool {
 // it shows one twice. Every fact of the book is gone through (the ink is counted from all of them), but only those on
 // the page are made into entries (learnedAs).
 func (g *Game) AlmanacOf(ctx context.Context, userID int64, aq AlmanacQuery) (Almanac, error) {
-	out := Almanac{Facts: []Learned{}, Ink: map[string]int{}}
+	out := Almanac{Facts: []Learned{}, Ink: map[string]int{}, Pencil: map[string]int{}}
 	fromAt, fromID, paged := strings.Cut(aq.From, ":")
 	before, err := strconv.ParseInt(fromAt, 10, 64)
 	paged = paged && err == nil
@@ -139,6 +143,8 @@ func (g *Game) AlmanacOf(ctx context.Context, userID int64, aq AlmanacQuery) (Al
 	err = g.written(ctx, userID, func(q bank.Question, w written) {
 		if w.ink {
 			countIn(out.Ink, q)
+		} else {
+			countIn(out.Pencil, q)
 		}
 		at := w.at
 		if !inChapter(q, aq.Chapter) || paged && (at.at > before || at.at == before && q.Base().ID >= fromID) {
@@ -179,6 +185,9 @@ func (g *Game) AlmanacOf(ctx context.Context, userID int64, aq AlmanacQuery) (Al
 			out.Since = dayOf(time.UnixMilli(since.Int64))
 		}
 		if out.Ranks, err = g.RanksOf(ctx, userID); err != nil {
+			return out, err
+		}
+		if out.Streak, err = g.Streak(ctx, userID); err != nil {
 			return out, err
 		}
 	}

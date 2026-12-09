@@ -35,7 +35,7 @@ packages' doc comments; this file holds only what must not drift.
 - **The direction (owner, 2026-11-20; final).** The owner asked for one direction to keep for years, after which the
   work is only fixing and finishing; it was set after eight rounds of independent review (simulations, player panels,
   evidence, security), whose last round found no flaw in it. *Every day ten questions; each one a player gets right in
-  the issue writes its fact in ink in their Алманах; their rank in a chapter says how much of it the book holds in ink;
+  the issue writes its fact in ink in their Алманах; their grade in a chapter says how much of it the book holds in ink;
   played alone, with friends, and beside all of Bulgaria.* Not to drift:
   - **Three places:** Днес (the issue and, on its result, the day's rivals), Алманах (the book), Приятели (friends,
     duels). Профил and Настройки open from the avatar. Nothing else gets a place. The day among friends is about the
@@ -60,25 +60,26 @@ packages' doc comments; this file holds only what must not drift.
     medium one while the bank has them, written for by the runway); the rest plain choices, a true-or-not and the hard
     number last (`daySlots`).
   - **Ink.** A right answer in the issue, the first time a player meets that question, writes its fact in ink. Every
-    other fact a player meets (a miss, or any answer in chapter games and duels) is in the book in grey, as met: never
-    counted, never promised to turn into ink. A chapter shows one number, its ink.
-  - **Each chapter's seal (печат) is its rank,** from ink, never falling, named for the book, not the person
-    (Бележка 1, Страница 5, Тетрадка 15, Книга 40, Том 100, Летопис 250, then „Летопис · 2“ for each further 100):
-    a badge of its own (not the logo); the way to the next rank is a bar of the chapter's ink out of the next rank's, in
-    steps (2026-11-22, the owner: how many are left should show without reading a number; the way halved, and its right
-    end halved again, until five or fewer are left, one ink each, so a long way is a few big steps and the last few are
-    facts),
-    the rank named under its left end and what's left under its right (2026-11-22: a bar of the way between two ranks
-    was empty just past each, and its ends named nothing, so it didn't show how close the next was: „Страница“, „още 8
-    до „Тетрадка““); a player's seals are on their profile and in their Алманах, never with their name nor on their
-    face (the owner, 2026-11-22, „махни печата от аватара навсякъде“: it had been on the avatar's corner since
-    2026-11-21), the rank's name only in the Алманах, on Профил and on a rank-up; no seal is worn, none chosen. No
-    check against guessing: the names claim nothing a count doesn't hold. A seal's reward is the seal itself: it
-    unlocks no face. Mastery is hidden: it steers chapter games and duels.
+    other fact a player meets (a miss, or any answer in chapter games and duels) is in the book in pencil („в молив“,
+    grey), as met. A chapter says what it knows (its ink) and what it has in pencil (2026-12-09, the book of the v7
+    redesign: „146 знам · 7 в молив“); only ink counts toward a grade.
+  - **Each chapter's seal (печат) is its grade** (the owner, 2026-12-09, the v7 redesign, replacing the book-named
+    ranks Бележка to Летопис): a teacher's mark from its ink, never falling, Среден 3 at 5 facts, Добър 4 at 20,
+    Много добър 5 at 50, Отличен 6 at 150, the highest; under 5, none (an empty ring). The seal is wax in the chapter's
+    colour with the grade pressed in it. A grade risen is told once, the first too („Нова оценка“). The way to the
+    next grade is said in words on the chapter („Още 15 факта с мастило до Добър 4.“) and as a bar on Профил; a
+    player's grades are on their profile and in their Алманах, never with their name nor on their face (the owner,
+    2026-11-22, „махни печата от аватара навсякъде“); no seal is worn, none chosen. No check against guessing: a grade
+    claims nothing a count doesn't hold. A seal's reward is the seal itself: it unlocks no face. Mastery is hidden: it
+    steers chapter games and duels.
+  - **The Алманах is a book** (the owner, 2026-12-09, v7), on the night blue: its title page (whose book, „знам“,
+    „в молив“, the days in a row) and its contents, a line a chapter (the seal, the name, dots, the grade in words and
+    its ink), and beside it (under it on a phone) the chapter last written in; a chapter is a leaf of the book, its
+    entries „Знам го“ in ink and „В молив“ in pencil, the latest first.
     These are the only levels, titles and unlocks; nothing else adds up across games (no XP, currencies, goals,
     achievements, notes as rewards, lifetime totals, rating, divisions, leagues, rooms). Anything live stays out until
     the owner reopens it.
-    Профил names the book's whole ink beside „Печати“ (2026-11-22): it is ink, summed, earned only by the day's issue,
+    Профил names the book's whole ink beside „Оценки“ (2026-11-22): it is ink, summed, earned only by the day's issue,
     so it adds no second score. No statistics of one's answers on it (2026-11-22, the owner: a chapter's „% верни“ on
     the profile was mocked up and declined, „не ме кефи, остави“): not to be proposed again.
   - **The streak counts days the issue was played** and forgives up to two missed days a week by itself; an ended
@@ -131,21 +132,21 @@ packages' doc comments; this file holds only what must not drift.
     nothing the link shows, nor anything the game answers about it, says whose it is: a request by it (Friends) names
     nobody to its sender until it's accepted (2026-11-24).
   - **A result has a budget:** the score in the issue's dial, what the day wrote in the book (its ink by chapter, a
-    rank risen: 2026-11-22, no single question picked out of the ten), the streak with today's in it (2026-11-23, the
+    grade risen: 2026-11-22, no single question picked out of the ten), the streak with today's in it (2026-11-23, the
     owner: it grew out of sight once the „Утре“ card went), one action (a friend's duel waiting, else „Сподели“:
     2026-11-23, the owner), the day's rivals, how Bulgaria did on average, and the player's place in one line (no
     „Утре“ card, nothing of tomorrow's issue: 2026-11-22, the owner: superfluous). Everything else is in the
     questions' dialog, off the page: one dialog for every game's questions (the day's, a chapter's game's, a
     duel's), opened by „Прегледай въпросите“, by the score's card, and by a tile at its question (2026-11-22, the
     owner: the list in the page made the result long, and a duel had a second kind of it). A
-    wrong game is never celebrated; a best rank rising and a ten of ten are the only big moments.
+    wrong game is never celebrated; a best grade rising and a ten of ten are the only big moments.
   - **The day's questions say how the player's friends did** (owner, 2026-11-22): in the day's questions' dialog,
     under how Bulgaria did with each question, which of the friends who finished the day got it right (up to four by
     name, each with their sign; more, two rows, those who did and those who didn't, each opening to its whole list);
     never before the player has finished, never anyone's answers. The day is the same ten for everyone, and this turns
     a score into something to talk about. The day's issue only: a duel's dialog shows its two sides, a chapter's game
     has no friends in it. The faces there are the players' faces alone, as everywhere.
-  - **The player's nouns are a closed list:** Брой, близо, серия, тема, Алманах (глави, факти, мастило), печат, игра
+  - **The player's nouns are a closed list:** Брой, близо, серия, тема, Алманах (глави, факти, мастило, молив), печат, оценка, игра
     по тема, приятели, класация, дуел, споделяне, профил, напомняне. Adding one is the owner's
     call.
   - **What questions are about is a „тема“; „глава“ is the book's word** (owner, 2026-11-22, undoing „глава“
@@ -203,7 +204,7 @@ packages' doc comments; this file holds only what must not drift.
   only there, the direction's rules are set aside: time counts (a right answer earns more the sooner it comes, ties go
   to the quicker, the final's point to the faster right answer), a row of right answers is named („серия“), one number
   adds up across matches (опит, with its board), and the player's page has statistics of their answers. The day, the
-  Алманах, its ink, ranks and seals, the streak and Приятели are untouched by it, and none of it is brought into them,
+  Алманах, its ink, grades and seals, the streak and Приятели are untouched by it, and none of it is brought into them,
   but for one thing: a question the Арена served counts as met everywhere (not dealt again while others remain, and
   never ink later), as any question played does.
   Only for players with a profile (owner, 8 Dec): without one, no game but the day's issue; /arena sends a visitor
