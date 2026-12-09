@@ -189,9 +189,10 @@ almanac.db`.
 отваря за всеки, който проверява подписите.
 
 **Пощата.** Излиза през Scaleway TEM (console.scaleway.com: домейнът `almanac.bg` и ключът в `SMTP_URL`, който има
-срок, видим там), влиза в Proton (privacy@, abuse@, postmaster@). Записите ѝ са в зоната на Cloudflare и не зависят
-от сървъра: MX, SPF, DKIM (на Proton и на Scaleway), DMARC, `_mta-sts` и `_smtp._tls`, CAA и записите за потвърждение
-(Google, Proton, GitHub). Ако зоната някога се мести, първо *DNS → Records → Export*: оттам се правят наново.
+срок, видим там). Влиза само privacy@: Cloudflare Email Routing (безплатно, *Email → Email Routing*) го препраща на
+личния имейл на собственика (същия като `ALERT_EMAIL`); друг адрес няма, писмо до него се връща. Записите ѝ са в зоната
+на Cloudflare и не зависят от сървъра: MX (на Cloudflare), SPF, DKIM (на Cloudflare и на Scaleway), DMARC, `_mta-sts`,
+CAA и записите за потвърждение (Google, GitHub). Ако зоната някога се мести, първо *DNS → Records → Export*: оттам се правят наново.
 
 **Тайните извън сървъра.**
 
@@ -201,7 +202,7 @@ almanac.db`.
 - `DEPLOY_KEY` и `RELEASE_SIGNING_KEY`: само в средата `production` в GitHub. Загубен се прави наново: първият както
   в стъпка 7, вторият както казва `deploy/release-signers`.
 - Ключът на сървъра за въпросите: само на сървъра, нов с всеки сървър (стъпка 2).
-- Профилите в Hetzner, Cloudflare, Register.BG, Scaleway, Proton, Better Stack и GitHub: на собственика, с вход в
+- Профилите в Hetzner, Cloudflare, Register.BG, Scaleway, Better Stack и GitHub: на собственика, с вход в
   мениджъра на пароли.
 
 ### Наблюдение
