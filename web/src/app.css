@@ -821,6 +821,11 @@
       max-width: none;
     }
 
+    /* Днес's cover as wide as the mockup's page (1080px), its masthead's rules across it. */
+    main > :has(> .screen > .issue.day) {
+      max-width: 1080px;
+    }
+
     .screen.spread,
     .summary.spread {
       display: grid;

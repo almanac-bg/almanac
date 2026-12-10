@@ -48,7 +48,7 @@ test("just played, the day's ink is the line under the dial, a grade risen on pa
           { chapter: "geography", ink: 1, facts: ["geo-961"] },
         ],
         metBefore: 1,
-        rose: { ranks: [{ chapter: "history", name: "Среден 3", to: 3, ink: 5 }] },
+        rose: { ranks: [{ chapter: "history", name: "Среден 3", to: 1, ink: 5 }] },
       },
     }),
   );
@@ -94,7 +94,7 @@ test("the result lands still: its action drawn once, under what the day wrote, a
       json: {
         ink: 2,
         chapters: [{ chapter: "history", ink: 2, facts: [] }],
-        rose: { ranks: [{ chapter: "history", name: "Среден 3", to: 3, ink: 5 }] },
+        rose: { ranks: [{ chapter: "history", name: "Среден 3", to: 1, ink: 5 }] },
       },
     });
   });

@@ -1247,21 +1247,10 @@ test.describe("a finger's room", () => {
     await page.getByRole("button", { name: "Потвърди" }).click();
     await expect(page.getByRole("button", { name: "Излез от другите устройства" })).toBeVisible();
     expect(await smallTargets(page), "/settings").toEqual([]);
-    await page.route("**/api/me/news", (route) =>
-      route.fulfill({
-        json: {
-          ink: 3,
-          chapters: [
-            { chapter: "history", ink: 2, facts: ["his-002", "his-003"] },
-            { chapter: "movies", ink: 1, facts: ["mov-001"] },
-          ],
-        },
-      }),
-    );
     const run = (await (await page.request.post("/api/day", { data: {} })).json()) as { id: number };
     await givenUp(page, run.id);
     await page.goto("/");
-    await expect(page.locator(".ink-row")).toBeVisible();
+    await expect(page.locator(".after-line")).toBeVisible();
     expect(await smallTargets(page), "/, the day played").toEqual([]);
     await friend.context().close();
     await asks.context().close();
