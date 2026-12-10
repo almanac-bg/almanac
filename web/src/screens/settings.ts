@@ -188,8 +188,9 @@ function nameForm(): Child {
         ref: (el) => {
           nameField = el as HTMLInputElement;
         },
-        // Room past the rule's 30, so that a longer name is refused in words (the server's), never cut short and saved.
-        maxlength: 60,
+        // The rule's 30 (account.NameMax), as the words under it say: a field that took more said „2 до 30“ only after
+        // (review 2026-12-10). fields.test.ts holds the two equal.
+        maxlength: 30,
         value: name,
         oninput: typed(name.set),
       }),

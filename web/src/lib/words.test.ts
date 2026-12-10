@@ -9,6 +9,8 @@ import {
   issueOf,
   keepNumbers,
   keepShort,
+  namesWords,
+  notPlayedWords,
   searchWords,
   stakeWords,
   weekday,
@@ -163,6 +165,20 @@ test("a one-letter word stays with the word after it at a line's end", () => {
   assert.equal(keepShort("В България", true), "В България");
   assert.equal(keepShort("С лък", true), `С${nb}лък`);
   assert.equal(keepShort("в „Тракия“", true), `в${nb}„Тракия“`);
+});
+
+test("friends who haven't played: „още“ once, in every count (review 2026-12-10: „и още 2 още не са играли“)", () => {
+  const nb = String.fromCharCode(0xa0); // a number never apart from its „още“
+  assert.equal(notPlayedWords(["Деси"]), "Днешният брой още чака Деси.");
+  assert.equal(notPlayedWords(["Деси", "Тодор"]), "Деси и Тодор още не са играли.");
+  assert.equal(notPlayedWords(["А", "Б", "В", "Г"]), "А, Б, В и Г още не са играли.");
+  assert.equal(notPlayedWords(["А", "Б", "В", "Г", "Д"]), `А, Б, В и още${nb}2 не са играли днес.`);
+  assert.equal(notPlayedWords(["А", "Б", "В", "Г", "Д", "Е", "Ж", "З"]), `А, Б, В и още${nb}5 не са играли днес.`);
+  for (let n = 1; n <= 12; n++) {
+    const words = notPlayedWords(Array.from({ length: n }, (_, i) => `Име${i}`));
+    assert.ok((words.match(/още/g) ?? []).length <= 1, words);
+  }
+  assert.equal(namesWords(["А", "Б", "В", "Г", "Д"]), `А, Б, В и още${nb}2`);
 });
 
 test("a search's words as the server takes them: in lower case, between spaces, its first 60 letters", () => {

@@ -1,7 +1,7 @@
 // A group (/groups/<code>, play/groups.go): friends by a link sent to a chat, on the day's blue as Приятели. In it,
 // its members ranked by the month's right answers on a sheet of paper, its link to send again, and the way out; come
 // by its link, its name big, how many are in it and who leads on paper, and „Влез в групата“, which makes the player a
-// friend of everyone in it. A guest who hasn't finished a game plays the day first: the group waits for them on Днес's
+// friend of everyone in it. One who can't join yet (a guest with no game finished) is offered the day at once: the group waits on Днес's
 // result (pendingGroup). A group gone says so, headed as a page.
 
 import { firstNames } from "../game/knew.ts";
@@ -60,6 +60,12 @@ export function group([code = ""]: string[]): Child {
       title(g.name);
       data.set(g);
       if (g.in && pendingGroup()?.code === code) keepPending(null);
+      // One who can't join yet is offered the day at once, the group kept for after it from the moment the link
+      // opened: not a way in that refuses them first (review 2026-12-10).
+      if (!g.in && g.playFirst) {
+        keepPending({ code, name: g.name });
+        playFirst.set(true);
+      }
     } catch (err) {
       // A group gone: nothing waits for it any more.
       if (err instanceof ApiError && err.code === "no_group" && pendingGroup()?.code === code) keepPending(null);
@@ -106,7 +112,7 @@ export function group([code = ""]: string[]): Child {
         if (err instanceof ApiError && err.code === "no_group")
           return [
             h("h1", { class: "page-h" }, "Няма такава група"),
-            h("p", { class: "paper group-out" }, "Тази група вече я няма: всички излязоха от нея."),
+            h("p", { class: "paper group-out" }, "Връзката е грешна или групата вече я няма."),
             h("a", { class: "ghost wide", href: "/friends" }, "Към Приятели"),
           ];
         return err

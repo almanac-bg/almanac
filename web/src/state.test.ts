@@ -50,11 +50,13 @@ test("a part holds it only while it says the game is under way, and lets go with
 
 test("a guest is made once, however many ask for the player while it's on its way", async () => {
   const asked: string[] = [];
-  // The server answers once told to, each guest asked for a new one.
+  // The server answers once told to, each guest asked for a new one; the browser keeps its cookie (/api/me knows it).
   const waiting: (() => void)[] = [];
+  let made = 6;
   globalThis.fetch = ((path: string, init: RequestInit) => {
     asked.push(`${init.method} ${path}`);
-    const id = 6 + asked.length;
+    if (path === "/api/guest") made++;
+    const id = made;
     return new Promise<Response>((r) =>
       waiting.push(() => r(new Response(JSON.stringify({ user: { id, name: "Щъркел 402", tag: "t", drawn: true } })))),
     );
@@ -63,15 +65,18 @@ test("a guest is made once, however many ask for the player while it's on its wa
   // A double tap on a first „Започни“: two asks before the server answers.
   const both = Promise.all([player(), player()]);
   await moment();
-  for (const answer of waiting) answer();
+  waiting.shift()?.();
+  await moment();
+  await moment();
+  waiting.shift()?.();
   const [a, b] = await both;
-  assert.deepEqual(asked, ["POST /api/guest"]);
+  assert.deepEqual(asked, ["POST /api/guest", "GET /api/me"]);
   assert.equal(a.id, 7);
   assert.equal(b, a);
   assert.equal(user.peek()?.id, 7);
   // Made, the player is at hand: no more asking.
   assert.equal((await player()).id, 7);
-  assert.equal(asked.length, 1);
+  assert.equal(asked.length, 2);
   // A guest that couldn't be made is tried again on the next ask.
   user.set(null);
   globalThis.fetch = (async () => {
@@ -82,4 +87,21 @@ test("a guest is made once, however many ask for the player while it's on its wa
     new Response(JSON.stringify({ user: { id: 8, name: "Сврака 117", tag: "x" } }))) as typeof fetch;
   assert.equal((await player()).id, 8);
   user.set(null);
+});
+
+test("a browser that keeps no cookies is told so, and makes no guest a tap (review 2026-12-10)", async () => {
+  const asked: string[] = [];
+  // The guest is made, but the next answer doesn't know it: the cookie wasn't kept.
+  globalThis.fetch = (async (path: string, init: RequestInit) => {
+    asked.push(`${init.method} ${path}`);
+    return new Response(
+      JSON.stringify({ user: path === "/api/guest" ? { id: 9, name: "Сврака 117", tag: "x" } : null }),
+    );
+  }) as typeof fetch;
+  user.set(null);
+  await assert.rejects(player(), { code: "no_cookies", message: /^Браузърът ти не пази бисквитки/ });
+  assert.equal(user.peek(), null);
+  // Tapped again: said again, no new guest.
+  await assert.rejects(player(), { code: "no_cookies" });
+  assert.deepEqual(asked, ["POST /api/guest", "GET /api/me"]);
 });

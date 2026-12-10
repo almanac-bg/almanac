@@ -13,6 +13,7 @@
 // there; a game brought here by it (its token in the address's fragment: takeHand) lands on the result, whose action
 // is then the ask to keep it and be reminded.
 
+import { endedElsewhere } from "../fresh.ts";
 import { dial, knowDial } from "../game/dial.ts";
 import type { EveningLine } from "../game/evening.ts";
 import { type FriendDay, firstNames, shortName } from "../game/knew.ts";
@@ -34,7 +35,17 @@ import { type RemindAsks, remindAnswered, remindAsks } from "../lib/keep.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { pushable, pushOn, turnOn } from "../lib/push.ts";
 import { go, goBack, hold, release, title } from "../lib/router.ts";
-import { count, dateWords, issueOf, onDay, stakeHour, stakeWords, weekday } from "../lib/words.ts";
+import {
+  count,
+  dateWords,
+  issueOf,
+  namesWords,
+  notPlayedWords,
+  onDay,
+  stakeHour,
+  stakeWords,
+  weekday,
+} from "../lib/words.ts";
 import { cover, notice, player, playing, user } from "../state.ts";
 import { avatar, chapterName, dayMasthead, failure, formatNumber, glyph, rosette, textWords } from "../ui.ts";
 import { eveLine, lastNight } from "./evening.ts";
@@ -181,6 +192,8 @@ export function today() {
   // A profile just deleted, or a game just brought here, is said once, over the day.
   let bye = notice.peek();
   notice.set("");
+  // A profile signed out here by another device (fresh.ts): said once, with the way back in.
+  let ended = endedElsewhere();
   // The game's mails link here with ?from=mail (server/streakmail.go, daymail.go): their reader has a profile.
   const fromMail = new URLSearchParams(location.search).get("from") === "mail";
   if (fromMail) history.replaceState(history.state, "", "/");
@@ -411,9 +424,12 @@ export function today() {
     cover.set(!user.peek());
     onCleanup(() => cover.set(false));
     // Or a profile just signed in to here (haveProfile): what came of it; or a shared day that's over.
+    const out = ended && !user.peek();
+    ended = false;
     const said =
       bye ||
       notice.peek() ||
+      (out ? "Тук вече не си в профила си: излизането беше от друго устройство. Влез пак с имейла си." : "") ||
       (shared && shared.day !== t.day && !run?.done ? `Брой ${shared.issue} вече мина. Ето днешния.` : "");
     bye = "";
     notice.set("");
@@ -421,8 +437,8 @@ export function today() {
     // a line on the stage, as every line of the page is (never a slip of paper over it).
     const notices = [
       said ? h("p", { class: "said-line", role: "status" }, said) : null,
-      // Come from the streak's mail to a browser signed out: the way in comes first, open.
-      fromMail && !user.peek()?.email ? haveProfile(load) : null,
+      // Come from the streak's mail to a browser signed out, or signed out by another device: the way in, open.
+      (fromMail || out) && !user.peek()?.email ? haveProfile(load) : null,
     ];
     // What came of the days just missed, once, before the day is played: a line of what waits. The result has the
     // streak with today's, and nothing of the days missed, so there it's only kept as told. On an evening the streak
@@ -547,7 +563,7 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, go: Child): Child
       ? h(
           "p",
           { class: "issue-played" },
-          h("b", null, listWords(played)),
+          h("b", null, namesWords(played)),
           played.length === 1 ? " вече игра" : " вече играха",
         )
       : players >= crowdFrom && !at && !t.late
@@ -559,14 +575,6 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, go: Child): Child
 /** The issue's masthead, over its cover and its result (ui.ts, dayMasthead): its weekday and the day's name, else
  * its number (yesterday's, finished late, says so under the dial). */
 const masthead = (t: Today): HTMLElement => dayMasthead(t.day, t.national, t.issue ?? issueOf(t.day));
-
-/** Names in a line, as Bulgarian lists them: „Васил“, „Васил и Мария“, „Васил, Мария и Калин“; past four, „и още N“. */
-function listWords(names: string[]): string {
-  const shown = names.length > 4 ? names.slice(0, 3) : names;
-  const rest = names.length - shown.length;
-  if (rest) return `${shown.join(", ")} и още ${rest}`;
-  return shown.length < 2 ? (shown[0] ?? "") : `${shown.slice(0, -1).join(", ")} и ${shown.at(-1)}`;
-}
 
 /** From how many players today's count is said on the cover: below it, a count says little but that it's early. */
 const crowdFrom = 100;
@@ -961,14 +969,7 @@ function rivals(t: Today, run: State, sharer: (() => Child) | null, shared: Shar
       ? h(
           "div",
           { class: "nudge" },
-          // One friend said without a word that has a gender: the issue waits for them.
-          h(
-            "p",
-            null,
-            notPlayed.length === 1
-              ? `Днешният брой още чака ${notPlayed[0]}.`
-              : `${listWords(notPlayed)} още не са играли.`,
-          ),
+          h("p", null, notPlayedWords(notPlayed)),
           h(
             "button",
             { class: "ghost sm", type: "button", onclick: send },

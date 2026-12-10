@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/almanac-bg/almanac/internal/account"
+	"github.com/almanac-bg/almanac/internal/play"
 )
 
 // Groups (play/groups.go): made, joined by their link, left, and seen by it: in one, its members and the month's
@@ -29,7 +30,20 @@ func (s *Server) group(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return ok(w, gr)
+	// One who couldn't join yet (grouper: nobody, or a guest who hasn't finished a game) is offered the day first from
+	// the start, not only after a tap on a way in that refuses them (review 2026-12-10).
+	first := u == nil
+	if u != nil && u.Email == "" && !gr.In {
+		played, err := s.game.Played(r.Context(), u.ID)
+		if err != nil {
+			return err
+		}
+		first = !played
+	}
+	return ok(w, struct {
+		play.Group
+		PlayFirst bool `json:"playFirst,omitempty"`
+	}{gr, first})
 }
 
 // grouper is the player who makes or joins a group: signed in, or a guest who has finished a game (errPlayFirst), as

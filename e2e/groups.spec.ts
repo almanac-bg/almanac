@@ -116,13 +116,13 @@ test("a group by its link to a new guest: the day first, then Днес's result 
   await playedBefore(a, 1);
   const code = await madeGroup(a, "Съседи");
 
-  // A new guest opens its link: who's in it, nobody played this month yet, and the way in.
+  // A new guest opens its link: who's in it, nobody played this month yet, and at once the day first (never a way in
+  // that refuses them), the group kept for after it from the moment the link opened.
   await c.goto(`/groups/${code}`);
   await expect(c.locator(".page-h")).toHaveText("Съседи");
   await expect(c.locator(".group-said")).toHaveText(`1 човек · през ${month} още няма верни отговори`);
-  await c.getByRole("button", { name: "Влез в групата" }).click();
-  // Not until they've played: the day first, the group kept for after it.
   await expect(c.getByText("Първо изиграй днешните 10. Групата ще те чака след тях.")).toBeVisible();
+  await expect(c.getByRole("button", { name: "Влез в групата" })).toHaveCount(0);
   expect(await c.evaluate(() => JSON.parse(localStorage.getItem("almanac.group") ?? "null"))).toMatchObject({
     code,
     name: "Съседи",
@@ -184,5 +184,9 @@ test("leaving a group: out of it, its friends kept", async ({ browser }) => {
   await b.getByRole("dialog").getByRole("button", { name: "Излез", exact: true }).click();
   await expect(b).toHaveURL(/\/friends$/);
   await b.goto(`/groups/${code}`);
-  await expect(b.locator(".group-out")).toHaveText("Тази група вече я няма: всички излязоха от нея.");
+  await expect(b.locator(".group-out")).toHaveText("Връзката е грешна или групата вече я няма.");
+  // A link to a group that never was says the same, never that everyone left it (review 2026-12-10).
+  await b.goto("/groups/zzzzzzzz");
+  await expect(b.locator(".page-h")).toHaveText("Няма такава група");
+  await expect(b.locator(".group-out")).toHaveText("Връзката е грешна или групата вече я няма.");
 });

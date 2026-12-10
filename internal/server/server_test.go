@@ -1769,3 +1769,37 @@ func TestGonePages(t *testing.T) {
 		}
 	}
 }
+
+// A page open as a player whose session has ended elsewhere hears it on any answer, not only on one that needed the
+// player (review 2026-12-10: Днес drawn as a new guest's, without a word).
+func TestAnEndedSessionIsSaid(t *testing.T) {
+	g := start(t)
+	p := g.player()
+	p.call("POST", "/api/guest", map[string]any{})
+	ended := func(cookie *http.Cookie) string {
+		req, _ := http.NewRequest("GET", g.url+"/api/me", nil)
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.Header.Get("X-Almanac-Session")
+	}
+	u, _ := url.Parse(g.url)
+	cookies := p.client.Jar.Cookies(u)
+	if len(cookies) != 1 {
+		t.Fatalf("cookies: %v", cookies)
+	}
+	if got := ended(cookies[0]); got != "" {
+		t.Fatalf("a live session: %q", got)
+	}
+	if got := ended(nil); got != "" {
+		t.Fatalf("no cookie: %q", got)
+	}
+	if got := ended(&http.Cookie{Name: cookies[0].Name, Value: "ended-elsewhere"}); got != "ended" {
+		t.Fatalf("a session ended: %q", got)
+	}
+}

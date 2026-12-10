@@ -7962,8 +7962,9 @@
 
   /* A line of the contents: the seal, the name with its dots, the grade and the ink, all on one line, the ink always
      at the line's right end (the grade's column there, empty, where there's none); the dots end on the name's last
-     line. Where the leaf is too narrow for the grade beside the name (a 320 px phone, large text), the grade goes
-     under the name and the dots run on to the ink. */
+     line. Where the leaf is a phone's (at most 21rem at 414 px; the narrowest big screen's is 27.5rem), or the text
+     large, the grade goes under the name and the dots run on to the ink: beside it, a grade in words broke the name
+     in two or three lines from 360 to 414 px (review 2026-12-10). */
   .toc {
     container: toc / inline-size;
   }
@@ -8006,7 +8007,7 @@
     text-align: right;
   }
 
-  @container toc (width < 18.5rem) {
+  @container toc (width < 24rem) {
     .toc-row {
       grid-template-columns: auto minmax(0, 1fr) minmax(2ch, auto);
       grid-template-areas: "seal line n" "seal grade grade";

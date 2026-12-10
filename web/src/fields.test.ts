@@ -42,3 +42,13 @@ test("no field asks the browser to check it", () => {
       });
   assert.deepEqual(found, []);
 });
+
+// A name field that takes more than the rule said „от 2 до 30 знака“ only after it was sent (review 2026-12-10).
+test("the name and the username fields take as much as the rule does", () => {
+  const rule = readFileSync(join(root, "internal/account/names.go"), "utf8");
+  const max = (name: string) => Number(new RegExp(`\\b${name}\\s*=\\s*(\\d+)`).exec(rule)?.[1]);
+  const settings = readFileSync(join(root, "web/src/screens/settings.ts"), "utf8");
+  const field = (name: string) => Number(new RegExp(`name: "${name}",[^]*?maxlength: (\\d+)`).exec(settings)?.[1]);
+  assert.equal(field("name"), max("NameMax"));
+  assert.equal(field("tag"), max("TagMax"));
+});
