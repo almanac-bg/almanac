@@ -26,8 +26,8 @@ import (
 //
 // The rounds: one question each, on a 15-second clock (EveningClock), a choice or a true-or-not without pictures (one
 // tap on any screen), drawn as the Арена's are (drawArena: playable, never the day's or the days ahead's, those the
-// hall has seen least first), and never a fact in pencil of anyone in the hall (it would give a Повторение's answer
-// away). After its clock (and Grace), its answer shows, and of those still in the better half go on (ceil(n/2)): right
+// hall has seen least first), and, while the bank allows, never a fact due back in Повторение soon for anyone in the
+// hall (it would give its answer away: eveningRecallSoon). With too few questions to deal, the evening is called off. After its clock (and Grace), its answer shows, and of those still in the better half go on (ceil(n/2)): right
 // before wrong or none, then the faster (the time the screen says, clamped as the Арена's: ArenaClamp), then the
 // earlier seat. Those out at a cut take its places in its order. With two left, the final: a question at a time, the
 // faster right answer wins; neither right, another; after EveningFinalMost, the faster answer of the last wins, and if
@@ -37,13 +37,17 @@ import (
 // It runs on a fixed timeline from its start: step k (a question) is served at starts + k·EveningStep, closes after
 // EveningClock, and is settled (its answer, the cut) EveningClock+Grace after it was served, by whichever call comes
 // first after that moment (a player's look, an answer, or the server's minute: EveningTidy), in one write of the one
-// writer. Everything is in the database (evenings, evening_seats, evening_answers: migration 0136): a restart loses
-// nothing, and no goroutine plays it. What every look shares (the hall, the question, its outcome) is kept a second
+// writer, by one caller at a time (the others wait for it and read: eveningFlight); what a deal is drawn by is read
+// before the writer (eveningDrawOf). Everything is in the database (evenings, evening_seats, evening_answers:
+// migration 0136): a restart loses nothing, and no goroutine plays it. A server away for more than a step mid-game
+// (steps due since before it came up: eveningCache.up) calls the evening off rather than cut by seat order alone,
+// with nobody able to answer. What every look shares (the hall, the question, its outcome) is kept a second
 // (eveningShared), so a hall of thousands asking every second costs a read a second.
 //
-// What it keeps: each seat's place, and the questions it served each person in the hall (evening_answers, answered or
-// watched), which are met as any question played is (seenBy; metBefore and eveningMetRule: never ink later; the days
-// ahead prefer questions nobody met). It writes nothing in the Алманах, and adds nothing to the day, its board, the
+// What it keeps: each seat's place, and the questions it served (evening_answers): to those still in as each is
+// settled, to one who answered it, and to one watching (or out) whose look showed it, and only to players who have
+// played the day (the question is shown to nobody else). They're met as any question played is (seenBy; metBefore
+// and eveningMetRule: never ink later; the days ahead prefer questions nobody met). It writes nothing in the Алманах, and adds nothing to the day, its board, the
 // streak, the grades or the month among friends. The next day's cover says a player's place („Снощи във Вечерта: 4-то
 // място от 37.“: EveningLineOf); no push, no mail.
 
@@ -62,9 +66,11 @@ const (
 	eveningSettle = EveningClock + Grace
 	// eveningRing is how many faces the hall shows (its count says the rest).
 	eveningRing = 48
-	// eveningSeen is how many of the hall's seats the deck is drawn by (the questions they've seen): enough to tell
-	// what most of a hall knows, without reading every history of a full one in the writer.
+	// eveningSeen is how many of the hall's seats the deck is drawn by (the questions they've seen and their facts
+	// due back soon): enough to tell what most of a hall knows, without reading every history of a full one.
 	eveningSeen = 200
+	// eveningRecallSoon is how many days ahead a fact due back in Повторение is kept out of the evening.
+	eveningRecallSoon = 2
 )
 
 // Errors of the evening, a player's to cause.
@@ -97,6 +103,7 @@ type evening struct {
 	settled int
 	final   *int
 	ended   *int
+	off     bool
 }
 
 // eveningStarts is the moment a day's evening starts: 21:00 in Bulgaria.
@@ -142,8 +149,8 @@ func loadEvening(ctx context.Context, db querier, day string) (*evening, error) 
 	e := &evening{day: day, starts: eveningStarts(day)}
 	var seats, final, ended sql.NullInt64
 	var deck sql.NullString
-	err := db.QueryRowContext(ctx, `SELECT starts, seats, deck, settled, final, ended FROM evenings WHERE day = ?`, day).
-		Scan(&e.starts, &seats, &deck, &e.settled, &final, &ended)
+	err := db.QueryRowContext(ctx, `SELECT starts, seats, deck, settled, final, ended, off FROM evenings WHERE day = ?`,
+		day).Scan(&e.starts, &seats, &deck, &e.settled, &final, &ended, &e.off)
 	if errors.Is(err, sql.ErrNoRows) {
 		return e, nil
 	}
@@ -178,8 +185,8 @@ func (e *evening) save(tx *sql.Tx) error {
 		}
 		deck = string(raw)
 	}
-	_, err := tx.Exec(`UPDATE evenings SET seats = ?, deck = ?, settled = ?, final = ?, ended = ? WHERE day = ?`,
-		e.seats, deck, e.settled, e.final, e.ended, e.day)
+	_, err := tx.Exec(`UPDATE evenings SET seats = ?, deck = ?, settled = ?, final = ?, ended = ?, off = ? WHERE day = ?`,
+		e.seats, deck, e.settled, e.final, e.ended, e.off, e.day)
 	return err
 }
 
@@ -208,30 +215,37 @@ func (e *evening) idle(now int64) bool {
 	return !e.stored || now < e.starts || e.seats != nil && (e.ended != nil || e.settled >= e.due(now))
 }
 
-// endsBy is when an evening ends: exactly, once it has; else the latest it can, by the seats it has (or will have).
+// endsBy is when an evening ends: exactly, once it has; else the latest it can, by the seats it has so far (two at
+// least: a hall may still fill until 21:00, and the page asks again then).
 func (e *evening) endsBy(seated int) int64 {
 	switch {
 	case e.ended != nil:
 		return e.served(*e.ended)
 	case e.seats != nil:
 		return e.served(len(e.deck))
-	case seated < 2:
-		return e.starts
 	}
-	return e.served(eveningRounds(seated) + EveningFinalMost)
+	return e.served(eveningRounds(max(seated, 2)) + EveningFinalMost)
 }
 
 // settleEvening plays a day's evening as far as it's due by now, in the writer's transaction: deals it once it has
-// started (its seats counted then), then settles each step whose time is past, in order.
-func (g *Game) settleEvening(ctx context.Context, tx *sql.Tx, day string, now int64) (*evening, error) {
+// started (its seats counted then), by d, read before the writer (nil: not dealt here), then settles each step whose
+// time is past, in order; more than a step past since before the server came up, it calls the evening off instead.
+func (g *Game) settleEvening(ctx context.Context, tx *sql.Tx, day string, now int64, d *eveningDraw) (*evening, error) {
 	e, err := loadEvening(ctx, tx, day)
 	if err != nil || e.idle(now) {
 		return e, err
 	}
 	if e.seats == nil {
-		if err := g.dealEvening(ctx, tx, e); err != nil {
+		if d == nil {
+			return e, nil
+		}
+		if err := g.dealEvening(tx, e, d); err != nil {
 			return nil, err
 		}
+	}
+	if e.ended == nil && e.due(now)-e.settled > 1 && e.served(e.settled)+eveningSettle.Milliseconds() < g.evenings.up(now) {
+		e.ended, e.off = new(e.settled), true
+		return e, e.save(tx)
 	}
 	for k := e.settled; e.ended == nil && k < e.due(now); k++ {
 		if err := settleStep(tx, e, k); err != nil {
@@ -242,71 +256,86 @@ func (g *Game) settleEvening(ctx context.Context, tx *sql.Tx, day string, now in
 	return e, e.save(tx)
 }
 
-// dealEvening starts an evening: its seats counted, and, with two or more, its deck dealt by what the hall has seen
-// (eveningSeen of them) and has in pencil; with fewer, it's over before it began.
-func (g *Game) dealEvening(ctx context.Context, tx *sql.Tx, e *evening) error {
+// eveningDraw is what an evening's deck is drawn by, read before the writer: how many of the hall (eveningSeen of its
+// seats) have seen each question, and the facts due back in Повторение soon for any of them.
+type eveningDraw struct {
+	stale map[string]int
+	soon  map[string]bool
+}
+
+// eveningDrawOf reads what a day's evening would be dealt by, on the reads.
+func (g *Game) eveningDrawOf(ctx context.Context, day string) (*eveningDraw, error) {
+	d := &eveningDraw{stale: map[string]int{}, soon: map[string]bool{}}
+	before, _ := dayBounds(DayShift(day, 1+eveningRecallSoon-RecallAfter))
+	err := g.read(ctx, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT user_id FROM evening_seats WHERE day = ? AND NOT late
+			ORDER BY sat, id LIMIT ?`, day, eveningSeen)
+		if err != nil {
+			return err
+		}
+		var people []int64
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				return err
+			}
+			people = append(people, id)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		for _, id := range people {
+			one := map[string]bool{}
+			if err := seenBy(ctx, tx, id, one); err != nil {
+				return err
+			}
+			for q := range one {
+				d.stale[q]++
+			}
+			if err := recallSoon(ctx, tx, id, before, d.soon); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return d, err
+}
+
+// recallSoon adds a player's facts in pencil last met before `before` (due back in Повторение by then) to soon.
+func recallSoon(ctx context.Context, tx *sql.Tx, userID, before int64, soon map[string]bool) error {
+	rows, err := tx.QueryContext(ctx, recallDueSQL, userID, before)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var last int64
+		if err := rows.Scan(&id, &last); err != nil {
+			return err
+		}
+		soon[id] = true
+	}
+	return rows.Err()
+}
+
+// dealEvening starts an evening: its seats counted, and, with two or more, its deck dealt by d (with the facts due
+// back soon kept out while the bank allows; never the day's or the days ahead's questions). Fewer than two, it's over
+// before it began; too few questions to deal, it's called off.
+func (g *Game) dealEvening(tx *sql.Tx, e *evening, d *eveningDraw) error {
 	var n int
 	if err := tx.QueryRow(`SELECT count(*) FROM evening_seats WHERE day = ? AND NOT late`, e.day).Scan(&n); err != nil {
 		return err
 	}
 	e.seats = &n
 	if n < 2 {
-		zero := 0
-		e.ended = &zero
+		e.ended = new(0)
 		return nil
-	}
-	rows, err := tx.Query(`SELECT user_id FROM evening_seats WHERE day = ? AND NOT late ORDER BY sat, id LIMIT ?`,
-		e.day, eveningSeen)
-	if err != nil {
-		return err
-	}
-	var people []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return err
-		}
-		people = append(people, id)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	stale := map[string]int{}
-	for _, id := range people {
-		one := map[string]bool{}
-		if err := seenBy(ctx, tx, id, one); err != nil {
-			return err
-		}
-		for q := range one {
-			stale[q]++
-		}
 	}
 	bars, err := g.days(tx)
 	if err != nil {
-		return err
-	}
-	barred := map[string]bool{}
-	for id := range bars.all {
-		barred[id] = true
-	}
-	// Never a fact in pencil of anyone in the hall: its answer shown here would give a Повторение away.
-	pencil, err := tx.Query(`SELECT DISTINCT f.question_id FROM evening_seats s JOIN facts f ON f.user_id = s.user_id
-		WHERE s.day = ? AND NOT s.late AND NOT f.ink`, e.day)
-	if err != nil {
-		return err
-	}
-	for pencil.Next() {
-		var id string
-		if err := pencil.Scan(&id); err != nil {
-			pencil.Close()
-			return err
-		}
-		barred[id] = true
-	}
-	pencil.Close()
-	if err := pencil.Err(); err != nil {
 		return err
 	}
 	var hard *hardnesses
@@ -315,13 +344,33 @@ func (g *Game) dealEvening(ctx context.Context, tx *sql.Tx, e *evening) error {
 	}
 	rnd := rand.New(rand.NewPCG(newSeed(), newSeed()))
 	slots := eveningSlots(eveningRounds(n))
-	drawn := drawArena(g.Bank(), slots, stale, barred, bars.met, nil, hard, rnd)
-	if len(drawn) < len(slots) {
-		return ErrNoQuestion
+	draw := func(soon bool) []bank.Question {
+		barred := map[string]bool{}
+		for id := range bars.all {
+			barred[id] = true
+		}
+		if soon {
+			for id := range d.soon {
+				barred[id] = true
+			}
+		}
+		var out []bank.Question
+		for _, c := range drawArena(g.Bank(), slots, d.stale, barred, bars.met, nil, hard, rnd) {
+			if q, ok := g.Bank().Get(c.ID); ok {
+				out = append(out, q)
+			}
+		}
+		return out
 	}
-	b := g.Bank()
-	for _, c := range drawn {
-		q, _ := b.Get(c.ID)
+	drawn := draw(true)
+	if len(drawn) < len(slots) {
+		drawn = draw(false)
+	}
+	if len(drawn) < len(slots) {
+		e.ended, e.off = new(0), true
+		return nil
+	}
+	for _, q := range drawn {
 		e.deck = append(e.deck, eveningCardOf(q, rnd))
 	}
 	return nil
@@ -376,13 +425,13 @@ func eveningOrder(a []eveningAnswer) {
 	})
 }
 
-// settleStep settles step k: its question kept as met by everyone in the hall by then, and the cut (or the final's
-// question) as eveningOrder orders those still in.
+// settleStep settles step k: its question kept as met by those still in (it was theirs to answer; one watching, or
+// out, meets it by a look that shows it: EveningOf), and the cut (or the final's question) as eveningOrder orders them.
 func settleStep(tx *sql.Tx, e *evening, k int) error {
 	card := e.deck[k]
 	if _, err := tx.Exec(`INSERT OR IGNORE INTO evening_answers (seat_id, n, question_id, at)
-		SELECT id, ?, ?, ? FROM evening_seats WHERE day = ? AND sat < ?`,
-		k, card.ID, e.served(k), e.day, e.served(k)+eveningSettle.Milliseconds()); err != nil {
+		SELECT id, ?, ?, ? FROM evening_seats WHERE day = ? AND NOT late AND out IS NULL`,
+		k, card.ID, e.served(k), e.day); err != nil {
 		return err
 	}
 	rows, err := tx.Query(`SELECT s.id, x.pick IS NOT NULL, coalesce(x.is_right, 0), coalesce(x.ms, 0)
@@ -451,22 +500,68 @@ func settleStep(tx *sql.Tx, e *evening, k int) error {
 }
 
 // eveningDue settles a day's evening if anything of it is due (read first: a look at an evening settled as far as it
-// goes waits on no write).
+// goes waits on no write), by one caller at a time: the others wait for it, then read what it settled. Its work isn't
+// the caller's alone, so a caller gone doesn't cut it short.
 func (g *Game) eveningDue(ctx context.Context, day string, now int64) error {
+	g.evenings.up(now)
 	e, err := loadEvening(ctx, g.DB.Read, day)
 	if err != nil || e.idle(now) {
 		return err
 	}
-	return g.DB.Tx(ctx, func(tx *sql.Tx) error {
-		_, err := g.settleEvening(ctx, tx, day, now)
-		return err
+	return g.evenings.flight.do(ctx, day, func() error {
+		work := context.WithoutCancel(ctx)
+		var d *eveningDraw
+		if e.seats == nil {
+			if d, err = g.eveningDrawOf(work, day); err != nil {
+				return err
+			}
+		}
+		return g.DB.Tx(work, func(tx *sql.Tx) error {
+			_, err := g.settleEvening(work, tx, day, now, d)
+			return err
+		})
 	})
+}
+
+// eveningFlight lets one caller at a time settle a day's evening; the others wait for it (or their context).
+type eveningFlight struct {
+	mu sync.Mutex
+	on map[string]chan struct{}
+}
+
+// do runs fn for key unless a caller already is; then it waits for that one and returns nil (what it settled is read
+// after).
+func (f *eveningFlight) do(ctx context.Context, key string, fn func() error) error {
+	f.mu.Lock()
+	if wait, ok := f.on[key]; ok {
+		f.mu.Unlock()
+		select {
+		case <-wait:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	if f.on == nil {
+		f.on = map[string]chan struct{}{}
+	}
+	done := make(chan struct{})
+	f.on[key] = done
+	f.mu.Unlock()
+	defer func() {
+		f.mu.Lock()
+		delete(f.on, key)
+		f.mu.Unlock()
+		close(done)
+	}()
+	return fn()
 }
 
 // EveningTidy settles every evening due (the server's minute): one nobody looked at after it ended still gets its
 // places, for the next day's cover.
 func (g *Game) EveningTidy(ctx context.Context) error {
 	now := store.Ms(g.Now())
+	g.evenings.up(now)
 	rows, err := g.DB.Read.QueryContext(ctx, `SELECT day FROM evenings WHERE ended IS NULL AND starts <= ?`, now)
 	if err != nil {
 		return err
@@ -509,13 +604,18 @@ type Evening struct {
 	Me      *EveningMe    `json:"me,omitempty"`
 	Friends []string      `json:"friends,omitempty"`
 	Paper   *EveningPaper `json:"paper,omitempty"`
+	// the question showing and when it was served, as a look keeps it met (EveningOf)
+	qid    string
+	served int64
 }
 
 // eveningShared is what every look at an evening shares, kept a second (eveningCache): the seats (so far, before it
-// starts), those watching, whether it's dealt, its rounds, those still in, the final's start and the end, the hall's
+// starts; Of: those it was dealt for, which every place is of), whether it was called off, those watching, whether it's dealt, its rounds, those still in, the final's start and the end, the hall's
 // faces, the question of the step now (Q) with its outcome once settled, the final's two, and the winners.
 type eveningShared struct {
 	Seats    int              `json:"seats"`
+	Of       int              `json:"of,omitempty"`
+	Off      bool             `json:"off,omitempty"`
 	Watching int              `json:"watching"`
 	Dealt    bool             `json:"dealt"`
 	Rounds   int              `json:"rounds"`
@@ -565,15 +665,31 @@ type EveningMe struct {
 	Place int   `json:"place,omitempty"`
 	Pick  *int  `json:"pick,omitempty"`
 	Right *bool `json:"right,omitempty"`
+	// the seat, and whether the question now is met by it already
+	seat int64
+	met  bool
 }
 
 // eveningCache keeps the shared part of the latest look, a second, by the evening's day, its settled steps and its
-// step now.
+// step now; when this server first looked at an evening (born: up); and who is settling one now (flight).
 type eveningCache struct {
-	mu  sync.Mutex
-	key string
-	at  int64
-	v   eveningShared
+	mu     sync.Mutex
+	key    string
+	at     int64
+	v      eveningShared
+	born   int64
+	flight eveningFlight
+}
+
+// up is when this server first looked at an evening (now, the first time): a step due before it, and not settled, is
+// one nobody could answer.
+func (c *eveningCache) up(now int64) int64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.born == 0 {
+		c.born = now
+	}
+	return c.born
 }
 
 // EveningOf is the evening as the player sees it now (0: a visitor), settled first as far as it's due.
@@ -583,7 +699,19 @@ func (g *Game) EveningOf(ctx context.Context, userID int64) (Evening, error) {
 	if err := g.eveningDue(ctx, day, now); err != nil {
 		return Evening{}, err
 	}
-	return g.eveningView(ctx, userID, day, now)
+	v, err := g.eveningView(ctx, userID, day, now)
+	if err != nil || v.qid == "" || v.Me == nil || v.Me.seat == 0 || v.Me.met {
+		return v, err
+	}
+	// Shown to one watching, or out: met now (one still in meets it as it's settled, or by answering).
+	if v.Me.Late || v.Me.Out != 0 && v.Me.Out <= v.Q.N {
+		err = g.DB.Tx(ctx, func(tx *sql.Tx) error {
+			_, err := tx.Exec(`INSERT OR IGNORE INTO evening_answers (seat_id, n, question_id, at) VALUES (?, ?, ?, ?)`,
+				v.Me.seat, v.Q.N, v.qid, v.served)
+			return err
+		})
+	}
+	return v, err
 }
 
 // eveningView is the evening of a day as the player sees it at now, read alone.
@@ -603,12 +731,20 @@ func (g *Game) eveningView(ctx context.Context, userID int64, day string, now in
 		if out.eveningShared, err = g.eveningCached(ctx, tx, e, k, now); err != nil {
 			return err
 		}
-		if userID == 0 { // a visitor sees the hall, never who is in it by name
-			out.Two, out.Winners = nameless(out.Two), nameless(out.Winners)
-			return nil
+		if userID != 0 {
+			if out.Played, err = finishedDay(ctx, tx, userID, day); err != nil {
+				return err
+			}
 		}
-		if out.Played, err = finishedDay(ctx, tx, userID, day); err != nil {
-			return err
+		// The question, and who is in the final by name, only to one who has played the day (a visitor, or one who
+		// hasn't, sees the hall and its faces).
+		if !out.Played {
+			out.Q, out.Two, out.Winners = nil, nameless(out.Two), nameless(out.Winners)
+		} else if out.Q != nil {
+			out.qid, out.served = e.deck[k].ID, e.served(k)
+		}
+		if userID == 0 {
+			return nil
 		}
 		if out.Me, err = eveningMe(ctx, tx, e, userID, k); err != nil {
 			return err
@@ -666,7 +802,10 @@ type eveningSeat struct {
 
 // eveningSharedOf reads the shared part of an evening at step k (-1: none showing).
 func eveningSharedOf(ctx context.Context, tx *sql.Tx, e *evening, k int) (eveningShared, error) {
-	out := eveningShared{Ring: []EveningFace{}, Dealt: e.seats != nil, Final: e.final, Ended: e.ended}
+	out := eveningShared{Ring: []EveningFace{}, Dealt: e.seats != nil, Final: e.final, Ended: e.ended, Off: e.off}
+	if e.seats != nil {
+		out.Of = *e.seats
+	}
 	if !e.stored {
 		return out, nil
 	}
@@ -778,8 +917,8 @@ func eveningMe(ctx context.Context, tx *sql.Tx, e *evening, userID int64, k int)
 	if err != nil || !seat.Valid {
 		return me, err
 	}
-	me.Seat, me.Late, me.Out, me.Place = true, late.Bool, int(out.Int64), int(place.Int64)
-	if k < 0 || me.Late {
+	me.Seat, me.Late, me.Out, me.Place, me.seat = true, late.Bool, int(out.Int64), int(place.Int64), seat.Int64
+	if k < 0 {
 		return me, nil
 	}
 	var pick sql.NullInt64
@@ -792,7 +931,8 @@ func eveningMe(ctx context.Context, tx *sql.Tx, e *evening, userID int64, k int)
 	if err != nil {
 		return nil, err
 	}
-	if pick.Valid {
+	me.met = true
+	if pick.Valid && !me.Late {
 		me.Pick = new(int(pick.Int64))
 		if k < e.settled {
 			me.Right = new(right)
@@ -848,11 +988,14 @@ func (g *Game) EveningSit(ctx context.Context, userID int64) (Evening, error) {
 	if !played {
 		return Evening{}, ErrEveningDayFirst
 	}
+	if err := g.eveningDue(ctx, day, now); err != nil {
+		return Evening{}, err
+	}
 	err = g.DB.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(`INSERT OR IGNORE INTO evenings (day, starts) VALUES (?, ?)`, day, starts); err != nil {
 			return err
 		}
-		e, err := g.settleEvening(ctx, tx, day, now)
+		e, err := g.settleEvening(ctx, tx, day, now, nil)
 		if err != nil {
 			return err
 		}
@@ -888,8 +1031,11 @@ func (g *Game) EveningSit(ctx context.Context, userID int64) (Evening, error) {
 func (g *Game) EveningAnswer(ctx context.Context, userID int64, n, pick int, at float64) error {
 	came := store.Ms(g.Now())
 	day := g.Today()
+	if err := g.eveningDue(ctx, day, came); err != nil {
+		return err
+	}
 	return g.DB.Tx(ctx, func(tx *sql.Tx) error {
-		e, err := g.settleEvening(ctx, tx, day, came)
+		e, err := g.settleEvening(ctx, tx, day, came, nil)
 		if err != nil {
 			return err
 		}
@@ -947,7 +1093,8 @@ func (g *Game) EveningAnswer(ctx context.Context, userID int64, n, pick int, at 
 }
 
 // EveningLine is the evening as Днес says it (GET /api/day): today's start and when it ends (exactly once it has, else
-// the latest it can), and the place the player had last night, if they had one.
+// the latest it can by the seats so far: the page asks again at 21:00), and the place the player had last night, if
+// they had one.
 type EveningLine struct {
 	Starts int64         `json:"starts"`
 	Ends   int64         `json:"ends"`

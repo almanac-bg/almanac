@@ -3,8 +3,9 @@
 --
 -- An evening: its day (Bulgaria's), the moment it starts (21:00 that day: a test moves it), and once it has started,
 -- how many sat down by then (seats), the questions it deals (deck: JSON, each with its words and options as served),
--- how many of its steps (a question each) are settled, the step its final began at, and how many steps it took once
--- it ended (0: too few to play).
+-- how many of its steps (a question each) are settled, the step its final began at, how many steps it took once
+-- it ended (0: too few to play), and whether it was called off (off: no questions to deal, or the server away for
+-- more than a step mid-game: it ends there, with no game, and the page says so).
 CREATE TABLE evenings (
   day     TEXT PRIMARY KEY,
   starts  INTEGER NOT NULL,
@@ -12,7 +13,8 @@ CREATE TABLE evenings (
   deck    TEXT,
   settled INTEGER NOT NULL DEFAULT 0,
   final   INTEGER,
-  ended   INTEGER
+  ended   INTEGER,
+  off     INTEGER NOT NULL DEFAULT 0
 ) STRICT, WITHOUT ROWID;
 
 -- Who is in the hall: a seat taken by 21:00, or (late) watching, come after. A seat goes out at a round (out: its

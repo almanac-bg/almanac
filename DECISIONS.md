@@ -190,11 +190,15 @@ packages' doc comments; this file holds only what must not drift.
   as the Арена's), and it writes nothing else: no ink, no pencil, nothing to the day, the streak, grades or the month.
   Вечерният брой, the day's question the fewest knew, shows on the hall's page only to one who has played the day.
   The session's choices: a fixed timeline from 21:00 (a step every 25 s: 15 s to answer, settled 2 s after, the
-  answer and the cut in the rest), settled by whichever call comes first (and the server's minute), so a restart
-  loses nothing; the page sits a player down by itself as the hall opens; a seat's rounds from the seats at 21:00
-  (easy, then medium, then hard; the final medium); none of today's or the days ahead's questions, nor any of the
-  hall's facts in pencil; watchers' questions met too; a visitor (no profile) sees faces, never names; a wrong answer
-  named in Вечерният брой from 30 % of the day's answers; no push and no mail.
+  answer and the cut in the rest), settled by whichever call comes first (and the server's minute), one caller at a
+  time, so a restart loses nothing; a server away for more than a step mid-game calls the evening off (a cut by seat
+  order alone, with nobody able to answer, is no game), and so does a deck the bank can't fill, each said as it is on
+  the page („Грешката е наша“); the page sits a player down by itself as the hall opens; a seat's rounds from the
+  seats at 21:00 (easy, then medium, then hard; the final medium); none of today's or the days ahead's questions, nor,
+  while the bank allows, a fact due back in Повторение within two days for anyone in the hall; the question shown,
+  and the final's names, only to one who has played the day (a visitor, or one who hasn't, sees the hall's faces);
+  a question met by those still in as it's settled, by one who answered it, and by one watching (or out) whose look
+  showed it; a wrong answer named in Вечерният брой from 30 % of the day's answers; no push and no mail.
 - **Accessibility for special needs comes later, not now.** No new work for screen readers, extra time, pausing the
   pace or similar needs until the owner calls for it; what the game already has (contrast, labels, the axe checks)
   stays and isn't broken. Layout that breaks for ordinary players (large system text, small tap targets) is not this:

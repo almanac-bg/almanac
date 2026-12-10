@@ -8760,6 +8760,11 @@
     display: none;
   }
 
+  .eve-trouble {
+    margin-bottom: 8px;
+    text-align: center;
+  }
+
   .evening > .btn,
   .eve-first > .btn {
     width: min(100%, 24rem);

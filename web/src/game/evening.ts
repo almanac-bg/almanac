@@ -65,6 +65,10 @@ export interface Evening {
   settle: number;
   played: boolean;
   seats: number;
+  /** The seats it was dealt for, which every place is of. */
+  of?: number;
+  /** Called off: no questions to deal, or the server away for more than a step mid-game. */
+  off?: boolean;
   watching: number;
   dealt: boolean;
   rounds: number;
@@ -88,24 +92,29 @@ export interface EveningLine {
   last?: { place: number; of: number };
 }
 
+/** How many questions the final has at most (play.EveningFinalMost). */
+export const finalMost = 5;
+
 /** How long a cut shows after its answer, in a round (the rest of the step is the hall thinning). */
 export const answerShows = 3000;
 
 /** Which of the evening's moments a time is in: before the hall opens; one who hasn't played the day (`first`); the
- * hall open; too few at 21:00; a step's question, its clock run out (`closing`), its answer, its cut; and the end. `k`
- * is the step. */
+ * hall open; too few at 21:00; a step's question, its clock run out (`closing`), its answer, its cut; the end; and an
+ * evening called off (`off`). `k` is the step. */
 export type Moment =
-  | { is: "closed" | "first" | "open" | "few" | "end" }
+  | { is: "closed" | "first" | "open" | "few" | "end" | "off" }
   | { is: "question" | "closing" | "answer" | "cut"; k: number };
 
 export function momentOf(e: Evening, t: number): Moment {
   const over = e.ended !== undefined && e.ended !== null && t >= e.starts + e.ended * e.step;
-  if (over && e.dealt && e.seats >= 2) return { is: "end" };
+  const seats = e.of ?? e.seats;
+  if (e.off && over) return { is: "off" };
+  if (over && e.dealt && seats >= 2) return { is: "end" };
   if (!e.played)
-    return t >= e.starts && e.dealt && e.seats < 2 ? { is: "few" } : { is: t < e.opens ? "closed" : "first" };
+    return t >= e.starts && e.dealt && seats < 2 ? { is: "few" } : { is: t < e.opens ? "closed" : "first" };
   if (t < e.opens) return { is: "closed" };
   if (t < e.starts || !e.dealt) return { is: "open" };
-  if (e.seats < 2) return { is: "few" };
+  if (seats < 2) return { is: "few" };
   const k = Math.floor((t - e.starts) / e.step);
   const within = t - e.starts - k * e.step;
   if (within < e.clock) return { is: "question", k };
@@ -157,6 +166,13 @@ export function untilWords(ms: number): string {
 export function countdownWords(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** When an evening ends, as the page knows it: exactly once it has, else the latest it can (its rounds and the
+ * final's most), and until it's dealt, `latest` (Днес's, by the seats so far). */
+export function endOf(e: Evening, latest: number): number {
+  if (e.ended !== undefined && e.ended !== null) return e.starts + e.ended * e.step;
+  return e.dealt ? e.starts + (e.rounds + finalMost) * e.step : latest;
 }
 
 /** The evening's line on the day's result, by the time: when, open, or playing (over, the line goes). `at` is the

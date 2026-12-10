@@ -195,6 +195,8 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   Следва кръг 2.“ or „Отпадна в кръг 2. 12‑о място от 37.“, the hall again with those out greyed; before the final,
   „Финал“ and the two faces large. The end: the place big („4‑то“, „място от 37“), the winner's face, who won, „Утре
   в 21:00“. Too few at 21:00: „Тази вечер в залата си само ти. Утре в 21:00 — доведи приятел.“ and „Сподели залата“.
+  Called off: „Тази вечер играта не можа да започне.“ (or „спря по средата.“) „Грешката е наша. Утре в 21:00.“ A
+  seat the page couldn't take for the player says why over the page, and it tries again by itself.
   On Днес: the result's line under the rivals (`.eve-line`: „● Вечерта“, when; from 20:50 „Залата е отворена“, then
   „Играе се сега“; over, it goes: the result says nothing of tomorrow), and on the next day's cover „● Снощи във Вечерта: 4‑то място от 37.“
 - **A chapter:** one leaf of the book, „‹ Съдържание“ over it: its head (the seal, 64px; „Глава 3“; the name; „Много

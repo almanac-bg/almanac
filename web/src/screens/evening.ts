@@ -14,6 +14,7 @@ import {
   type Evening,
   type EveningLine,
   type EveQuestion,
+  endOf,
   type HallFace,
   leftWords,
   lineWords,
@@ -55,9 +56,12 @@ export function evening(): Child {
   const st = signal<Evening | null>(lastOf<Evening>("/api/evening") ?? null);
   const now = signal(serverNow());
   const problem = signal<unknown>(null);
+  // A seat that couldn't be taken: why, said on the page, and when to try again (sooner first, then less often).
+  const seatTrouble = signal<unknown>(null);
+  let seatAgain = 0;
+  let seatWait = 5000;
   let timer = 0;
   let asking = false;
-  let sat = false;
   const look = async () => {
     window.clearTimeout(timer);
     if (asking) return;
@@ -65,11 +69,20 @@ export function evening(): Child {
     try {
       let e = await api<Evening>("GET", "/api/evening");
       if (life.aborted) return;
-      // In the hall by itself, once: the day played, the hall open or the game on (after 21:00, to watch).
+      // In the hall by itself: the day played, the hall open or the game on (after 21:00, to watch).
       const m = momentOf(e, serverNow()).is;
-      if (user.peek() && e.played && !e.me?.seat && !sat && m !== "closed" && m !== "end" && m !== "few") {
-        sat = true;
-        e = await api<Evening>("POST", "/api/evening/seat", {}).catch(() => e);
+      const free = m === "open" || m === "question" || m === "closing" || m === "answer" || m === "cut";
+      if (user.peek() && e.played && !e.me?.seat && free && Date.now() >= seatAgain) {
+        try {
+          e = await api<Evening>("POST", "/api/evening/seat", {});
+          seatTrouble.set(null);
+          seatWait = 5000;
+        } catch (err) {
+          if (life.aborted) return;
+          seatTrouble.set(err);
+          seatAgain = Date.now() + seatWait;
+          seatWait = Math.min(seatWait * 2, 60_000);
+        }
         if (life.aborted) return;
       }
       keepAnswer("/api/evening", e);
@@ -89,7 +102,7 @@ export function evening(): Child {
     const e = st.peek();
     const t = serverNow();
     const m = e ? momentOf(e, t).is : "closed";
-    const every = problem.peek() ? 3000 : ["closed", "first", "few", "end"].includes(m) ? 60_000 : 1000;
+    const every = problem.peek() ? 3000 : ["closed", "first", "few", "end", "off"].includes(m) ? 60_000 : 1000;
     const next = e ? nextAsk(e, t) - t : every;
     timer = window.setTimeout(look, Math.max(150, Math.min(next, every)));
   };
@@ -124,23 +137,38 @@ export function evening(): Child {
     if ("k" in m) {
       const q = e.q?.n === m.k ? e.q : undefined;
       const ready = m.is === "cut" ? q?.out !== undefined : !!q;
-      if (!ready && held.m) return held;
+      if (!ready) {
+        // A screen drawn before stays the moment it takes; with none (come back mid-game, the page's last answer an
+        // older step's), a wait, drawn again as the question comes.
+        if (held.m) return held;
+        key = `wait ${m.k}`;
+        if (key !== held.key) held = { key, m: null };
+        return held;
+      }
       key = m.is === "cut" ? `cut ${m.k}` : `step ${m.k}`;
     }
     if (key === held.key) return held;
     held = { key, m };
     return held;
   });
-  return h("div", { class: "eve-page" }, () => {
-    const { m } = scene();
-    return untracked(() => {
-      const e = st.peek();
-      if (!e || !m) return problem() ? failure(problem(), look) : h("p", { class: "muted" }, "…");
-      if (!("k" in m)) return lobby(e, m, now, st);
-      playingWhile();
-      return m.is === "cut" ? cut(e, m.k) : step(e, m.k, moment, st, now);
-    });
-  });
+  return h(
+    "div",
+    { class: "eve-page" },
+    () => {
+      const err = seatTrouble();
+      return err ? h("p", { class: "eve-note eve-trouble", role: "status" }, `${errorText(err)} Опитваме пак.`) : null;
+    },
+    () => {
+      const { m } = scene();
+      return untracked(() => {
+        const e = st.peek();
+        if (!e || !m) return problem() ? failure(problem(), look) : h("p", { class: "muted eve-wait" }, "…");
+        if (!("k" in m)) return lobby(e, m, now, st);
+        playingWhile();
+        return m.is === "cut" ? cut(e, m.k) : step(e, m.k, moment, st, now);
+      });
+    },
+  );
 }
 
 /** The masthead over the hall: live, and when („Неделя, 21:00“), or the round. */
@@ -250,6 +278,20 @@ function lobby(e: Evening, m: Moment, now: () => number, st: { (): Evening | nul
       );
     case "few":
       return few(e, at);
+    case "off":
+      return h(
+        "section",
+        { class: "evening" },
+        head,
+        h(
+          "p",
+          { class: "eve-sub" },
+          e.ended
+            ? `Тази вечер играта спря по средата. Грешката е наша. Утре в ${at}.`
+            : `Тази вечер играта не можа да започне. Грешката е наша. Утре в ${at}.`,
+        ),
+        h("a", { class: "btn big", href: "/" }, "Към Днес"),
+      );
     default:
       return end(e, at);
   }
@@ -343,7 +385,7 @@ function end(e: Evening, at: string): Child {
   const who =
     winners.length > 1
       ? won
-        ? `Първи сте ти и ${others[0] ?? "още един"}.`
+        ? `Първи сте ти и ${others[0] ?? "още някой"}.`
         : named.length
           ? `Първи са ${others.join(" и ")}.`
           : "Финалът завърши наравно."
@@ -357,7 +399,12 @@ function end(e: Evening, at: string): Child {
     { class: "evening eve-end" },
     masthead(e),
     me?.place
-      ? h("h1", { class: "eve-place" }, h("b", null, ordinal(me.place, "n")), h("span", null, ` място от ${e.seats}`))
+      ? h(
+          "h1",
+          { class: "eve-place" },
+          h("b", null, ordinal(me.place, "n")),
+          h("span", null, ` място от ${e.of ?? e.seats}`),
+        )
       : h("h1", { class: "eve-h" }, "Вечерта"),
     h(
       "div",
@@ -496,7 +543,12 @@ function cut(e: Evening, k: number): Child {
   const me = e.me;
   const said =
     me?.seat && !me.late && me.out === k + 1
-      ? h("span", null, h("b", null, `Отпадна в кръг ${k + 1}.`), ` ${me.place ? placeWords(me.place, e.seats) : ""}.`)
+      ? h(
+          "span",
+          null,
+          h("b", null, `Отпадна в кръг ${k + 1}.`),
+          me.place ? ` ${placeWords(me.place, e.of ?? e.seats)}.` : "",
+        )
       : inAt(e, k + 1)
         ? h("span", null, h("b", null, "Продължаваш."), ` ${out} ${next}`)
         : `${out} ${next}`;
@@ -526,11 +578,35 @@ function cut(e: Evening, k: number): Child {
  * Once it's over, nothing: the result says nothing of tomorrow, and the place comes on the next day's cover. */
 export function eveLine(l: EveningLine | undefined): Child {
   if (!l) return null;
+  const life = lifetime();
   const t = signal(serverNow());
+  const ends = signal(l.ends);
   const every = window.setInterval(() => t.set(serverNow()), 30_000);
-  onCleanup(() => window.clearInterval(every));
+  // When it ends is known for sure only once it's dealt (at 21:00, by the seats then) and once it has: asked again at
+  // each, the line goes when the evening does.
+  let again = 0;
+  const ask = async () => {
+    try {
+      const e = await api<Evening>("GET", "/api/evening");
+      if (life.aborted) return;
+      ends.set(endOf(e, ends.peek()));
+      t.set(serverNow());
+      if (e.ended === undefined || e.ended === null) later(ends.peek() + 1500);
+    } catch {
+      // the line keeps the end it had
+    }
+  };
+  const later = (at: number) => {
+    window.clearTimeout(again);
+    if (!life.aborted) again = window.setTimeout(ask, Math.max(1000, at - serverNow()));
+  };
+  if (serverNow() < l.ends) later(l.starts + 1500);
+  onCleanup(() => {
+    window.clearInterval(every);
+    window.clearTimeout(again);
+  });
   return () =>
-    t() >= l.ends
+    t() >= ends()
       ? null
       : untracked(() =>
           h(

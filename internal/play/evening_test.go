@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/almanac-bg/almanac/internal/store"
 )
 
 // eveningClock sets the world's clock to a moment of today's evening: `at` after its 21:00.
@@ -56,11 +58,23 @@ func (w *world) eveningAnswers(k int, answers map[int64]bool, ms map[int64]float
 	}
 }
 
-// settled settles the evening as of step k's end (its answer shown).
+// looker makes the player who looks at the evening without a seat (settledTo), having played the day: made now, so
+// that what a test counts after (facts) isn't theirs.
+func (w *world) looker() int64 {
+	if w.eye == 0 {
+		w.eye = w.user()
+		w.playDay(w.eye)
+	}
+	return w.eye
+}
+
+// settled settles the evening as of step k's end (its answer shown), as one who has played the day, with no seat,
+// sees it.
 func (w *world) settledTo(k int) Evening {
 	w.t.Helper()
+	eye := w.looker()
 	w.stepClock(k, eveningSettle+time.Second)
-	e, err := w.g.EveningOf(w.t.Context(), 0)
+	e, err := w.g.EveningOf(w.t.Context(), eye)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -298,9 +312,38 @@ func TestEveningAnswersAndWatching(t *testing.T) {
 		t.Fatalf("past the clock and Grace: %v", err)
 	}
 	w.settledTo(0)
-	// the question is met by all four: the three seats and the one watching
+	// the question is met by all four: the three seats (in as it was settled) and the one watching (who came during it)
 	if n := w.count(`SELECT count(*) FROM evening_answers WHERE n = 0 AND question_id = ?`, c.ID); n != 4 {
 		t.Errorf("met by %d", n)
+	}
+	// the next: met by those still in as it's settled, and by one out only once a look shows it them
+	w.stepClock(1, time.Second)
+	w.eveningAnswers(1, map[int64]bool{a: true}, map[int64]float64{a: 100})
+	w.settledTo(1)
+	var gone int64
+	for _, id := range p {
+		if out, _ := w.seatOf(id); out == 1 {
+			gone = id
+		}
+	}
+	metBy := func(user int64) bool {
+		return w.count(`SELECT count(*) FROM evening_answers x JOIN evening_seats s ON s.id = x.seat_id
+			WHERE s.user_id = ? AND x.n = 1`, user) == 1
+	}
+	if gone == 0 || metBy(gone) || !metBy(a) {
+		t.Errorf("met by one out who never looked (%v), or not by one in (%v)", metBy(gone), metBy(a))
+	}
+	if metBy(late) {
+		t.Error("met by one watching who never looked")
+	}
+	w.stepClock(1, 20*time.Second)
+	for _, id := range []int64{gone, late} {
+		if e, err := w.g.EveningOf(ctx, id); err != nil || e.Q == nil || e.Q.N != 1 {
+			t.Fatalf("a look at the next question: %+v %v", e.Q, err)
+		}
+		if !metBy(id) {
+			t.Errorf("player %d shown the question hasn't met it", id)
+		}
 	}
 	seen := map[string]bool{}
 	if err := seenBy(ctx, w.db.Read, late, seen); err != nil || !seen[c.ID] {
@@ -314,18 +357,20 @@ func TestEveningWritesNothingAndIsMet(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	p := w.hall(3)
-	facts := w.count(`SELECT count(*) FROM facts`)
+	w.looker()
+	// Half the bank's choices and true-or-nots in pencil for the first, met a week ago: due back in Повторение.
 	pencil := map[string]bool{}
-	rows, err := w.db.Read.Query(`SELECT question_id FROM facts WHERE NOT ink`)
-	if err != nil {
-		t.Fatal(err)
+	old := store.Ms(w.g.Now()) - 8*24*time.Hour.Milliseconds()
+	for i, q := range w.b.Live("", "") {
+		if i%2 == 0 {
+			pencil[q.Base().ID] = true
+			if _, err := w.db.Write.Exec(`INSERT OR IGNORE INTO facts (user_id, question_id, ink, at) VALUES (?, ?, 0, ?)`,
+				p[0], q.Base().ID, old); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
-	for rows.Next() {
-		var id string
-		_ = rows.Scan(&id)
-		pencil[id] = true
-	}
-	rows.Close()
+	facts := w.count(`SELECT count(*) FROM facts`)
 	w.stepClock(0, time.Second)
 	w.eveningAnswers(0, map[int64]bool{p[0]: true, p[1]: true, p[2]: true}, map[int64]float64{})
 	w.settledTo(0)
@@ -343,7 +388,7 @@ func TestEveningWritesNothingAndIsMet(t *testing.T) {
 	}
 	for _, c := range e.deck {
 		if bars.all[c.ID] || pencil[c.ID] {
-			t.Errorf("dealt %s: a day's, or in pencil", c.ID)
+			t.Errorf("dealt %s: a day's, or due back in Повторение", c.ID)
 		}
 	}
 	r := &run{userID: p[0], day: w.g.Today(), id: -1}
@@ -378,5 +423,144 @@ func TestEveningSurvivesARestart(t *testing.T) {
 	}
 	if e := w.tonight(); e.ended == nil {
 		t.Errorf("the evening left unsettled: %+v", e)
+	}
+}
+
+// The question, and the final's names, are only for one who has played the day: a visitor and one who hasn't see the
+// hall and its faces.
+func TestEveningShownOnlyToPlayers(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	p := w.hall(2)
+	stranger := w.user()
+	w.stepClock(0, time.Second)
+	for _, id := range []int64{0, stranger} {
+		e, err := w.g.EveningOf(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Q != nil || len(e.Ring) != 2 {
+			t.Errorf("player %d sees the question (%+v) or not the hall (%d)", id, e.Q, len(e.Ring))
+		}
+		for _, who := range e.Two {
+			if who.Name != "" {
+				t.Errorf("player %d sees a finalist's name", id)
+			}
+		}
+	}
+	if e, _ := w.g.EveningOf(ctx, p[0]); e.Q == nil || len(e.Two) != 2 || e.Two[0].Name == "" {
+		t.Errorf("one in the final doesn't see the question or the names: %+v %+v", e.Q, e.Two)
+	}
+	if n := w.count(`SELECT count(*) FROM evening_answers x JOIN evening_seats s ON s.id = x.seat_id
+		WHERE s.user_id = ?`, stranger); n != 0 {
+		t.Errorf("one who hasn't played has met %d", n)
+	}
+}
+
+// A server away for more than a step mid-game calls the evening off: nobody could answer, and a cut by seat order
+// alone would be no game. Away for a step, it settles as ever.
+func TestEveningOffAfterAnOutage(t *testing.T) {
+	w := setup(t)
+	p := w.hall(5)
+	w.stepClock(0, time.Second)
+	w.eveningAnswers(0, map[int64]bool{p[0]: true, p[1]: true, p[2]: true}, map[int64]float64{})
+	w.settledTo(0)
+	// back a step and a half later: the one step missed is settled
+	w.g = w.newGame()
+	w.stepClock(1, eveningSettle+time.Second)
+	if e := w.settledTo(1); e.Off || e.Ended != nil {
+		t.Fatalf("a step missed calls it off: %+v", e.eveningShared)
+	}
+	// away for three: off, ended where it was, with the places it had
+	w.g = w.newGame()
+	w.stepClock(5, time.Second)
+	e := w.settledTo(5)
+	if !e.Off || e.Ended == nil || *e.Ended != 2 {
+		t.Fatalf("after an outage: %+v", e.eveningShared)
+	}
+	if out, place := w.seatOf(p[4]); out != 1 || place == 0 {
+		t.Errorf("a place had before the outage: %d %d", out, place)
+	}
+}
+
+// A deal comes up short of questions with the facts due back kept out: dealt without that bar rather than no game.
+func TestEveningDealsWhenTheBarIsTooMuch(t *testing.T) {
+	w := setup(t)
+	p := w.hall(2)
+	old := store.Ms(w.g.Now()) - 8*24*time.Hour.Milliseconds()
+	for _, q := range w.b.Live("", "") {
+		if _, err := w.db.Write.Exec(`INSERT OR IGNORE INTO facts (user_id, question_id, ink, at) VALUES (?, ?, 0, ?)`,
+			p[0], q.Base().ID, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.stepClock(0, time.Second)
+	if e := w.settledTo(0); e.Off || !e.Dealt {
+		t.Fatalf("a hall whose every question is due back: %+v", e.eveningShared)
+	}
+}
+
+// A guest who sat in the hall signs in to an account that sat there too: the account's seat stays, and what the
+// guest's met is met by the account (copied as met, never as its answers).
+func TestEveningMerge(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	p := w.hall(3)
+	guest, account := p[2], p[0]
+	w.stepClock(0, time.Second)
+	w.eveningAnswers(0, map[int64]bool{account: true, p[1]: true}, map[int64]float64{})
+	// the guest watched step 0 and answered step 1; the account (out after step 1) never met step 1
+	w.settledTo(0)
+	w.stepClock(1, time.Second)
+	w.eveningAnswers(1, map[int64]bool{p[1]: true}, map[int64]float64{})
+	w.settledTo(1)
+	q1 := w.tonight().deck[1].ID
+	if err := w.db.Tx(ctx, func(tx *sql.Tx) error {
+		_, err := tx.Exec(`INSERT OR IGNORE INTO evening_answers (seat_id, n, question_id, at)
+			SELECT id, 1, ?, 0 FROM evening_seats WHERE user_id = ?`, q1, guest)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = w.db.Write.Exec(`DELETE FROM evening_answers WHERE n = 1 AND seat_id = (SELECT id FROM evening_seats WHERE user_id = ?)`,
+		account)
+	if err := w.db.Tx(ctx, func(tx *sql.Tx) error { return w.g.Merge(tx, guest, account) }); err != nil {
+		t.Fatal(err)
+	}
+	if n := w.count(`SELECT count(*) FROM evening_seats WHERE user_id = ?`, account); n != 1 {
+		t.Fatalf("the account's seats: %d", n)
+	}
+	if n := w.count(`SELECT count(*) FROM evening_answers x JOIN evening_seats s ON s.id = x.seat_id
+		WHERE s.user_id = ? AND x.n = 1 AND x.pick IS NULL`, account); n != 1 {
+		t.Errorf("what the guest met isn't the account's: %d", n)
+	}
+	seen := map[string]bool{}
+	if err := seenBy(ctx, w.db.Read, account, seen); err != nil || !seen[q1] {
+		t.Errorf("the guest's question isn't seen by the account: %v", err)
+	}
+}
+
+// Many looks at once at a settle moment: one settles (and deals), the others wait for it and read; all see it settled.
+func TestEveningOneSettlesAtOnce(t *testing.T) {
+	w := setup(t)
+	p := w.hall(4)
+	w.stepClock(0, eveningSettle+time.Second)
+	errs := make(chan error, 16)
+	for i := range 16 {
+		go func() {
+			e, err := w.g.EveningOf(t.Context(), p[i%len(p)])
+			if err == nil && (e.Q == nil || e.Q.Right == nil) {
+				err = errors.New("a look that doesn't see the step settled")
+			}
+			errs <- err
+		}()
+	}
+	for range 16 {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+	if e := w.tonight(); e.settled != 1 || len(e.deck) == 0 {
+		t.Errorf("settled %d, dealt %d", e.settled, len(e.deck))
 	}
 }

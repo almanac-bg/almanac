@@ -96,14 +96,18 @@ test("three players through an evening: the hall, a round, the final and their p
   await answers(c, 0, null);
   await expect(a.locator(".eve-said")).toHaveText("Вярно.", { timeout: 20_000 });
   await expect(b.locator(".eve-said")).toHaveText("Грешно.");
+  // One leaves for Днес with the answer showing, and comes back by its line once the next question is on: the page,
+  // its last look an older step's, waits for the question and draws it, to be answered.
+  await b.locator(".eve-question .game-leave").click();
+  await expect(b.locator(".eve-line")).toBeVisible();
   // The cut: the better half go on to the final, the one with no answer out, third.
   await expect(a.locator(".eve-cut")).toContainText("Продължаваш.", { timeout: 15_000 });
-  await expect(b.locator(".eve-cut")).toContainText("Продължаваш.");
   await expect(c.locator(".eve-cut")).toContainText("Отпадна в кръг 1. 3‑то място от 3.");
   await expect(a.locator(".eve-cut h1")).toHaveText("Финал");
 
   // The final: the faster right answer wins; the one out watches.
   await answers(a, 1, true);
+  await b.locator(".eve-line").click();
   await answers(b, 1, false);
   await expect(c.locator(".eve-watch")).toContainText("Гледаш");
   await expect(c.locator(".eve-question .answering button").first()).toHaveAttribute("aria-disabled", "true");

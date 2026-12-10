@@ -89,7 +89,11 @@ var mergeSteps = []mergeStep{
 	{carries: []string{"arena_players.user_id"}, sql: `UPDATE arena_players SET user_id = ?1 WHERE user_id = ?2`},
 	{carries: []string{"arena_matches.user_id"}, sql: `UPDATE arena_matches SET user_id = ?1 WHERE user_id = ?2`},
 	// Вечерта: the guest's seats, with what they answered, come along but on an evening the account was in the hall
-	// too (one seat an evening: the account's stays), whose seat goes with the guest.
+	// too (one seat an evening: the account's stays), whose seat goes with the guest; what it met stays met, on the
+	// account's seat (as met, never as its answers: the account's game is the account's).
+	{sql: `INSERT OR IGNORE INTO evening_answers (seat_id, n, question_id, at)
+		SELECT a.id, x.n, x.question_id, x.at FROM evening_seats g CROSS JOIN evening_answers x ON x.seat_id = g.id
+		JOIN evening_seats a ON a.day = g.day AND a.user_id = ?1 WHERE g.user_id = ?2`},
 	{carries: []string{"evening_seats.user_id"}, sql: `UPDATE OR IGNORE evening_seats SET user_id = ?1 WHERE user_id = ?2`},
 	// The guest's groups become the account's, the account in each once, in it if either was (its friends with them
 	// came by the friends' step); the groups the guest made, the account's.

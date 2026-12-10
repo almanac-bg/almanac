@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Evening, leftWords, lineWords, momentOf, nextAsk, placeWords, untilWords } from "./evening.ts";
+import { type Evening, endOf, leftWords, lineWords, momentOf, nextAsk, placeWords, untilWords } from "./evening.ts";
 
 const starts = 1_000_000_000;
 const tonight = (over: Partial<Evening> = {}): Evening => ({
@@ -68,4 +68,16 @@ test("Вечерта's words", () => {
   assert.equal(lineWords(l, starts - 3 * 3_600_000, "21:00"), "Днес в 21:00 · след 3 ч 0 мин");
   assert.equal(lineWords(l, starts - 60_000, "21:00"), "Залата е отворена");
   assert.equal(lineWords(l, starts + 1000, "21:00"), "Играе се сега");
+});
+
+test("an evening called off is said as it is; the seats it was dealt for decide too few", () => {
+  assert.deepEqual(momentOf(tonight({ off: true, ended: 0 }), starts + 1000), { is: "off" });
+  assert.deepEqual(momentOf(tonight({ off: true, ended: 3 }), starts + 80_000), { is: "off" });
+  assert.deepEqual(momentOf(tonight({ seats: 1, of: 2 }), starts + 1000), { is: "question", k: 0 });
+});
+
+test("the evening's end, as the page knows it: exact once over, else its rounds and the final's most", () => {
+  assert.equal(endOf(tonight({ ended: 4 }), 0), starts + 4 * 25_000);
+  assert.equal(endOf(tonight({ rounds: 2 }), 0), starts + 7 * 25_000);
+  assert.equal(endOf(tonight({ dealt: false }), 123), 123);
 });
