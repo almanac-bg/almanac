@@ -29,7 +29,7 @@ test("a page loaded before a deploy opens its next screen by loading anew, and n
   // Out of the game, to another screen: it comes with the page loaded anew.
   await page.goto("/friends");
   // Приятели is an answer of the server's: the page is behind.
-  await expect(page.locator(".friends .friends-none")).toHaveText(/^Още нямаш приятели тук\./);
+  await expect(page.locator(".friends .month-none")).toHaveText(/^Първо изиграй днешните 10\./);
   await mark(page);
   const loaded = page.waitForEvent("load");
   await page.locator("nav.places-foot a[href='/almanac']").click();

@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/almanac-bg/almanac/internal/account"
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
@@ -65,7 +64,7 @@ func TestLinkPick(t *testing.T) {
 	if _, err := w.db.Write.Exec(`UPDATE users SET name = 'Ана Петрова' WHERE id = ?`, ana); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.db.Write.Exec(`UPDATE users SET name = ? WHERE id = ?`, account.AnimalOf(bo).Name+" 841", bo); err != nil {
+	if _, err := w.db.Write.Exec(`UPDATE users SET name = ? WHERE id = ?`, "Тиха река", bo); err != nil {
 		t.Fatal(err)
 	}
 	share := func(user int64) Share {

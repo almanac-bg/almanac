@@ -14,7 +14,7 @@ export interface User {
   tag: string;
   email?: string;
   admin?: boolean;
-  /** Still the name drawn for them (an animal and three digits): in Настройки they may give one of their own. */
+  /** Still the name drawn for them („Тиха река“: account/drawn.go): in Настройки they may give one of their own. */
   drawn?: boolean;
   /** Their face (its number: art/face.ts), theirs alone. */
   face: number;

@@ -379,21 +379,24 @@ async function inDB(page: Page, f: (db: DatabaseSync, id: number) => void): Prom
   }
 }
 
+/** Makes the page's player a guest, if it has no player yet (as playing the day would), and leaves it on Приятели,
+ * opened anew (the player known to it). */
+export async function aGuest(page: Page): Promise<void> {
+  if (!page.url().startsWith("http")) await page.goto("/friends");
+  await page.evaluate(async () => {
+    const me = await (await fetch("/api/me")).json();
+    if (!me.user) await fetch("/api/guest", { method: "POST", headers: { "Content-Type": "application/json" } });
+  });
+  await page.goto("/friends");
+}
+
 /** Two players made friends the one way there is: `b` asks `a` by `a`'s username (each made a player first, if not
- * yet, and `b` one who has finished a game, as a guest asks only then), and `a` says yes in Приятели. */
+ * yet, and `b` one who has finished a game, as a guest asks only then: Приятели has the field to add one only
+ * then), and `a` says yes in Приятели. */
 export async function befriend(a: Page, b: Page): Promise<void> {
-  for (const p of [a, b]) {
-    await p.goto("/friends");
-    // Not yet a player: „Добави приятел“ makes them one first. Either shows once the page has loaded, not at once
-    // (looked for at once, a slow engine had neither yet, and the field never came): looked for till one does.
-    const make = p.locator(".friends").getByRole("button", { name: "Добави приятел" });
-    const field = p.getByLabel("Потребителско име или имейл на приятел");
-    await expect(async () => {
-      if (await make.isVisible()) await make.click({ timeout: 1000 });
-      await expect(field).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 10_000 });
-  }
+  for (const p of [a, b]) await aGuest(p);
   await playedBefore(b, 1);
+  await b.goto("/friends");
   const tag = await a.evaluate(async () => (await (await fetch("/api/me")).json()).user.tag as string);
   await b.getByLabel("Потребителско име или имейл на приятел").fill(`@${tag}`);
   await b.getByRole("button", { name: "Добави", exact: true }).click();

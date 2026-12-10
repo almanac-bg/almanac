@@ -1,4 +1,4 @@
-import { befriend, linkedNames, own, playedBefore, playedFair, playRun, readText, startDay } from "./play.ts";
+import { aGuest, befriend, linkedNames, own, playedBefore, playedFair, playRun, readText, startDay } from "./play.ts";
 import { expect, type Locator, test } from "./test.ts";
 
 test("friends on the day: who has played it, and how each went", async ({ browser }) => {
@@ -109,8 +109,7 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   const tag = `ana.p_${info.project.name.slice(0, 3)}${Date.now() % 100000}`;
 
   // Ana becomes a player, and takes a full name and a tag (hers alone, with a dot in it).
-  await a.goto("/friends");
-  await a.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
+  await aGuest(a);
   await a.goto("/settings");
   const ana = own("Ана Петрова");
   await a.getByLabel("Име", { exact: true }).fill(ana);
@@ -125,15 +124,22 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await a.getByLabel("Потребителско име", { exact: true }).fill(`@${tag}`);
   await a.goto("/almanac");
   await expect(a.locator(".tp-tag")).toHaveText(`@${tag}`);
-  // And in Приятели, under the way to add one: the tag a friend adds her by, without a trip to the Алманах.
+  // And in Приятели, once she has played, under the way to add one: the tag a friend adds her by, without a trip to
+  // the Алманах.
+  await playedBefore(a, 1);
   await a.goto("/friends");
   await expect(a.locator(".own-tag")).toHaveText(`Твоето потребителско име е @${tag}.`);
 
-  // Bo asks her by that tag; an unknown tag is said to be unknown. A guest who hasn't finished a game is told to play
-  // one first: a request is a player's.
+  // Bo asks her by that tag; an unknown tag is said to be unknown. A guest who hasn't finished a game is shown the
+  // day first, and no field: a request is a player's.
+  await aGuest(b);
   await b.goto("/friends");
-  await b.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
-  await expect(b.getByText(/^Още нямаш приятели тук\. С приятел всеки ден ще виждате/)).toBeVisible();
+  await expect(b.getByText("Първо изиграй днешните 10. После добави приятели по потребителско име.")).toBeVisible();
+  await expect(b.locator(".friends .day-first")).toHaveAttribute("href", "/");
+  await expect(b.getByLabel("Потребителско име или имейл на приятел")).toHaveCount(0);
+  await playedBefore(b, 1);
+  await b.reload();
+  await expect(b.getByText("Още нямаш приятели тук. Добави някого по потребителско име или имейл.")).toBeVisible();
   // The field's hint is whole at every width: the button goes under the field before the hint is cut.
   const field = b.getByLabel("Потребителско име или имейл на приятел");
   for (const width of [320, 390, 430, 1366]) {
@@ -158,10 +164,10 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await b.getByRole("button", { name: "Добави", exact: true }).click();
   await expect(b.getByRole("alert")).toHaveText("Въведи потребителско име или имейл.");
   await expect(b.getByLabel("Потребителско име или имейл на приятел")).toBeFocused();
-  await b.getByLabel("Потребителско име или имейл на приятел").fill(`@${tag}`);
+  // A name where the username goes: said how one is found.
+  await b.getByLabel("Потребителско име или имейл на приятел").fill("Ана");
   await b.getByRole("button", { name: "Добави", exact: true }).click();
-  await expect(b.getByText("Първо изиграй една игра, после добавяй приятели.")).toBeVisible();
-  await playedBefore(b, 1);
+  await expect(b.getByRole("alert")).toHaveText(/^Търси се по потребителско име/);
   await b.getByLabel("Потребителско име или имейл на приятел").fill("@nosuch_player_here");
   await b.getByRole("button", { name: "Добави", exact: true }).click();
   await expect(b.getByText("Няма играч с такова потребителско име.")).toBeVisible();
@@ -188,8 +194,8 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
     .getByRole("button", { name: "Отмени" })
     .click();
   await expect(b.locator(".waiting")).not.toContainText("not-a-player@example.com");
-  // Adding and the requests sent each a section, headed as every section of the page is.
-  await expect(b.locator(".sect-head h2")).toContainText(["Добави приятел", "Изпратени покани (1)"]);
+  // The groups, adding and the requests sent each a section, headed as every section of the page is.
+  await expect(b.locator(".section-h")).toHaveText(["Групи", "Добави приятел", "Изпратени покани"]);
   // Its name a link as every player's name is: one rule for all of them, never underlined only in part.
   expect(await linkedNames(b)).toEqual([]);
 
@@ -202,15 +208,15 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   // Opened: the dot goes at once, though the request still waits for her answer.
   await expect(bar.getByRole("link", { name: /Приятели/ })).not.toHaveClass(/news/);
   // Who asks, as every row of players has them: the avatar, the name (a way to their profile), and the ask under it.
-  await expect(a.locator(".invitation a.who .avatar")).toHaveCount(1);
+  await expect(a.locator(".invitation a.row-who .avatar")).toHaveCount(1);
   await expect(a.locator(".invitation .invitation-line")).toHaveText("Иска да сте приятели.");
   // At the page's top while it waits; answered, it goes, and the friend is on the list.
   await a.locator(".invitation").getByRole("button", { name: "Приеми" }).click();
   await expect(a.locator(".friend")).toHaveCount(1);
   await expect(a.locator(".invitation")).toHaveCount(0);
   await b.reload();
-  // One friend of that name: the first name alone, as Днес says it, the @username left to her profile.
-  await expect.poll(() => readText(b.locator(".friend .friend-name"))).toBe(ana.split(" ")[0]);
+  // On the month's sheet, her full name (Днес says the first), the @username left to her profile.
+  await expect.poll(() => readText(b.locator(".friend .friend-name"))).toBe(ana);
   await expect(b.locator(".friend .friend-tag")).toBeHidden();
   // The avatar level with the name, however tall the row: never centred on the row, below the name.
   const [face, name] = await Promise.all([
@@ -247,10 +253,7 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
 test("a request turned down, a friend removed", async ({ browser }) => {
   const a = await (await browser.newContext()).newPage();
   const b = await (await browser.newContext()).newPage();
-  for (const p of [a, b]) {
-    await p.goto("/friends");
-    await p.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
-  }
+  for (const p of [a, b]) await aGuest(p);
   await playedBefore(b, 1);
   const tag = await a.evaluate(async () => (await (await fetch("/api/me")).json()).user.tag as string);
   const ask = async () => {
@@ -286,7 +289,7 @@ test("a request turned down, a friend removed", async ({ browser }) => {
   await a.getByRole("dialog").getByRole("button", { name: "Премахни" }).click();
   await expect(a.locator(".friend")).toHaveCount(0);
   await b.reload();
-  await expect(b.getByText(/^Още нямаш приятели тук\. С приятел всеки ден ще виждате/)).toBeVisible();
+  await expect(b.getByText("Още нямаш приятели тук. Добави някого по потребителско име или имейл.")).toBeVisible();
 });
 
 test("a friend just accepted is among the day's rivals at once", async ({ browser }) => {
@@ -395,8 +398,9 @@ test("where the player stands in all България: one line under the rivals
 // friends' heading alone, pushed down as the requests come above it. A new visitor's page is there at once.
 test("Приятели's first open waits for its lists whole; a new visitor's page is there at once", async ({ page }) => {
   await page.goto("/friends");
-  await expect(page.locator(".friends").getByRole("button", { name: "Добави приятел" })).toBeVisible();
+  await expect(page.locator(".friends .day-first")).toBeVisible();
   await page.evaluate(() => fetch("/api/guest", { method: "POST", body: "{}" }));
+  await playedBefore(page, 1);
   let come = () => {};
   const held = new Promise<void>((done) => {
     come = done;
@@ -407,9 +411,9 @@ test("Приятели's first open waits for its lists whole; a new visitor's p
   });
   await page.reload();
   await expect(page.locator(".screen").getByText("…", { exact: true })).toBeVisible();
-  await expect(page.locator(".sect")).toHaveCount(0);
+  await expect(page.locator(".friends")).toHaveCount(0);
   come();
-  await expect(page.locator(".sect.friends h2")).toHaveText("Приятели");
+  await expect(page.locator(".friends .month-sheet")).toBeVisible();
   await expect(page.getByLabel("Потребителско име или имейл на приятел")).toBeVisible();
   await expect(page.locator(".screen").getByText("…", { exact: true })).toHaveCount(0);
 });
@@ -445,8 +449,7 @@ test.describe("on a 320 × 568 phone", () => {
       });
       await what.click();
     };
-    await page.goto("/friends");
-    await page.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
+    await aGuest(page);
     await playedBefore(page, 1);
     await page.reload();
     // „Добави“'s answer, under the field.

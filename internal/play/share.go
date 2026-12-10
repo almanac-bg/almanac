@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/almanac-bg/almanac/internal/account"
 	"github.com/almanac-bg/almanac/internal/bank"
@@ -366,15 +367,18 @@ func KnownShare(n, right int) int {
 }
 
 // FirstName is a player's name as a link and Днес say it: its first word („Мария“ of „Мария Петрова“), but with the
-// next where that's a number („Лисица 936“: the word alone names nobody); web/src/game/knew.ts, shortName, the same
-// (both answer testdata/first_names.json).
+// next where that's a number („Мила 85“: the word alone names nobody), and whole where the next word is in small
+// letters (a name drawn, „Тиха река“: the first word alone is no name); never parted at a line's end.
+// web/src/game/knew.ts, shortName, the same (both answer testdata/first_names.json).
 func FirstName(name string) string {
 	words := strings.Fields(name)
 	switch {
 	case len(words) == 0:
 		return ""
 	case len(words) > 1 && strings.Trim(words[1], "0123456789") == "":
-		return words[0] + "\u00a0" + words[1] // never parted at a line's end
+		return words[0] + "\u00a0" + words[1]
+	case len(words) > 1 && unicode.IsLower([]rune(words[1])[0]):
+		return strings.Join(words, "\u00a0")
 	}
 	return words[0]
 }

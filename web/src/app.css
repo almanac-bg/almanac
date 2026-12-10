@@ -7140,48 +7140,81 @@
     font: var(--t-label);
   }
 
-  /* ---- Приятели: the month among friends on a sheet of paper (a friend a line: who, days won : lost this month,
-     today's right answers), then the groups by a link, each a paper card with who leads. A group's page ranks its
-     members the same way. */
-  .month-said,
-  .group-said {
-    margin: 0 0 var(--space-3);
-    font: var(--t-body);
+  /* ---- Приятели (the v7 mockup): the page's name big, the month among friends on a sheet of paper (a friend a line:
+     the name whole, then the face; days won : lost this month; today's right answers), the groups as sheets of
+     paper with who leads, the way to a new one outlined; who asks and the requests sent are rows on paper too. A
+     group's page ranks its members the same way. Display type grows at half the rate the text does. ---- */
+  .friends-page,
+  .group-page {
+    display: grid;
+    gap: 16px;
+    width: 100%;
+    max-width: 42.5rem;
+    margin-inline: auto;
+  }
+
+  .friends-page > .page-h,
+  .group-page > .page-h {
+    margin: 8px 0 0;
+  }
+
+  .friends-page .section-h {
+    margin: 18px 0 12px;
+  }
+
+  .friends,
+  .groups,
+  .friends-add,
+  .waiting-for {
+    display: grid;
+    gap: 16px;
+  }
+
+  .groups {
+    gap: 10px;
+  }
+
+  .friends > .month-said,
+  .groups > .groups-said {
+    margin: 0;
+  }
+
+  .friends > .notice {
+    margin: 0;
+    padding: 14px 18px;
   }
 
   .month-sheet {
     container-type: inline-size;
     margin: 0;
-    padding: 4px 16px;
-    border-radius: 6px;
-    background: var(--paper);
-    color: #17141f;
-    box-shadow: 0 6px 0 var(--deep);
+    padding: 10px 18px;
     list-style: none;
   }
 
   .month-sheet > li {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 3.5rem 3.75rem;
+    grid-template-columns: minmax(0, 1fr) 4.625rem 4.375rem;
     align-items: center;
     gap: 8px;
     min-height: 54px;
-    padding: 0;
+    padding: 6px 0;
   }
 
   .month-sheet > li + li {
-    border-top: 1px solid rgb(23 20 31 / 0.12);
+    border-top: 1px solid rgb(23 20 31 / 0.1);
   }
 
   .month-head {
     color: #5d5866;
-    font: italic 800 0.875rem / 1 var(--display);
+    font: italic 800 calc(7px + 0.4375rem) / 1 var(--display);
     letter-spacing: 0.06em;
     text-transform: uppercase;
+    white-space: nowrap;
   }
 
   .month-sheet > .month-head {
-    min-height: 34px;
+    min-height: 30px;
+    padding: 0;
   }
 
   .month-head > :not(:first-child),
@@ -7189,6 +7222,11 @@
     text-align: center;
   }
 
+  .month-head > :last-child {
+    text-align: end;
+  }
+
+  /* The name whole, never cut nor broken inside a word: a long one goes on to a second line between its words. */
   .month-who {
     display: flex;
     align-items: center;
@@ -7198,12 +7236,16 @@
     text-decoration: none;
   }
 
-  /* A name whole, never cut: a long one goes on to a second line, at its syllables (nameWords). */
   .month-who b {
     min-width: 0;
-    font: italic 900 calc(11px + 0.6875rem) / 1.05 var(--display);
+    font: italic 900 calc(10.5px + 0.65625rem) / 1.05 var(--display);
     text-transform: uppercase;
-    hyphens: manual;
+    hyphens: none;
+    overflow-wrap: break-word;
+  }
+
+  .month-who .avatar {
+    --size: 22px;
   }
 
   .month-who .friend-tag {
@@ -7213,16 +7255,26 @@
 
   .month-tally {
     font: italic 900 calc(12px + 0.75rem) / 1 var(--display);
+    white-space: nowrap;
   }
 
   .month-tally em {
-    color: #8a6100;
+    color: #a07400;
+    font-style: inherit;
   }
 
   .month-today {
     color: #5d5866;
-    font: var(--t-label);
+    font-size: 0.875rem;
     text-align: end;
+    white-space: nowrap;
+  }
+
+  .month-sheet > .month-none {
+    display: block;
+    padding: 14px 0 10px;
+    color: #3d3946;
+    font-size: 1rem;
   }
 
   /* A friend's row is the month's line here, none of a list row's areas (.friend). */
@@ -7233,82 +7285,261 @@
   .month-sheet .friend-act {
     grid-area: auto;
     justify-self: end;
+    min-height: 40px;
+    padding: 6px 10px;
   }
 
-  /* Narrow (a small phone, large text): the name across the row, the month and today's under it. */
-  @container (max-width: 15rem) {
+  .friends-edit {
+    justify-self: end;
+    margin-top: -4px;
+  }
+
+  .day-first {
+    margin-top: 4px;
+  }
+
+  /* A group's sheet: its two columns numbers alone, narrower, the names the room. */
+  .group-sheet > li {
+    grid-template-columns: minmax(0, 1fr) 3.5rem 3rem;
+  }
+
+  /* A small phone: the columns closer, the names a size down, so a long one still fits between its words. */
+  @container (max-width: 18rem) {
+    .month-sheet > li {
+      grid-template-columns: minmax(0, 1fr) 3.25rem 3.5rem;
+      gap: 6px;
+    }
+
+    .month-who b {
+      font-size: calc(9px + 0.5625rem);
+    }
+
+    .month-today {
+      font-size: 0.8125rem;
+    }
+  }
+
+  /* Large text: the name across the row, the month and today's under it. */
+  @container (max-width: 13rem) {
     .month-sheet > li {
       grid-template-columns: minmax(0, 1fr) auto;
-      /* Past the name's reach to tap (a.friend-name::after, 12px), so „Премахни“ under it is its own. */
-      gap: 14px 8px;
-      padding-block: 14px;
+      gap: 10px 8px;
+      padding-block: 12px;
     }
 
     .month-sheet > li > :first-child {
       grid-column: 1 / -1;
     }
 
-    .month-head > :not(:first-child),
+    .month-sheet > .month-head > :nth-child(2),
     .month-tally {
       text-align: start;
     }
   }
 
   .month-row.me b {
-    color: #8a6100;
+    color: #a07400;
   }
 
   .group-place {
     min-width: 1.2em;
     color: #5d5866;
-    font: italic 900 1rem / 1 var(--display);
+    font: italic 900 calc(8px + 0.5rem) / 1 var(--display);
   }
 
-  .groups {
+  /* A group: a sheet of paper that leads to its page, its name big, how many and who leads under it, › at the end. */
+  .paper.group-card {
     display: grid;
-    gap: 10px;
-  }
-
-  .group-card {
-    display: grid;
-    gap: 4px;
-    padding: 14px 40px 14px 16px;
-    border-radius: 6px;
-    background:
-      var(--paper) no-repeat right 16px center / 10px
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16'%3E%3Cpath d='M2 2l6 6-6 6' fill='none' stroke='%2317141f' stroke-width='2.4'/%3E%3C/svg%3E");
-    color: #17141f;
-    box-shadow: 0 6px 0 var(--deep);
-    text-decoration: none;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    padding: 14px 16px;
   }
 
   .group-card b {
-    font: italic 900 calc(14px + 0.625rem) / 1 var(--display);
+    font: italic 900 calc(12px + 0.75rem) / 1 var(--display);
     text-transform: uppercase;
     overflow-wrap: anywhere;
   }
 
-  .group-card span {
+  .group-card span:not(.chev) {
+    grid-column: 1;
     color: #5d5866;
-    font: var(--t-label);
+    font-size: 0.9375rem;
   }
 
-  .groups-said {
+  .group-card .chev {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    align-self: center;
+    font: 800 1.5rem / 1 var(--font-sans);
+  }
+
+  /* Rows on a sheet of paper: who asks to be friends, the requests sent. */
+  .paper-rows {
     margin: 0;
+    padding: 4px 18px;
+    list-style: none;
   }
 
-  .group-page {
-    display: grid;
-    gap: var(--space-3);
-    max-width: 42.5rem;
-    margin-inline: auto;
+  .paper-rows > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    min-height: 54px;
+    padding: 8px 0;
   }
 
-  .group-page .page-h {
-    margin: 0;
-    font: italic 900 clamp(2.5rem, 11vw, 4.5rem) / 0.95 var(--display);
+  .paper-rows > li + li {
+    border-top: 1px solid rgb(23 20 31 / 0.1);
+  }
+
+  .row-who {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    color: inherit;
+    font-size: 1rem;
+    text-decoration: none;
+  }
+
+  /* A name that leads to the player's page: a finger's room (44 px) without the row growing. */
+  a.row-who {
+    position: relative;
+    z-index: 1;
+    padding-block: 11px;
+    margin-block: -11px;
+  }
+
+  .row-who b {
+    font: italic 900 calc(10.5px + 0.65625rem) / 1.05 var(--display);
     text-transform: uppercase;
+  }
+
+  .row-who .avatar {
+    --size: 22px;
+  }
+
+  .paper-rows .quiet-link {
+    color: #17141f;
+  }
+
+  .asking > .invitation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 12px 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .asking .invitation-line {
+    grid-column: 1;
+    margin: 0;
+    padding: 0;
+    color: #5d5866;
+    font-size: 0.9375rem;
+  }
+
+  .asking .invitation-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    padding: 0;
+    grid-row: 1 / 3;
+    grid-column: 2;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .asking .invitation-actions .btn.primary {
+    flex: none;
+    width: auto;
+    min-height: 48px;
+    padding: 6px 18px;
+    font-size: calc(10.5px + 0.65625rem);
+  }
+
+  @container (max-width: 24rem) {
+    .asking .invitation-actions {
+      grid-row: auto;
+      grid-column: 1 / -1;
+      margin-top: 8px;
+    }
+  }
+
+  .asking {
+    container-type: inline-size;
+  }
+
+  /* Adding a friend: a field of paper, squared, „Добави“ outlined beside it (under it, narrow); what came of it under
+     the field, the player's own username after. */
+  .add-friend {
+    display: grid;
+    gap: 10px;
+    container-type: inline-size;
+  }
+
+  .add-friend-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  :where(:root[data-heat]) .add-friend-row input {
+    min-width: 0;
+    min-height: 52px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--paper);
+    box-shadow: 0 6px 0 var(--deep);
+    color: #17141f;
+    font-size: 1.0625rem;
+  }
+
+  .add-friend-row .ghost {
+    flex: 1 0 7rem;
+  }
+
+  .add-friend > p {
+    margin: 0;
+  }
+
+  .add-friend-invite {
+    justify-self: start;
+  }
+
+  /* A group's page: its name big, how many and who leads, the month on paper; come by its link, the way in. */
+  .group-said {
+    margin: 0;
+    font-size: 1.0625rem;
+  }
+
+  .group-page .group-out {
+    display: grid;
+    gap: 6px;
+    padding: 16px 18px;
+  }
+
+  .group-out p {
+    margin: 0;
+  }
+
+  .group-out .group-said {
+    font: italic 900 calc(10.5px + 0.65625rem) / 1.1 var(--display);
+    text-transform: uppercase;
+  }
+
+  .group-share-text {
+    margin: 0;
+    padding: 14px 18px;
     overflow-wrap: anywhere;
+  }
+
+  .group-share-text .label {
+    margin-bottom: 6px;
+    color: #5d5866;
   }
 
   .group-leave {
@@ -8712,10 +8943,11 @@
     }
   }
 
-  /* ---- Вечерта (/evening, screens/evening.ts): the live hall at 21:00 on the night's stage. The masthead live, the
-     name big, the hall a ring of faces round a paper disc that counts down; at a question the faces still in over it,
-     the round and the seconds, the question as the run draws it; the cut, the hall thinning; the end, the place big.
-     Red is what's live. ---- */
+  /* ---- Вечерта (/evening, screens/evening.ts, the v7 mockup): the live hall at 21:00 on the night's stage. The
+     masthead (live while the hall is open or the game on), the name big, the hall a crowd of big faces overlapping
+     round a large paper disc, the player's own first in gold; at a question, the masthead the page's width, the faces
+     still in, the question on the left and its answers on the right on a big screen; the cut, the hall thinning
+     evenly; the end, the place big over the player's own face, the winner by name and face. Red is what's live. ---- */
 
   .live {
     display: inline-block;
@@ -8747,18 +8979,17 @@
   .evening {
     display: grid;
     justify-items: center;
-    align-content: center;
+    align-content: start;
     gap: 14px;
     width: 100%;
     max-width: 42.5rem;
-    min-height: calc(100dvh - 140px);
     margin: 0 auto;
     text-align: center;
   }
 
   .eve-h {
     margin: 8px 0 0;
-    font: italic 900 clamp(64px, 22vw, 150px) / 0.85 var(--display);
+    font: italic 900 clamp(64px, 24vw, 150px) / 0.85 var(--display);
     text-transform: uppercase;
     text-shadow: 0 6px 0 var(--deep);
     text-wrap: balance;
@@ -8772,13 +9003,12 @@
   }
 
   .eve-sub b {
-    font: italic 900 1.375rem / 1 var(--display);
-    text-transform: uppercase;
+    font-weight: 800;
   }
 
   .eve-when {
     margin: 0;
-    font: italic 900 1.5rem / 1.1 var(--display);
+    font: italic 900 calc(12px + 0.75rem) / 1.1 var(--display);
     text-transform: uppercase;
   }
 
@@ -8797,28 +9027,37 @@
     text-align: center;
   }
 
-  .evening > .btn,
-  .eve-first > .btn {
-    width: min(100%, 24rem);
-  }
-
   .eve-first {
     display: grid;
     justify-items: center;
     gap: 12px;
+    width: 100%;
   }
 
-  .eve-first > p:first-child {
+  .eve-first > p {
     margin: 0;
-    font-size: 1.0625rem;
   }
 
-  /* The hall: faces in two staggered rings (one, for a few), a paper disc in the middle. */
+  :is(.eve-first, .evening) > .slab,
+  .eve-go {
+    width: min(100%, 24rem);
+  }
+
+  /* The hall: big faces in two staggered rings, overlapping as a crowd (one ring, for a few), a paper disc in the
+     middle; with nobody in it yet (shut), the disc alone. */
   .hall {
     position: relative;
     width: min(380px, 92vw);
     aspect-ratio: 1;
     margin: 10px 0;
+  }
+
+  .hall.bare {
+    width: min(220px, 60vw);
+  }
+
+  .hall.bare .hall-mid {
+    inset: 0;
   }
 
   .seat {
@@ -8838,17 +9077,21 @@
   }
 
   .seat .avatar {
-    --size: clamp(28px, 9vw, 38px);
+    --size: clamp(36px, 12.3vw, 48px);
   }
 
   .hall.few .seat .avatar {
-    --size: clamp(40px, 14vw, 56px);
+    --size: clamp(44px, 14.4vw, 56px);
   }
 
-  .seat.you .avatar {
-    box-shadow:
-      0 0 0 3px var(--stage),
-      0 0 0 6px var(--you);
+  .seat.you {
+    z-index: 1;
+  }
+
+  .seat.you .avatar,
+  .eve-strip .you .avatar,
+  .eve-me .avatar {
+    box-shadow: 0 0 0 3px var(--you);
   }
 
   .seat.out .avatar {
@@ -8874,7 +9117,7 @@
   }
 
   .hall-mid span {
-    font: italic 800 0.9375rem / 1 var(--display);
+    font: italic 800 calc(7.5px + 0.46875rem) / 1 var(--display);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
@@ -8884,29 +9127,21 @@
     font-size: 1.0625rem;
   }
 
+  .eve-friends b {
+    font-weight: 800;
+  }
+
   /* Вечерният брой: a sheet of paper, the day's question that tripped Bulgaria up. */
   .eve-paper {
     width: 100%;
     margin-top: 6px;
-    padding: 18px 20px;
-    border-radius: 6px;
-    background: var(--paper);
-    color: #17141f;
-    box-shadow: 0 7px 0 var(--deep);
+    padding: 22px 20px;
     text-align: left;
   }
 
-  .eve-paper .kicker {
-    margin: 0;
-    color: #a3122c;
-    font: italic 800 0.9375rem / 1 var(--display);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
   .eve-paper h2 {
-    margin: 6px 0 10px;
-    font: italic 900 1.75rem / 1 var(--display);
+    margin: 4px 0 8px;
+    font: italic 900 calc(14px + 0.875rem) / 1 var(--display);
     text-transform: uppercase;
     text-wrap: balance;
   }
@@ -8919,13 +9154,20 @@
     font-weight: 700;
   }
 
-  /* A question in the hall: the bar (out, live and the round, the seconds), the faces still in, the question. */
+  /* A question in the hall: the masthead the page's width (out, live and the round; the seconds at its end), the faces
+     still in, the question and its answers: on a phone the answers at the foot, on a big screen beside it. The frame
+     steps aside on every screen: the hall's question has the screen to itself. */
+  .playing:has(.eve-question) .frame {
+    display: none;
+  }
+
   .eve-question {
     display: flex;
     flex-direction: column;
     gap: 12px;
     width: 100%;
-    max-width: 42.5rem;
+    max-width: 72.5rem;
+    min-height: calc(100dvh - 2 * var(--space-4));
     margin: 0 auto;
   }
 
@@ -8956,55 +9198,67 @@
 
   .eve-secs {
     min-width: 2.5em;
-    font: italic 900 1.5rem / 1 var(--display);
+    font: italic 900 calc(12px + 0.75rem) / 1 var(--display);
     font-variant-numeric: tabular-nums;
     text-align: right;
     word-spacing: 0.2em;
-  }
-
-  .eve-watch {
-    display: inline-flex;
-    align-items: center;
-    font: italic 800 1rem / 1 var(--display);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
 
   .eve-strip {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 4px;
+    gap: 6px 4px;
   }
 
   .eve-strip .avatar {
     --size: 30px;
   }
 
-  .eve-strip .you .avatar {
-    box-shadow:
-      0 0 0 2px var(--stage),
-      0 0 0 4px var(--you);
-  }
-
   .eve-left {
     margin: 0;
-    color: var(--ink-3);
-    font-size: 0.9375rem;
+    font-size: 1rem;
     text-align: center;
   }
 
-  .eve-question .q-leaf {
+  .eve-q-grid {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 22px;
+    margin-top: 8px;
+  }
+
+  .eve-q-grid .q-leaf {
     text-align: left;
+  }
+
+  .eve-a-col {
+    display: grid;
+    gap: 10px;
+    margin-top: auto;
   }
 
   .eve-said {
     min-height: 1.5em;
     margin: 0;
-    font: italic 900 1.375rem / 1.1 var(--display);
+    font: italic 900 calc(11px + 0.6875rem) / 1.1 var(--display);
     text-align: center;
     text-transform: uppercase;
+  }
+
+  /* The answer picked: its paper ringed in ink and lifted, until the hall's answer comes. */
+  :where(:root[data-heat]) .eve-question .option.picked:not(.right, .wrong) {
+    box-shadow:
+      inset 0 0 0 3px #17141f,
+      0 9px 0 var(--deep);
+    transform: translateY(-4px);
+  }
+
+  /* Watching (out, or come after 21:00): the answers are the hall's, not to be tapped; flat and dimmed. */
+  :where(:root[data-heat]) .eve-question.watching .option:not(.right) {
+    box-shadow: none;
+    opacity: 0.45;
   }
 
   /* The final's two, face to face. */
@@ -9018,21 +9272,19 @@
     display: grid;
     justify-items: center;
     gap: 6px;
-    font: italic 900 1.25rem / 1 var(--display);
+    font: italic 900 calc(10px + 0.625rem) / 1 var(--display);
     text-transform: uppercase;
   }
 
   .eve-one.you .avatar {
-    box-shadow:
-      0 0 0 3px var(--stage),
-      0 0 0 6px var(--you);
+    box-shadow: 0 0 0 3px var(--you);
   }
 
   .eve-two.big .avatar {
     --size: 112px;
   }
 
-  /* The end: the place big. */
+  /* The end: the place big, the player's own face under it in gold; the winner by name and face; tomorrow. */
   .eve-place {
     display: grid;
     justify-items: center;
@@ -9040,22 +9292,105 @@
   }
 
   .eve-place b {
-    font: italic 900 clamp(96px, 34vw, 190px) / 0.85 var(--display);
+    font: italic 900 clamp(96px, 34vw, 190px) / 1.02 var(--display);
     text-shadow: 0 6px 0 var(--deep);
   }
 
   .eve-place span {
-    font: italic 900 1.75rem / 1 var(--display);
+    font: italic 900 calc(14px + 0.875rem) / 1 var(--display);
     text-transform: uppercase;
   }
 
-  .eve-winners {
-    display: flex;
-    gap: 8px;
+  .eve-me .avatar {
+    --size: 88px;
   }
 
-  .eve-winners .avatar {
+  .eve-end.won .eve-me .avatar {
+    --size: 128px;
+    box-shadow:
+      0 0 0 4px var(--you),
+      0 0 60px 10px rgb(255 196 0 / 0.35);
+  }
+
+  .eve-won {
+    margin: 0;
+    color: var(--you);
+    font: italic 900 calc(16px + 1rem) / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  .eve-winner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 6px;
+    font-size: 1.0625rem;
+    text-align: left;
+  }
+
+  .eve-winner p {
+    margin: 0;
+  }
+
+  .eve-winner b {
+    font: italic 900 calc(11px + 0.6875rem) / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  .eve-winner-faces {
+    display: flex;
+  }
+
+  .eve-winner-faces .avatar {
     --size: 56px;
+  }
+
+  .eve-winner-faces .avatar + .avatar {
+    margin-left: -12px;
+  }
+
+  @media (min-width: 56.25rem) {
+    .evening {
+      max-width: 47.5rem;
+    }
+
+    .hall {
+      width: 460px;
+    }
+
+    .hall.bare {
+      width: 240px;
+    }
+
+    .seat .avatar {
+      --size: 48px;
+    }
+
+    .hall.few .seat .avatar {
+      --size: 56px;
+    }
+
+    .eve-question {
+      min-height: calc(100dvh - 48px);
+      padding-top: 14px;
+    }
+
+    .eve-q-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      align-content: center;
+      align-items: start;
+      gap: 22px 40px;
+    }
+
+    .eve-a-col {
+      margin-top: 0;
+    }
+
+    .eve-q-grid .ask {
+      font-size: calc(23px + 1.4375rem);
+      line-height: 1.15;
+    }
   }
 
   /* Вечерта on Днес: the line on the result, last night's on the cover. */
@@ -9098,20 +9433,6 @@
     color: inherit;
     font-size: 1rem;
     text-decoration: none;
-  }
-
-  @media (min-width: 56.25rem) {
-    .hall {
-      width: 460px;
-    }
-
-    .seat .avatar {
-      --size: 44px;
-    }
-
-    .hall.few .seat .avatar {
-      --size: 64px;
-    }
   }
 
   /* ---- Днес as the v7 mockup has it: the masthead's two parts, what waits under the dial; played, the lines under

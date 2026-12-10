@@ -228,20 +228,30 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
 - **Вечерта** (`/evening`, screens/evening.ts), the live hall at 21:00, on the night's stage (`onStage("night")`: near
   black, its hard shadows dark red, lit red from the middle), red only for what's live (`.live`, a dot that pulses
   on the hall's page alone).
-  Shut: the masthead („● Игра на живо · Четвъртък, 21:00“), „Вечерта“ big, its one line („Цяла България, в една
-  зала. Всеки кръг половината продължават, до финал на двама.“), when („Днес в 21:00 · след 3 ч 12 мин“), and
-  Вечерният брой on paper (`.eve-paper`) for one who has played the day; one who hasn't: „Първо изиграй днешните 10.
-  После — Вечерта в 21:00.“ and the way to the issue. Open (from 20:50): the hall (`.hall`), the faces in two staggered
-  rings (one, for twelve or fewer), each sitting down as it comes, the player's ringed in yellow, round a paper disc
-  counting down („4:12 / до началото“), and who is in („Мария и Калин са в залата“, or „В залата сте 37.“). A question:
-  the bar (the cross, „● Вечерта · Кръг 2 от 5“, the seconds; a watcher's „● Гледаш“), the faces still in (24 at
-  most), „19 продължават · половината минават в кръг 3“, the question and its answers as the day's run draws them,
-  marked as it marks them once settled, the verdict under them („Вярно.“). The cut, under the frame again (a question alone has the screen to itself): „Продължаваш. Отпаднаха 18.
+  The masthead is live („● Игра на живо · Четвъртък, 21:00“) while the hall is open or the game on, plain otherwise,
+  the day alone („Четвъртък“): the time is said once, where it counts. Shut: „Вечерта“ big, its one line („Цяла
+  България, в една зала. Всеки кръг половината продължават, до финал на двама.“), the paper disc with the time („21:00
+  / тази вечер“), „Залата отваря в 20:50, след 10 ч 36 мин.“, and Вечерният брой on paper (`.eve-paper`; „Никой не го
+  знаеше.“ at none) for one who has played the day. One who hasn't sees the hall all the same (shut, open, playing),
+  under it „Залата е за изигралите деня. Изиграй днешните 10 и влез.“ (playing: „Играе се сега. Изиграй днешните 10 и
+  гледай до края.“) and „Играй днешните 10“ a paper slab. Open (from 20:50): the hall (`.hall`), big faces (48 px, 56
+  for twelve or fewer) overlapping in two staggered rings round a large paper disc (one ring, for a few), each sitting
+  down as it comes, the player's own first, at the top, ringed in gold, the rest spread round by the golden step
+  (`seatAt`: those still in first, so a cut thins the hall evenly), the disc counting down („4:12 / до началото“), and
+  who is in („Мария и Калин са в залата“, or „В залата сте 37.“). A question has the screen to itself on every screen
+  (no frame, no places): the bar the page's width (the cross, „● Вечерта · Кръг 2 от 5“, the seconds), the faces
+  still in (24 at most, the player's first in gold), „19 продължават · половината минават в кръг 3“, then on a phone
+  the question with its answers at the foot, on a big screen the question on the left and its answers on the right
+  (`.eve-q-grid`). The answer picked is ringed in ink and lifted until the hall's answer comes; then marked as the
+  day's run marks them, the verdict under them („Вярно.“). One watching (out, or come after 21:00) has the answers
+  flat and dimmed, „Гледаш“ where the verdict goes. The cut, under the frame again: „Продължаваш. Отпаднаха 18.
   Следва кръг 2.“ or „Отпадна в кръг 2. 12‑о място от 37.“, the hall again with those out greyed; before the final,
-  „Финал“ and the two faces large. The end: the place big („4‑то“, „място от 37“), the winner's face, who won, „Утре
-  в 21:00“. Too few at 21:00: „Тази вечер в залата си само ти. Утре в 21:00 — доведи приятел.“ and „Сподели залата“.
-  Called off: „Тази вечер играта не можа да започне.“ (or „спря по средата.“) „Грешката е наша. Утре в 21:00.“ A
-  seat the page couldn't take for the player says why over the page, and it tries again by itself.
+  „Финал“ and the two faces large. The end: the place big („4‑то“, „място от 37“), under it the player's own face in
+  gold; the winner beside their face, „Спечели Елена.“; the winner themself a moment of their own (the face larger, in
+  a gold glow, „Ти спечели Вечерта.“); „Утре в 21:00“ and „Към Днес“. Too few at 21:00: „Тази вечер в залата си само
+  ти. Утре в 21:00 — доведи приятел.“, the faces that came round „1 / в залата“, and „Сподели залата“. Called off:
+  „Тази вечер играта не можа да започне.“ (or „спря по средата.“) „Грешката е наша.“, the hall's faces round „21:00 /
+  утре“. A seat the page couldn't take for the player says why over the page, and it tries again by itself.
   On Днес: the result's line under the rivals (`.eve-line`: „● Вечерта“, when; from 20:50 „Залата е отворена“, then
   „Играе се сега“; over, it goes: the result says nothing of tomorrow), and on the next day's cover „● Снощи във Вечерта: 4‑то място от 37.“
 - **A chapter:** one leaf of the book, „‹ Съдържание“ over it: its head (the seal, 64px; „Глава 3“; the name; „Много
@@ -263,30 +273,36 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   glance. What a search found is marked in each entry (its question, headword and fact) in a soft tone of the
   chapter's colour under the full ink, never split by a soft hyphen. Each entry's dateline says which it is: „Знам го · 20 ноем. · Брой 9“ in ink, „В молив · …“ in pencil.
 - **Приятели:** the people (the day's board is Днес's; duels went on 2026-12-09, DECISIONS.md), on one page with no
-  tabs, one column on a big screen too; the page's „Приятели“ is a screen reader's only, each section headed in sight
-  (`.sect-head`), a list's count in brackets after its name. Top to bottom: who asks to be friends (a row each,
-  „Приеми“ and „Откажи“); „Приятели (5)“, „Премахни приятел“ at the right, a friend's yes to a request one line over
-  the friends, told once, then „Всеки приятел, който изиграе днешните 10, ти е съперник за деня. Всеки месец започва
-  от нула.“ and the month on a sheet of paper (`.month-sheet`, on the day's blue stage: Приятели is `onStage("h1")`):
-  a head „Декември · Този месец · Днес“, then a line each friend, those who played today first, best first: face and
-  first name (whole where two share one, as Днес says them; a way to their profile), the month as days won : lost
-  (yours gold, „—“ before a day together) and today's „9 от 10“ or „още не“ (while changing the list, „Премахни“
-  in its place). Then „Групи“: a paper card each (`.group-card`, a chevron): the name, „6 души · мама води декември
-  с 51 верни“ („ти водиш…“, „Мария и Иво водят… с по 47 верни“, „през декември още никой не е играл“), and „Нова
-  група: връзка за чата“ (a sheet: „Как се казва групата?“, „Направи групата“), „Който отвори връзката, става приятел
-  с всички в групата.“ under it. A group's page (`/groups/<code>`, screens/group.ts, on the blue too): „‹ Приятели“,
-  its name big, the same line, its members on the month's sheet („Декември · Верни · Дни“, a place for each who has
-  a right answer, „Ти“ in gold), „Прати връзката в чата“, and „Излез от групата“ quiet (a sheet: „Излизаш ли от
-  „Семейство“?“, „Приятелите ти от групата остават.“, „Излез“). Come by its link and not in it: the line, what
-  joining does, „Влез в групата“; a guest who hasn't played, „Първо изиграй днешните 10. Групата ще те чака след
-  тях.“, „Играй днешните 10“, and the day's result's action is then „Влез в групата“ (`groupGo`, before
-  Повторение). An opened rival on Днес says the month under its ten, „Декември: 2 : 1“ (`.m-month`). With no friends yet, one paragraph says
-  what a friend brings: „Още нямаш приятели тук. С приятел всеки ден ще виждате как сте изиграли днешния брой.
-  Добави приятел по потребителско име или имейл.“ A friend removed only after a sheet asks „Премахваш ли Иво от
-  приятелите си?“, „Премахни“ in red and „Отказ“; then adding, with the player's own name to be added by under the
-  field („Твоето потребителско име е @ivo.“), and the requests sent. Friends are added in one field under „Добави приятел“, „име или
-  имейл“; a request by email says no letter goes („Писмо не пращаме.“) and offers „Сподели“: today's issue and the player's username, for one who doesn't play yet; requests sent wait under „Изпратени покани (2)“, each section headed alike (`.sect-head`); one by a shared link names nobody, „Който ти прати връзката към Брой 13“. A request to the
-  player is a card as every card is, no frame of its own, „Приеми“ and „Откажи“ under the name, on its edge; one by the player's shared link says so under the name, „Иска да сте приятели. По връзката ти от Брой 13.“ Only two friends of one name show their @username.
+  tabs, one column on a big screen too, on the day's blue (`onStage("h1")`), everything paper rows on the stage. Top to
+  bottom: „Приятели“ huge (`.page-h`); who asks to be friends, rows on one sheet of paper (`.asking`: the name and the
+  face after it, a way to their profile, „Иска да сте приятели.“ under it, or „… По връзката ти от Брой 13.“, then
+  „Приеми“ a slab and „Откажи“ quiet); a friend's yes, once, on a paper slip (`.notice`); „Всеки приятел, който изиграе
+  днешните 10, ти е съперник за деня. Всеки месец започва от нула.“; the month on a sheet of paper (`.month-sheet`): a
+  head „Декември · Този месец · Днес“, then a line each friend, those who played today first, best first: the full
+  name, the face after it (a way to their profile; the @username only where two share a name), the month as days won :
+  lost (yours gold, „—“ before a day together) and today's „9 от 10“ or „още не“; „Премахни приятел“ quiet under the
+  sheet (while changing, „Премахни“ in each row, „Готово“). With none yet, the sheet says „Още нямаш приятели тук.
+  Добави някого по потребителско име или имейл.“ A visitor, or a guest who hasn't finished a game, has the sheet say
+  „Първо изиграй днешните 10. После добави приятели по потребителско име.“, „Играй днешните 10“ a slab under it, and
+  nothing more. Then „Групи“ (`.section-h`): a paper card each (`.group-card`, a chevron): the name, „6 души · мама
+  води декември с 51 верни“ („ти водиш…“, „Мария и Иво водят… с по 47 верни“, „през декември още никой не е играл“),
+  „Нова група: връзка за чата“ outlined (a sheet: „Как се казва групата?“, „Направи групата“; a name of letters,
+  digits, punctuation, quotes and one emoji, 24 at most), „Който отвори връзката, става приятел с всички в групата.“
+  Then „Добави приятел“: one field, „потребителско име или имейл“, „Добави“ outlined, what it says under the field
+  (a name typed: „Търси се по потребителско име (например @elena) или по имейл, не по име.“; asked back: „Сега сте
+  приятели с Ана.“; asked twice: „Поканата до Ана още чака отговор.“; by email „Писмо не пращаме.“ and „Сподели“: today's
+  issue and the player's username), the player's own under it („Твоето потребителско име е @ivo.“); then „Изпратени
+  покани“, rows on paper, „Отмени“ quiet; one by a shared link names nobody, „Който ти прати връзката към Брой 13“. A
+  friend removed only after a sheet asks „Премахваш ли Иво от приятелите си?“, „Премахни“ and „Отказ“.
+  A group's page (`/groups/<code>`, screens/group.ts, on the blue too): „‹ Приятели“ (for one in it), its name huge,
+  the line, its members on the month's sheet („Декември · Верни · Игри“, a place for each who has a right answer,
+  first names, „Ти“ in gold), „Прати връзката в чата“ a slab (where the browser can't share: „Връзката е копирана.
+  Постави я в чата.“, or the link on paper to copy), and „Излез от групата“ quiet (a sheet: „Излизаш ли от
+  „Семейство“?“, „Приятелите ти от групата остават.“, „Излез“). Come by its link and not in it: on paper the line and
+  what joining does, „Влез в групата“; a guest who hasn't played, „Първо изиграй днешните 10. Групата ще те чака след
+  тях.“, „Играй днешните 10“, and the day's result's action is then „Влез в групата“ (`groupGo`, before Повторение). A
+  group gone: „Няма такава група“, „Тази група вече я няма: последният в нея е излязъл.“, „Към Приятели“. An opened
+  rival on Днес says the month under its ten, „Декември: 2 : 1“ (`.m-month`).
 - **Another player's page** (`/players/<tag>`, `screens/player.ts`), on the book's night blue: „‹ Приятели“, their
   book's title page (their face, „Алманахът на“, their name, the @username, знам and дни поред, the streak only as it
   is now: never the longest nor an ended one's, nothing while none runs, and not what the week forgives: that's

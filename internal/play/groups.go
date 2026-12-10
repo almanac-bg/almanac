@@ -32,23 +32,13 @@ var (
 	ErrNoGroup     = errors.New("no such group")
 	ErrGroupFull   = errors.New("the group is full")
 	ErrManyGroups  = errors.New("in too many groups")
-	ErrGroupName   = errors.New("a group's name it can't have")
 	ErrNotInGroup  = errors.New("not in the group")
 	ErrInGroupOnce = errors.New("in the group already")
 )
 
-// groupName is a group's name as it's kept (account.GroupName), or ErrGroupName.
-func groupName(s string) (string, error) {
-	s, err := account.GroupName(s)
-	if err != nil {
-		return "", ErrGroupName
-	}
-	return s, nil
-}
-
 // MakeGroup makes a group of a name, with its maker in it, and gives its code (its link: /groups/<code>).
 func (g *Game) MakeGroup(ctx context.Context, userID int64, name string) (string, error) {
-	name, err := groupName(name)
+	name, err := account.GroupName(name)
 	if err != nil {
 		return "", err
 	}
