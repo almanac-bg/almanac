@@ -6,7 +6,7 @@ import { ordinal } from "../lib/ordinal.ts";
 import { play } from "../lib/sound.ts";
 import { hyphenate, keepShort, listWords, withWord } from "../lib/words.ts";
 import { formatNumber, formatValue, type VerdictKind } from "../ui.ts";
-import { closerThan, percent, rare, widen, withOwn } from "./numbers.ts";
+import { barsOf, closerThan, middleHalf, percent, rare, widen, withOwn } from "./numbers.ts";
 import { optionSizes, overSizes } from "./sizes.ts";
 import type {
   Answer,
@@ -671,42 +671,24 @@ function roundOut(lo: number, hi: number, step: number): [number, number] {
  * half of the guesses fell („Половината казват 1950–1954“), under them the range, and under that how many the player
  * was closer than („Ти си по-близо от 78 % от България.“). */
 function guessBars(all: Spread, answer: number, mine: number | null, view: NumberView): Child[] {
-  // The bars on a range that takes the player's own number in, their gold „Ти“ beside the answer's lime (widen); where
-  // the half fell, and how many they were closer than, by the guesses as they came.
+  // The bars on a range that takes the player's own number in, their gold „Ти“ beside the answer's lime (widen), those
+  // who typed the answer in the lime one (barsOf); where the half fell (middleHalf), and how many they were closer than
+  // (closerThan), by every guess as it came, the right ones too.
   const s = mine === null ? all : widen(all, mine);
-  const n = s.bins.length;
+  const { bins, truth, bin } = barsOf(s, answer);
   const log = !!s.log && s.lo > 0;
-  const pos = (v: number) =>
-    log ? (v <= 0 ? -1 : Math.log(v / s.lo) / Math.log(s.hi / s.lo)) : (v - s.lo) / (s.hi - s.lo || 1);
   const value = (x: number) => (log ? s.lo * (s.hi / s.lo) ** x : s.lo + x * (s.hi - s.lo));
-  const bin = (v: number) => Math.min(n - 1, Math.max(0, Math.floor(pos(v) * n)));
-  const total = all.below + all.above + all.bins.reduce((a, b) => a + b, 0) || 1;
-  const top = Math.max(...s.bins, 0.001);
+  const top = Math.max(...bins, 0.001);
   const word = (v: number) => {
     const r = Math.round(v / view.step) * view.step;
     return `${r < 0 ? "−" : ""}${formatNumber(Math.abs(r), view.step)}`;
   };
-  // Where a share of the guesses, from the lowest, is reached: in the part it falls in, as if spread evenly over it.
-  const at = (q: number) => {
-    const first = all.bins.length;
-    const log0 = !!all.log && all.lo > 0;
-    const firstAt = (x: number) => (log0 ? all.lo * (all.hi / all.lo) ** x : all.lo + x * (all.hi - all.lo));
-    let sum = all.below / total;
-    if (q <= sum) return all.lo;
-    for (let i = 0; i < first; i++) {
-      const b = (all.bins[i] ?? 0) / total;
-      if (b && q <= sum + b) return firstAt((i + (q - sum) / b) / first);
-      sum += b;
-    }
-    return all.hi;
-  };
-  const truth = bin(answer);
   // The player's own bar where their number is (within the range now, widened for it).
   const yours = mine === null || mine < s.lo || mine > s.hi ? -1 : bin(mine);
   const bars = h(
     "div",
     { class: "guess-cols", "aria-hidden": "true" },
-    s.bins.map((x, i) =>
+    bins.map((x, i) =>
       h(
         "i",
         {
@@ -718,10 +700,13 @@ function guessBars(all: Spread, answer: number, mine: number | null, view: Numbe
       ),
     ),
   );
-  // How many guessed further off than the player (closerThan): said only where it rounds to 1 % or more.
-  const closer = mine === null ? 0 : closerThan(all, answer, mine);
+  // The player's answer typed: „Позна точно.“; else how many guessed further off (closerThan), said only where it
+  // rounds to 1 % or more.
+  const exact = mine === answer;
+  const closer = mine === null || exact ? 0 : closerThan(all, answer, mine);
   const unit = view.unit ? ` ${view.unit}` : "";
-  const half = `${word(at(0.25))}–${word(at(0.75))}`;
+  const [from, to] = middleHalf(all, answer).map(word);
+  const half = from === to ? from : `${from}–${to}`;
   return [
     h(
       "figure",
@@ -736,9 +721,11 @@ function guessBars(all: Spread, answer: number, mine: number | null, view: Numbe
         h("span", null, `${word(s.hi)}${unit}`),
       ),
     ),
-    mine !== null && Math.round(closer * 100) >= 1
-      ? h("p", { class: "guess-closer" }, `Ти си по-близо от ${percent(closer)} от България.`)
-      : null,
+    exact
+      ? h("p", { class: "guess-closer" }, "Позна точно.")
+      : mine !== null && Math.round(closer * 100) >= 1
+        ? h("p", { class: "guess-closer" }, `Ти си по-близо от ${percent(closer)} от България.`)
+        : null,
   ];
 }
 

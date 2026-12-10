@@ -33,13 +33,57 @@ export function widen(s: Spread, mine: number): Spread {
   return wide;
 }
 
-/** How many of everyone's guesses (a share, 0 to 1) were further off the answer than the player's (`mine`): each part
- * of the range as far as it lies further off (its guesses spread evenly over it), and those beyond the range where the
- * player's distance ends inside it. */
+/** A spread's bars: each part's guesses, and those who typed the answer in the answer's part (`truth`), with the part a
+ * number falls in (`bin`, the nearest end's for one beyond the range). */
+export function barsOf(s: Spread, answer: number): { bins: number[]; truth: number; bin: (v: number) => number } {
+  const n = s.bins.length;
+  const { pos } = scaleOf(s);
+  const bin = (v: number) => Math.min(n - 1, Math.max(0, Math.floor(pos(v) * n)));
+  const truth = bin(answer);
+  return { bins: s.bins.map((x, i) => x + (i === truth ? (s.exact ?? 0) : 0)), truth, bin };
+}
+
+/** All of a spread's guesses: its parts, those beyond them and those that typed the answer. */
+const totalOf = (s: Spread) => s.below + s.above + (s.exact ?? 0) + s.bins.reduce((a, b) => a + b, 0);
+
+/** Where the middle half of everyone's guesses fell (from a quarter of them to three quarters, from the lowest): every
+ * guess counted, the answer typed a point at it, each part's guesses spread evenly over it, those beyond the range at
+ * its ends. The two ends the same where more than half typed the answer. */
+export function middleHalf(s: Spread, answer: number): [number, number] {
+  const n = s.bins.length;
+  const { pos, value } = scaleOf(s);
+  const total = totalOf(s) || 1;
+  // The guesses in order along the range, as pieces of it [from, to] (shares of the range) with their share.
+  const p = Math.min(1, Math.max(0, pos(answer)));
+  const exact = s.exact ?? 0;
+  const pieces: [number, number, number][] = [[0, 0, s.below]];
+  s.bins.forEach((x, i) => {
+    const [from, to] = [i / n, (i + 1) / n];
+    if (p > from && p < to) pieces.push([from, p, x * (p - from) * n], [p, p, exact], [p, to, x * (to - p) * n]);
+    else pieces.push(...(p === from ? [[p, p, exact] as [number, number, number]] : []), [from, to, x]);
+  });
+  if (p === 1) pieces.push([1, 1, exact]);
+  pieces.push([1, 1, s.above]);
+  const at = (q: number) => {
+    let sum = 0;
+    for (const [from, to, x] of pieces) {
+      const share = x / total;
+      if (share && q <= sum + share) return value(from + ((q - sum) / share) * (to - from));
+      sum += share;
+    }
+    return value(1);
+  };
+  return [at(0.25), at(0.75)];
+}
+
+/** How many of everyone's guesses (a share, 0 to 1) were further off the answer than the player's (`mine`), strictly:
+ * each part of the range as far as it lies further off (its guesses spread evenly over it), and those beyond the range
+ * where the player's distance ends inside it. Those who typed the answer are never further (nor, a tie, when the
+ * player typed it too). */
 export function closerThan(s: Spread, answer: number, mine: number): number {
   const n = s.bins.length;
   const { value } = scaleOf(s);
-  const total = s.below + s.above + s.bins.reduce((a, b) => a + b, 0);
+  const total = totalOf(s);
   if (!total) return 0;
   const d = Math.abs(mine - answer);
   const [a, b] = [answer - d, answer + d];

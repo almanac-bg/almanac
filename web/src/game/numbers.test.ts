@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closerThan, closeWords, percent, widen, withOwn } from "./numbers.ts";
+import { barsOf, closerThan, closeWords, middleHalf, percent, widen, withOwn } from "./numbers.ts";
 import type { Mark } from "./types.ts";
 
 const right: Mark = { right: true };
@@ -52,4 +52,43 @@ test("how many the player was closer than: the guesses further off the answer th
   assert.equal(closerThan(s, 50, 50), 1);
   assert.equal(closerThan(s, 50, 200), 0, "never a share for one off the scale");
   assert.equal(closerThan({ ...s, bins: Array(10).fill(0) }, 50, 60), 0, "nothing to count, nothing said");
+});
+
+// Twelve parts of 4395–7395 around an answer of 5895, as the server counts them (shares of every guess).
+const kili = (bins: number[], exact: number, below = 0, above = 0) => ({
+  lo: 4395,
+  hi: 7395,
+  bins,
+  below,
+  above,
+  exact,
+});
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+
+test("most typed the answer, the player too: the half is the answer, its bar the tallest, the others' further off only", () => {
+  const s = kili([0, 0, 0, 0.02, 0.03, 0.05, 0.05, 0.03, 0.02, 0, 0, 0], 0.7, 0.05, 0.05);
+  assert.deepEqual(middleHalf(s, 5895), [5895, 5895]);
+  for (const shown of [s, widen(s, 13933)]) {
+    const { bins, truth } = barsOf(shown, 5895);
+    assert.equal(bins.indexOf(Math.max(...bins)), truth, "those who typed it in the answer's bar");
+  }
+  // Ties are never further: 30 % typed something else.
+  assert.ok(near(closerThan(s, 5895, 5895), 0.3));
+});
+
+test("the player wrong, some typed the answer: the half and the share count every guess, the right ones too", () => {
+  const s = kili(Array(12).fill(0.05), 0.3, 0.05, 0.05);
+  const [from, to] = middleHalf(s, 5895);
+  assert.ok(near(from, 5395) && near(to, 6395), `${from}–${to}`);
+  // One part off the answer: further are all but the answer's typers and the two parts within as far.
+  assert.ok(near(closerThan(s, 5895, 6145), 0.6));
+});
+
+test("few guesses: the half and the share still add up", () => {
+  const third = 1 / 3;
+  const s = kili([0, 0, third, 0, 0, 0, 0, 0, 0, 0, 0, 0], third, 0, third);
+  const [from, to] = middleHalf(s, 5895);
+  assert.ok(near(from, 4395 + 250 * 2.75) && near(to, 7395), `${from}–${to}`);
+  assert.ok(near(closerThan(s, 5895, 6000), 2 * third));
+  assert.ok(near(closerThan(s, 5895, 5895), 2 * third), "the answer typed: as close as the one who also typed it");
 });

@@ -25,7 +25,8 @@ type Crowd struct {
 
 // Spread is where typed numbers fell around a number's answer: in SpreadBins equal parts of the range where a guess
 // scores anything (a tolerance either side of the answer, on the question's scale; from 0 up for what can't be below
-// it), and the shares beyond it on either side.
+// it), the shares beyond it on either side, and the share that typed the answer itself, in no part: a point at the
+// answer, not spread over the part that starts there (the many who know it would read as guesses above it).
 type Spread struct {
 	Lo    float64   `json:"lo"`
 	Hi    float64   `json:"hi"`
@@ -33,6 +34,7 @@ type Spread struct {
 	Bins  []float64 `json:"bins"`
 	Below float64   `json:"below"`
 	Above float64   `json:"above"`
+	Exact float64   `json:"exact"`
 }
 
 // SpreadBins is how many parts a spread has.
@@ -118,6 +120,8 @@ func (q *Number) spread(tallies []Tally) *Spread {
 		n := float64(t.N)
 		all += n
 		switch at := s.At(a.Value); {
+		case math.Abs(a.Value-q.Answer) <= 1e-9*max(1, math.Abs(q.Answer)):
+			s.Exact += n
 		case at < 0:
 			s.Below += n
 		case at > 1:
@@ -129,7 +133,7 @@ func (q *Number) spread(tallies []Tally) *Spread {
 	if all == 0 {
 		return nil
 	}
-	s.Below, s.Above = s.Below/all, s.Above/all
+	s.Below, s.Above, s.Exact = s.Below/all, s.Above/all, s.Exact/all
 	for i := range s.Bins {
 		s.Bins[i] /= all
 	}

@@ -119,7 +119,8 @@ export interface Crowd {
   today?: boolean;
 }
 
-/** Typed guesses around a number's answer: equal parts of lo–hi (on a log scale if log), and the shares beyond. */
+/** Typed guesses around a number's answer: equal parts of lo–hi (on a log scale if log), the shares beyond, and the
+ * share that typed the answer itself (in no part: a point at the answer). */
 export interface Spread {
   lo: number;
   hi: number;
@@ -127,6 +128,7 @@ export interface Spread {
   bins: number[];
   below: number;
   above: number;
+  exact?: number;
 }
 
 export type Answer =
