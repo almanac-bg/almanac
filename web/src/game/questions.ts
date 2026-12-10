@@ -204,9 +204,13 @@ export function answerWords(view: View, reveal: Reveal): string {
  * short phone, twice the text, scrolls rather than shrink it to a stamp: DESIGN.md, Play). */
 const pictureFloor = 120;
 
+/** The room a fitted picture leaves under it: what one browser's fonts or rounding take beyond another's (a page that
+ * fit to the pixel here scrolled by 5px on another system) still fits. */
+const fitSlack = 8;
+
 /** The picture over a question. While it's asked (fit), it's kept low enough that the question, the picture and the
  * whole answering part under it fit on the screen, down to a floor on a screen too small for that, and kept so as
- * the screen changes size. */
+ * the page around it changes: once it's in the page, as the screen changes size, as the words come in their font. */
 export function picture(view: View, fit = false): Child {
   const im = view.image;
   if (!im) return null;
@@ -222,26 +226,46 @@ export function picture(view: View, fit = false): Child {
   });
   if (fit) {
     // The picture is in the question's head, the answers at the screen's foot (or beside it, on a laptop): it takes
-    // the room between them, and gives back what the page runs past the screen. Answered, it stays as it was.
+    // the room between them less a little (fitSlack), and gives back what the page runs past the screen. Answered, it
+    // stays as it was.
+    let watching = false;
     const size = () => {
       const head = img.closest(".q-head");
-      const col = head?.parentElement?.querySelector(":scope > .a-col");
-      if (!img.isConnected || img.closest(".revealed")) return;
+      const grid = head?.parentElement;
+      const col = grid?.querySelector(":scope > .a-col");
+      if (!img.isConnected || img.closest(".revealed") || !head || !grid || !col) return;
+      if (!watching) {
+        // In the page now: what the room depends on, watched from here on (the picture itself already is).
+        watching = true;
+        for (const el of [head, grid, col]) watch.observe(el);
+      }
       const box = img.getBoundingClientRect();
-      if (head && col && col.getBoundingClientRect().left >= box.right - 1) {
+      if (col.getBoundingClientRect().left >= box.right - 1) {
         // Beside the answers (a laptop's spread): the head's column to the screen's foot.
         const room = innerHeight - 16 - head.getBoundingClientRect().bottom;
         img.style.setProperty("--fit", `${Math.max(pictureFloor, Math.floor(box.height + room))}px`);
         return;
       }
-      if (!head || !col) return;
-      const grid = Number.parseFloat(getComputedStyle(head.parentElement as Element).rowGap) || 0;
-      const spare = Math.max(0, col.getBoundingClientRect().top - head.getBoundingClientRect().bottom - grid);
+      const gap = Number.parseFloat(getComputedStyle(grid).rowGap) || 0;
+      const spare = Math.max(0, col.getBoundingClientRect().top - head.getBoundingClientRect().bottom - gap);
       const over = Math.max(0, document.documentElement.scrollHeight - innerHeight);
-      img.style.setProperty("--fit", `${Math.max(pictureFloor, Math.floor(box.height + spare - over))}px`);
+      const fits = Math.floor(box.height + spare - over - fitSlack);
+      img.style.setProperty("--fit", `${Math.max(pictureFloor, fits)}px`);
     };
-    requestAnimationFrame(size);
-    listen(window, "resize", size);
+    // Sized once the picture is laid out in the page (not at the next frame, which may come before the question is
+    // put in: then it was never sized, and the page scrolled), and again whenever the head, the answers or the
+    // column change size: the screen, a font come in. A frame later, never in the observer's own turn: the change it
+    // makes would come back to it in that turn (the browser's „ResizeObserver loop“).
+    let frame = 0;
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(size);
+    });
+    watch.observe(img);
+    onCleanup(() => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    });
   }
   return img;
 }

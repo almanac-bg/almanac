@@ -757,7 +757,11 @@
   }
 
   /* The stage's light: three beams from above, sweeping slowly (still with less motion), white on every heat; on the
-     night red, its middle one out; none in the book. Behind everything, the page's glow under them. */
+     night red, its middle one out; none in the book. Behind everything, the page's glow under them.
+     No filter on a beam: a blur under its clip-path showed nothing (the clip cuts what it softens), and where nothing
+     draws a beam once and moves it (WebKit without a graphics card) it was drawn anew in every frame of the sweep:
+     every page on the stage went to a frame a second, and the count's three seconds ran out before „Веднага“ could
+     be tapped (motion.test.ts holds it). */
   .lights {
     position: fixed;
     inset: 0;
@@ -776,7 +780,6 @@
     transform-origin: 50% 0;
     background: linear-gradient(to bottom, rgb(255 255 255 / 0.2), transparent 75%);
     clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
-    filter: blur(18px);
     opacity: 0.55;
     animation: sweep 12s ease-in-out infinite alternate;
   }
