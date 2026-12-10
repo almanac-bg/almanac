@@ -53,6 +53,8 @@ test("a chapter's game never tells how well the chapter is known, and the avatar
             .some((d) => Number.parseFloat(d) > 0),
         ).length,
     );
+  // WebKit's project has less motion (playwright.config.ts): the buttons' transitions are counted without it.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   expect(await moving(), "the buttons' transitions").toBeGreaterThan(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await moving(), "a transition with less motion").toBe(0);

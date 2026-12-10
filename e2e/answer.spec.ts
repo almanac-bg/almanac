@@ -129,6 +129,8 @@ async function playWatching(
   }: { before?: () => Promise<void>; after?: () => Promise<void>; start?: () => Promise<void> } = {},
 ): Promise<number> {
   test.slow(); // ten questions, each watched to its fact
+  // The movement is what is watched: played even where the project has less motion (WebKit's, playwright.config.ts).
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await start();
   let far = 0;
   for (let n = 0; n < 10; n++) {
