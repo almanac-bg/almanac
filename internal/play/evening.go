@@ -1162,6 +1162,29 @@ type EveningPaper struct {
 const paperWrongFrom = 0.3
 
 // eveningPaper is a day's Вечерният брой (nil while no question of it has a crowd), kept as counted for a minute.
+// paperOf is a question as Вечерният брой prints it, or nil for one it can't: the paper prints words, so never a
+// question asked by its picture nor one whose options are pictures, and only a choice, a true-or-not or a number.
+func paperOf(q bank.Question) *EveningPaper {
+	if q.Extra().Image != nil {
+		return nil
+	}
+	paper := &EveningPaper{Text: q.Base().Text, Type: q.Base().Type}
+	switch q := q.(type) {
+	case *bank.Choice:
+		if len(q.Pictures) > 0 {
+			return nil
+		}
+		paper.Right = q.Answer
+	case *bank.TrueFalse:
+		paper.Truth = new(q.Answer)
+	case *bank.Number:
+		paper.Number, paper.Unit = new(q.Answer), q.Unit
+	default:
+		return nil
+	}
+	return paper
+}
+
 func (g *Game) eveningPaper(ctx context.Context, day string) (*EveningPaper, error) {
 	now := g.Now()
 	g.paper.mu.Lock()
@@ -1191,18 +1214,8 @@ func (g *Game) eveningPaper(ctx context.Context, day string) (*EveningPaper, err
 		if !ok || p.Void {
 			continue
 		}
-		paper := &EveningPaper{Text: q.Base().Text, Type: q.Base().Type}
-		switch q := q.(type) {
-		case *bank.Choice:
-			if len(q.Pictures) > 0 {
-				continue
-			}
-			paper.Right = q.Answer
-		case *bank.TrueFalse:
-			paper.Truth = new(q.Answer)
-		case *bank.Number:
-			paper.Number, paper.Unit = new(q.Answer), q.Unit
-		default:
+		paper := paperOf(q)
+		if paper == nil {
 			continue
 		}
 		c, err := g.dayCrowd(ctx, g.DB.Read, day, q, 0)
