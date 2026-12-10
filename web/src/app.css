@@ -5189,11 +5189,13 @@
   }
 
   /* A best rank risen: the one big moment, the seal large on its chapter's sheet. */
+  /* Its sides narrow (12px), so that at 320 px the ladder's four columns hold „Отличен 6“ set heavy, on any system's
+     fonts: at 20px they touched (Linux's Chromium, layout.spec). */
   .rankup {
     display: grid;
     justify-items: center;
     gap: 8px;
-    padding: 24px 20px 26px;
+    padding: 24px 12px 26px;
     border-radius: var(--r-3);
     background: var(--ts);
     color: var(--on-sheet);
