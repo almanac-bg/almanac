@@ -134,7 +134,7 @@ packages' doc comments; this file holds only what must not drift.
     link's first name and face („Добави Мария в приятели“, v7), „Някой“'s link as before.
   - **A shared link is a question** (the owner, 2026-12-09, v7, replacing „unsigned“): the link carries one of the
     sharer's right questions, the one fewest got right in the issue when it was shared (ties: the earlier; one asked
-    by its picture only if all are, as the card and the preview have only words), kept with the link; a day with none right carries none and works as before, naming nobody, as do links made before. One that carries
+    by its picture, or a puzzle (its items nowhere), only if all are, as the card and the preview have only words), kept with the link; a day with none right carries none and works as before, naming nobody, as do links made before. One that carries
     a question says the sharer's first name (a drawn name: „Някой“). Opened that day by someone who hasn't begun the ten (not the sharer), the link's question is the first
     of their day, straight away, no cover, no sign-in: „Мария го знаеше. Само 41 % го знаят. А ти?“ over it (no
     number under 100 answers to it that day; „Само“ only under half); answered, the link's result (got it, in ink; or

@@ -40,6 +40,46 @@ test("from the second day, where no notification comes, the reminder by mail ask
   await expect(page.getByRole("switch", { name: "Напомняне по имейл" })).toHaveAttribute("aria-checked", "true");
 });
 
+// A phone gone to its mail and back reloads the page, or opens it in a new tab: the code sent from the reminder's form
+// under the result is waited for there still (review 2026-12-10: the form came back empty, and a new code was refused
+// for a minute with nowhere to put the one mailed). Asked again, the code on its way is the step (server: sendCode).
+// (The code of an earlier mail, replaced, says so: the server's TestCodeReplacedAndNewProfile.)
+for (const [day, days] of [
+  ["a first day", 0],
+  ["a second day", 1],
+] as const)
+  test(`the reminder's form under the result keeps its code over a reload and in a new tab, on ${day}`, async ({
+    page,
+  }, info) => {
+    test.setTimeout(90_000);
+    const email = `remind-reload-${days}-${info.project.name}-${Date.now()}@example.com`;
+    await page.goto("/");
+    if (days) {
+      await daysPlayed(page, days);
+      await page.reload();
+    }
+    await startDay(page);
+    await playRun(page);
+    const asks = page.locator(".asks");
+    await asks.getByLabel("Имейл").fill(email);
+    await asks.getByRole("button", { name: "Напомняй ми по имейл" }).click();
+    await expect.poll(() => mailedCode(email)).not.toBe("");
+    await expect(asks.getByLabel("Код")).toBeVisible();
+    await page.reload();
+    await expect(asks.getByLabel("Код")).toBeVisible();
+    await expect(asks).toContainText(`Пратихме код на ${email}`);
+    // A new tab keeps nothing of the form: asked again, it's the step that takes the code already mailed.
+    const tab = await page.context().newPage();
+    await tab.goto("/");
+    const again = tab.locator(".asks");
+    await again.getByLabel("Имейл").fill(email);
+    await again.getByRole("button", { name: "Напомняй ми по имейл" }).click();
+    await expect(again).toContainText(`Пратихме код на ${email}`);
+    await again.getByLabel("Код").fill(mailedCode(email));
+    await again.getByRole("button", { name: "Потвърди" }).click();
+    await expect(again.getByRole("status")).toContainText(`Играта ти е запазена с имейла ${email}`);
+  });
+
 test("a guest who signs in to another profile from the reminder under the result: Днес is theirs at once", async ({
   page,
   browser,
@@ -75,9 +115,10 @@ test("a guest who signs in to another profile from the reminder under the result
   await asks.getByLabel("Код").fill(mailedCode(email));
   await asks.getByRole("button", { name: "Потвърди" }).click();
   // Днес drawn again as hers (bug hunt 2026-11-23: the guest's row stayed on the board till a reload), and what came
-  // of it said once, over it: yesterday's issue, which both played, stays hers (play.DaysLeft), today's comes along.
+  // of it said once, over it: the whole game here came along (yesterday's issue, which both played, the better game of
+  // the two, and the ink of both: play.Merge).
   await expect(page.locator(".said-line")).toHaveText(
-    `Влезе като ${ana}. Играта оттук е добавена към профила ти, без един брой: в него профилът вече има своя игра. Ще ти напомняме по имейл, ако броят още те чака.`,
+    `Влезе като ${ana}. Играта оттук е добавена към профила ти. Ще ти напомняме по имейл, ако броят още те чака.`,
   );
   await expect(page.locator(".summary .score-n")).toBeVisible();
   await expect(page.locator("main")).not.toContainText(guest);

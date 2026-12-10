@@ -243,7 +243,8 @@ const factsRule = `WITH met AS (
 	ranked AS (
 		SELECT *, row_number() OVER (PARTITION BY question_id ORDER BY ink DESC, at, run_id) AS k FROM meets)
 	INSERT INTO facts (user_id, question_id, ink, at, run_id)
-	SELECT ?1, question_id, ink, at, run_id FROM ranked WHERE k = 1`;
+	SELECT ?1, question_id, ink, at, run_id FROM ranked WHERE k = 1
+	ON CONFLICT (user_id, question_id) DO NOTHING`;
 
 /** Makes the player one who has answered these questions right (in a game of nothing), straight in the test server's
  * database: their facts are in the Алманах (play/ink.go), in pencil (grey), or in `ink`, written at a moment (`at`, ms; now

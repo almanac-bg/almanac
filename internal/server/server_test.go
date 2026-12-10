@@ -151,6 +151,41 @@ func TestCodeTries(t *testing.T) {
 	}
 }
 
+// The code of a mail before the latest says it was replaced, not that it's wrong (mails come in any order); the latest
+// signs in, and says when it made the profile (an email with none: a slip in it, maybe). Review 2026-12-10.
+func TestCodeReplacedAndNewProfile(t *testing.T) {
+	g := start(t)
+	p := g.player()
+	email := map[string]string{"email": "new@example.com"}
+	read := func() string {
+		g.outbox.Flush(t.Context())
+		code := regexp.MustCompile(`\d{6}`).FindString(g.inbox.got[len(g.inbox.got)-1].Text)
+		return code
+	}
+	p.call("POST", "/api/auth/code", email)
+	first := read()
+	if _, err := g.db.Write.Exec(`UPDATE sign_in_codes SET sent_at = 0`); err != nil { // past the wait between codes
+		t.Fatal(err)
+	}
+	p.call("POST", "/api/auth/code", email)
+	latest := read()
+	if first == latest {
+		t.Skip("the same code twice, by chance")
+	}
+	_, out := p.call("POST", "/api/auth/verify", map[string]string{"email": "new@example.com", "code": first})
+	if out["error"] != "bad_code" || out["message"] != "Този код е заменен с по-нов. Виж последното писмо." {
+		t.Fatalf("the first mail's code: %v", out)
+	}
+	if _, out := p.call("POST", "/api/auth/verify", map[string]string{"email": "new@example.com", "code": latest}); out["new"] != true || name(out) == "" {
+		t.Fatalf("the latest code, an email with no profile: %v", out)
+	}
+	q := g.player()
+	q.call("POST", "/api/auth/code", email)
+	if _, out := q.call("POST", "/api/auth/verify", map[string]string{"email": "new@example.com", "code": read()}); out["new"] != nil || name(out) == "" {
+		t.Fatalf("signed in again elsewhere: %v", out)
+	}
+}
+
 // A code works only in the browser that asked for it (its ask cookie), and what others ask for with a player's
 // address, from their own network, never uses up what the player may ask for (review 2026-11-17, S3).
 func TestCodeIsTheBrowsers(t *testing.T) {
@@ -308,11 +343,15 @@ func TestSignInFlow(t *testing.T) {
 	_, _ = other.call("POST", "/api/guest", map[string]any{})
 	g.inbox.got = nil
 	other.call("POST", "/api/auth/code", map[string]string{"email": "me@example.com"})
-	if status, out := other.call("POST", "/api/auth/code", map[string]string{"email": "me@example.com"}); status != 429 ||
-		!regexp.MustCompile(`след (1 секунда|[1-6]?[0-9] секунди)\.$`).MatchString(fmt.Sprint(out["message"])) {
+	// Asked again at once (a page that lost its step): no second code, the step that takes the first, and the wait.
+	if status, out := other.call("POST", "/api/auth/code", map[string]string{"email": "me@example.com"}); status != 200 ||
+		out["digits"] != float64(account.CodeDigits) || out["again"].(float64) < 1 || out["again"].(float64) > 60 {
 		t.Fatalf("a second code at once: %d %v", status, out)
 	}
 	g.outbox.Flush(t.Context())
+	if len(g.inbox.got) != 1 {
+		t.Fatalf("%d codes mailed", len(g.inbox.got))
+	}
 	code = regexp.MustCompile(`\d{6}`).FindString(g.inbox.got[0].Text)
 	if _, out := other.call("POST", "/api/auth/verify", map[string]string{"email": "me@example.com", "code": code}); name(out) != "Звездоброец" {
 		t.Fatalf("the other browser signed in as %v", out)

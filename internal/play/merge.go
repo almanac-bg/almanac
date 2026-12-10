@@ -3,7 +3,6 @@ package play
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"strconv"
 )
 
@@ -22,11 +21,15 @@ type mergeStep struct {
 }
 
 var mergeSteps = []mergeStep{
-	// All the guest's runs but a day the account has played itself, which stays the account's: one game of a day is
-	// ever an account's, a day like any other. A day the account began and left, that the guest played through, the account hasn't played: the finished game
-	// is the day's, as everywhere else, so the begun one goes (and the guest's comes, by the next step).
-	{sql: `DELETE FROM runs WHERE user_id = ?1 AND kind = 'day' AND finished_at IS NULL
-		AND day IN (SELECT day FROM runs WHERE user_id = ?2 AND kind = 'day' AND finished_at IS NOT NULL)`},
+	// One game of a day is ever a player's, and of a day both played the better is the day's (review 2026-12-10: a
+	// guest's 6 of 10 gave way to the account's 3): finished over begun and left, then more right, then the nearer
+	// number; even, the account's. An account's game that a guest's beats goes, the link it was shared by (shares) now
+	// the guest's game's unless that has its own, and the guest's comes by the next step; every other game of the
+	// guest's comes too, but one of a day the account keeps, which goes with the guest. Nothing in ink goes with either
+	// (Merge: inkKept).
+	{sql: `WITH w AS (` + accountWorse + `) UPDATE OR IGNORE shares
+		SET run_id = (SELECT better FROM w WHERE worse = shares.run_id) WHERE run_id IN (SELECT worse FROM w)`},
+	{sql: `DELETE FROM runs WHERE id IN (SELECT worse FROM (` + accountWorse + `))`},
 	// So too a recall: one a day (recall.go), the account's if it has one that day, the guest's then going with them.
 	{carries: []string{"runs.user_id"}, sql: `UPDATE runs SET user_id = ?1 WHERE user_id = ?2
 		AND NOT (kind IN ('day', 'recall') AND EXISTS (SELECT 1 FROM runs m
@@ -48,8 +51,8 @@ var mergeSteps = []mergeStep{
 	{carries: []string{"active_days.user_id"},
 		sql: `INSERT OR IGNORE INTO active_days (user_id, day) SELECT ?1, day FROM active_days WHERE user_id = ?2`},
 	{sql: `DELETE FROM active_days WHERE user_id = ?2`},
-	// The guest's book is written again with the account's, from all their games now (Merge: rewriteFacts), so that a
-	// question met first by either is ink once at most.
+	// The guest's book is written again with the account's, from all their games now, and with whatever either had
+	// in ink (Merge: rewriteFacts, inkKept).
 	{carries: []string{"facts.user_id"}, sql: `DELETE FROM facts WHERE user_id IN (?1, ?2)`},
 	// The guest's ranks are the account's, the higher of the two in each chapter (a rank never falls), told as the
 	// higher was; then they're counted again from the book the two share now (Merge: rewriteBook: the ink too), and a
@@ -119,6 +122,14 @@ var mergeSteps = []mergeStep{
 		FROM (SELECT created_at, seen_at, friends_seen_at FROM users WHERE id = ?2) g WHERE users.id = ?1`},
 }
 
+// accountWorse is, in Merge's SQL, the account's games of the day (worse) that a guest's game of the same day beats
+// (better): one finished and played as a person plays (not a script's, not a second play in one browser), against
+// one begun and left, or with more right, or as many and the nearer number.
+const accountWorse = `SELECT a.id AS worse, g.id AS better FROM runs a
+	JOIN runs g ON g.user_id = ?2 AND g.kind = 'day' AND g.day = a.day
+	WHERE a.user_id = ?1 AND a.kind = 'day' AND g.finished_at IS NOT NULL AND g.shadow = 0 AND NOT g.pencil
+		AND (a.finished_at IS NULL OR g.rights > a.rights OR g.rights = a.rights AND g.closeness > a.closeness)`
+
 // guestArenaKept is, in Merge's SQL, whether the guest's Арена is the one kept: they have one, with more matches than
 // the account's, or the account has none.
 const guestArenaKept = `EXISTS (SELECT 1 FROM arena_players g WHERE g.user_id = ?2
@@ -142,15 +153,44 @@ var mergeLeft = map[string]string{
 
 // Merge moves a guest's progress to the account they signed in to (account.Accounts.Merge), where it doesn't clash
 // with the account's own (mergeSteps say what of it, and how), then writes its book again and counts its ranks from it
-// (rewriteBook).
+// (rewriteBook). The book is the two books together (review 2026-12-10: 93 facts in ink came out 90): a fact either
+// had in ink stays in ink (inkKept), whichever game of a day both played is kept, and however the two players'
+// meetings with its question fall in time; and a grade never falls (ranks).
 func (g *Game) Merge(tx *sql.Tx, from, to int64) error {
+	var ink string
+	if err := tx.QueryRow(inkHad, to, from).Scan(&ink); err != nil {
+		return err
+	}
 	for _, s := range mergeSteps {
 		if _, err := tx.Exec(s.sql, to, from); err != nil {
 			return err
 		}
 	}
-	return rewriteBook(context.Background(), tx, g.Bank(), to, g.Now())
+	if err := rewriteFacts(tx, to); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(inkKept, to, ink); err != nil {
+		return err
+	}
+	return countRanksIn(context.Background(), tx, tx, g.Bank(), to, g.Now())
 }
+
+// inkHad is, before guest ?2 is merged into account ?1, every fact either has in ink, as JSON: the question, when it
+// was written, and the kind and day of the game that wrote it (that game may go in the merge: inkKept finds the
+// account's of its kind and day).
+const inkHad = `SELECT coalesce(json_group_array(json_array(f.question_id, f.at, r.kind, r.day)), '[]')
+	FROM facts f LEFT JOIN runs r ON r.id = f.run_id WHERE f.user_id IN (?1, ?2) AND f.ink`
+
+// inkKept writes in ink, in account ?1's book once it's written again from their games, every fact of inkHad (?2)
+// that isn't in ink there already: the earlier of two, by the account's game of the kind and day that wrote it, and
+// kept (facts.kept): the rule over the games together (a question the account met before the guest got it right)
+// would say pencil, and every later rewrite of the book (rewriteFacts) leaves it as it is.
+const inkKept = `INSERT INTO facts (user_id, question_id, ink, at, run_id, kept)
+	SELECT ?1, x.value ->> 0, 1, min(x.value ->> 1), (SELECT k.id FROM runs k
+		WHERE k.user_id = ?1 AND k.kind = x.value ->> 2 AND k.day = x.value ->> 3), 1
+	FROM json_each(?2) x WHERE true GROUP BY x.value ->> 0
+	ON CONFLICT (user_id, question_id) DO UPDATE SET ink = 1, at = excluded.at, run_id = excluded.run_id, kept = 1
+		WHERE NOT facts.ink`
 
 // GoneName is how a player who's gone (deleted, or a guest cleared) shows in others' history.
 const GoneName = "Изтрит играч"
@@ -191,38 +231,4 @@ func forgetDaysUncounted(tx *sql.Tx, id int64) error {
 		SELECT a.day FROM b JOIN active_days a ON a.day = b.day WHERE a.user_id = ?2 AND `+personDay+`)`,
 		dayBoundsJSON(first.String, last.String), id)
 	return err
-}
-
-// DayRuns are the ids of a player's games of the day, any day: what a sign-in's merge may leave behind (DaysLeft).
-func (g *Game) DayRuns(ctx context.Context, userID int64) ([]int64, error) {
-	rows, err := g.DB.Read.QueryContext(ctx, `SELECT id FROM runs WHERE user_id = ? AND kind = 'day'`, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
-}
-
-// DaysLeft is how many of a guest's games of the day (`runs`: DayRuns, before the sign-in) didn't come to the account
-// `to` with the rest (Merge): the account had played those days itself, so they went with the guest.
-func (g *Game) DaysLeft(ctx context.Context, to int64, runs []int64) (int, error) {
-	if len(runs) == 0 {
-		return 0, nil
-	}
-	ids, err := json.Marshal(runs)
-	if err != nil {
-		return 0, err
-	}
-	var carried int
-	err = g.DB.Read.QueryRowContext(ctx, `SELECT count(*) FROM runs WHERE user_id = ?
-		AND id IN (SELECT value FROM json_each(?))`, to, string(ids)).Scan(&carried)
-	return len(runs) - carried, err
 }

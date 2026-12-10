@@ -304,22 +304,30 @@ func TestFactsAsTheRule(t *testing.T) {
 		w.wait(24 * time.Hour)
 	}
 	w.consistent(ana)
-	// A guest who played today's issue too, and an old chapter's game, brought to Ana's account: her ink stays hers,
-	// the guest's chapter comes as pencil, and nothing else is lost.
+	// A guest who played an issue too, and an old chapter's game, brought to Ana's account: the book is the two books
+	// (review 2026-12-10), her ink stays hers, a fact in pencil goes to ink only if the guest had it in ink (got it
+	// right in the issue they met it in first, though Ana had met it before), the guest's chapter comes as pencil, and
+	// nothing else is lost; and the rule, written again over the games together, holds that book (facts.kept).
 	w.dayGame(ana, nil)
 	before := w.book(ana)
 	w.since(ana, 30*24*time.Hour)
 	w.dayGame(bo, nil)
 	chapter := w.oldGame(bo, nil)
+	bos := w.book(bo)
 	w.fold(bo, ana)
 	after := w.book(ana)
 	for id, ink := range before {
-		if after[id] != ink {
-			t.Errorf("%s: %v before the guest came, %v after", id, ink, after[id])
+		if want := ink || bos[id]; after[id] != want {
+			t.Errorf("%s: %v before the guest came (the guest's: %v), %v after", id, ink, bos[id], after[id])
+		}
+	}
+	for id, ink := range bos {
+		if ink && !after[id] {
+			t.Errorf("%s: in ink in the guest's book, not after", id)
 		}
 	}
 	for _, p := range w.picks(chapter) {
-		if ink, written := after[p.ID]; !written || ink && !before[p.ID] {
+		if ink, written := after[p.ID]; !written || ink && !before[p.ID] && !bos[p.ID] {
 			t.Errorf("the guest's chapter, %s: written %v, ink %v", p.ID, written, ink)
 		}
 	}

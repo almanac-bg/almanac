@@ -68,7 +68,7 @@ func (s *Server) takeHandoff(w http.ResponseWriter, r *http.Request) error {
 	if token != "" {
 		s.setSession(w, token)
 	}
-	return s.signedIn(w, r, u, 0)
+	return s.signedIn(w, u)
 }
 
 // The day's questions played in this browser: a cookie holds the day this browser last started them, whoever it was
