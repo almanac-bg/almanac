@@ -25,7 +25,9 @@
 // What a copy holds is weighed as it's made, against the copy before and the day's first (Changes): every table's
 // rows, so that a table that loses half its rows (a bug that deletes, a bad release) or more than doubles is a problem
 // told at once, while the copies from before it are still kept; and once a day, that no row points to one that isn't
-// there (Dangling). The copy is sent all the same: a told problem, not a lost copy.
+// there (Dangling). The copy is sent all the same: a told problem, not a lost copy. A table that a migration new
+// since the copy before empties on purpose (its DELETE FROM, or a line "-- empties: ranks": store.Emptied) falls with
+// nothing told, and is weighed from its new rows on.
 //
 // The server makes a copy every Every (Run), offset from the quarter hours where the game's own work is (the new day
 // at midnight), by running itself as a program of its own (`almanac backup now`) at a lower priority,
@@ -107,7 +109,10 @@ type Backer struct {
 	Recipients []age.Recipient
 	// Force sends a copy even of a database with an empty core table.
 	Force bool
-	now   func() time.Time // the clock (tests); nil: time.Now
+	// Emptied names the tables the given migrations take rows from on purpose (store.Emptied): a table such a
+	// migration, new since the copy before, left with fewer rows is no problem to tell. nil: none.
+	Emptied func(migrations []string) []string
+	now     func() time.Time // the clock (tests); nil: time.Now
 }
 
 // Report is what a copy made: where it went, how big, the rows in each table, and what's wrong that didn't stop it
@@ -128,6 +133,8 @@ type State struct {
 	Rows    map[string]int64 `json:"rows"`              // every table's, in the last copy
 	Day     string           `json:"day"`               // the last UTC day (2006-01-02) whose copy was brought back whole
 	DayRows map[string]int64 `json:"dayRows,omitempty"` // every table's, in that day's copy
+	// Migrations is the names of the migrations the last copy had had (nil: not known, so none is new).
+	Migrations []string `json:"migrations,omitempty"`
 	// Sent is what this server stored, by key, for as long as the bucket keeps it.
 	Sent map[string]Sent `json:"sent,omitempty"`
 }
@@ -230,7 +237,25 @@ func (b *Backer) Once(ctx context.Context) (*Report, error) {
 	if t := empty(r.Rows); t != "" && !b.Force {
 		return nil, fmt.Errorf("table %s is empty, so the copy is not sent (a new server, not yet restored? README)", t)
 	}
+	had, err := applied(ctx, snap)
+	if err != nil {
+		return nil, fmt.Errorf("the copy's migrations: %w", err)
+	}
 	said := map[string]bool{}
+	if b.Emptied != nil && state.Migrations != nil {
+		var fresh []string
+		for _, m := range had {
+			if !slices.Contains(state.Migrations, m) {
+				fresh = append(fresh, m)
+			}
+		}
+		for _, t := range b.Emptied(fresh) { // fell by a migration's design: said by nothing, and weighed from now on
+			said[t] = true
+			if state.DayRows != nil {
+				state.DayRows[t] = r.Rows[t]
+			}
+		}
+	}
 	for _, c := range append(Changes(state.Rows, r.Rows, "the copy before", true), Changes(state.DayRows, r.Rows, "the day's first copy", false)...) {
 		if !said[c.Table] {
 			said[c.Table] = true
@@ -277,7 +302,7 @@ func (b *Backer) Once(ctx context.Context) (*Report, error) {
 		return nil, err
 	}
 	r.Keys = append(r.Keys, key)
-	state.At, state.Key, state.Rows = now, key, r.Rows
+	state.At, state.Key, state.Rows, state.Migrations = now, key, r.Rows, had
 	state.record(key, Sent{SHA256: sum}, now)
 	if err := state.save(b.Dir); err != nil {
 		slog.Warn("backup: keeping its state", "err", err)
@@ -407,6 +432,26 @@ func empty(rows map[string]int64) string {
 		}
 	}
 	return ""
+}
+
+// applied is the names of the migrations the database at path has had, sorted (nil: it keeps none).
+func applied(ctx context.Context, path string) ([]string, error) {
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	if kept, err := column(ctx, db, `SELECT name FROM sqlite_schema WHERE name = 'schema_migrations'`); err != nil || len(kept) == 0 {
+		return nil, err
+	}
+	names, err := column(ctx, db, `SELECT name FROM schema_migrations ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	if names == nil {
+		names = []string{}
+	}
+	return names, nil
 }
 
 // Change is a table whose rows changed sharply, and what's said of it.

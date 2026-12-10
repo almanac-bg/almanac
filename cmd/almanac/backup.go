@@ -223,7 +223,7 @@ func makeBackup(ctx context.Context, s *backup.Store, force bool) (*backup.Repor
 	}
 	defer db.Close()
 	recipients, unencrypted := backupRecipients()
-	b := &backup.Backer{Store: s, DB: db, Dir: filepath.Dir(path), Recipients: recipients, Force: force}
+	b := &backup.Backer{Store: s, DB: db, Dir: filepath.Dir(path), Recipients: recipients, Force: force, Emptied: store.Emptied}
 	r, err := b.Once(ctx)
 	if err != nil {
 		return nil, err

@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"io/fs"
 	"maps"
 	"regexp"
 	"slices"
@@ -45,6 +46,34 @@ func partsOf(q querier) (map[string]part, error) {
 // dropsLine names, in a migration, what it takes away on purpose: "-- drops: runs.opponent, runs_board". A table
 // named takes its columns, indexes and triggers along.
 var dropsLine = regexp.MustCompile(`(?m)^--\s*drops:(.*)$`)
+
+// emptiesLine names, in a migration, the tables it takes rows from on purpose besides a plain DELETE FROM (a rebuild
+// that keeps fewer): "-- empties: ranks". The backups don't take their fall for a problem (Emptied).
+var emptiesLine = regexp.MustCompile(`(?m)^--\s*empties:(.*)$`)
+
+// deleteFrom is a statement that takes a table's rows away.
+var deleteFrom = regexp.MustCompile(`(?i)\bDELETE\s+FROM\s+"?(\w+)`)
+
+// Emptied is the tables the named migrations take rows from on purpose, sorted: each one's DELETE FROM and its
+// "-- empties:" lines. A name not among the migrations names nothing.
+func Emptied(names []string) []string {
+	set := map[string]bool{}
+	for _, name := range names {
+		body, err := fs.ReadFile(migrations, "migrations/"+name)
+		if err != nil {
+			continue
+		}
+		for _, m := range deleteFrom.FindAllStringSubmatch(string(body), -1) {
+			set[m[1]] = true
+		}
+		for _, m := range emptiesLine.FindAllStringSubmatch(string(body), -1) {
+			for _, t := range strings.FieldsFunc(m[1], func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }) {
+				set[t] = true
+			}
+		}
+	}
+	return slices.Sorted(maps.Keys(set))
+}
 
 // mayDrop is a migration that could take something away: only DROP (a table, an index, a trigger, a view, a column)
 // and RENAME (a table, a column) do. The others are spared looking (it doubled the time a new database took).
