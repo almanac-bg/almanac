@@ -182,12 +182,14 @@ const inkHad = `SELECT coalesce(json_group_array(json_array(f.question_id, f.at,
 	FROM facts f LEFT JOIN runs r ON r.id = f.run_id WHERE f.user_id IN (?1, ?2) AND f.ink`
 
 // inkKept writes in ink, in account ?1's book once it's written again from their games, every fact of inkHad (?2)
-// that isn't in ink there already: the earlier of two, by the account's game of the kind and day that wrote it.
-const inkKept = `INSERT INTO facts (user_id, question_id, ink, at, run_id)
+// that isn't in ink there already: the earlier of two, by the account's game of the kind and day that wrote it, and
+// kept (facts.kept): the rule over the games together (a question the account met before the guest got it right)
+// would say pencil, and every later rewrite of the book (rewriteFacts) leaves it as it is.
+const inkKept = `INSERT INTO facts (user_id, question_id, ink, at, run_id, kept)
 	SELECT ?1, x.value ->> 0, 1, min(x.value ->> 1), (SELECT k.id FROM runs k
-		WHERE k.user_id = ?1 AND k.kind = x.value ->> 2 AND k.day = x.value ->> 3)
+		WHERE k.user_id = ?1 AND k.kind = x.value ->> 2 AND k.day = x.value ->> 3), 1
 	FROM json_each(?2) x WHERE true GROUP BY x.value ->> 0
-	ON CONFLICT (user_id, question_id) DO UPDATE SET ink = 1, at = excluded.at, run_id = excluded.run_id
+	ON CONFLICT (user_id, question_id) DO UPDATE SET ink = 1, at = excluded.at, run_id = excluded.run_id, kept = 1
 		WHERE NOT facts.ink`
 
 // GoneName is how a player who's gone (deleted, or a guest cleared) shows in others' history.

@@ -55,7 +55,8 @@ var factsRule = `WITH met AS (
 	ranked AS (
 		SELECT *, row_number() OVER (PARTITION BY question_id ORDER BY ink DESC, at, run_id) AS k FROM meets)
 	INSERT INTO facts (user_id, question_id, ink, at, run_id)
-	SELECT ?1, question_id, ink, at, run_id FROM ranked WHERE k = 1`
+	SELECT ?1, question_id, ink, at, run_id FROM ranked WHERE k = 1
+	ON CONFLICT (user_id, question_id) DO NOTHING`
 
 // rewriteBook writes a player's book again from their answers (rewriteFacts) and counts their ranks again from it
 // (countRanksIn): a rank never falls, and one risen by it is told with the next news, as any
@@ -70,9 +71,10 @@ func rewriteBook(ctx context.Context, tx *sql.Tx, b *bank.Bank, userID int64, no
 }
 
 // rewriteFacts writes a player's book again from their answers, by the whole rule (factsRule); rewriteBook counts
-// their ranks again after it.
+// their ranks again after it. A fact a merge kept in ink (facts.kept: Merge, inkKept) stays as it is: the rule over
+// the two players' games together may say otherwise, but the book is the two books (TestFactsAsTheRule).
 func rewriteFacts(tx *sql.Tx, userID int64) error {
-	if _, err := tx.Exec(`DELETE FROM facts WHERE user_id = ?`, userID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM facts WHERE user_id = ? AND NOT kept`, userID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(factsRule, userID); err != nil {
@@ -86,8 +88,8 @@ func rewriteFacts(tx *sql.Tx, userID int64) error {
 // a fact the rule wrote in ink (?1's) goes grey if the Арена, or Вечерта (evening_answers, by the player's seats), served
 // its question to the player before it, as metBefore says as the answer comes. It goes from the player's matches (arena_matches_user) to what each served by its key, as
 // metBeforeSQL's last part does (TestHistoryQueriesGoByThePlayer).
-// A fact recalled (recall.go) stays in ink: it was in pencil, the Арена's meeting with it before or not, and recalled.
-const arenaMetRule = `UPDATE facts SET ink = 0 WHERE user_id = ?1 AND ink AND (EXISTS (SELECT 1
+// A fact a merge kept (facts.kept) stays in ink, as does a fact recalled (recall.go): it was in pencil, the Арена's meeting with it before or not, and recalled.
+const arenaMetRule = `UPDATE facts SET ink = 0 WHERE user_id = ?1 AND ink AND NOT kept AND (EXISTS (SELECT 1
 		FROM arena_matches m CROSS JOIN arena_answers x ON x.match_id = m.id
 		WHERE m.user_id = ?1 AND +x.question_id = facts.question_id AND x.at < facts.at)
 	OR EXISTS (SELECT 1 FROM evening_seats s CROSS JOIN evening_answers x ON x.seat_id = s.id
