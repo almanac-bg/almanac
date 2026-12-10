@@ -119,6 +119,7 @@ type Game struct {
 	hard      snapshot[*hardnesses] // how hard each question is (hardness.go)
 	crowds    snapshot[crowds]      // how players have answered each question (crowd.go)
 	dayCrowds dayCrowdCache         // how the day's players have answered its questions (crowd.go)
+	known     knownCache            // how many of the day's players got its questions right (share.go)
 	boards    boardCache            // the days' boards (board.go)
 	daysAhead daysCache             // today's questions and the days ahead's (ahead.go)
 	drawn     func(day string)      // if set, told of each day ahead drawn (tests make the drawing slow with it)

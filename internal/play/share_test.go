@@ -3,10 +3,12 @@ package play
 import (
 	"database/sql"
 	"encoding/json"
+	"os"
 	"testing"
 	"time"
 
 	"github.com/almanac-bg/almanac/internal/account"
+	"github.com/almanac-bg/almanac/internal/bank"
 )
 
 // playLink plays a day's run to its end, answering each question as answers says (by its place in the issue, so that
@@ -91,9 +93,19 @@ func TestLinkPick(t *testing.T) {
 	if sh := share(bo); sh.Asked == nil || sh.Asked.N != 3 || sh.Name != "" {
 		t.Fatalf("Bo's link: %+v", sh)
 	}
-	// Dimo got none: the link is the day's score alone.
-	if sh := share(dimo); sh.Asked != nil {
-		t.Fatalf("a day with none right carries %+v", sh.Asked)
+	// Dimo got none: the link is the day's score alone, and names nobody, a name of his own or not.
+	if _, err := w.db.Write.Exec(`UPDATE users SET name = 'Димо Димов' WHERE id = ?`, dimo); err != nil {
+		t.Fatal(err)
+	}
+	if sh := share(dimo); sh.Asked != nil || sh.Name != "" {
+		t.Fatalf("a day with none right carries %+v, named %q", sh.Asked, sh.Name)
+	}
+	// A link made before links carried a question (none kept) names nobody either: it was shared on those terms.
+	if _, err := w.db.Write.Exec(`UPDATE shares SET question = NULL WHERE code = ?`, sh.Code); err != nil {
+		t.Fatal(err)
+	}
+	if old, err := w.g.Shared(ctx, sh.Issue, sh.Code); err != nil || old.Asked != nil || old.Name != "" {
+		t.Fatalf("an old link: %v %+v", err, old)
 	}
 }
 
@@ -103,9 +115,9 @@ func TestLinkPickReadsWithoutAPicture(t *testing.T) {
 	w := setup(t)
 	var seen, plain string
 	for _, q := range w.b.InCategory("geography") {
-		if pictured(q) && seen == "" {
+		if bank.HasPictures(q) && seen == "" {
 			seen = q.Base().ID
-		} else if !pictured(q) && plain == "" {
+		} else if !bank.HasPictures(q) && plain == "" {
 			plain = q.Base().ID
 		}
 	}
@@ -239,6 +251,64 @@ func TestLinkDealsFirst(t *testing.T) {
 	}
 }
 
+// An answer to the question a link dealt first counts in neither the link's percentage nor the day's crowd: whoever
+// opened the link had seen it on its card, and could have looked it up. Their other answers count. And the
+// percentage is counted once a minute at most.
+func TestLinkFirstCountsForNobody(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, eva, fil := w.user(), w.user(), w.user()
+	s, _ := w.g.StartDay(ctx, ana)
+	picks := w.picks(s.ID)
+	// A question whose answers count now (one changed since the test's day counts none: versions.go), and another.
+	at, other := -1, -1
+	for p := range picks {
+		q, _ := w.b.Get(picks[p].ID)
+		if w.g.CountedOf(q).From <= w.g.Now().UnixMilli() && !bank.HasPictures(q) {
+			if at < 0 {
+				at = p
+			} else if other < 0 {
+				other = p
+			}
+		}
+	}
+	if other < 0 {
+		t.Fatal("no two questions of the day count now")
+	}
+	q, _ := w.b.Get(picks[at].ID)
+	qo, _ := w.b.Get(picks[other].ID)
+	w.playLink(ana, s.ID, w.rightAt(at))
+	sh, err := w.g.Share(ctx, ana, s.ID)
+	if err != nil || sh.Asked == nil || sh.Asked.N != at {
+		t.Fatalf("the link: %v %+v", err, sh)
+	}
+	e, _ := w.g.StartDay(ByLink(ctx, sh.Issue, sh.Code), eva)
+	if e.First == nil || *e.First != at {
+		t.Fatalf("Eva's run: %+v", e)
+	}
+	w.playLink(eva, e.ID, w.rightAt(at, other))
+	w.wait(knownFresh) // the count kept since Ana shared is stale
+	if n, right, err := w.g.dayKnown(ctx, s.Day, q); err != nil || n != 1 || right != 1 {
+		t.Fatalf("known, without the link's first: %d of %d, %v", right, n, err)
+	}
+	if _, n, err := w.g.countDayCrowd(ctx, w.db.Read, s.Day, q, 0); err != nil || n != 1 {
+		t.Fatalf("the day's crowd, without the link's first: %d, %v", n, err)
+	}
+	if n, right, err := w.g.dayKnown(ctx, s.Day, qo); err != nil || n != 2 || right != 1 {
+		t.Fatalf("known of another: %d of %d, %v", right, n, err)
+	}
+	// Counted once a minute at most: an answer meanwhile shows once the count is a minute old.
+	f, _ := w.g.StartDay(ctx, fil)
+	w.playLink(fil, f.ID, w.rightAt(at))
+	if n, _, _ := w.g.dayKnown(ctx, s.Day, q); n != 1 {
+		t.Fatalf("counted again within a minute: %d", n)
+	}
+	w.wait(knownFresh)
+	if n, right, _ := w.g.dayKnown(ctx, s.Day, q); n != 2 || right != 2 {
+		t.Fatalf("counted again after a minute: %d of %d", right, n)
+	}
+}
+
 // A question that comes to count for nobody (day.go) on a run dealt from a link: answered first, the run is counted
 // again without it; and the link carries it no more.
 func TestLinkQuestionVoided(t *testing.T) {
@@ -274,10 +344,18 @@ func TestKnownAndFirstName(t *testing.T) {
 			t.Errorf("%d of %d: %d", c.right, c.n, got)
 		}
 	}
-	for name, want := range map[string]string{"Мария Петрова": "Мария", " Иво ": "Иво", "Лисица 936": "Лисица 936",
-		"": ""} {
-		if got := FirstName(name); got != want {
-			t.Errorf("%q: %q", name, got)
+	// The cases the client's shortName answers too (web/src/game/knew.test.ts): the link's name and Днес's the same.
+	b, err := os.ReadFile("testdata/first_names.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases [][2]string
+	if err := json.Unmarshal(b, &cases); err != nil || len(cases) == 0 {
+		t.Fatal(err, len(cases))
+	}
+	for _, c := range cases {
+		if got := FirstName(c[0]); got != c[1] {
+			t.Errorf("%q: %q, want %q", c[0], got, c[1])
 		}
 	}
 }

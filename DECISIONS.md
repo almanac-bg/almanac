@@ -120,8 +120,8 @@ packages' doc comments; this file holds only what must not drift.
     (Friends) names nobody to its sender until it's accepted (2026-11-24).
   - **A shared link is a question** (the owner, 2026-12-09, v7, replacing „unsigned“): the link carries one of the
     sharer's right questions, the one fewest got right in the issue when it was shared (ties: the earlier; one asked
-    by its picture only if all are, as the card and the preview have only words), kept with the link; a day with none right carries none and works as before. It says the sharer's first name (a drawn name:
-    „Някой“). Opened that day by someone who hasn't begun the ten (not the sharer), the link's question is the first
+    by its picture only if all are, as the card and the preview have only words), kept with the link; a day with none right carries none and works as before, naming nobody, as do links made before. One that carries
+    a question says the sharer's first name (a drawn name: „Някой“). Opened that day by someone who hasn't begun the ten (not the sharer), the link's question is the first
     of their day, straight away, no cover, no sign-in: „Мария го знаеше. Само 41 % го знаят. А ти?“ over it (no
     number under 100 answers to it that day; „Само“ only under half); answered, the link's result (got it, in ink; or
     „Мария го знаеше. Ти още не.“, in pencil; how the sharer did, „Играй срещу Мария“), then the other nine in the
@@ -131,7 +131,9 @@ packages' doc comments; this file holds only what must not drift.
     keeps the question's place in the issue for every answer (a friend's ten, the review, the void, the tie go by the
     issue as for any run), only the dealing differs; the percentage is the day's, so the card's address names it and
     an old address is drawn anew (not kept); a reload on the question loses the dare, not the question; the share
-    sheet shows and shares the link's own card.
+    sheet shows and shares the link's own card. An answer to the question a link dealt first counts in neither the
+    link's percentage nor the day's crowd (its player saw it on the card, maybe long before, and could look it up),
+    but it inks as any right answer in the issue does; the percentage is counted again once a minute at most.
   - **A result has a budget:** the score in the issue's dial, what the day wrote in the book (its ink by chapter, a
     grade risen: 2026-11-22, no single question picked out of the ten), the streak with today's in it (2026-11-23, the
     owner: it grew out of sight once the „Утре“ card went), one action (Повторение while it waits, else „Сподели“), the day's rivals, how Bulgaria did on average, and the player's place in one line (no

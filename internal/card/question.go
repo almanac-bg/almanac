@@ -106,17 +106,7 @@ func DrawQuestion(q Question) ([]byte, error) {
 	}
 	// The question on paper: as big as lets it fit in five lines at most.
 	const pad = 26.0
-	qs, lines := 44.0, []string(nil)
-	for ; qs >= 24; qs -= 2 {
-		lines = wrap(p, p.face("sofia-sans-800", qs), q.Text, width-2*pad)
-		if len(lines) <= 5 && float64(len(lines))*qs*1.2 <= 236 {
-			break
-		}
-	}
-	qs = max(qs, 24)
-	if len(lines) > 6 { // longer than any the bank keeps: cut at a word, with „…“
-		lines = append(lines[:5], strings.TrimRight(lines[5], ",.;:")+"…")
-	}
+	qs, lines := questionLines(p, q.Text, width-2*pad)
 	lh := qs * 1.2
 	boxH := float64(len(lines))*lh + 2*pad - (lh - qs) // the last line's leading isn't the box's
 	meFace := p.face("sofia-sans-800", 34)
@@ -229,4 +219,26 @@ func tick(dst draw.Image, x, y, size float64) {
 		at := func(px, py float64) pt { return pt{x + px*size - ox, y + py*size - oy} }
 		band(z, []pt{at(0.24, 0.52), at(0.42, 0.7), at(0.76, 0.3)}, false, size*0.13, true)
 	})
+}
+
+// questionLines are a question's words on the card's paper (`width` wide): as big as lets them fit in five lines
+// (44 down to 24), at most five, the fifth cut a word short with „…“ past that (longer than any the bank keeps).
+func questionLines(p *picture, text string, width float64) (float64, []string) {
+	qs, lines := 44.0, []string(nil)
+	for ; qs >= 24; qs -= 2 {
+		lines = wrap(p, p.face("sofia-sans-800", qs), text, width)
+		if len(lines) <= 5 && float64(len(lines))*qs*1.2 <= 236 {
+			return qs, lines
+		}
+	}
+	qs = 24
+	lines = wrap(p, p.face("sofia-sans-800", qs), text, width)
+	if len(lines) > 5 {
+		last := lines[4]
+		if i := strings.LastIndexByte(last, ' '); i > 0 {
+			last = last[:i]
+		}
+		lines = append(lines[:4], strings.TrimRight(last, ",.;:—–-")+"…")
+	}
+	return qs, lines
 }

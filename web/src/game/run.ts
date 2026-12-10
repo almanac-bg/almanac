@@ -32,7 +32,7 @@ import {
   verdictSays,
 } from "../ui.ts";
 import { answering, countdown, liveRegion, type Say, spokenVerdict } from "./answering.ts";
-import { bigLine, dareWords, goWords, type LinkDare, scoreWords, sharer } from "./link.ts";
+import { bigLine, dareWords, goWords, type LinkDare, linkFact, scoreWords, sharer } from "./link.ts";
 import {
   answered,
   answerWords,
@@ -926,7 +926,7 @@ function dare(l: LinkDare): Child {
 }
 
 /** The link's result, on the stage once its question is answered (`res`; `q` as it was shown): the line big; its
- * answer and fact as the book has them now, in ink („Знаеш го · История“) or in pencil („Запомни го“); how whoever
+ * answer and fact as the book has them now, as the server says (linkFact: in ink, in pencil, or neither); how whoever
  * shared it did, and what's left (`rest`, the questions that count after this one); and the way on (`go`), with
  * „Без регистрация.“ under it for a guest. */
 function linkResult(l: LinkDare, q: Shown, res: Result, rest: number, guest: boolean, go: () => void): Child {
@@ -945,7 +945,7 @@ function linkResult(l: LinkDare, q: Shown, res: Result, rest: number, guest: boo
     word || said
       ? h(
           "article",
-          { class: hit ? "link-fact ink" : "link-fact pencil" },
+          { class: `link-fact ${linkFact(res)}` },
           h("p", { class: "label" }, hit ? `Знаеш го · ${chapterName(q.chapter)}` : "Запомни го"),
           word ? h("p", { class: "link-word" }, word) : null,
           said ? h("p", { class: "link-said" }, said) : null,

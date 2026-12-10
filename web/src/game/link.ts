@@ -46,6 +46,11 @@ export function scoreWords(l: LinkDare, hit: boolean, rest: number): string {
   return ` изкара ${l.rights} от ${l.of} днес. ${ask}`;
 }
 
+/** How the link's result shows its fact: as the book has it after the answer, as the server says (Result.ink,
+ * Result.pencil): written in ink by it, in pencil to come back, or neither (a fact the book had already: paper alone). */
+export const linkFact = (r: { ink?: boolean; pencil?: boolean }): "ink" | "pencil" | "plain" =>
+  r.ink ? "ink" : r.pencil ? "pencil" : "plain";
+
 /** The way on from the link's result: against the sharer by name, or the rest by number. */
 export const goWords = (l: LinkDare, rest: number): string =>
   l.name ? `Играй срещу ${l.name}` : `Играй останалите ${rest}`;

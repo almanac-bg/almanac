@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/almanac-bg/almanac/internal/account"
@@ -235,15 +237,19 @@ func (g *Game) linkPick(ctx context.Context, day string, picks []Pick, shape str
 		if !ok {
 			continue
 		}
-		seen := pictured(q)
+		seen := bank.HasPictures(q)
 		if best >= 0 && seen && !bestSeen {
 			continue
 		}
-		n, right, err := dayKnown(ctx, g.DB.Read, day, picks[p].ID)
+		n, right, err := g.dayKnown(ctx, day, q)
 		if err != nil {
 			return -1, err
 		}
-		n = max(n, 1) // never none: the sharer's own answer is among them
+		if n == 0 {
+			// None counted, not even the sharer's own (the question changed since it was dealt: versions.go): nothing
+			// known of how hard it is, so it goes after any with a count, as if everyone knew it.
+			n, right = 1, 1
+		}
 		// Words alone over a picture; then right/n < bestRight/bestN, without a division.
 		if best < 0 || (bestSeen && !seen) || right*bestN < bestRight*n {
 			best, bestN, bestRight, bestSeen = p, n, right, seen
@@ -252,30 +258,77 @@ func (g *Game) linkPick(ctx context.Context, day string, picks []Pick, shape str
 	return best, nil
 }
 
-// pictured is whether a question is asked by a picture as well as its words: one over it, or pictures as its options.
-func pictured(q bank.Question) bool {
-	if q.Extra().Image != nil {
-		return true
+// dayKnown is how many of the people who played a day's issue have answered one of its questions, this version of
+// it (versions.go), and how many of them right, as last counted (knownCache: a link's page, its card and its share
+// all ask it). Never with an answer to it where a shared link dealt it first: whoever opened the link has seen it
+// on the link's card and its preview, maybe long before, and could have looked it up (play.go, runs.first).
+func (g *Game) dayKnown(ctx context.Context, day string, q bank.Question) (n, right int, err error) {
+	counted := g.CountedOf(q)
+	key := day + " " + q.Base().ID + " " + strconv.FormatInt(counted.Version, 10)
+	now := g.Now()
+	if k, ok := g.known.get(key, now); ok {
+		return k.n, k.right, nil
 	}
-	c, ok := q.(*bank.Choice)
-	return ok && len(c.Pictures) > 0
-}
-
-// dayKnown is how many of the people who played a day's issue have answered one of its questions in it, and how many
-// of them right: the day's runs as the others see them (othersSee), the question's answers since the day began
-// (answers_question), each run looked up by its key, as countDayCrowd reads them.
-func dayKnown(ctx context.Context, db querier, day, questionID string) (n, right int, err error) {
 	start, _ := dayBounds(day)
-	err = db.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(a.is_right), 0) FROM answers a
+	// The question's answers since the day began (answers_question), each run looked up by its key, as
+	// countDayCrowd reads them.
+	err = g.DB.Read.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(a.is_right), 0) FROM answers a
 		CROSS JOIN runs r ON r.id = a.run_id
-		WHERE a.question_id = ? AND a.at >= ? AND r.kind = 'day' AND r.day = ? AND `+othersSee("r"),
-		questionID, start, day).Scan(&n, &right)
+		WHERE a.question_id = ? AND a.at >= ? AND (a.version = ? OR a.version IS NULL AND a.at >= ?)
+			AND r.kind = 'day' AND r.day = ? AND (r.first IS NULL OR r.first <> a.n) AND `+othersSee("r"),
+		q.Base().ID, start, counted.Version, counted.From, day).Scan(&n, &right)
+	if err == nil {
+		g.known.put(key, knownAt{at: now, n: n, right: right})
+	}
 	return n, right, err
 }
 
+// knownFresh is how long a day's question's count (dayKnown) is kept before it's counted again: a percentage on a
+// link a minute old says the same.
+const knownFresh = time.Minute
+
+// knownCache keeps the days' questions' counts (dayKnown), each for knownFresh.
+type knownCache struct {
+	mu sync.Mutex
+	by map[string]knownAt
+}
+
+type knownAt struct {
+	at       time.Time
+	n, right int
+}
+
+// get is a count kept, if it's fresh (and not from the clock's future).
+func (c *knownCache) get(key string, now time.Time) (knownAt, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	k, ok := c.by[key]
+	age := now.Sub(k.at)
+	return k, ok && age >= 0 && age < knownFresh
+}
+
+// put keeps a count, and forgets those no longer fresh.
+func (c *knownCache) put(key string, k knownAt) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.by == nil {
+		c.by = map[string]knownAt{}
+	}
+	for other, o := range c.by {
+		if age := k.at.Sub(o.at); age < 0 || age >= knownFresh {
+			delete(c.by, other)
+		}
+	}
+	c.by[key] = k
+}
+
 // linkOf fills in what a link says besides its day: whose (Share.Name) and the question it carries (Share.Asked), the
-// one at place `asked` among the day's picks, as it stands now.
+// one at place `asked` among the day's picks, as it stands now. A link made with no question (a day with none right,
+// or made before links carried one) names nobody: it was shared on those terms.
 func (g *Game) linkOf(ctx context.Context, sh *Share, picks []Pick, asked sql.NullInt64) error {
+	if !asked.Valid {
+		return nil
+	}
 	var name string
 	if err := g.DB.Read.QueryRowContext(ctx, `SELECT name FROM users WHERE id = ?`, sh.Owner).Scan(&name); err != nil {
 		return err
@@ -284,14 +337,14 @@ func (g *Game) linkOf(ctx context.Context, sh *Share, picks []Pick, asked sql.Nu
 		sh.Name = FirstName(name)
 	}
 	p := int(asked.Int64)
-	if !asked.Valid || p < 0 || p >= len(picks) || picks[p].Void {
+	if p < 0 || p >= len(picks) || picks[p].Void {
 		return nil
 	}
 	q, ok := g.Bank().Get(picks[p].ID)
 	if !ok {
 		return nil
 	}
-	n, right, err := dayKnown(ctx, g.DB.Read, sh.Day, picks[p].ID)
+	n, right, err := g.dayKnown(ctx, sh.Day, q)
 	if err != nil {
 		return err
 	}
@@ -308,14 +361,15 @@ func KnownShare(n, right int) int {
 }
 
 // FirstName is a player's name as a link and Днес say it: its first word („Мария“ of „Мария Петрова“), but with the
-// next where that's a number („Лисица 936“: the word alone names nobody); web/src/game/knew.ts, shortName, the same.
+// next where that's a number („Лисица 936“: the word alone names nobody); web/src/game/knew.ts, shortName, the same
+// (both answer testdata/first_names.json).
 func FirstName(name string) string {
 	words := strings.Fields(name)
 	switch {
 	case len(words) == 0:
 		return ""
 	case len(words) > 1 && strings.Trim(words[1], "0123456789") == "":
-		return words[0] + " " + words[1]
+		return words[0] + "\u00a0" + words[1] // never parted at a line's end
 	}
 	return words[0]
 }

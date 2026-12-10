@@ -8586,6 +8586,11 @@
     animation: link-inked 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s backwards;
   }
 
+  /* A fact the book had already, neither inked nor pencilled by this answer: the paper alone. */
+  .link-fact.plain {
+    background: var(--paper);
+  }
+
   .link-fact.pencil {
     background: repeating-linear-gradient(-20deg, rgb(0 0 0 / 0.03) 0 2px, transparent 2px 5px), var(--pencil);
     color: #3d3946;

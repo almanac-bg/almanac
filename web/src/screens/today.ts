@@ -231,8 +231,9 @@ export function today() {
       if (was && (JSON.stringify(t) === JSON.stringify(was) || counting || playing.peek())) return;
       day = t.day;
       // Come by a link that carries a question, that day, its ten not begun (and the link not the player's own):
-      // straight onto the question, the first of the day; no cover, no count.
-      if (dare && shared?.day === t.day && !t.run) return straight(t);
+      // straight onto the question, the first of the day; no cover, no count. Not while yesterday's ten wait to be
+      // finished (just after midnight): those first, as ever, and the link's question with today's (start sends it).
+      if (dare && shared?.day === t.day && !t.run && !t.yesterday) return straight(t);
       // Yesterday's issue left half-way just before midnight, while the game lets it be finished: offered first.
       const view = lateView(t) ?? t;
       const run = view.run;

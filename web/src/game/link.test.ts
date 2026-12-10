@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 // A shared link's question, in words (link.ts).
-import { bigLine, dareWords, goWords, issueMarks, knownWords, scoreWords } from "./link.ts";
+import { bigLine, dareWords, goWords, issueMarks, knownWords, linkFact, scoreWords } from "./link.ts";
 
 const r = { right: true };
 const w = { right: false };
@@ -33,4 +33,10 @@ test("the link's result: the line, the score to reach where the rest can reach i
   assert.equal(goWords({ ...maria, name: "" }, 9), "Играй останалите 9");
   assert.equal(dareWords(maria), " го знаеше. Само 41 % го знаят. А ти?");
   assert.equal(dareWords({ ...maria, known: -1 }), " го знаеше. А ти?");
+});
+
+test("the link's fact as the server says the book has it: ink, pencil, or neither", () => {
+  assert.equal(linkFact({ ink: true }), "ink");
+  assert.equal(linkFact({ pencil: true }), "pencil");
+  assert.equal(linkFact({}), "plain");
 });

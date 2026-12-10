@@ -289,6 +289,24 @@ func TestDrawQuestion(t *testing.T) {
 
 // Every letter of the sample bank's questions is in the face a shared question's card sets them in
 // (web/src/fonts/subset.sh, card=).
+// A question's words on the card's paper are five lines at most, however long: the fifth cut short with „…“.
+func TestQuestionLinesFive(t *testing.T) {
+	p, err := newPicture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, words := range []int{3, 30, 60, 200} {
+		text := strings.TrimSpace(strings.Repeat("Кой написа романа „Под игото“? ", words/4+1))
+		qs, lines := questionLines(p, text, bodyEnd-body-52)
+		if len(lines) > 5 || qs < 24 || qs > 44 {
+			t.Errorf("%d words: %d lines at %v", words, len(lines), qs)
+		}
+		if words == 200 && !strings.HasSuffix(lines[len(lines)-1], "…") {
+			t.Errorf("cut without „…“: %q", lines[len(lines)-1])
+		}
+	}
+}
+
 func TestFacesHaveTheQuestions(t *testing.T) {
 	b, problems := bank.Load("../../bank/sample")
 	if len(problems) > 0 {

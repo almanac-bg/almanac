@@ -567,8 +567,9 @@ the same forever (`face.test.ts`).
 - **The link's question, opened** (`game/link.ts`, `game/run.ts`): the run's first question, with the dare over it
   on the stage, „**Мария** го знаеше. Само 41 % го знаят. А ти?“ (the name bold). Answered, the answer marks and its
   sound plays, then the link's result on the fire: the line big in the display face („Позна го. Знаят го само 41 %.“ /
-  „Мария го знаеше. Ти още не.“), the fact on paper with its chapter's edge and the hard shadow, labelled „Знаеш го ·
-  История“, or in pencil, flat graphite on grey, „Запомни го“ (the answer in the display face, then the fact), the
+  „Мария го знаеше. Ти още не.“), the fact as the answer left it in the book: in ink, on paper with its chapter's
+  edge and the hard shadow, or in pencil, flat graphite on grey, or on plain paper where the book had it already;
+  labelled „Знаеш го · История“ when right, „Запомни го“ when not (the answer in the display face, then the fact), the
   sharer's score and what's left („Мария изкара 7 от 10 днес. Ще стигнеш ли 7 в другите 9?“), and the slab „Играй
   срещу Мария“ („Играй останалите 9“ with no name), „Без регистрация.“ under it for a guest. The run goes on with the
   rest at the second question, the rail counting from it.
