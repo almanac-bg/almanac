@@ -12,6 +12,7 @@ import { preparePush } from "./lib/push.ts";
 import { path, start } from "./lib/router.ts";
 import { prepareSound } from "./lib/sound.ts";
 import { almanac, chapter as bookChapter } from "./screens/almanac.ts";
+import { evening } from "./screens/evening.ts";
 import { friends } from "./screens/friends.ts";
 import { group } from "./screens/group.ts";
 import { me } from "./screens/me.ts";
@@ -25,9 +26,10 @@ import { cover, friendsNews, myFace, playing, user, watchNews } from "./state.ts
 import { avatar, rosette } from "./ui.ts";
 
 /** The three places (DECISIONS.md, „The direction“): where each goes, its name, and which paths are part of it. A game
- * of the day is played on Днес, and its board is on its result; Повторение too, after it. */
+ * of the day is played on Днес, and its board is on its result; Повторение too, after it, and Вечерта, the day's hall
+ * at 21:00. */
 const places: [href: string, label: string, icon: string, here: (p: string) => boolean][] = [
-  ["/", "Днес", "today", (p) => p === "/" || p === "/recall"],
+  ["/", "Днес", "today", (p) => p === "/" || p === "/recall" || p === "/evening"],
   ["/almanac", "Алманах", "book", (p) => /^\/almanac(\/|$)/.test(p)],
   ["/friends", "Приятели", "friends", (p) => /^\/(friends|players|groups)(\/|$)/.test(p)],
 ];
@@ -96,6 +98,7 @@ function draw(root: HTMLElement): void {
     [
       { path: /^\/$/, view: today },
       { path: /^\/recall$/, view: recall },
+      { path: /^\/evening$/, view: evening },
       { path: /^\/almanac$/, view: almanac },
       { path: /^\/almanac\/([a-z]+)$/, view: bookChapter },
       { path: /^\/friends$/, view: friends },

@@ -560,7 +560,7 @@ func shaped(b *bank.Bank, picks []Pick) bool {
 	return true
 }
 
-// answeredQuestions are the questions anyone has answered (or the Арена has served: met all the same), read on the read pool: one step of the index on answers'
+// answeredQuestions are the questions anyone has answered (or the Арена or Вечерта has served: met all the same), read on the read pool: one step of the index on answers'
 // questions from each to the next (as many steps as questions, however many answers each has), not a pass over every
 // answer ever given.
 func (g *Game) answeredQuestions(ctx context.Context) (map[string]bool, error) {
@@ -582,20 +582,25 @@ func (g *Game) answeredQuestions(ctx context.Context) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The Арена's too: what it served is met (arena_answers_question).
-	err = g.read(ctx, func(tx *sql.Tx) error {
-		after := ""
-		for {
-			var id sql.NullString
-			if err := tx.QueryRowContext(ctx, `SELECT min(question_id) FROM arena_answers WHERE question_id > ?`, after).
-				Scan(&id); err != nil {
-				return err
+	// The Арена's and Вечерта's too: what they served is met (arena_answers_question, evening_answers_question).
+	for _, table := range []string{"arena_answers", "evening_answers"} {
+		err = g.read(ctx, func(tx *sql.Tx) error {
+			after := ""
+			for {
+				var id sql.NullString
+				if err := tx.QueryRowContext(ctx, `SELECT min(question_id) FROM `+table+` WHERE question_id > ?`, after).
+					Scan(&id); err != nil {
+					return err
+				}
+				if !id.Valid {
+					return nil
+				}
+				out[id.String], after = true, id.String
 			}
-			if !id.Valid {
-				return nil
-			}
-			out[id.String], after = true, id.String
+		})
+		if err != nil {
+			return nil, err
 		}
-	})
-	return out, err
+	}
+	return out, nil
 }

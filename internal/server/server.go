@@ -255,6 +255,9 @@ func (s *Server) routes() http.Handler {
 	api("GET /api/groups/{code}", s.group)
 	api("POST /api/groups/{code}/join", s.joinGroup)
 	api("POST /api/groups/{code}/leave", s.leaveGroup)
+	api("GET /api/evening", s.evening)
+	api("POST /api/evening/seat", s.eveningSit)
+	api("POST /api/evening/answer", s.eveningAnswer)
 	api("GET /api/arena", s.arenaFront)
 	api("GET /api/arena/board", s.arenaBoard)
 	api("POST /api/arena/matches", s.arenaStart)
@@ -344,6 +347,10 @@ func (s *Server) Run(ctx context.Context, grace time.Duration) error {
 		// as it closes, not when its player next looks (play.SettleLeft).
 		if err := s.game.SettleLeft(ctx, 0); err != nil && ctx.Err() == nil {
 			slog.Error("settling the day's runs", "err", err)
+		}
+		// The evenings due, settled though nobody looks: their places are the next day's cover's (play.EveningTidy).
+		if err := s.game.EveningTidy(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("settling the evening", "err", err)
 		}
 		// The Арена's matches left open, counted on their own day, and its rooms done with (play.Game.ArenaTidy).
 		if err := s.game.ArenaTidy(ctx); err != nil && ctx.Err() == nil {

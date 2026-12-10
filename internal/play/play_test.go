@@ -28,6 +28,8 @@ type world struct {
 	// clock is the world's time: the test moves it while the game's background work (a run's follow-up) reads it.
 	clock clock
 	next  int64
+	// eye is a player who has played the day and looks at the evening without a seat (evening_test.go: settledTo)
+	eye int64
 	// pace, if set, is how long a player takes over question n (three seconds otherwise).
 	pace func(n int) time.Duration
 	// inPlay is the bank the game plays, swapped as the server swaps it on a reload (one atomic pointer): a test puts
