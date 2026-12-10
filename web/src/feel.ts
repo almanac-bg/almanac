@@ -324,25 +324,6 @@ export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 
           delay: lands + 200 + i * 40,
         }),
       );
-    const head = hero.querySelector(".perfect-words");
-    if (head)
-      moving.push(
-        head.animate([{ opacity: 0, transform: "translateY(6px)" }, {}], {
-          duration: 260,
-          delay: lands + 200,
-          fill: "backwards",
-        }),
-      );
-    for (const [k, petal] of [...hero.querySelectorAll(".perfect-mark path")].entries())
-      moving.push(
-        petal.animate(
-          [
-            { transform: "scale(0)", opacity: 0 },
-            { transform: "none", opacity: 1 },
-          ],
-          { duration: 240, delay: lands + 200 + k * 90, easing: spring, fill: "backwards" },
-        ),
-      );
   }
   return new Promise((resolve) => {
     const done = () => {

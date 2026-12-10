@@ -17,10 +17,12 @@ import { calm, tickOn } from "../lib/prefs.ts";
 import { beforeLeaving, hold, release } from "../lib/router.ts";
 import { play, playAnswer, playCount } from "../lib/sound.ts";
 import { issueOf } from "../lib/words.ts";
-import { playingWhile } from "../state.ts";
+import { cover, playingWhile } from "../state.ts";
 import {
+  avatar,
   chapterName,
   chip,
+  dayMasthead,
   fact,
   failure,
   filed,
@@ -145,7 +147,10 @@ export function playRun(
   });
   // Under way until its end shows.
   const over = signal(initial.done);
-  playingWhile(() => !over());
+  // The link's result is a page between questions, under the frame (the v7 mockup's: the mark, „Влез“ for a guest, the
+  // masthead): the run steps out of the way while it shows.
+  const between = signal(false);
+  playingWhile(() => !over() && !between());
 
   // Where the run stands: its end, a question waiting for its pictures, a question showing, or between questions
   // (the next one opens at once). A question and the end open at the top of the page, not where the answer before
@@ -154,6 +159,7 @@ export function playRun(
     if (gone) return;
     last = s;
     over.set(s.done);
+    between.set(false);
     if (s.done) {
       release({ result: s.id });
       screen.show(() => done(s));
@@ -170,6 +176,7 @@ export function playRun(
         ? (res: Result) => {
             if (gone) return;
             const rest = s.total - (s.void ?? 0) - 1;
+            between.set(true);
             screen.show(() => linkResult(linked, q, res, rest, linked.guest, () => at(last)));
             scrollTo(0, 0);
           }
@@ -922,7 +929,12 @@ const linkPause = 900;
 
 /** The dare over a shared link's question, the first of the day: „Мария го знаеше. Само 41 % го знаят. А ти?“ */
 function dare(l: LinkDare): Child {
-  return h("p", { class: "dare" }, h("b", null, sharer(l)), dareWords(l));
+  return h(
+    "p",
+    { class: "dare" },
+    l.name ? avatar(l.face, { size: "s", name: l.name }) : null,
+    h("span", null, h("b", null, sharer(l)), dareWords(l)),
+  );
 }
 
 /** The link's result, on the stage once its question is answered (`res`; `q` as it was shown): the line big; its
@@ -938,9 +950,15 @@ function linkResult(l: LinkDare, q: Shown, res: Result, rest: number, guest: boo
   requestAnimationFrame(() => {
     if (button.isConnected) button.focus({ preventScroll: true });
   });
+  // Under the frame, as a guest's cover has it: the mark and „Влез“ (cover), for as long as it shows.
+  if (guest) {
+    cover.set(true);
+    onCleanup(() => cover.set(false));
+  }
   return h(
     "section",
     { class: `screen link-result ch-${q.chapter}`, role: "status" },
+    l.day ? dayMasthead(l.day, l.national) : null,
     h("h1", { class: "big-line" }, bigLine(l, hit)),
     word || said
       ? h(

@@ -52,6 +52,9 @@ export interface DayLink {
   card?: string;
   name?: string;
   asked?: boolean;
+  /** The question it carries, as its card says it: its chapter, its words, how many in a hundred know it (−1: too few
+   * to say). */
+  question?: { chapter: string; text: string; known: number };
 }
 
 const links = new Map<number, Promise<DayLink>>();
@@ -72,15 +75,9 @@ export async function shareText(run: number, d: SharedDay): Promise<string> {
   return shareWords(d, (await shareLink(run)).url);
 }
 
-/** Where a finished day's card is: the one the server named with its link, made the first time (its question's), or
- * else its shape's (cardPath). */
-export async function linkCard(run: number, issue: number, marks: Mark[]): Promise<string> {
-  return (await shareLink(run)).card ?? cardPath(issue, marks);
-}
-
 /** Shares a finished day (`run`): its text with the link, with the device's share sheet where there is one, else by
  * copying it. Never with the card: an app given both may keep only the picture and lose the link (WhatsApp on an
- * iPhone); the card goes on its own (shareCard). The link is asked for first, so the sheet opens a moment after the
+ * iPhone); the card is the link's preview. The link is asked for first, so the sheet opens a moment after the
  * tap, which every browser allows (its five seconds). */
 export async function shareDay(run: number, d: SharedDay): Promise<Shared> {
   return shareWordsOut(await shareText(run, d));
@@ -112,24 +109,4 @@ export async function shareWordsOut(text: string): Promise<Shared> {
 export function cardPath(issue: number, marks: Mark[], release = version): string {
   const shape = marks.map((m) => (m.void ? "3" : m.right ? "1" : m.close ? "2" : "0")).join("");
   return `/card/${issue}-${shape}.png${release ? `?v=${encodeURIComponent(release)}` : ""}`;
-}
-
-/** The day's card (at `path`: linkCard, cardPath) as a file to share; null where the server didn't give it, or gave
- * the site's picture in its place (past its budget, marked X-Stand-In), which isn't the day's. */
-export async function cardFile(issue: number, path: string): Promise<File | null> {
-  const r = await fetch(path);
-  if (!r.ok || r.headers.get("Content-Type") !== "image/png" || r.headers.has("X-Stand-In")) return null;
-  return new File([await r.blob()], `almanah-${issue}.png`, { type: "image/png" });
-}
-
-/** Shares the day's card on its own (cardFile: almanac.bg on it), where the device's share sheet takes a picture:
- * "cancelled" where it was closed without a choice, or it couldn't. */
-export async function shareCard(card: File): Promise<"shared" | "cancelled"> {
-  if (typeof navigator.share !== "function" || !navigator.canShare?.({ files: [card] })) return "cancelled";
-  try {
-    await navigator.share({ files: [card] });
-    return "shared";
-  } catch {
-    return "cancelled";
-  }
 }

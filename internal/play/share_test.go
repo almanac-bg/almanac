@@ -390,3 +390,48 @@ func TestIssueDay(t *testing.T) {
 		t.Error(DateWords("2026-11-20"))
 	}
 }
+
+// Днес's cover says what came of the question the player shared: the latest answer to it by a friend who opened the
+// link (dealt it first), never a stranger's; and the result names the friends who haven't played the day yet.
+func TestAnsweredAndNotPlayed(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, eva, fil, stranger := w.user(), w.user(), w.user(), w.user()
+	w.befriend(ana, eva)
+	w.befriend(ana, fil)
+	s, _ := w.g.StartDay(ctx, ana)
+	w.playLink(ana, s.ID, w.rightAt(2))
+	sh, err := w.g.Share(ctx, ana, s.ID)
+	if err != nil || sh.Asked == nil {
+		t.Fatalf("the link: %v %+v", err, sh)
+	}
+	if a, err := w.g.Answered(ctx, sh.Day, ana); err != nil || a != nil {
+		t.Fatalf("before anyone answered: %v %+v", err, a)
+	}
+	if names, err := w.g.NotPlayed(ctx, sh.Day, ana); err != nil || len(names) != 2 {
+		t.Fatalf("not played: %v %v", err, names)
+	}
+	byLink := ByLink(ctx, sh.Issue, sh.Code)
+	for _, who := range []int64{stranger, eva} {
+		r, err := w.g.StartDay(byLink, who)
+		if err != nil || r.First == nil || *r.First != 2 {
+			t.Fatalf("by the link: %v %+v", err, r)
+		}
+		w.show(who, r.ID)
+		w.wait(3 * time.Second)
+		if _, err := w.answer(who, r.ID, 0, w.right(r.ID, 2)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, err := w.g.Answered(ctx, sh.Day, ana)
+	if err != nil || a == nil || !a.Right || a.Name == "" {
+		t.Fatalf("Eva's answer: %v %+v", err, a)
+	}
+	// Said on the next day's cover too; Eva's day not finished, she hasn't played it yet.
+	if a, err := w.g.Answered(ctx, DayShift(sh.Day, 1), ana); err != nil || a == nil {
+		t.Fatalf("the next day: %v %+v", err, a)
+	}
+	if names, err := w.g.NotPlayed(ctx, sh.Day, ana); err != nil || len(names) != 2 {
+		t.Fatalf("not played, Eva half-way: %v %v", err, names)
+	}
+}

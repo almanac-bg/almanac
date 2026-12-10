@@ -15,12 +15,6 @@ export function closeWords(trail: Mark[] = []): string {
   return n ? `\u00a0· ${n}\u00a0близо` : "";
 }
 
-/** The close answers on a line of their own, under a score („1 близо“): no dot to start the line; "" for none. */
-export function closeLine(trail: Mark[] = []): string {
-  const n = closeCount(trail);
-  return n ? `${n} близо` : "";
-}
-
 /** How many of a run's answers were close („близо“), not right, of those that count. */
 const closeCount = (trail: Mark[]) => trail.filter((m) => m?.close && !m.right && !m.void).length;
 

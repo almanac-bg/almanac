@@ -1010,10 +1010,6 @@
       outline: 2px solid var(--ink);
       outline-offset: 2px;
     }
-
-    a.streak-chip:hover {
-      box-shadow: inset 0 0 0 2px var(--line-2);
-    }
   }
 
   .btn:active:not(:disabled) {
@@ -4959,8 +4955,7 @@
     gap: var(--space-2);
   }
 
-  .notice,
-  .streak-notice {
+  .notice {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -4973,11 +4968,6 @@
     font: var(--t-note);
   }
 
-  .streak-notice a {
-    color: var(--ink);
-    font-weight: 900;
-  }
-
   .issue-words {
     display: grid;
     gap: var(--space-2);
@@ -4985,38 +4975,6 @@
 
   .issue-exit {
     margin-top: calc(-1 * var(--space-2));
-  }
-
-  /* The streak: the flame, the number, „дни без прекъсване“ and a quiet line under them; unlit while the day's ten wait. */
-  .streak-chip {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: var(--space-4);
-    border-radius: var(--r-3);
-    background: var(--surface);
-    color: var(--ink);
-    text-decoration: none;
-  }
-
-  .streak-flame {
-    --tone: var(--t-sports);
-    width: 44px;
-    height: 44px;
-  }
-
-  /* Unlit, while the day's ten wait: the flame's outline alone, hollow, in a quiet ink (its art greyed read as faded,
-     broken); the day played lights it. Its silhouette is the art's second path (art/pictures.ts, flame). */
-  .streak-chip.unlit .streak-flame path {
-    display: none;
-  }
-
-  .streak-chip.unlit .streak-flame path:nth-child(2) {
-    display: inline;
-    fill: none;
-    stroke: var(--ink-3);
-    stroke-width: 2.5;
-    stroke-linejoin: round;
   }
 
   /* As wide as two digits whatever the number, so its words start in one place from day to day. */
@@ -5038,8 +4996,7 @@
     font: 900 1.0625rem / 1.1 var(--font-sans);
   }
 
-  .streak-note,
-  .streak-chip .day-stake {
+  .streak-note {
     color: var(--ink-3);
     font: var(--t-note);
   }
@@ -5077,43 +5034,6 @@
   /* „от“ as big as the 10 beside it. */
   .score-of > .num-word:first-child {
     font-size: 1em;
-  }
-
-  .score-close {
-    flex-basis: 100%;
-    padding-top: 6px;
-    font: 800 0.9375rem / 1.2 var(--font-sans);
-  }
-
-  .tenth {
-    font: 800 0.9375rem / 1.3 var(--font-sans);
-  }
-
-  /* Sharing, quiet under the dial while the result's action is another (the first results). */
-  .link.tap.result-share-link {
-    justify-self: center;
-    gap: 6px;
-    color: #fff;
-  }
-
-  .perfect-words {
-    color: var(--on-sheet);
-    white-space: nowrap;
-  }
-
-  /* The rosette on the sheet (the same in both themes), its last petal gold: as large as the score leaves room for. */
-  .perfect-mark {
-    width: clamp(64px, 24vw, 128px);
-    height: auto;
-    aspect-ratio: 1;
-  }
-
-  .perfect-mark .petal {
-    fill: #16132b;
-  }
-
-  .perfect-mark .gold {
-    fill: var(--gold);
   }
 
   /* What the day wrote („Днес в Алманаха“): „+6 с мастило“ and its chapters, the facts met before (grey), the ranks
@@ -5350,11 +5270,6 @@
     row-gap: 10px;
   }
 
-  .result-share {
-    display: grid;
-    gap: var(--space-3);
-  }
-
   /* Yesterday's issue finished after midnight: today's date set big, its words beside it, the way on to it. */
   .tomorrow {
     display: grid;
@@ -5498,17 +5413,6 @@
     overflow-wrap: break-word;
   }
 
-  .share-sheet .sheet-panel {
-    display: grid;
-    gap: var(--space-3);
-  }
-
-  /* The card as it goes (the server's: game/share.ts, cardFile), its tiles until it's here. */
-  .share-card-box {
-    display: grid;
-    min-height: 3rem;
-  }
-
   .share-card {
     width: 100%;
     height: auto;
@@ -5528,26 +5432,15 @@
     overflow-wrap: anywhere;
   }
 
-  .share-ways {
-    display: grid;
-    gap: var(--space-2);
-  }
-
   /* A short phone (320 × 568): the rows closer, so that the sheet's last line shows whole; the card keeps the
      sheet's width. */
   @media (max-height: 37.5rem) {
-    .share-sheet .sheet-panel {
-      gap: var(--space-2);
-      padding-top: var(--space-4);
-    }
-
     .share-text {
       padding-block: var(--space-2);
       line-height: 1.375;
     }
   }
 
-  .share-note,
   .share-said {
     text-align: center;
   }
@@ -6902,15 +6795,6 @@
     flex-direction: column;
   }
 
-  /* The streak: the flame and the number on a line, its words under them, whole. */
-  .tight .streak-chip {
-    flex-wrap: wrap;
-  }
-
-  .tight .streak-chip .status-text {
-    flex: 1 1 100%;
-  }
-
   /* Today's issue out: its date over its words, which have the column's width. */
   .tight .tomorrow-row {
     flex-direction: column;
@@ -7102,14 +6986,6 @@
     line-height: 1.25;
   }
 
-  .tight .perfect-mark {
-    width: 56px;
-  }
-
-  .tight .perfect-words {
-    white-space: normal;
-  }
-
   /* A best grade risen: its words whole on a line, the longest („Много добър 5“) on a 320px phone. */
   .tight .rankup-name {
     font-size: min(calc(12px + 0.875rem), 8.5vw);
@@ -7237,7 +7113,6 @@
     .clue,
     .split-card,
     .notice,
-    .streak-notice,
     .inkline,
     .news-facts,
     .missed-day .missed,
@@ -7295,7 +7170,6 @@
       .clue,
       .split-card,
       .notice,
-      .streak-notice,
       .inkline,
       .news-facts,
       input,
@@ -7345,7 +7219,7 @@
     display: grid;
     justify-items: center;
     gap: var(--space-4);
-    max-width: 40rem;
+    max-width: none;
     margin-inline: auto;
     text-align: center;
   }
@@ -7359,7 +7233,8 @@
 
   .issue-date {
     margin: 6px 0 0;
-    font: italic 900 clamp(40px, min(17vw, 10dvh), 144px) / 0.86 var(--display);
+    font: italic 900 clamp(40px, min(18vw, 20dvh), 180px) / 0.86 var(--display);
+    text-wrap: balance;
     text-transform: uppercase;
     text-shadow: 0 6px 0 var(--deep);
     white-space: nowrap;
@@ -7423,8 +7298,17 @@
     stroke: rgb(255 255 255 / 0.4);
   }
 
-  .seg.missed {
-    fill: var(--pencil);
+  /* Right, its heat kept (the tenth turns white); not, the pencil's hatch (dial.ts, its fill). */
+  .seg.h4.right {
+    fill: #fff;
+  }
+
+  .pen-paper {
+    fill: #d9d4ca;
+  }
+
+  .pen-stroke {
+    fill: #bdb6aa;
   }
 
   .dial-at {
@@ -7442,17 +7326,12 @@
     mask: var(--i-check) center / contain no-repeat;
   }
 
-  .dial-at.h4 .dial-sign.right {
-    background: #fff;
-  }
-
   .dial-sign.missed {
     opacity: 0.7;
     mask-image: var(--i-cross);
   }
 
   .seg.void {
-    fill: var(--pencil);
     opacity: 0.5;
   }
 
@@ -7503,40 +7382,9 @@
     }
   }
 
-  /* Under the dial, on the stage itself, nothing boxed: the streak (its number in the player's yellow), a line
-     between hairlines. */
+  /* Under the dial, on the stage itself, nothing boxed: what waits for the player, a line each with its mark. */
   :where(:root[data-heat]) .today-side {
     max-width: 30rem;
-  }
-
-  :where(:root[data-heat]) :is(.today, .result) .streak-chip {
-    justify-content: center;
-    padding: var(--space-3) 0;
-    border-top: 1px solid var(--line);
-    border-radius: 0;
-    background: none;
-    color: #fff;
-    text-align: left;
-  }
-
-  :where(:root[data-heat]) :is(.today, .result) .streak-chip .status-n {
-    color: var(--you);
-    font: italic 900 calc(22px + 1.375rem) / 1 var(--display);
-  }
-
-  :where(:root[data-heat]) :is(.today, .result) .streak-chip .status-label {
-    font: italic 900 calc(11px + 0.6875rem) / 1 var(--display);
-    text-transform: uppercase;
-  }
-
-  :where(:root[data-heat]) :is(.today, .result) .streak-flame {
-    width: 34px;
-    height: 34px;
-  }
-
-  :where(:root[data-heat]) :is(.today, .result) .streak-chip.unlit .streak-flame path:nth-child(2) {
-    fill: none;
-    stroke: #fff;
   }
 
   /* ---- Днес played, on the stage: the cover's masthead and dial, the score in its middle in the player's yellow;
@@ -7569,30 +7417,6 @@
     font: italic 800 min(1.125rem, 13cqi) / 1 var(--display);
     letter-spacing: 0.08em;
     text-transform: uppercase;
-  }
-
-  .result-head :is(.score-close, .tenth, .score-shared) {
-    margin: 0;
-    font: 600 1.0625rem / 1.35 var(--font-sans);
-  }
-
-  .result-head .score-close {
-    font: italic 800 min(1.125rem, 22px) / 1.15 var(--display);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  /* Ten of ten over the dial, on the stage's dark: the mark's petals and „Всички верни“ in white. */
-  .result-head .perfect-mark .petal {
-    fill: #fff;
-  }
-
-  .result-head .perfect-mark .gold {
-    fill: var(--gold);
-  }
-
-  .result-head .perfect-words {
-    color: #fff;
   }
 
   /* Each of the ten answered, a button to its question gone over: a finger's size round its sign, over the dial's
@@ -9017,6 +8841,395 @@
     .hall.few .seat .avatar {
       --size: 64px;
     }
+  }
+
+  /* ---- Днес as the v7 mockup has it: the masthead's two parts, what waits under the dial; played, the lines under
+     the dial, a grade risen on paper, the day's card as it goes, the friends who haven't played ---- */
+
+  /* A narrow screen breaks the masthead after its „·“, never before it. */
+  .masthead.day-mast > span + span::before {
+    content: none;
+  }
+
+  .masthead.day-mast > span:not(:last-child)::after {
+    content: "·";
+    margin-left: 12px;
+  }
+
+  /* The chapters' glyphs on the dial, and the question's in its card: round discs. */
+  .dial-glyph,
+  .know-glyph {
+    border-radius: 50%;
+  }
+
+  .said-line {
+    margin: 0;
+    font: 600 1.0625rem / 1.35 var(--font-sans);
+  }
+
+  .issue-lead {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font: 600 1.0625rem / 1.3 var(--font-sans);
+    text-transform: none;
+    color: inherit;
+    text-wrap: balance;
+  }
+
+  .issue-lead b {
+    font-weight: 800;
+  }
+
+  /* What waits: a line each, its face or its mark first, between nothing but a hairline over them. */
+  .waits {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    width: 100%;
+    max-width: 420px;
+    margin: 4px auto 0;
+    padding: 12px 0 0;
+    border-top: 1px solid rgb(255 255 255 / 0.4);
+    list-style: none;
+    font-size: 1rem;
+    text-align: left;
+  }
+
+  .waits li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .waits li > :first-child {
+    flex: none;
+  }
+
+  .waits a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .w-mark {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+  }
+
+  .w-mark.pen {
+    border-radius: 50%;
+    background: #e6e1d7;
+    color: #17141f;
+    font-size: 14px;
+  }
+
+  .w-mark.streak {
+    color: var(--you);
+    font: italic 900 1.375rem / 1 var(--display);
+  }
+
+  @media (min-width: 56.25rem) {
+    .waits {
+      max-width: 520px;
+      font-size: 1.125rem;
+    }
+  }
+
+  /* Played: what the day left in the book, the streak with it, how the sharer did. */
+  .after-line {
+    max-width: 460px;
+    margin: 0;
+    font: 500 1.0625rem / 1.4 var(--font-sans);
+  }
+
+  .streak-line {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    align-content: center;
+    column-gap: 6px;
+    min-height: 44px;
+    color: inherit;
+    font: italic 900 1.5rem / 1 var(--display);
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+
+  .streak-line b {
+    color: var(--you);
+    font-size: 2.5rem;
+  }
+
+  .score-shared {
+    margin: 0;
+    font: 600 1.0625rem / 1.35 var(--font-sans);
+  }
+
+  /* A grade risen: paper, the seal beside its words. */
+  .rankup.paper {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 16px;
+    background: var(--paper);
+    color: #17141f;
+    text-align: left;
+    animation: press 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.3s backwards;
+  }
+
+  .rankup.paper .rankup-seal {
+    flex: none;
+  }
+
+  .rankup-words {
+    display: grid;
+    flex: 1 1 11rem;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  /* The grade whole on its line, the longest („Много добър 5“) on a 320px phone at any text size: the words go under
+     the seal where they don't fit beside it. */
+  .rankup.paper {
+    flex-wrap: wrap;
+  }
+
+  .rankup-grade {
+    white-space: nowrap;
+  }
+
+  .tight .rankup.paper .rankup-name {
+    font-size: min(calc(10px + 0.75rem), 8vw);
+  }
+
+  .rankup.paper .label {
+    color: #5f5a68;
+  }
+
+  .rankup.paper .rankup-name {
+    margin: 0;
+    font: italic 900 calc(12px + 0.75rem) / 1.05 var(--display);
+    text-transform: uppercase;
+  }
+
+  .rankup.paper :is(.rankup-said, .rankup-more) {
+    max-width: none;
+    margin: 0;
+    font: 500 1rem / 1.35 var(--font-sans);
+  }
+
+  /* What the day wrote in the book: a strip of paper, its parts bare on it. */
+  .day-news.paper {
+    display: grid;
+    gap: 10px;
+    padding: 16px 18px;
+  }
+
+  .day-news.paper :is(.inkline, .news-facts) {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* None right: the questions in pencil, graphite on grey, as the book has them. */
+  .missed-day .missed {
+    gap: 12px;
+    padding: 0;
+    background: none;
+  }
+
+  .miss.pencil-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 14px 16px;
+    border: 0;
+    border-radius: 6px;
+    background: repeating-linear-gradient(-20deg, rgb(0 0 0 / 0.03) 0 2px, transparent 2px 5px), #e6e1d7;
+    color: #5f5a68;
+  }
+
+  .miss.pencil-card > * {
+    grid-column: 1;
+  }
+
+  .miss.pencil-card .miss-q {
+    color: #17141f;
+  }
+
+  /* The action's parts sit in the page's column as its own (none, no gap). */
+  .result-action {
+    display: contents;
+  }
+
+  .recall-go,
+  .tomorrow,
+  .result-ask {
+    display: grid;
+    gap: 12px;
+  }
+
+  .result-ask {
+    padding-top: 16px;
+    border-top: 1px solid rgb(255 255 255 / 0.35);
+  }
+
+  /* The day's card as it goes: black, a gold light from its corner, the question's dial beside its words. */
+  .day-share {
+    display: grid;
+    gap: 14px;
+  }
+
+  .share-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: 34% minmax(0, 1fr);
+    align-items: center;
+    gap: 18px;
+    margin: 0;
+    padding: 20px;
+    border-radius: 8px;
+    background: #0c0c0f;
+    box-shadow: 0 0 0 2px rgb(255 255 255 / 0.16);
+    color: #fff;
+    text-align: left;
+    overflow: hidden;
+  }
+
+  .share-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(60% 70% at 15% 0%, rgb(255 196 0 / 0.26), transparent 70%);
+    pointer-events: none;
+  }
+
+  .share-card > * {
+    position: relative;
+  }
+
+  .share-card-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+  }
+
+  .sc-dial {
+    display: grid;
+    place-items: center;
+  }
+
+  .sc-dial .dial {
+    width: 100%;
+    max-width: 220px;
+    margin: 0;
+  }
+
+  .share-card .dial .seg {
+    stroke: #0c0c0f;
+  }
+
+  .know-dial .seg.known {
+    fill: var(--tv);
+  }
+
+  .sc-dial .dial-mid {
+    inset: 28%;
+    border-radius: 50%;
+    background: var(--paper);
+  }
+
+  .sc-day .dial-at {
+    display: none;
+  }
+
+  .sc-body {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .sc-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font: italic 900 0.875rem / 1 var(--display);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .sc-top .rosette {
+    flex: none;
+    width: 22px;
+    height: 22px;
+  }
+
+  .sc-few {
+    margin: 0;
+    color: var(--gold);
+    font: italic 900 clamp(26px, 8vw, 46px) / 0.9 var(--display);
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+
+  .sc-q {
+    margin: 0;
+    padding: 12px 14px;
+    box-shadow: 0 6px 0 #000;
+    font: 800 1.0625rem / 1.2 var(--font-sans);
+  }
+
+  .sc-me {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-weight: 700;
+  }
+
+  .sc-tick {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    background: var(--lime);
+  }
+
+  .sc-tick::after {
+    content: "";
+    width: 14px;
+    height: 14px;
+    background: #17141f;
+    mask: var(--i-check) center / contain no-repeat;
+  }
+
+  .share-who {
+    text-align: center;
+  }
+
+  /* The friends who haven't played, and the way to send them the question. */
+  .nudge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+  }
+
+  .nudge p {
+    margin: 0;
+    font-size: 0.9375rem;
+  }
+
+  .rivals-avg {
+    color: rgb(255 255 255 / 0.85);
+    font-size: 0.9375rem;
   }
 
   /* ---- The stage's pieces (the v7 mockup; web/DESIGN.md, „The pieces on the stage“): the type, paper, the buttons

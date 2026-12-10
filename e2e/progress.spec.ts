@@ -80,10 +80,10 @@ test("after the day: one gold thing to do next", async ({ page }) => {
   await page.reload();
   await startDay(page);
   await playRun(page);
-  // One gold action: sharing the day.
-  const gold = page.locator(".btn.primary");
+  // One action, a slab: sending the day.
+  const gold = page.locator(".result .slab");
   await expect(gold).toHaveCount(1);
-  await expect(gold).toHaveText("Сподели");
+  await expect(gold).toHaveText("Изпрати");
   await expect(page.locator(".open-goals, .goal")).toHaveCount(0);
 });
 
@@ -103,7 +103,7 @@ test("the result lands still: its action drawn once, under what the day wrote, a
   // Where the action is first drawn, and whether what the day wrote was there over it then.
   await page.evaluate(() => {
     new MutationObserver((_, seen) => {
-      const action = document.querySelector(".result-share");
+      const action = document.querySelector(".day-share");
       if (!action) return;
       seen.disconnect();
       const at = Math.round(action.getBoundingClientRect().top + scrollY);
@@ -113,8 +113,8 @@ test("the result lands still: its action drawn once, under what the day wrote, a
   await startDay(page);
   await playRun(page);
   await expect(page.locator("h1.score")).toBeFocused();
-  const action = page.locator(".result-share");
-  await expect(action.getByRole("button", { name: "Сподели" })).toBeEnabled();
+  const action = page.locator(".day-share");
+  await expect(action.getByRole("button", { name: "Изпрати" })).toBeEnabled();
   await expect(page.locator(".rivals")).toBeVisible();
   const first = JSON.parse((await page.locator("body").getAttribute("data-action")) ?? "{}");
   expect(first.news).toBe(true);
@@ -129,7 +129,7 @@ test("the result's action comes all the same when what the day wrote can't", asy
   await page.route("**/api/me/news", (route) => route.abort());
   await startDay(page);
   await playRun(page);
-  await expect(page.locator(".result-share").getByRole("button", { name: "Сподели" })).toBeEnabled();
-  await expect(page.locator(".today-streak")).toBeVisible();
+  await expect(page.locator(".day-share").getByRole("button", { name: "Изпрати" })).toBeEnabled();
+  await expect(page.locator(".streak-line")).toBeVisible();
   await expect(page.locator(".day-news")).toHaveCount(0);
 });

@@ -7,17 +7,17 @@ test("the day: ten questions, the result, the review, and one try only", async (
   await expect(page.locator(".issue-deck")).toHaveText("Едни и същи 10 въпроса за цяла България");
   // A new visitor's cover is the day alone: no places, no streak, no chapters.
   await expect(page.locator(".places-foot")).toBeHidden();
-  await expect(page.locator(".streak-chip")).toHaveCount(0);
+  await expect(page.locator(".waits, .streak-line")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /История/ })).toHaveCount(0);
   await startDay(page);
   await playRun(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("от 10");
   // A first result is quiet: the right answers, no points, XP, level or goals (the game has none).
   await expect(page.locator(".screen")).not.toContainText(/XP|[Нн]иво \d|Цели за деня|точк/);
-  // The first result's action sits under the score and what the day wrote in the book: keeping the game and being
-  // reminded (or, until that's there to ask, sharing it).
-  await expect(page.locator(".result-main > :is(.result-head, .day-news) + .result-share.result-first")).toBeVisible();
-  await expect(page.locator(".result-main > .result-share.result-first ~ .day-news")).toHaveCount(0);
+  // The first result's action sits right under the score: keeping the game and being reminded, before the day's card
+  // and what the day wrote in the book.
+  await expect(page.locator(".result-main > .result-action .asks")).toBeVisible();
+  await expect(page.locator(".result-main > :is(.day-share, .day-news) ~ .result-action")).toHaveCount(0);
   // The questions gone over, in their dialog: by the button, each question with its answers.
   const review = page.getByRole("dialog", { name: "Въпросите" });
   await page.getByRole("button", { name: "Прегледай въпросите" }).click();
@@ -144,10 +144,10 @@ test("the day's ten, and a question reported from its review", async ({ page }) 
   await page.getByRole("button", { name: "Прегледай въпросите" }).click();
   await page.getByRole("button", { name: "Нещо не е наред с въпроса?" }).first().click();
   // Sent empty, it's asked for in the game's words, not the browser's bubble.
-  await page.getByRole("button", { name: "Прати" }).click();
+  await page.getByRole("button", { name: "Прати", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("Напиши какво не е наред.");
   await page.getByLabel("Какво не е наред?").fill("Отговорът е остарял.");
-  await page.getByRole("button", { name: "Прати" }).click();
+  await page.getByRole("button", { name: "Прати", exact: true }).click();
   await expect(page.getByText("Благодарим ти! Ще го прегледаме.")).toBeVisible();
 });
 test("the day's count can be backed out of, and nothing starts; let run, it starts by itself", async ({ page }) => {

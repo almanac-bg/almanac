@@ -30,7 +30,7 @@ import (
 // the one the fewest have got right in the issue so far, the earlier of two alike (linkPick), and keeps it (its place
 // in the issue: shares.question). Opened, it says that question (its chapter, its words for the card), how many in a
 // hundred of the day's players know it now (Asked.Known, from KnownFrom of them), and the sharer's first name, the one
-// they play under (FirstName; none for a name drawn for them: the link says „Някой“). Never the answer, nor anything
+// they play under (FirstName; none for a name drawn for them: the link says „Някой“), with their face beside it. Never the answer, nor anything
 // else of whose it is. A day's run begun on its page, the same day, deals that question first (linkFirst), the other
 // nine after it in the issue's order.
 //
@@ -54,6 +54,8 @@ type Share struct {
 	// Name is the sharer's first name as the link says it (FirstName): "" for a name drawn for them, never chosen,
 	// whom the link calls „Някой“.
 	Name string `json:"name,omitempty"`
+	// Face is the named sharer's face (Look.Face), beside their name in the dare: none with no name.
+	Face *int `json:"face,omitempty"`
 	// Asked is the question the link carries: nil for a link made before links did, a day with nothing right, or a
 	// question that has come to count for nobody since (day.go).
 	Asked *Asked `json:"asked,omitempty"`
@@ -330,11 +332,14 @@ func (g *Game) linkOf(ctx context.Context, sh *Share, picks []Pick, asked sql.Nu
 		return nil
 	}
 	var name string
-	if err := g.DB.Read.QueryRowContext(ctx, `SELECT name FROM users WHERE id = ?`, sh.Owner).Scan(&name); err != nil {
+	var face int
+	if err := g.DB.Read.QueryRowContext(ctx, `SELECT u.name, `+faceColumn+` FROM users u WHERE u.id = ?`, sh.Owner).
+		Scan(&name, &face); err != nil {
 		return err
 	}
 	if !(account.User{ID: sh.Owner, Name: name}).Drawn() {
 		sh.Name = FirstName(name)
+		sh.Face = &face
 	}
 	p := int(asked.Int64)
 	if p < 0 || p >= len(picks) || picks[p].Void {

@@ -648,15 +648,6 @@ for (const size of sizes)
             await settled(page);
             expect.soft(await byDayAndNight(page, () => placeFlaws(page)), `${path}${at}`).toEqual([]);
             if (path === "/") {
-              // The streak's words inside its card.
-              const out = await page
-                .locator(".streak-chip")
-                .evaluate((chip) =>
-                  [...chip.querySelectorAll("*")].some(
-                    (e) => e.getBoundingClientRect().right > chip.getBoundingClientRect().right + 1,
-                  ),
-                );
-              expect.soft(out, `the streak's words past its card${at}`).toBe(false);
               // „Играй“ (or „Продължи“) on the first screen, over the places' bar, at every text size.
               const go = await page.evaluate(() => {
                 const bar = document.querySelector(".places-foot")?.getBoundingClientRect();
@@ -759,7 +750,7 @@ for (const size of sizes)
           expect.soft(off, `a chapter's pages past the screen${at}`).toEqual([]);
         }
         // The day played (as the server has it, none right; drawn all right), three chapters risen to „Много добър 5“,
-        // the best grade with them: its ladder the four grades, the one reached named.
+        // the best grade with them on paper, its grade named whole.
         const run = (await (await page.request.post("/api/day", { data: {} })).json()) as { id: number };
         await givenUp(page, run.id);
         for (const percent of passes) {
@@ -767,14 +758,12 @@ for (const size of sizes)
           const at = big ? `, ${percent} %` : "";
           await rose(page, 3, ["history", "movies", "sports"]);
           await page.goto("/");
-          await expect(page.locator(".result .perfect")).toBeVisible();
-          await expect(page.locator(".rankup .rankup-name")).toHaveText(/^Много\sдобър\s5$/);
-          await expect(page.locator(".rankup .ladder > li")).toHaveCount(4);
-          await expect(page.locator(".rankup .ladder > .now .ladder-name")).toHaveText(/^Много\sдобър\s5$/);
+          await expect(page.locator(".result .after-line")).toHaveText("Знаеш и десетте.");
+          await expect(page.locator(".rankup .rankup-grade")).toHaveText(/^Много\sдобър\s5$/);
           await settled(page);
           expect.soft(await byDayAndNight(page, () => placeFlaws(page)), `ten of ten, a grade risen${at}`).toEqual([]);
           const lines = await page.evaluate(() =>
-            [".score-n", ".rankup-name"].map((s) => {
+            [".score-n", ".rankup-grade"].map((s) => {
               const el = document.querySelector(s);
               if (!el) return `${s} missing`;
               const r = el.getBoundingClientRect();

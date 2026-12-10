@@ -471,6 +471,63 @@ func (g *Game) FriendsBoard(ctx context.Context, day string, userID int64) ([]Sc
 	return g.friendsBoard(ctx, day, userID, FriendTrails)
 }
 
+// NotPlayed is the names of a player's friends who haven't finished the day yet, in no order: Днес's result says them
+// under the rivals („Деси, Тодор и Ивана още не са играли.“), with the way to send them the day's question. Nobody's
+// game is told by it that Приятели doesn't tell already (today's right answers beside each friend).
+func (g *Game) NotPlayed(ctx context.Context, day string, userID int64) ([]string, error) {
+	rows, err := g.DB.Read.QueryContext(ctx, `SELECT u.name FROM friends f JOIN users u ON u.id = f.friend_id
+		WHERE f.user_id = ?1 AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.user_id = f.friend_id AND r.kind = 'day'
+			AND r.day = ?2 AND r.finished_at IS NOT NULL)
+		ORDER BY u.id`, userID, day)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		names = append(names, n)
+	}
+	return names, rows.Err()
+}
+
+// LinkAnswer is a friend's answer to the question a player's shared link carries: who, and whether they knew it.
+type LinkAnswer struct {
+	Name string `json:"name"`
+	Look
+	Right bool `json:"right"`
+}
+
+// Answered is the latest answer a friend gave to the question the player's shared link carries (a link of theirs to
+// the issue of `day` or the one before it), dealt to the friend first by a link (runs.first) after the player's was
+// made: Днес's cover says it („Мария отговори на въпроса ти: знаеше го.“). Nil for none. A friend's ten are the
+// player's to see once both have played (FriendsBoard): this is one of them, said sooner.
+func (g *Game) Answered(ctx context.Context, day string, userID int64) (*LinkAnswer, error) {
+	var a LinkAnswer
+	var face int
+	err := g.DB.Read.QueryRowContext(ctx, `SELECT u.name, `+faceColumn+`, a.is_right
+		FROM runs m
+		JOIN shares s ON s.run_id = m.id AND s.question IS NOT NULL
+		JOIN friends f ON f.user_id = m.user_id
+		JOIN runs r ON r.user_id = f.friend_id AND r.kind = 'day' AND r.day = m.day AND r.first = s.question
+			AND r.started_at >= s.created_at
+		JOIN answers a ON a.run_id = r.id AND a.n = s.question
+		JOIN users u ON u.id = r.user_id
+		WHERE m.user_id = ?1 AND m.kind = 'day' AND m.day IN (?2, ?3)
+		ORDER BY a.at DESC LIMIT 1`, userID, day, DayShift(day, -1)).Scan(&a.Name, &face, &a.Right)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	a.Look = Look{Face: face}
+	return &a, nil
+}
+
 // friendsBoard is FriendsBoard with the trails of its first `trails` rows (and the player's own).
 func (g *Game) friendsBoard(ctx context.Context, day string, userID int64, trails int) ([]Score, error) {
 	// From the player and their friends to each one's game of the day (runs_one_a_day): CROSS JOIN keeps that order,

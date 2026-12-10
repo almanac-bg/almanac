@@ -15,8 +15,10 @@ import (
 )
 
 // today is the day screen's state: the day and its issue (play.Issue), on a national day or a name day its name (bank.DayName),
-// the viewer's streak and run (if any), once it's played how many facts in pencil come back (recall), whether they've finished a game yet, how many have played the day (and how
-// well on average), and their friends' day.
+// the viewer's streak and run (if any), once it's played how many facts in pencil come back (recall; before it, how
+// many will after it: pencil), whether they've finished a game yet, how many have played the day (and how well on
+// average), and their friends' day (before it's played, a friend's answer to the player's shared question: answered;
+// after, the friends who haven't played: notPlayed).
 func (s *Server) today(w http.ResponseWriter, r *http.Request) error {
 	u, err := s.user(r)
 	if err != nil {
@@ -129,6 +131,18 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 		case !errors.Is(err, sql.ErrNoRows): // a failure to read is no "not started"
 			return nil, err
 		}
+		if !done {
+			// Before the ten: how many facts in pencil come back after them (the cover says so), and a friend's answer to
+			// the question the player's shared link carries.
+			if out["pencil"], err = s.game.RecallAhead(ctx, u.ID); err != nil {
+				return nil, err
+			}
+			if a, err := s.game.Answered(ctx, day, u.ID); err != nil {
+				return nil, err
+			} else if a != nil {
+				out["answered"] = a
+			}
+		}
 	}
 	board, err := s.game.BoardOf(ctx, day, viewer)
 	if err != nil {
@@ -149,6 +163,12 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 			return nil, err
 		}
 		out["friends"] = friends
+		// Once the player has played: the friends who haven't yet, whom the result names under the rivals.
+		if done {
+			if out["notPlayed"], err = s.game.NotPlayed(ctx, day, u.ID); err != nil {
+				return nil, err
+			}
+		}
 		// No friend has played yet: whether there's any, for the boards to ask a player with none to add one.
 		if friends == nil {
 			var has bool
