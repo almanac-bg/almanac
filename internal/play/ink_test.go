@@ -129,7 +129,7 @@ func (w *world) met(user int64, id string) {
 }
 
 // The day's issue writes in ink each right answer to a question the player meets there first; a wrong one is in the
-// book in grey, as met; a question met before (even answered wrong) is grey; any other game writes grey, right or not;
+// book in grey, as met; a question met before (even answered wrong) is grey; any other game writes nothing;
 // and a fact is written once: grey never turns to ink. The book's ink, by chapter, and a game's news say the same, the
 // news with the issue's right answers met before („1 вече срещан“).
 func TestInkAndGrey(t *testing.T) {
@@ -200,15 +200,16 @@ func TestInkAndGrey(t *testing.T) {
 		t.Errorf("the news's chapters in the order %v, the issue asked them %v", order, asked)
 	}
 
-	// Another game: grey only, right or wrong; and the issue's wrong one, right now, stays grey.
+	// Another game writes nothing, right or wrong: only the issues write the book.
 	chapter, err := w.g.StartChapter(ctx, ana, "history")
 	if err != nil {
 		t.Fatal(err)
 	}
 	w.play(ana, chapter.ID, append(repeat(w.right, Length/2), repeat(w.wrong, Length/2)...)...)
+	was := book
 	book = w.book(ana)
 	for _, p := range w.picks(chapter.ID) {
-		if ink, written := book[p.ID]; !written || ink {
+		if ink, written := book[p.ID]; written != hasKey(was, p.ID) || ink != was[p.ID] {
 			t.Errorf("a chapter's answer: written %v, ink %v", written, ink)
 		}
 	}
@@ -325,7 +326,7 @@ func TestFactsAsTheRule(t *testing.T) {
 	}
 	w.consistent(ana)
 	// A guest who played today's issue too, and a chapter's game, brought to Ana's account: her ink stays hers, the
-	// guest's chapter comes as pencil, and nothing else is lost.
+	// guest's chapter writes nothing, and nothing else is lost.
 	w.dayGame(ana, nil)
 	before := w.book(ana)
 	w.since(ana, 30*24*time.Hour)
@@ -339,7 +340,7 @@ func TestFactsAsTheRule(t *testing.T) {
 		}
 	}
 	for _, p := range w.picks(chapter) {
-		if ink, written := after[p.ID]; !written || ink && !before[p.ID] {
+		if ink, written := after[p.ID]; ink && !before[p.ID] {
 			t.Errorf("the guest's chapter, %s: written %v, ink %v", p.ID, written, ink)
 		}
 	}
@@ -445,4 +446,10 @@ func inkTotal(ink map[string]int) int {
 		n += c
 	}
 	return n
+}
+
+// hasKey says whether a map has a key.
+func hasKey[K comparable, V any](m map[K]V, k K) bool {
+	_, ok := m[k]
+	return ok
 }

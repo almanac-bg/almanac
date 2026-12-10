@@ -55,12 +55,13 @@ test("a streak at stake: unlit till the day lights it, pointed to from a chapter
   // Played: nothing of tomorrow under the result.
   await expect(page.locator(".summary .score-n")).toBeVisible();
   await expect(page.locator(".summary")).not.toContainText("Утре");
-  // The day played: a chapter's result has „Още десет“ for its action, and says where its facts went, with no number.
+  // The day played: a chapter's result has „Още десет“ for its action, and says nothing of the Алманах (only the
+  // issues write it).
   await openGame(page, "/play/history");
   await playRun(page);
   await expect(page.getByRole("button", { name: "Още десет въпроса" })).toHaveClass(/primary/);
   await expect(page.getByRole("link", { name: "Към днешния брой" })).toHaveCount(0);
-  await expect(page.locator(".summary")).toContainText("Фактите от играта са в твоя Алманах, в сиво.");
+  await expect(page.locator(".summary")).not.toContainText("Алманах");
 });
 
 test("a week's streak on Днес, and the day played: no sheet over the result, no note of it", async ({ page }) => {

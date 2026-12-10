@@ -184,8 +184,8 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   owner, 2026-11-23). From ten facts, a search over them („Търси факт“); fewer are read at a
   glance. What a search found is marked in each entry (its question, headword and fact) in a soft tone of the
   chapter's colour under the full ink, never split by a soft hyphen. What ink and grey are is said at the book's head only, never again over a chapter's facts (each entry's chip says which it is).
-  Its game's result: on the chapter's sheet its chip, the score and its tiles; under it, with no number (grey is never
-  counted), „Фактите от играта са в твоя Алманах, в сиво.“ While the day's issue waits, „Към днешния брой“ is the
+  Its game's result: on the chapter's sheet its chip, the score and its tiles, and nothing of the Алманах (only the
+  issues write it: DECISIONS.md, „Only the issues write the book“). While the day's issue waits, „Към днешния брой“ is the
   action, the streak's stake under it; once it's played, „Още десет въпроса“ the action. The other ways on are quiet
   links in a line: „Още десет въпроса“, „Прегледай въпросите“, „Към темата“. On a big screen the result is a spread, as the day's: the sheet on the left page, the
   action, the ways on and that line on the right. „Прегледай въпросите“, the sheet and each tile open the questions'

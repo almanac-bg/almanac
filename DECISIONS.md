@@ -76,8 +76,12 @@ packages' doc comments; this file holds only what must not drift.
     medium one while the bank has them, written for by the runway); the rest plain choices, a true-or-not and the hard
     number last (`daySlots`).
   - **Ink.** A right answer in the issue, the first time a player meets that question, writes its fact in ink. Every
-    other fact a player meets (a miss, or any answer in chapter games and duels) is in the book in grey, as met: never
+    other fact a player meets in the issue (a miss, or a question met before) is in the book in grey, as met: never
     counted, never promised to turn into ink. A chapter shows one number, its ink.
+  - **Only the issues write the book** (the owner, 2026-12-11: „в алманах да влизат само въпроси разкрити от
+    броевете“). A chapter's game, a duel and the Арена write nothing in the Алманах, not even in grey; what they wrote
+    before was taken out (migration 0130; the answers stay, the book is written from them). A question met there still
+    counts as met: never ink later in an issue.
   - **Each chapter's seal (печат) is its rank,** from ink, never falling, named for the book, not the person
     (Бележка 1, Страница 5, Тетрадка 15, Книга 40, Том 100, Летопис 250, then „Летопис · 2“ for each further 100):
     a badge of its own (not the logo); the way to the next rank is a bar of the chapter's ink out of the next rank's, in

@@ -426,9 +426,9 @@ func TestIssueLeftUnfinishedCountsOnceItsDayIsOver(t *testing.T) {
 	}
 }
 
-// A chapter's game writes its facts in grey, and its news counts none of them: grey is never counted (DECISIONS.md,
-// „The direction“), and only the issue writes ink.
-func TestChapterGameNewsCountsNoGrey(t *testing.T) {
+// A chapter's game writes nothing in the book, and its news counts nothing: only the issues write it (DECISIONS.md,
+// „Only the issues write the book“).
+func TestChapterGameWritesNothing(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	ana := w.user()
@@ -437,8 +437,8 @@ func TestChapterGameNewsCountsNoGrey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if facts := w.count(`SELECT count(*) FROM facts WHERE user_id = ? AND run_id = ? AND NOT ink`, ana, run); facts == 0 {
-		t.Fatal("the chapter's game wrote nothing in grey")
+	if facts := w.count(`SELECT count(*) FROM facts WHERE user_id = ?`, ana); facts != 0 {
+		t.Fatalf("the chapter's game wrote %d facts", facts)
 	}
 	data, _ := json.Marshal(n)
 	if n.Ink != 0 || strings.Contains(string(data), "grey") {

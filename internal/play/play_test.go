@@ -1024,16 +1024,25 @@ func TestAlmanac(t *testing.T) {
 	if err != nil || len(a.Facts) != 0 || a.Found != 0 || len(a.Ink) != 0 || a.Next != "" {
 		t.Fatalf("an empty almanac: %+v %v", a, err)
 	}
+	// A chapter's game writes nothing in it: only the issues do.
 	s, _ := w.g.StartChapter(ctx, ana, "general")
 	w.play(ana, s.ID, repeat(w.right, Length)...)
+	if a, _ = w.g.AlmanacOf(ctx, ana, AlmanacQuery{Limit: AlmanacPage}); a.Found != 0 || len(a.Ink) != 0 {
+		t.Fatalf("ten right answers in „general“ wrote in the book: %d facts, ink %v", a.Found, a.Ink)
+	}
+	w.dayGame(ana, nil, repeat(w.right, Length)...)
 	a, _ = w.g.AlmanacOf(ctx, ana, AlmanacQuery{Limit: AlmanacPage})
+	inked := 0
 	for _, f := range a.Facts {
-		if f.Fact == "" || f.Answer == "" || f.Chapter == "" {
+		if f.Fact == "" || f.Answer == "" || f.Chapter == "" || !f.Ink || f.Issue == 0 {
 			t.Fatalf("a learned fact: %+v", f)
 		}
 	}
-	if len(a.Facts) == 0 || a.Found != len(a.Facts) || len(a.Ink) != 0 {
-		t.Fatalf("ten right answers in „general“, in pencil: %d facts of %d, ink %v", len(a.Facts), a.Found, a.Ink)
+	for _, n := range a.Ink {
+		inked += n
+	}
+	if len(a.Facts) == 0 || a.Found != len(a.Facts) || inked != len(a.Facts) {
+		t.Fatalf("ten right answers in the issue, in ink: %d facts of %d, ink %v", len(a.Facts), a.Found, a.Ink)
 	}
 	// What was learned stays when its question leaves play, unless it wasn't so.
 	n := len(a.Facts)
@@ -1137,7 +1146,7 @@ func TestAlmanacPages(t *testing.T) {
 		t.Fatalf("pages with a fact learned between them: %v", got)
 	}
 	if a, _ := w.g.AlmanacOf(ctx, ana, AlmanacQuery{Limit: 1}); len(a.Facts) != 1 || a.Facts[0].ID != fresh ||
-		a.Found != len(ids)+1 || a.Facts[0].Ink || a.Facts[0].Kind != "chapter" {
+		a.Found != len(ids)+1 || a.Facts[0].Ink {
 		t.Fatalf("the latest fact first: %+v", a)
 	}
 	// Found by its words, as they're written or not: a word of its answer finds it, in its chapter and in all; „Микс“ is

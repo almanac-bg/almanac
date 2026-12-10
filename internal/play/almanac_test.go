@@ -10,8 +10,9 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// knows gives a player right answers to these questions, in a game of their own (as many games would), one after
-// another from the start of time: their book written as the rule writes it (pencil: ink.go).
+// knows gives a player right answers to these questions, in an issue of their own played a second time (runs.pencil:
+// in grey, as many issues met before would be), one after another from the start of time: their book written as the
+// rule writes it (ink.go). Each call is an issue of its own, a day of 2000.
 func (w *world) knows(user int64, ids ...string) {
 	w.t.Helper()
 	w.knowsAt(user, 0, ids...)
@@ -20,7 +21,8 @@ func (w *world) knows(user int64, ids ...string) {
 // knowsAt is knows from a time on.
 func (w *world) knowsAt(user, at int64, ids ...string) {
 	w.t.Helper()
-	res, err := w.db.Write.Exec(`INSERT INTO runs (user_id, kind, questions, started_at, finished_at) VALUES (?, 'chapter', '[]', 0, 0)`, user)
+	res, err := w.db.Write.Exec(`INSERT INTO runs (user_id, kind, day, pencil, questions, started_at, finished_at)
+		VALUES (?1, 'day', date('2000-01-01', (SELECT count(*) FROM runs WHERE user_id = ?1) || ' days'), 1, '[]', 0, 0)`, user)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -42,13 +44,13 @@ func (w *world) rewrite(user int64) {
 	}
 }
 
-// The almanac has every fact met, once: a question with a fact, answered right or wrong, or let run out, in grey
-// outside the day's issue; never one without a fact; and a question met again is the same entry.
+// The almanac has every fact met in the issue, once: a question with a fact, in ink if it was right, else in grey;
+// never one without a fact; never one met in another game; and a question met again is the same entry.
 func TestFactsCollected(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	ana := w.user()
-	run, err := w.g.StartChapter(ctx, ana, "history")
+	chapter, err := w.g.StartChapter(ctx, ana, "history")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,20 +61,32 @@ func TestFactsCollected(t *testing.T) {
 			answers[n] = w.wrong
 		}
 	}
-	w.play(ana, run.ID, answers...)
-	want := 0
+	w.play(ana, chapter.ID, answers...)
+	if alm, err := w.g.AlmanacOf(ctx, ana, AlmanacQuery{Limit: AlmanacPage}); err != nil || alm.Found != 0 {
+		t.Fatalf("%d facts in the almanac after a chapter's game (%v): only the issues write it", alm.Found, err)
+	}
+	run := w.dayGame(ana, nil, answers...)
+	want, inked := 0, 0
 	var ids []string
-	for _, p := range w.picks(run.ID) {
+	for n, p := range w.picks(run) {
 		if q, _ := w.b.Get(p.ID); q.Extra().Fact != "" {
 			want++
 			ids = append(ids, p.ID)
+			if n%2 == 0 {
+				inked++
+			}
 		}
 	}
 	alm, err := w.g.AlmanacOf(ctx, ana, AlmanacQuery{Limit: AlmanacPage})
-	if err != nil || len(alm.Facts) != want || alm.Found != want || len(alm.Ink) != 0 ||
-		slices.ContainsFunc(alm.Facts, func(l Learned) bool { return l.Ink }) {
-		t.Fatalf("%d facts in the almanac after a chapter's game half right, want %d in grey (ink %v, %v)",
-			len(alm.Facts), want, alm.Ink, err)
+	ink := 0
+	for _, l := range alm.Facts {
+		if l.Ink {
+			ink++
+		}
+	}
+	if err != nil || len(alm.Facts) != want || alm.Found != want || ink != inked {
+		t.Fatalf("%d facts in the almanac after an issue half right, want %d, %d in ink (%d, %v)",
+			len(alm.Facts), want, inked, ink, err)
 	}
 	w.knows(ana, ids...)
 	if alm, _ := w.g.AlmanacOf(ctx, ana, AlmanacQuery{Limit: AlmanacPage}); alm.Found != want {

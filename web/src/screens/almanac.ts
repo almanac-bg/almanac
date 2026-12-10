@@ -51,11 +51,10 @@ interface Learned {
   /** A statement that isn't so: its answer is the statement, said untrue. */
   untrue?: boolean;
   fact: string;
-  /** Written in ink (right in its issue, met there first), else in grey, as met (play/ink.go). */
+  /** Written in ink (right in its issue, met there first), else in grey, as met in an issue (play/ink.go). */
   ink?: boolean;
   at: number;
-  /** Where it was met: the day's ten (its issue), a chapter's game, a duel. */
-  kind?: "day" | "chapter" | "duel";
+  /** The issue it was met in (only the issues write the book: play/ink.go). */
   issue?: number;
   /** A picture question's picture (a choice of pictures', its answer's), as the play screen has it, and whose it is. */
   image?: Picture;
@@ -128,7 +127,7 @@ function book(p: Page): Child {
         { class: "deck" },
         // At zero, said once here, not on each chapter.
         Object.values(p.ink).some(Boolean)
-          ? "С мастило са фактите от верните ти отговори в броя на деня. Всички други, които срещнеш, са в сиво."
+          ? "С мастило са фактите от верните ти отговори в броя на деня. Останалите от броевете са в сиво."
           : "Всеки верен отговор в броя на деня вписва един факт с мастило в твоя Алманах.",
       ),
     ),
@@ -388,7 +387,7 @@ export function chapter([id = ""]: string[]): Child {
             { class: "entries-none" },
             query().trim()
               ? "Нищо не е намерено. Опитай с друга дума."
-              : "Тук още няма факти. Всеки въпрос от тази тема, който срещнеш, записва тук своя факт.",
+              : "Тук още няма факти. Всеки въпрос от тази тема в броя на деня записва тук своя факт.",
           );
         // What ink and grey are is said once, at the book's head, not again over each chapter's facts (each entry
         // says which it is on its chip).
@@ -427,9 +426,7 @@ function stand(id: string, r: Rank | undefined, ink: number): Child {
 /** Where a fact was met, as its entry's dateline says it: „20 ноем. · Брой 9“. */
 function whence(f: Learned): string {
   const day = dateWords(dayInBulgaria(new Date(f.at)), true);
-  const from =
-    f.kind === "day" && f.issue ? `Брой ${f.issue}` : f.kind === "duel" ? "Дуел" : f.kind ? "Игра по тема" : "";
-  return from ? `${day} ·\u00a0${from}` : day;
+  return f.issue ? `${day} ·\u00a0Брой ${f.issue}` : day;
 }
 
 /** How wide an entry's picture is drawn (app.css, .entry-pic): a thumbnail at its right on a phone, beside its

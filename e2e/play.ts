@@ -251,23 +251,23 @@ const factsRule = `WITH met AS (
 		SELECT a.question_id, min(a.at) AS at FROM runs r CROSS JOIN answers a ON a.run_id = r.id
 		WHERE r.user_id = ?1 GROUP BY a.question_id),
 	meets AS (
-		SELECT a.question_id, a.at, a.run_id, a.is_right AND r.kind = 'day' AND NOT r.pencil AND a.at = m.at AS ink
+		SELECT a.question_id, a.at, a.run_id, a.is_right AND NOT r.pencil AND a.at = m.at AS ink
 		FROM runs r CROSS JOIN answers a ON a.run_id = r.id CROSS JOIN met m ON m.question_id = a.question_id
-		WHERE r.user_id = ?1 AND r.shadow <> 1 AND NOT coalesce(json_extract(r.questions, '$[' || a.n || '].void'), 0)),
+		WHERE r.user_id = ?1 AND r.kind = 'day' AND r.shadow <> 1 AND NOT coalesce(json_extract(r.questions, '$[' || a.n || '].void'), 0)),
 	ranked AS (
 		SELECT *, row_number() OVER (PARTITION BY question_id ORDER BY ink DESC, at, run_id) AS k FROM meets)
 	INSERT INTO facts (user_id, question_id, ink, at, run_id)
 	SELECT ?1, question_id, ink, at, run_id FROM ranked WHERE k = 1`;
 
-/** Makes the player one who has answered these questions right (in a game of nothing), straight in the test server's
- * database: their facts are in the Алманах (play/ink.go), in grey, or in `ink`, written at a moment (`at`, ms; now
- * if not given). */
+/** Makes the player one who has answered these questions right (in an issue of a day of 2000, one of its own, played a
+ * second time unless in `ink`: runs.pencil), straight in the test server's database: their facts are in the Алманах
+ * (play/ink.go: only the issues write it), in grey, or in `ink`, written at a moment (`at`, ms; now if not given). */
 export async function knows(page: Page, ids: string[], at = Date.now(), ink = false): Promise<void> {
   await inDB(page, (db, id) => {
     const run = db
-      .prepare(`INSERT INTO runs (user_id, kind, chapter, questions, started_at, finished_at)
-        VALUES (?, 'chapter', '', '[]', 0, 0)`)
-      .run(id).lastInsertRowid;
+      .prepare(`INSERT INTO runs (user_id, kind, day, pencil, questions, started_at, finished_at)
+        VALUES (?1, 'day', date('2000-01-01', (SELECT count(*) FROM runs WHERE user_id = ?1) || ' days'), ?2, '[]', 0, 0)`)
+      .run(id, ink ? 0 : 1).lastInsertRowid;
     const add = db.prepare(`INSERT INTO answers (run_id, n, question_id, given, score, is_right, ms, at)
       VALUES (?, ?, ?, '{}', 1, 1, 3000, ?)`);
     const write = db.prepare(

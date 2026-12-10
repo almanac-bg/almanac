@@ -9,16 +9,16 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// Ink and grey (DECISIONS.md, „The direction“, as the Fable review amended it): every question a player meets puts its
-// fact in their Алманах once, and how says where. A right answer in the day's issue, the first time the player meets
+// Ink and grey (DECISIONS.md, „The direction“, as the Fable review amended it, and „Only the issues write the book“):
+// every question a player meets in the day's issue puts its fact in their Алманах once, and how says where; no other
+// game writes it (a chapter's game, a duel, the Арена). A right answer in the issue, the first time the player meets
 // that question, writes it in ink („мастило“, the one word for it): the one mark of the day's ten, the same that
-// counts in its score. Every other fact met is in the book in grey, as met: a miss in the issue, any answer (right or
-// not, or let run out) in a chapter's game, a duel, and a right answer in the issue to a question met
-// before, in any game or in the Арена (a question it served, answered or watched: arena_answers; the Арена itself
-// writes nothing in the book). Grey is never counted and never turns to ink: nothing is ink twice, and nothing played before is ink at
-// all. A game played at a script's speed (ShadowScript, fair.go) writes nothing. A question that counts for nobody in
-// its day (Pick.Void, day.go) writes nothing, and what it wrote goes when it's voided. The issue played a second
-// time in one browser (runs.pencil: SecondPlay, the day's answers in sight there) writes grey. A fact is written once.
+// counts in its score. Every other fact met in the issue is in the book in grey: a miss, and a right answer to a
+// question met before, in any game or in the Арена (a question it served, answered or watched: arena_answers). Grey is
+// never counted and never turns to ink: nothing is ink twice, and nothing played before is ink at all. A game played
+// at a script's speed (ShadowScript, fair.go) writes nothing. A question that counts for nobody in its day (Pick.Void,
+// day.go) writes nothing, and what it wrote goes when it's voided. The issue played a second time in one browser
+// (runs.pencil: SecondPlay, the day's answers in sight there) writes grey. A fact is written once.
 //
 // The book keeps what was written (facts: the player, the question, ink or not, when, and the game), so that a
 // chapter's ink is a count, never a walk over every answer. It's written as each answer is kept (record: writeFact),
@@ -34,8 +34,8 @@ import (
 var shadowWrites = `r.shadow <> ` + strconv.Itoa(ShadowScript)
 
 // factsRule writes a player's book (?1) from their answers by the rule above, the whole of it: the first time they met
-// each question (any answer, any game), and of their answers that write, for each question the one that's ink if any
-// is (right, in a day's issue, at that first meeting), else the first.
+// each question (any answer, any game), and of their answers that write (in a day's issue), for each question the one
+// that's ink if any is (right, at that first meeting), else the first.
 //
 // It runs inside the one writer (a game found a script's, a merge), so both joins go from the player's runs
 // (runs_user) to their answers by its key, and CROSS JOIN keeps that order whatever the statistics say: left to the
@@ -46,9 +46,9 @@ var factsRule = `WITH met AS (
 		SELECT a.question_id, min(a.at) AS at FROM runs r CROSS JOIN answers a ON a.run_id = r.id
 		WHERE r.user_id = ?1 GROUP BY a.question_id),
 	meets AS (
-		SELECT a.question_id, a.at, a.run_id, a.is_right AND r.kind = 'day' AND NOT r.pencil AND a.at = m.at AS ink
+		SELECT a.question_id, a.at, a.run_id, a.is_right AND NOT r.pencil AND a.at = m.at AS ink
 		FROM runs r CROSS JOIN answers a ON a.run_id = r.id CROSS JOIN met m ON m.question_id = a.question_id
-		WHERE r.user_id = ?1 AND ` + shadowWrites + ` AND NOT ` + voidAt + `),
+		WHERE r.user_id = ?1 AND r.kind = 'day' AND ` + shadowWrites + ` AND NOT ` + voidAt + `),
 	ranked AS (
 		SELECT *, row_number() OVER (PARTITION BY question_id ORDER BY ink DESC, at, run_id) AS k FROM meets)
 	INSERT INTO facts (user_id, question_id, ink, at, run_id)
@@ -88,12 +88,13 @@ const arenaMetRule = `UPDATE facts SET ink = 0 WHERE user_id = ?1 AND ink AND EX
 		WHERE m.user_id = ?1 AND +x.question_id = facts.question_id AND x.at < facts.at)`
 
 // writeFact writes the fact of the question a run stands at (r.at), just answered (right or not, or let run out), at a
-// moment (ms): in ink if it's right, in the day's issue, and the player's first meeting with it, else in grey; nothing
-// if the book has it already (written once), the run is a script's (shadowWrites), or the question counts for nobody.
+// moment (ms): in ink if it's right and the player's first meeting with it, else in grey; nothing if the run isn't a
+// day's issue (only the issues write the book), the book has it already (written once), the run is a script's
+// (shadowWrites), or the question counts for nobody.
 // It says whether it wrote the fact in ink (Result.Ink: the run says so).
 func (g *Game) writeFact(tx *sql.Tx, r *run, at int64, right bool) (bool, error) {
 	p := r.picks[r.at]
-	if r.shadow == ShadowScript || p.Void {
+	if r.kind != "day" || r.shadow == ShadowScript || p.Void {
 		return false, nil
 	}
 	ink := false
@@ -219,9 +220,9 @@ type ChapterInk struct {
 
 // InkIn is the facts a game (runID) wrote in a player's book in ink, by chapter, in the order the game asked them (a
 // chapter once, where it first wrote), and how many of its right answers were to questions the book had in grey
-// already, written by an earlier game (metBefore: „вече беше в твоя Алманах“; the news says it of a day's issue only).
-// A game that writes nothing (a script's), or writes grey by its own rule (the issue played a second time:
-// runs.pencil), met nothing before by that: its metBefore is 0.
+// already, written by an earlier issue (metBefore: „вече беше в твоя Алманах“; the news says it of a day's issue
+// only). A game that writes nothing (a script's, any but an issue), or writes grey by its own rule (the issue played a
+// second time: runs.pencil), met nothing before by that: its metBefore is 0.
 func (g *Game) InkIn(ctx context.Context, userID, runID int64) (ink []ChapterInk, metBefore int, err error) {
 	b := g.Bank()
 	rows, err := g.DB.Read.QueryContext(ctx, `SELECT a.question_id, coalesce(f.ink, 0), coalesce(f.run_id = a.run_id, 0),

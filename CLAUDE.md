@@ -17,7 +17,7 @@ how to work with the owner: a product call goes in DECISIONS.md.
 Every day ten questions; each one a player gets right in the issue writes its fact in ink in their Алманах, and their
 rank in a chapter says how much of it the book holds in ink; played alone, with friends, beside all of Bulgaria. Three
 places: Днес (the day's issue, the same ten for everyone, asked once, its result shared without the answers, and on it the
-day's board), Алманах (the player's book: a chapter per subject, ink from the issues, every other fact met in grey, a seal
+day's board), Алманах (the player's book: a chapter per subject, only the issues' facts: ink for a right answer, the rest in grey, a seal
 per chapter named for the book), Приятели (friends, and duels with them on one's own time, on one
 page). The streak is the habit and forgives two missed days a week. The score is the number right; nothing
 else adds up but ink and the streak. DECISIONS.md, „The direction“, is final: it lists the player's nouns and the rule

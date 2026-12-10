@@ -13,7 +13,7 @@ import (
 
 // The Арена (almanac.bg/arena) is a match of twenty: the people in its room and, in the seats nobody took, others the
 // server plays, three rounds from nought and a final of two, every question on a 15-second clock (ArenaClock). It
-// counts apart from the rest of the game: it writes nothing in the Алманах, and adds nothing to the day, its board, the streak, the chapters or the
+// counts apart from the rest of the game: it writes nothing in the Алманах (only the issues do), and adds nothing to the day, its board, the streak, the chapters or the
 // duels. What it keeps is the player's опит (experience), their numbers, and the questions it served them
 // (arena_answers, answered or watched). Those are met, as a question played anywhere is: no game deals them to the
 // player again while the bank has others (seenBy; the days ahead prefer questions nobody met there: ahead.go), and
