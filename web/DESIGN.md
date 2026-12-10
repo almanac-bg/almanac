@@ -498,7 +498,8 @@ verdict and the fact under the question on the left, beside the answers; the hea
   in grey), and the count big in the display face: „4/10“ to the eye, „4 от 10“ aloud. Nothing counts right answers
   in a row.
 - **The clock** is the asked pip draining, and nothing more until its last ten seconds (five, for a clock of ten):
-  then the red chip „7 с“ in the count's place, its tick heard. Gone once answered.
+  then the red chip „7 с“ in the count's place, its tick heard. Stopped at the tap (the answer is given, whatever the
+  line does with it after), and gone.
 - **The question** (`.q-head`): its chapter's glyph and „Брой 31 · История“ (Повторение: „Повторение · История“, and
   under it „В молив от 29 ноември“, the day the fact was last met), small capitals in the display face; a true-or-not
   „Вярно или не?“; then the question, white and big (`.q-text`), whole (on a phone at the usual text from 375 × 600 cut
@@ -508,7 +509,8 @@ verdict and the fact under the question on the left, beside the answers; the hea
   in a box (А–Г; keys 1–4, or the letters, answer on a computer, never drawn on a button). No focus ring before a tap
   (only `:focus-visible`, the keyboard's). A true-or-not is two big words side by side; a number is typed on the
   game's own paper pad with „Готово“ in its corner; an order's rows are picked up and put down or dragged; pairs are
-  two columns joined by a line, the right one taking its left one's letter; a split's cards go left or right.
+  two columns joined by a line, the right one taking its left one's letter; a split's cards go left or right. The
+  answer picked is ringed in ink and lifted until its verdict comes, as Вечерта's is.
 - **Answered:** the right row lime edge to edge with its ✓ (its letter on the lime), the player's wrong one paper with
   ✕, its words struck through (never the letter: it isn't the answer), the rest faint. An order says each row's place
   („мястото му е 2-то“); pairs, the right pairs and what the player gave; a number, the answer big on lime with the
@@ -517,18 +519,26 @@ verdict and the fact under the question on the left, beside the answers; the hea
 - **The verdict** (`.q-said`), over the fact: a fixed set in the display face, big, never an answer's own word:
   „Точно!“, „Вярно!“ (a number near enough to count), „Близо“, „Не е това“, „Времето изтече“; in Повторение
   „Сега го знаеш!“ and „Пак не е това“. Under it the crowd's line („75 % от България го знаят“), or Повторение's
-  („Вече е с мастило“, „Остава в молив още седмица“), or a question given up's („Излезе, без да отговориш.“).
+  („Вече е с мастило“, „Остава в молив още седмица“), or a question given up's („Излезе, без да отговориш.“). An
+  answer given in time that reached the server past the time it takes one in (`play/late.go`) is „Не стигна“,
+  „Отговорът ти не стигна до нас навреме.“, no answer marked as the player's: never „Времето изтече“ for an answer
+  tapped in time.
 - **The fact** (`.q-fact`): ink is a paper card with the chapter's colour down its left edge, „Знаеш го · История“
   and „+1“ on a tab, the answer in words where a few words hold it, on a question of the date „На този ден.“ and what
   happened, then the fact. A miss is pencil: the card hatched grey, „В молив · История“ and „Повторение след седмица“.
 - **„Напред“** is a paper slab in the page's flow under the answers, never a sheet stuck over them; nothing moves on
-  by itself: the game waits for it (or Enter). On the last question it says „Виж деня си“: the day's ten go to the
+  by itself: the game waits for it (or Enter). Pressed, it stays pressed and fainter until the next question comes.
+  On the last question it says „Виж деня си“: the day's ten go to the
   result, Повторение back to Днес (it has no end of its own). The page moves for an answer only to bring the verdict
   into sight, if it's above or below the screen.
 - **Leaving** while a question's time runs asks on a paper sheet („Остани“, „Излез“); the question left comes back
   first, once, in the run's frame: „Без отговор“, its answer marked, its fact in pencil, „Напред“.
-- **Offline:** the answer is sent again quietly; after a few tries the line under the answers says so, with „Опитай
-  пак“ on paper.
+- **Offline:** the answer is sent again by itself, every second or two, for as long as the server takes it as given in
+  time, whether the browser knows the line is down or not (a server restarting, a phone between masts); a moment in,
+  the line under the answers says what's wrong, as it is: „Няма връзка със сървъра. Пращаме отговора ти пак…“, the
+  server's own trouble „При нас има прекъсване. Пращаме отговора ти пак…“ (never the player's line for it), and past
+  that time „Отговорът ти не стигна до нас навреме.“ Nothing to tap: it goes by itself. A step between questions that
+  doesn't get through says so with „Опитай пак“ on paper.
 
 ## Fit and large text
 

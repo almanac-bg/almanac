@@ -20,6 +20,17 @@ test("Днес that can't load tries again, by a tap", async ({ page }) => {
   await expect(page.locator(".issue")).toBeVisible();
 });
 
+test("the day that couldn't start offline says so until the line is back, then not", async ({ page, context }) => {
+  await page.goto("/");
+  await context.setOffline(true);
+  await startDay(page);
+  const said = page.locator(".today-side").getByRole("alert");
+  await expect(said).toContainText("Няма връзка");
+  await context.setOffline(false);
+  await expect(said).toBeHidden();
+  await expect(page.getByRole("button", { name: "Играй", exact: true })).toBeVisible();
+});
+
 test("a page that isn't there says so, with a way on", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => fetch("/api/guest", { method: "POST", body: "{}" }));
@@ -34,7 +45,7 @@ test("a page that isn't there says so, with a way on", async ({ page }) => {
   await expect(page.locator(".issue")).toBeVisible();
 });
 
-test("a run offline: the clock runs on while the answer is sent, and the run keeps its frame", async ({
+test("a run offline: the clock stops at the tap, the answer picked marked, sent again by itself; the run keeps its frame", async ({
   page,
   context,
 }) => {
@@ -43,15 +54,22 @@ test("a run offline: the clock runs on while the answer is sent, and the run kee
   await startDay(page);
   const q = page.locator("article.question");
   await expect(q.locator(".question-head")).toContainText("1 от 10");
-  // An answer tapped offline: the clock isn't stopped, and once the quiet tries are over, it says so under the question.
+  // An answer tapped offline: the clock stops there, the answer picked marked so, and a moment in it says why nothing
+  // comes yet, with nothing to tap: it goes by itself.
   await context.setOffline(true);
   await answer(page);
-  await expect.poll(() => q.locator(".q-drain").evaluate((b) => b.getAnimations()[0]?.playState)).toBe("running");
-  await expect(q.getByRole("alert")).toContainText("Няма връзка", { timeout: 10_000 });
+  if (await q.locator(".options, .tf-options").count()) await expect(q.locator(".option.picked")).toHaveCount(1);
+  await expect.poll(() => q.locator(".q-drain").evaluate((b) => b.getAnimations()[0]?.playState)).toBe("paused");
+  await expect(q.getByRole("alert")).toHaveText("Няма връзка със сървъра. Пращаме отговора ти пак…", {
+    timeout: 10_000,
+  });
+  await expect(q.getByRole("button", { name: "Опитай пак" })).toHaveCount(0);
+  await expect(q.locator(".q-secs")).toBeHidden();
   await expect(q.locator(".question-head")).toBeVisible();
   // The line back: the answer goes by itself.
   await context.setOffline(false);
   await expect(page.locator(".q-word")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".q-word")).not.toHaveText(/Времето изтече|Не стигна/);
   // Moving on offline: the run's frame stays, its head and arrow, and it goes on as the line comes back.
   await expect(page.locator("article.question.revealed .q-next")).toBeVisible();
   await context.setOffline(true);
@@ -63,11 +81,10 @@ test("a run offline: the clock runs on while the answer is sent, and the run kee
   await expect(page.locator("article.question h1.ask")).toBeVisible({ timeout: 10_000 });
 });
 
-test("an answer tried again offline, by hand and as the line comes back, goes once; its verdict shows", async ({
+test("an answer through a server's restart (no line, then its 502s, the browser none the wiser) goes once, by itself, and counts", async ({
   page,
-  context,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(60_000);
   // The answers that reached the server, by their status.
   const answers: number[] = [];
   page.on("response", (r) => {
@@ -77,27 +94,89 @@ test("an answer tried again offline, by hand and as the line comes back, goes on
   await startDay(page);
   const q = page.locator("article.question");
   await expect(q.locator(".question-head")).toContainText("1 от 10");
-  // Offline: the answer, and „Опитай пак“ tapped twice while the line is still out.
-  await context.setOffline(true);
+  // The server goes away: its port refuses for four seconds, then Cloudflare's page of a server not answering, twice.
+  const down = Date.now() + 4000;
+  let bad = 2;
+  await page.route(/\/api\/runs\/\d+\/answer$/, async (route) => {
+    if (Date.now() < down) return route.abort("connectionrefused");
+    if (bad-- > 0)
+      return route.fulfill({ status: 502, contentType: "text/html", body: "<html>502 Bad gateway</html>" });
+    return route.continue();
+  });
   await answer(page);
-  const again = q.getByRole("button", { name: "Опитай пак" });
-  for (let i = 0; i < 2; i++) {
-    await expect(again).toBeVisible({ timeout: 10_000 });
-    await again.click();
-  }
-  await expect(again).toBeVisible({ timeout: 10_000 });
-  // The line back: the answer goes once, and its verdict shows, on its own question.
-  await context.setOffline(false);
-  await expect(page.locator(".q-word")).toBeVisible({ timeout: 10_000 });
+  // Nothing to tap while it's away: it's said, and the answer comes in by itself once the server is back.
+  await expect(q.getByRole("alert")).toHaveText("Няма връзка със сървъра. Пращаме отговора ти пак…", {
+    timeout: 10_000,
+  });
+  await expect(q.getByRole("button", { name: "Опитай пак" })).toHaveCount(0);
+  await expect(page.locator(".q-word")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".q-word")).not.toHaveText(/Времето изтече|Не стигна/);
   await expect(q.locator(".question-head")).toContainText("1 от 10");
-  // The line drops and comes back once more: nothing goes again, nothing moves on early.
-  await context.setOffline(true);
-  await context.setOffline(false);
-  await page.waitForTimeout(1000);
-  await expect(page.locator(".q-word")).toBeVisible();
-  await expect(q.locator(".question-head")).toContainText("1 от 10");
-  expect(answers).toEqual([200]);
+  expect(answers).toEqual([502, 502, 200]);
+  // Nothing goes again, nothing moves on early.
+  await page.waitForTimeout(1500);
+  expect(answers).toEqual([502, 502, 200]);
   await moveOn(page);
   await expect(page.locator(".question-head")).toContainText("2 от 10", { timeout: 10_000 });
-  expect(answers).toEqual([200]);
+  expect(answers).toEqual([502, 502, 200]);
+});
+
+test("the server's trouble is said as its own while an answer is sent again", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto("/");
+  await startDay(page);
+  const q = page.locator("article.question");
+  await expect(q.locator(".question-head")).toContainText("1 от 10");
+  let bad = true;
+  await page.route(/\/api\/runs\/\d+\/answer$/, (route) =>
+    bad
+      ? route.fulfill({ status: 502, contentType: "text/html", body: "<html>502 Bad gateway</html>" })
+      : route.continue(),
+  );
+  await answer(page);
+  await expect(q.getByRole("alert")).toHaveText("При нас има прекъсване. Пращаме отговора ти пак…", {
+    timeout: 10_000,
+  });
+  bad = false;
+  await expect(page.locator(".q-word")).toBeVisible({ timeout: 10_000 });
+});
+
+test("an answer given in time that reached the server too late says so, never „Времето изтече“", async ({ page }) => {
+  // The server's word on an answer that came past the time it takes one in (play/late.go): no answer, its time out.
+  await page.route(/\/api\/runs\/\d+\/answer$/, async (route) => {
+    const res = await route.fetch();
+    const s = await res.json();
+    Object.assign(s, { timedOut: true, right: false, exact: false, score: 0 });
+    delete s.given;
+    await route.fulfill({ response: res, json: s });
+  });
+  await page.goto("/");
+  await startDay(page);
+  await expect(page.locator(".question-head")).toContainText("1 от 10");
+  await answer(page);
+  await expect(page.locator(".q-word")).toHaveText("Не стигна");
+  await expect(page.locator(".q-known")).toHaveText("Отговорът ти не стигна до нас навреме.");
+  // Nothing marked as the player's: it isn't the answer the server has.
+  await expect(page.locator(".options > .option.wrong, .tf-options > .option.wrong")).toHaveCount(0);
+});
+
+test("„Напред“ pressed on a slow line stays pressed until the next question comes", async ({ page }) => {
+  await page.goto("/");
+  await startDay(page);
+  await expect(page.locator(".question-head")).toContainText("1 от 10");
+  await answer(page);
+  let release: () => void = () => {};
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route(/\/api\/runs\/\d+\/show$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await moveOn(page);
+  const go = page.locator("article.question.revealed .q-next");
+  await expect(go).toHaveAttribute("aria-disabled", "true");
+  await expect(go).toHaveCSS("opacity", "0.6");
+  release();
+  await expect(page.locator(".question-head")).toContainText("2 от 10", { timeout: 10_000 });
 });

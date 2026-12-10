@@ -2298,7 +2298,10 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
             answer(y);
             sfx.lock();
             for (const b of jokers.querySelectorAll("button")) b.setAttribute("disabled", "");
-            sent = arena.answer(g.id, n.n, i, Math.round(y.at * 1000) / 1000, g.doubleOn).catch(() => undefined);
+            // sent again by itself while the question takes it (its clock and the server's grace); one that never got
+            // through shows as such at the reveal, which is the server's word on it
+            const open = () => live() && now() < seconds + 2;
+            sent = arena.answer(g.id, n.n, i, Math.round(y.at * 1000) / 1000, g.doubleOn, open).catch(() => undefined);
           },
         },
         // А to Г everywhere (the owner, v43); a keyboard still answers with 1 to 4 as well as with the letters
@@ -2552,26 +2555,29 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
     if (p.right) p.time += Math.round(p.at * 1000); // ties go to the quicker right answers: a quick wrong guess buys nothing
   }
   if (turn) turn.gain = y.gain;
-  // the player's verdict
+  // the player's verdict; an answer chosen that the server hasn't (the line was down past its grace) says so
   if (playing) {
     const fastest = r.first;
-    const notes = y.right
-      ? [
-          `за ${secs(y.at)}`,
-          fastest ? "най-бързо" : "",
-          g.doubleOn ? "двойно" : "",
-          g.streak >= 2 ? `серия ${g.streak}` : "",
-        ]
-      : [
-          was >= 2 ? `серията от ${was} спря` : "",
-          ok === 0 ? "никой не позна" : ok === 1 ? `само 1 от ${ps.length} позна` : `${ok} от ${ps.length} познаха`,
-        ];
+    const lost = chosen !== null && picks.get(y.id)?.pick == null;
+    const notes = lost
+      ? ["отговорът ти не стигна до нас навреме"]
+      : y.right
+        ? [
+            `за ${secs(y.at)}`,
+            fastest ? "най-бързо" : "",
+            g.doubleOn ? "двойно" : "",
+            g.streak >= 2 ? `серия ${g.streak}` : "",
+          ]
+        : [
+            was >= 2 ? `серията от ${was} спря` : "",
+            ok === 0 ? "никой не позна" : ok === 1 ? `само 1 от ${ps.length} позна` : `${ok} от ${ps.length} познаха`,
+          ];
     setFoot(
       foot,
       h(
         "div",
-        { class: y.right ? "verdict good" : chosen === null ? "verdict late" : "verdict bad" },
-        h("b", null, y.right ? "Позна" : chosen === null ? "Без отговор" : "Не позна"),
+        { class: y.right ? "verdict good" : chosen === null || lost ? "verdict late" : "verdict bad" },
+        h("b", null, y.right ? "Позна" : chosen === null || lost ? "Без отговор" : "Не позна"),
         h("em", null, y.right ? `+${y.gain}` : "0"),
         h("small", null, notes.filter(Boolean).join(" · ")),
       ),

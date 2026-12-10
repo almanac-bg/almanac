@@ -113,6 +113,42 @@ test("a game's step is tried three times while the line or the server is down, a
   assert.equal(asked.length, 1);
 });
 
+test("an answer sent again is told which send it is, each failure heard, its waits held to `most` and cut short as the line comes back", async () => {
+  // No line, the server's 502, no line, then through: three failures heard, the fourth send taken.
+  const asked = serve("down", json(502, {}), "down", json(200, { ok: true }));
+  const sends: number[] = [];
+  const failed: number[] = [];
+  const started = Date.now();
+  const reply = await tries(
+    (n) => {
+      sends.push(n);
+      return api("POST", "/api/runs/1/answer", {});
+    },
+    { pause: 5, max: Number.POSITIVE_INFINITY, most: () => 5, failed: (_err, n) => failed.push(n) },
+  );
+  assert.deepEqual(reply, { ok: true });
+  assert.deepEqual(sends, [1, 2, 3, 4]);
+  assert.deepEqual(failed, [1, 2, 3]);
+  assert.equal(asked.length, 4);
+  assert.ok(Date.now() - started < 1000, "the waits held to most()");
+  // A long wait ends as the browser says the line is back.
+  const events = new EventTarget();
+  const g = globalThis as { addEventListener?: unknown; removeEventListener?: unknown };
+  g.addEventListener = events.addEventListener.bind(events);
+  g.removeEventListener = events.removeEventListener.bind(events);
+  try {
+    serve("down", json(200, { ok: true }));
+    const at = Date.now();
+    const back = tries(() => api("POST", "/api/runs/1/answer", {}), { pause: 60_000, max: 2 });
+    setTimeout(() => events.dispatchEvent(new Event("online")), 20);
+    assert.deepEqual(await back, { ok: true });
+    assert.ok(Date.now() - at < 5000, "sent again as the line came back, not a minute later");
+  } finally {
+    delete g.addEventListener;
+    delete g.removeEventListener;
+  }
+});
+
 test("an answer is sent again while it doesn't get through and its question is open, and not after", async () => {
   const send = () => api("POST", "/api/runs/1/answer", {});
   const live = (open: () => boolean) => tries(send, { open, pause: 1, max: Number.POSITIVE_INFINITY });

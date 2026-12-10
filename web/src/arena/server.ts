@@ -181,7 +181,9 @@ const offline = "Няма връзка със сървъра. Провери в�
 const ours = "Нещо се обърка при нас. Опитай пак.";
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-async function once<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** One call; `timeout`: how long its answer is waited for before it's taken as no line (none: as long as the browser
+ * waits). */
+async function once<T>(method: string, path: string, body?: unknown, timeout?: number): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -189,6 +191,7 @@ async function once<T>(method: string, path: string, body?: unknown): Promise<T>
       credentials: "same-origin",
       headers: body === undefined ? {} : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: timeout ? AbortSignal.timeout(timeout) : undefined,
     });
   } catch {
     throw new ArenaError("offline", offline, 0);
@@ -244,8 +247,22 @@ export const arena = {
   next: (id: string) => call<Next>("POST", `/api/arena/matches/${encodeURIComponent(id)}/next`, {}, 4),
   half: (id: string, n: number) =>
     call<{ gone: number[] }>("POST", `/api/arena/matches/${encodeURIComponent(id)}/half`, { n }, 3),
-  answer: (id: string, n: number, pick: number, at: number, double: boolean) =>
-    call<object>("POST", `/api/arena/matches/${encodeURIComponent(id)}/answer`, { n, pick, at, double }, 4),
+  /** An answer, sent again while it doesn't get through (no line, the server for a moment, whether the browser knows it
+   * or not) and the question still takes it (`open`): within a second each time, each send's reply waited for a
+   * moment (longer each time: a slow line's still comes), so that a dead line is tried again in time. The server takes
+   * it twice as once. */
+  async answer(id: string, n: number, pick: number, at: number, double: boolean, open: () => boolean): Promise<object> {
+    for (let i = 0; ; i++) {
+      try {
+        const path = `/api/arena/matches/${encodeURIComponent(id)}/answer`;
+        return await once<object>("POST", path, { n, pick, at, double }, Math.min(1500 * 1.5 ** i, 6000));
+      } catch (e) {
+        const down = e instanceof ArenaError && (e.status === 0 || e.status >= 500);
+        if (!down || !open()) throw e;
+        await sleep(Math.min(250 * 2 ** i, 1000));
+      }
+    }
+  },
   /** The outcome, once the question's time is over for everyone: asked again while the server says it's too early. */
   async reveal(id: string, n: number): Promise<Reveal> {
     for (let i = 0; ; i++) {
