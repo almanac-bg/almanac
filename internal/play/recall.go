@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"github.com/almanac-bg/almanac/internal/bank"
 )
@@ -37,6 +38,26 @@ const recallDueSQL = `WITH met AS (
 	FROM facts f LEFT JOIN met m ON m.question_id = f.question_id
 	WHERE f.user_id = ?1 AND NOT f.ink AND max(f.at, coalesce(m.at, 0)) < ?2
 	ORDER BY last, f.question_id`
+
+// pencilledSQL is when a player (?1) last met a fact (?2) before a run (?3): an answer of theirs to its question in
+// another game, or when the fact was written. It goes by the player's runs, as recallDueSQL does.
+const pencilledSQL = `SELECT max(f.at, coalesce((SELECT max(a.at) FROM runs r CROSS JOIN answers a ON a.run_id = r.id
+		WHERE r.user_id = ?1 AND r.id <> ?3 AND +a.question_id = ?2), 0))
+	FROM facts f WHERE f.user_id = ?1 AND f.question_id = ?2`
+
+// pencilledSince is the day (in Bulgaria) a recall's question (id) was last met before the recall: its fact in pencil
+// since then, as the question says. "" if the book doesn't have it (nothing to say).
+func pencilledSince(tx *sql.Tx, r *run, id string) (string, error) {
+	var at int64
+	err := tx.QueryRow(pencilledSQL, r.userID, id, r.id).Scan(&at)
+	if errors.Is(err, sql.ErrNoRows) || at == 0 {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return dayOf(time.UnixMilli(at)), nil
+}
 
 // recallDue is what would come back for a player today: up to RecallMost of their facts in pencil last met
 // RecallAfter days ago or more, the longest ago first, of questions the game still deals and with a fact to write.

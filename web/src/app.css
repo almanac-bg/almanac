@@ -9306,3 +9306,1163 @@
     }
   }
 }
+
+/* ---- A question on the stage (game/run.ts; web/DESIGN.md, „The stage“; the v7 mockup's q-* and rep-*): the head
+   across the screen (the way out, a pip a question, the count, the clock's red chip in its last seconds), the question
+   big on the stage with its chapter over it, what answers it on paper at the thumb (beside it on a laptop), and once
+   answered, everything in the page's flow: the verdict big on the stage, how many know it, the fact on paper (in ink,
+   or hatched in pencil), „Напред“ under the answers. Outside the layer, as the stage's tokens are: the question's own
+   rules beat the older ones its parts still carry (.option, .key, .letter: shared with the review), whatever their
+   weight. ---- */
+
+.playing .frame:has(~ main .qrun) {
+  display: none;
+}
+
+.playing #main:has(.qrun) {
+  max-width: none;
+  padding: 0 max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left));
+}
+
+.playing main > :has(.qrun) {
+  max-width: none;
+}
+
+.qrun {
+  --c: #ffc21a;
+  --graphite: #5f5a68;
+  --q-ease: cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding: max(14px, env(safe-area-inset-top)) 0 max(18px, env(safe-area-inset-bottom));
+  color: #fff;
+}
+
+.qrun.ch-science {
+  --c: #22ccc4;
+}
+
+.qrun.ch-history {
+  --c: #ff6b4a;
+}
+
+.qrun.ch-geography {
+  --c: #4b90ff;
+}
+
+.qrun.ch-movies {
+  --c: #e863e6;
+}
+
+.qrun.ch-music {
+  --c: #9a82ff;
+}
+
+.qrun.ch-sports {
+  --c: #ff9a2e;
+}
+
+.qrun.ch-technology {
+  --c: #a3db2e;
+}
+
+.qrun.ch-literature {
+  --c: #ff77ae;
+}
+
+.qrun.ch-nature {
+  --c: #33cf7a;
+}
+
+/* Only a keyboard's focus shows (a ring of white on the stage): a tap leaves none, nor the question taking the focus
+   as it opens (for a screen reader). */
+.qrun :focus {
+  outline: none;
+}
+
+.qrun :focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.qrun .q-text:focus-visible {
+  outline: none;
+}
+
+/* The head: the way out, the pips, the count (or the clock's chip). */
+.qrun .q-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.qrun .q-x {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.22);
+  color: #fff;
+  font: 800 1rem / 1 var(--font-sans);
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .qrun .q-x:hover {
+    background: rgb(0 0 0 / 0.34);
+  }
+}
+
+.q-rail {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.q-rail li {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  height: 22px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.22);
+  color: #fff;
+  overflow: hidden;
+}
+
+.q-rail li.right {
+  background: var(--lime);
+  color: #17141f;
+}
+
+.q-rail li:is(.wrong, .partial) {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.7);
+}
+
+.q-rail li.partial {
+  background: linear-gradient(90deg, var(--lime) 50%, transparent 50%);
+}
+
+.q-rail li.void {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.q-rail li.now {
+  background: rgb(255 255 255 / 0.35);
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+.q-rail li.fresh {
+  animation: q-press 0.45s var(--q-ease, ease) backwards;
+}
+
+.q-rail .mk {
+  position: relative;
+  width: 14px;
+  height: 14px;
+}
+
+.q-rail.pen li {
+  flex: 0 0 34px;
+}
+
+/* The question's time: the pip being asked drains white (run.ts, runClock), red for its last seconds. */
+.q-drain {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: #fff;
+  transform-origin: left;
+}
+
+.q-drain.late {
+  background: var(--red);
+}
+
+.qrun .q-n {
+  margin: 0;
+  font: italic 900 1.875rem / 1 var(--display);
+  white-space: nowrap;
+}
+
+.qrun .q-n :is(.count-n, .count-of) {
+  font: inherit;
+}
+
+.qrun .q-n .count-of {
+  font-size: 0.55em;
+  opacity: 0.8;
+}
+
+.qrun .q-secs {
+  padding: 6px 9px 4px;
+  border-radius: 6px;
+  background: var(--red);
+  color: #fff;
+  font: italic 900 1.375rem / 1 var(--display);
+  white-space: nowrap;
+}
+
+/* Under the head: on a phone one column the screen's height, the question at its top and what answers it at its foot,
+   under the thumb; the verdict between them once it's in. */
+.qrun .q-grid {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.qrun .q-head {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+
+.qrun .q-cat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: italic 800 1rem / 1.1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.qrun .q-cat .glyph {
+  --g: 26px;
+  border-radius: 50%;
+}
+
+.qrun .q-kind {
+  margin: 0;
+  color: var(--you);
+  font: italic 800 1.125rem / 1 var(--display);
+  text-transform: uppercase;
+}
+
+.qrun .q-pen {
+  margin: 0;
+  font: italic 800 0.9375rem / 1.1 var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.qrun .q-text {
+  margin: 0;
+  padding: 0;
+  color: #fff;
+  font: 800 clamp(1.6875rem, 7.6vw, 2.125rem) / 1.15 var(--font-sans);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.qrun .dare {
+  margin: 0 0 6px;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+
+.qrun .picture {
+  margin-inline: 0;
+  border-radius: 6px;
+  outline: 0;
+  box-shadow: 0 6px 0 var(--deep);
+}
+
+.qrun .a-col {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+  min-width: 0;
+}
+
+.qrun .answering {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.qrun .hint {
+  margin: 0;
+  color: rgb(255 255 255 / 0.85);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+/* ---- What answers it: slips of paper on the stage's hard shadow, set in ink ---- */
+.qrun .options {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qrun .option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 60px;
+  padding: 10px 14px;
+  overflow: visible;
+  border: 0;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 6px 0 var(--deep);
+  color: #17141f;
+  font: 700 1.1875rem / 1.25 var(--font-sans);
+  text-align: left;
+  text-decoration: none;
+  opacity: 1;
+  transform: none;
+  animation: none;
+  transition:
+    min-height 0.25s ease,
+    background-color 0.2s ease,
+    box-shadow 0.12s ease,
+    transform 0.12s ease;
+}
+
+.qrun.revealed .option {
+  min-height: 46px;
+}
+
+.qrun :is(button, [role="button"]).option:not(:disabled, [aria-disabled="true"]):active,
+.qrun .option.picked {
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 var(--deep);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .qrun :is(button, [role="button"]).option:not(:disabled, [aria-disabled="true"]):hover {
+    background-color: #fff;
+  }
+}
+
+.qrun .option .letter {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+  background: rgb(23 20 31 / 0.08);
+  color: #17141f;
+  font: italic 900 1.25rem / 1 var(--display);
+  opacity: 1;
+}
+
+.qrun .option :is(.option-words, .row-words) {
+  flex: 1;
+  min-width: 0;
+}
+
+.qrun .option > .row-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.qrun .option .sign {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #17141f;
+}
+
+.qrun .option .row-end > .sign {
+  margin-left: 0;
+}
+
+.qrun .option .sign::before {
+  width: 26px;
+  height: 26px;
+}
+
+.qrun .option .sign::after {
+  content: none;
+}
+
+/* Right is lime, the whole row, the player's or not, with its ✓; the player's miss stays paper, struck through, its ✕;
+   the rest step back. */
+.qrun .option.right {
+  background: var(--lime);
+  box-shadow: 0 6px 0 var(--deep);
+  color: #17141f;
+}
+
+.qrun .option.right .sign {
+  --i: var(--i-check);
+}
+
+.qrun .option:is(.wrong, .amiss) {
+  outline: 0;
+  background: var(--paper);
+  box-shadow: 0 6px 0 var(--deep);
+  color: #17141f;
+}
+
+.qrun .option:is(.wrong, .amiss) .sign {
+  --i: var(--i-cross);
+}
+
+.qrun .option.wrong :is(.option-words, .row-words, .tf-word) {
+  text-decoration: line-through 2px var(--graphite);
+}
+
+.qrun .option.dim {
+  color: rgb(23 20 31 / 0.45);
+  box-shadow: 0 6px 0 color-mix(in srgb, var(--deep) 55%, transparent);
+}
+
+.qrun .option.dim .letter {
+  color: rgb(23 20 31 / 0.45);
+}
+
+/* A list's rows as they are, given up or out of time: on plain paper, nothing marked. */
+.qrun .option.right.untaken {
+  background: var(--paper);
+}
+
+.qrun .option.untaken .sign {
+  display: none;
+}
+
+.qrun :is(.belongs, .match-gave) {
+  margin-left: auto;
+  color: var(--graphite);
+  font: 600 0.9375rem / 1.2 var(--font-sans);
+  white-space: nowrap;
+}
+
+/* Вярно или не: two big words side by side. */
+.qrun .tf-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.qrun .option.tf,
+.qrun.revealed .option.tf {
+  justify-content: center;
+  min-height: 84px;
+  font: italic 900 2rem / 1 var(--display);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.qrun .option.tf > .tf-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qrun .option.tf .sign {
+  margin: 0;
+}
+
+/* A number: what's typed on its slip, the caret ink, the pad under it, „Готово“ in ink. */
+.qrun .number {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: none;
+}
+
+.qrun .number-out {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 72px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 6px 0 var(--deep);
+  color: #17141f;
+}
+
+.qrun .number-out .typed {
+  color: #17141f;
+  font: italic 900 3.25rem / 1 var(--display);
+}
+
+.qrun .number-out.live .typed::after {
+  width: 3px;
+  height: 0.88em;
+  margin-left: 4px;
+  border-radius: 0;
+  background: #17141f;
+  vertical-align: -0.1em;
+}
+
+.qrun .number-out .unit {
+  color: var(--graphite);
+  font: italic 800 1.375rem / 1 var(--display);
+}
+
+.qrun .sign-key {
+  border: 0;
+  border-radius: 5px;
+  background: rgb(23 20 31 / 0.08);
+  color: #17141f;
+  font: italic 900 1.625rem / 1 var(--display);
+}
+
+.qrun .sign-key.on {
+  background: #17141f;
+  color: #fff;
+}
+
+.qrun .keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.qrun .keypad .key {
+  min-height: 52px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 6px 0 var(--deep);
+  color: #17141f;
+  font: italic 900 1.625rem / 1 var(--display);
+  opacity: 1;
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease;
+}
+
+.qrun .keypad .key:active:not(:disabled) {
+  transform: translateY(3px);
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--deep);
+}
+
+.qrun .keypad .key.ok {
+  background: #17141f;
+  color: #fff;
+  font-size: 1.375rem;
+  text-transform: uppercase;
+}
+
+.qrun .keypad .key.ok:disabled {
+  background: color-mix(in srgb, #17141f 45%, var(--paper));
+  color: rgb(255 255 255 / 0.8);
+}
+
+.qrun .keypad .key:disabled:not(.ok) {
+  opacity: 0.6;
+}
+
+/* The number answered: the answer big on its lime slip, what the player said under it. */
+.qrun .number-result {
+  display: grid;
+  gap: 10px;
+}
+
+.qrun .number-big {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--lime);
+  box-shadow: 0 6px 0 var(--deep);
+  color: #17141f;
+}
+
+.qrun .number-big-t {
+  font: italic 900 3.25rem / 1 var(--display);
+  overflow-wrap: anywhere;
+}
+
+.qrun .number-big-t small {
+  font-size: 0.45em;
+}
+
+.qrun .number-big .sign {
+  --i: var(--i-check);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #17141f;
+}
+
+.qrun .number-big .sign::before {
+  width: 26px;
+  height: 26px;
+}
+
+.qrun .number-big .sign::after {
+  content: none;
+}
+
+.qrun .number-yours {
+  margin: 0;
+  font-weight: 700;
+  text-align: center;
+}
+
+.qrun .number-yours b {
+  font: italic 900 1.625rem / 1 var(--display);
+}
+
+/* An order: its rows numbered by place, a row picked up lifted, the one dragged over the rest. */
+.qrun .option.sortable.chosen {
+  background: #fff;
+  box-shadow:
+    0 6px 0 var(--deep),
+    inset 0 0 0 3px #17141f;
+}
+
+.qrun .option.sortable.dragging {
+  z-index: 2;
+  box-shadow: 0 12px 0 var(--deep);
+}
+
+.qrun .stack {
+  display: grid;
+  gap: 10px;
+}
+
+/* A list's „Готово“ and the like: a slab of paper. */
+.qrun .answering .btn.primary {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 6px 0 var(--deep);
+  color: #17141f;
+  font: italic 900 1.875rem / 1 var(--display);
+  text-transform: uppercase;
+}
+
+.qrun .answering .btn.primary:disabled {
+  color: rgb(23 20 31 / 0.45);
+}
+
+/* Pairs and groups: their cells paper, their badges within them, their words whole. */
+.qrun .option.match-item {
+  min-height: 52px;
+  padding: 8px 10px;
+  font-size: 1.0625rem;
+  hyphens: manual;
+  overflow-wrap: normal;
+}
+
+.qrun :is(.match-pair, .split-pair) {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.qrun .split-card {
+  border: 0;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 6px 0 var(--deep);
+  color: #17141f;
+}
+
+.qrun .split-side {
+  justify-content: center;
+  font: italic 900 1.375rem / 1.05 var(--display);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.qrun :is(.split-foot, .split-pips, .split-sent, .clues-next, .split-back) {
+  color: #fff;
+}
+
+/* Clues: each on its own slip as it comes out. */
+.qrun .clue {
+  border: 0;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 6px 0 var(--deep);
+  color: #17141f;
+}
+
+.qrun .clue-worth {
+  font: italic 900 1.25rem / 1 var(--display);
+}
+
+/* Pictures to choose from: each on paper, its letter in its corner, its name under it once answered. */
+.qrun .option.pic-option {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 6px;
+}
+
+.qrun .option.pic-option .letter {
+  position: absolute;
+}
+
+.qrun .option.pic-option .pic-frame > .sign {
+  border-radius: 5px;
+  background: var(--paper);
+}
+
+.qrun .option.pic-option.right .pic-frame > .sign {
+  background: var(--lime);
+}
+
+/* The way on, once answered: a slab of paper under the answers. */
+.qrun .q-next {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 6px 0 var(--deep);
+  color: #17141f;
+  font: italic 900 1.875rem / 1 var(--display);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  cursor: pointer;
+  animation: q-press 0.35s var(--q-ease) backwards;
+}
+
+.qrun .q-next:active {
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 var(--deep);
+}
+
+@keyframes q-press {
+  from {
+    transform: scale(1.03);
+    box-shadow: 0 10px 0 var(--deep);
+  }
+}
+
+/* ---- The verdict on the stage: its word big, how many know it, the fact on paper ---- */
+.qrun .q-verdict {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+
+.qrun .q-said {
+  display: grid;
+  gap: 2px;
+}
+
+.qrun .q-word {
+  margin: 0;
+  font: italic 900 2.875rem / 0.9 var(--display);
+  text-transform: uppercase;
+  text-shadow: 0 4px 0 var(--deep);
+  animation: q-word 0.4s var(--q-ease) backwards;
+}
+
+@keyframes q-word {
+  from {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+
+.qrun .q-known {
+  margin: 0;
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+
+.qrun .q-fact {
+  padding: 14px 16px 16px;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 6px 0 var(--deep);
+  color: #17141f;
+}
+
+.qrun .q-fact p {
+  margin: 0;
+}
+
+.qrun .q-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+  font: italic 800 0.875rem / 1.2 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.qrun .q-w {
+  margin-bottom: 2px;
+  font: italic 900 1.75rem / 1 var(--display);
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+
+.qrun :is(.q-f, .q-day) {
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+
+.qrun .q-day + .q-f {
+  margin-top: 6px;
+}
+
+.qrun .q-fact.ink {
+  border-left: 7px solid var(--c);
+  animation: q-inked 0.6s var(--q-ease) 0.1s backwards;
+}
+
+@keyframes q-inked {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(1.03);
+  }
+}
+
+.qrun .q-tab {
+  margin-left: auto;
+  padding: 3px 8px 2px;
+  border-radius: 4px;
+  background: var(--c);
+  color: #17141f;
+  font: italic 900 0.9375rem / 1 var(--display);
+  letter-spacing: 0;
+  animation: q-press 0.45s var(--q-ease) 0.6s backwards;
+}
+
+/* Pencil: no shadow, graphite on hatched paper. */
+.qrun .q-fact.pencil {
+  background: repeating-linear-gradient(-20deg, rgb(0 0 0 / 0.03) 0 2px, transparent 2px 5px), var(--pencil, #e6e1d7);
+  box-shadow: none;
+  color: var(--graphite);
+}
+
+.qrun .q-fact.pencil p:not(.q-label) {
+  font-weight: 600;
+}
+
+.qrun .q-back {
+  margin-left: auto;
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+}
+
+.qrun .q-verdict .credit {
+  margin: 0;
+  color: rgb(255 255 255 / 0.75);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.qrun .q-verdict .credit a {
+  color: inherit;
+}
+
+/* A number: how Bulgaria guessed, on the bare stage, the answer's bar lime and the player's yellow. */
+.qrun .guess-plot {
+  margin: 0;
+}
+
+.qrun .guess-plot figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 26px;
+  font-size: 0.9375rem;
+}
+
+.qrun .guess-plot figcaption b {
+  font: italic 900 1.125rem / 1 var(--display);
+  text-transform: uppercase;
+}
+
+.qrun .guess-cols {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 84px;
+}
+
+.qrun .guess-cols i {
+  position: relative;
+  flex: 1;
+  border-radius: 2px 2px 0 0;
+  background: rgb(255 255 255 / 0.4);
+}
+
+.qrun .guess-cols i.true {
+  background: var(--lime);
+}
+
+.qrun .guess-cols i.you {
+  background: var(--you);
+}
+
+.qrun .guess-cols em {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  font: italic 900 0.875rem / 1 var(--display);
+  white-space: nowrap;
+}
+
+.qrun .guess-cols em.true {
+  color: var(--lime);
+}
+
+.qrun .guess-cols em.you {
+  color: var(--you);
+}
+
+.qrun .guess-range {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  opacity: 0.75;
+}
+
+.qrun .guess-closer {
+  margin: -4px 0 0;
+  color: var(--you);
+  font-weight: 700;
+}
+
+/* A number without guesses enough: the player's and the answer on a scale, the answer lime, the player yellow. */
+.qrun .near-track {
+  background: rgb(255 255 255 / 0.4);
+}
+
+.qrun .near-mark {
+  color: var(--you);
+  font: italic 900 1rem / 1 var(--display);
+}
+
+.qrun .near-mark i {
+  box-shadow: none;
+  background: var(--you);
+}
+
+.qrun .near-mark.answer {
+  color: var(--lime);
+}
+
+.qrun .near-mark.answer i {
+  background: var(--lime);
+}
+
+.qrun .near-end {
+  color: rgb(255 255 255 / 0.75);
+}
+
+/* A run that couldn't go on: what went wrong on the stage, „Опитай пак“ a slab of paper, the way out outlined. */
+.qrun .q-stuck {
+  justify-content: center;
+}
+
+.qrun .failure {
+  display: grid;
+  gap: 12px;
+}
+
+.qrun .failure p {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.qrun .failure .btn {
+  display: grid;
+  place-items: center;
+  min-height: 52px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.85);
+  color: #fff;
+  font: italic 900 1.3125rem / 1 var(--display);
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.qrun .failure .btn.primary {
+  min-height: 60px;
+  background: var(--paper);
+  box-shadow: 0 6px 0 var(--deep);
+  color: #17141f;
+  font-size: 1.875rem;
+}
+
+/* Leaving mid-question asks first, over the game, on the stage: „Остани“ a slab of paper, „Излез“ outlined. */
+.q-leave-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding: 18px max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom))
+    max(18px, env(safe-area-inset-left));
+  background: rgb(0 0 0 / 0.5);
+}
+
+.q-leave {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 460px);
+  padding: 20px 18px 18px;
+  border-radius: 6px;
+  background: var(--stage);
+  box-shadow: 0 6px 0 var(--deep);
+  color: #fff;
+  animation: q-up 0.3s var(--q-ease, ease) backwards;
+}
+
+@keyframes q-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+.q-leave-text {
+  margin: 0;
+  font: italic 900 1.625rem / 1.05 var(--display);
+  text-transform: uppercase;
+}
+
+.q-leave-actions {
+  display: grid;
+  gap: 12px;
+}
+
+.q-leave :is(.q-slab, .q-ghost) {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.q-leave .q-slab {
+  min-height: 60px;
+  background: var(--paper);
+  box-shadow: 0 6px 0 var(--deep);
+  color: #17141f;
+  font-size: 1.875rem;
+}
+
+.q-leave .q-ghost {
+  min-height: 52px;
+  background: none;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.85);
+  color: #fff;
+  font-size: 1.3125rem;
+}
+
+.q-leave :focus {
+  outline: none;
+}
+
+.q-leave :focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+/* A laptop: the head across the screen, under it two columns in the middle of its height, the question and its
+   verdict on the left, what answers it and the way on on the right. */
+@media (min-width: 900px) {
+  .playing #main:has(.qrun) {
+    padding-inline: 40px;
+  }
+
+  .qrun .q-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    grid-template-areas:
+      "q a"
+      "v a";
+    align-content: center;
+    gap: 22px 40px;
+    min-height: calc(100vh - 160px);
+    margin-top: 0;
+  }
+
+  .qrun .q-head {
+    grid-area: q;
+  }
+
+  .qrun .q-verdict {
+    grid-area: v;
+  }
+
+  .qrun .a-col {
+    grid-area: a;
+    align-self: start;
+    margin-top: 0;
+  }
+
+  .qrun .q-text {
+    font-size: clamp(2.125rem, 3.75vw, 3.375rem);
+  }
+
+  .qrun .option {
+    font-size: 1.25rem;
+  }
+
+  .q-leave-layer {
+    align-items: center;
+  }
+}

@@ -357,6 +357,9 @@ type Shown struct {
 	StartsMs int64 `json:"startsMs,omitempty"`
 	// OnThisDay is a day's question that belongs to its date („На този ден“: bank.Tail.On).
 	OnThisDay bool `json:"onThisDay,omitempty"`
+	// Pencilled is, of a recall's question, the day its fact was last met before the recall, in pencil since then
+	// („В молив от 29 ноември“: recall.go, pencilledSince).
+	Pencilled string `json:"pencilled,omitempty"`
 }
 
 // Result is how an answer went, the answer itself, and the run after it.
@@ -422,6 +425,11 @@ func (g *Game) state(tx *sql.Tx, r *run) (State, error) {
 			}
 			if since < 0 { // waiting for its pictures: those only, until its time runs
 				s.Question.View, s.Question.MoreMs = bank.PicturesView(d), 0
+			}
+			if r.kind == "recall" {
+				if s.Question.Pencilled, err = pencilledSince(tx, r, d.Question().Base().ID); err != nil {
+					return s, err
+				}
 			}
 		}
 	}

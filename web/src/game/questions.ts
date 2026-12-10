@@ -358,7 +358,7 @@ function choice(view: ChoiceView, submit: (a: Answer) => void, locked: Signal<bo
         // them (app.css). A picture's in its corners and under its name.
         const end = () =>
           b.querySelector(":scope > .row-end") ?? b.appendChild(h("span", { class: "row-end" }) as HTMLElement);
-        if (how === "wrong") names[i] ? names[i].append("\u00a0", yours()) : end().append(yours());
+        if (how === "wrong" && display) names[i] ? names[i].append("\u00a0", yours()) : end().append(yours());
         if (how !== "dim") (b.querySelector(".pic-frame") ?? end()).append(sign());
       };
       const own = buttons[mine];
@@ -368,7 +368,7 @@ function choice(view: ChoiceView, submit: (a: Answer) => void, locked: Signal<bo
         buttons.forEach((b, i) => {
           if (b !== own) mark(b, i);
         });
-        crowd = crowdOnAll(buttons, reveal.crowd, mine);
+        if (display) crowd = crowdOnAll(buttons, reveal.crowd, mine);
         // Gone over, the pictures' credits under them; in a game, in the answer's panel (run.ts), where nothing
         // covers them.
         if (display && reveal.credits?.length) {
@@ -381,22 +381,34 @@ function choice(view: ChoiceView, submit: (a: Answer) => void, locked: Signal<bo
   };
 }
 
-/** A choice of pictures' credits, in a line: „Снимки: А … (CC BY-SA 4.0) · Б …“. */
+/** A choice of pictures' credits, in one line, each author once: „Снимки: неизвестен автор (PD)“ where all four are
+ * the same one's, else the pictures each author's by their letters, „Снимки: А, В Иван Иванов (CC BY-SA 4.0) · Б, Г
+ * неизвестен автор (PD)“; each author a link to the first of their pictures' sources. */
 export function creditsWords(credits: Credit[]): Child[] {
+  const by = new Map<string, { c: Credit; at: number[] }>();
+  credits.forEach((c, i) => {
+    const key = `${c.credit}\u0000${c.license}`;
+    const had = by.get(key);
+    if (had) had.at.push(i);
+    else by.set(key, { c, at: [i] });
+  });
+  const all = by.size === 1;
   return [
     "Снимки: ",
-    ...credits.flatMap((c, i) => [
-      i ? " · " : "",
-      h("a", { href: c.source, target: "_blank", rel: "noopener" }, `${letters[i]} ${c.credit}`),
+    ...[...by.values()].flatMap(({ c, at }, k) => [
+      k ? " · " : "",
+      all ? "" : `${at.map((i) => letters[i]).join(", ")} `,
+      h("a", { href: c.source, target: "_blank", rel: "noopener" }, c.credit),
       ` (${c.license})`,
     ]),
   ];
 }
 
-/** The keys of the number pad, row by row ("" is a gap, "," a decimal comma). */
+/** The keys of the number pad, row by row: „⌫“, „0“ and „Готово“ under the digits ("" is „Готово“'s place); with a
+ * decimal comma, „,“, „0“ and „⌫“, and „Готово“ the whole row under them. */
 function keys(view: NumberView): string[] {
-  const decimal = view.step < 1;
-  return ["1", "2", "3", "4", "5", "6", "7", "8", "9", decimal ? "," : "", "0", "⌫"];
+  const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+  return view.step < 1 ? [...digits, ",", "0", "⌫", ""] : [...digits, "⌫", "0", ""];
 }
 
 /** A number, typed on a pad of its own (no phone keyboard over the question) or on a computer's keys. */
@@ -475,7 +487,11 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
       { class: "keypad" },
       keys(view).map((k) =>
         k === ""
-          ? h("span", { "aria-hidden": "true" })
+          ? h(
+              "button",
+              { class: "key ok", type: "button", disabled: () => locked() || value() === null, onclick: send },
+              "Готово",
+            )
           : h(
               "button",
               {
@@ -489,7 +505,6 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
             ),
       ),
     ),
-    h("button", { class: "btn primary big", disabled: () => locked() || value() === null, onclick: send }, "Отговори"),
   );
   const unit = view.unit ? ` ${view.unit}` : "";
   const result = h("div", { class: "number-result", hidden: true });
@@ -505,6 +520,26 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
       const answer = reveal.value ?? 0;
       const mine = given && "value" in given ? given.value : null;
       const said = (v: number) => `${v < 0 ? "−" : ""}${formatNumber(Math.abs(v), view.step)}`;
+      // In a game: the answer big on its lime slip, and under it what the player said and how far it was („Ти: 1953 ·
+      // на 2 години“); the scale or everyone's guesses go with the verdict (numberPlot).
+      if (!display) {
+        append(result, [
+          h(
+            "div",
+            { class: "number-big" },
+            h("span", { class: "number-big-t" }, said(answer), view.unit ? h("small", null, ` ${view.unit}`) : null),
+            sign(),
+          ),
+          h(
+            "p",
+            { class: "number-yours" },
+            mine === null
+              ? "Без отговор"
+              : ["Ти: ", h("b", null, said(mine)), view.unit ? ` ${view.unit}` : "", farWords(mine, answer, view)],
+          ),
+        ]);
+        return;
+      }
       append(result, [
         // What the player said, as they typed it; then the answer, and both on a scale.
         h(
@@ -542,13 +577,21 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
 /** The player's number beside the answer on a scale running a little past both (as far again as they are apart), its
  * two ends named: the answer a filled square; the player's a disc, filled when it was near enough to be right, half
  * filled when it was close („близо“), hollow when not. */
-function scale(answer: number, mine: number, how: VerdictKind | undefined, view: NumberView): HTMLElement {
+function scale(
+  answer: number,
+  mine: number,
+  how: VerdictKind | undefined,
+  view: NumberView,
+  game = false,
+): HTMLElement {
   const right = how === "right" || how === "exact";
   const near = how === "partial";
   const mark = right ? "right" : near ? "near" : "mine";
   const gap = Math.abs(answer - mine);
   let lo = Math.min(answer, mine) - gap;
-  const hi = Math.max(answer, mine) + gap;
+  let hi = Math.max(answer, mine) + gap;
+  // In a game its ends are round numbers.
+  if (game) [lo, hi] = roundOut(lo, hi, view.step);
   // A scale of a count or a size starts no lower than nothing, as the answer can't be under it.
   if (lo < 0 && Math.min(answer, mine) >= 0) lo = 0;
   // Where a value is on the scale (0 to 1): its mark there, its number over it held within the scale (app.css).
@@ -570,18 +613,136 @@ function scale(answer: number, mine: number, how: VerdictKind | undefined, view:
       h("span", { class: "near-end lo" }, word(lo)),
       h("span", { class: "near-end hi" }, `${word(hi)}${unit}`),
     ),
-    h(
-      "p",
-      { class: "near-key", "aria-hidden": "true" },
-      h("span", null, h("i", { class: "answer" }), "верният отговор"),
+    // In a game the marks' colours say which is which: the answer's lime, as its slip; the player's gold, as „Ти“.
+    game
+      ? null
+      : h(
+          "p",
+          { class: "near-key", "aria-hidden": "true" },
+          h("span", null, h("i", { class: "answer" }), "верният отговор"),
+          h(
+            "span",
+            null,
+            h("i", { class: mark }),
+            right ? "твоят отговор, вярно" : near ? "твоят отговор, близо" : "твоят отговор",
+          ),
+        ),
+  );
+}
+
+/** How far the player's number was from the answer, after it: „ · на 2 години“ (a year's, its unit none), „ · на 12
+ * км“; nothing when it was the answer. */
+function farWords(mine: number, answer: number, view: NumberView): string {
+  const d = Math.abs(mine - answer);
+  if (!d) return "";
+  const one = d === 1;
+  const unit = !view.unit ? (one ? "година" : "години") : one ? (singular[view.unit] ?? view.unit) : view.unit;
+  return ` · на ${formatNumber(d, view.step)} ${unit}`;
+}
+
+/** A unit counted in the plural, as one of it. */
+const singular: Record<string, string> = { години: "година", дни: "ден", души: "човек", месеца: "месец", века: "век" };
+
+/** A number answered in a game, beside its verdict: how everyone guessed (guessBars), where the question has had
+ * enough guesses to say; else the player's own number and the answer on a scale. Nothing for no answer, or the
+ * answer itself, with no guesses to show. */
+export function numberPlot(view: View, reveal: Reveal, given: Answer | null, how?: VerdictKind): Child {
+  if (view.type !== "number") return null;
+  const answer = reveal.value ?? 0;
+  const mine = given && "value" in given ? given.value : null;
+  const guesses = reveal.crowd?.guesses;
+  if (guesses) return guessBars(guesses, answer, mine, view);
+  if (mine === null || mine === answer) return null;
+  return scale(answer, mine, how, view, true);
+}
+
+/** Where a scale starts and ends, rounded outward to round numbers („500–4 500“, not „765–4 257“): to half its power
+ * of ten, never finer than the question's own step. */
+function roundOut(lo: number, hi: number, step: number): [number, number] {
+  const span = hi - lo || Math.abs(hi) || 1;
+  const unit = Math.max(step, 10 ** Math.floor(Math.log10(span)) / 2);
+  return [Math.floor(lo / unit) * unit, Math.ceil(hi / unit) * unit];
+}
+
+/** How everyone guessed a number, in a game: a bar for each part of the range the guesses fell in, the answer's lime
+ * with the answer over it, the player's gold with „Ти“ over it; over them „Как гадае България“ and where the middle
+ * half of the guesses fell („Половината казват 1950–1954“), under them the range, and under that how many the player
+ * was closer than („Ти си по-близо от 78 % от България.“). */
+function guessBars(s: Spread, answer: number, mine: number | null, view: NumberView): Child[] {
+  const n = s.bins.length;
+  const log = !!s.log && s.lo > 0;
+  const pos = (v: number) =>
+    log ? (v <= 0 ? -1 : Math.log(v / s.lo) / Math.log(s.hi / s.lo)) : (v - s.lo) / (s.hi - s.lo || 1);
+  const value = (x: number) => (log ? s.lo * (s.hi / s.lo) ** x : s.lo + x * (s.hi - s.lo));
+  const bin = (v: number) => Math.min(n - 1, Math.max(0, Math.floor(pos(v) * n)));
+  const total = s.below + s.above + s.bins.reduce((a, b) => a + b, 0) || 1;
+  const top = Math.max(...s.bins, 0.001);
+  const word = (v: number) => {
+    const r = Math.round(v / view.step) * view.step;
+    return `${r < 0 ? "−" : ""}${formatNumber(Math.abs(r), view.step)}`;
+  };
+  // Where a share of the guesses, from the lowest, is reached: in the part it falls in, as if spread evenly over it.
+  const at = (q: number) => {
+    let sum = s.below / total;
+    if (q <= sum) return s.lo;
+    for (let i = 0; i < n; i++) {
+      const b = (s.bins[i] ?? 0) / total;
+      if (b && q <= sum + b) return value((i + (q - sum) / b) / n);
+      sum += b;
+    }
+    return s.hi;
+  };
+  const truth = bin(answer);
+  const yours = mine === null ? -1 : bin(mine);
+  const bars = h(
+    "div",
+    { class: "guess-cols", "aria-hidden": "true" },
+    s.bins.map((x, i) =>
       h(
-        "span",
-        null,
-        h("i", { class: mark }),
-        right ? "твоят отговор, вярно" : near ? "твоят отговор, близо" : "твоят отговор",
+        "i",
+        {
+          class: [i === truth && "true", i === yours && "you"].filter(Boolean).join(" ") || undefined,
+          style: { height: `${Math.max(3, (x / top) * 100)}%` },
+        },
+        i === truth ? h("em", { class: "true" }, word(answer)) : null,
+        i === yours && i !== truth ? h("em", { class: "you" }, "Ти") : null,
       ),
     ),
   );
+  // How many guessed further off than the player: each part's share as far as it lies further off (spread evenly
+  // over it); those beyond the range, where the player's distance ends inside it.
+  let closer = 0;
+  if (mine !== null) {
+    const d = Math.abs(mine - answer);
+    const [a, b] = [answer - d, answer + d];
+    let far = (a > s.lo ? s.below : 0) + (b < s.hi ? s.above : 0);
+    s.bins.forEach((x, i) => {
+      const [from, to] = [value(i / n), value((i + 1) / n)];
+      const out = Math.max(0, Math.min(to, a) - from) + Math.max(0, to - Math.max(from, b));
+      far += x * Math.min(1, out / (to - from || 1));
+    });
+    closer = far / total;
+  }
+  const unit = view.unit ? ` ${view.unit}` : "";
+  const half = `${word(at(0.25))}–${word(at(0.75))}`;
+  return [
+    h(
+      "figure",
+      { class: "guess-plot", role: "img", "aria-label": `Половината отговори са ${half}${unit}.` },
+      h("figcaption", null, h("b", null, "Как гадае България"), h("span", null, `Половината казват ${half}`)),
+      bars,
+      h(
+        "div",
+        { class: "guess-range", "aria-hidden": "true" },
+        h("span", null, word(s.lo)),
+        h("span", null, word(value(0.5))),
+        h("span", null, `${word(s.hi)}${unit}`),
+      ),
+    ),
+    mine !== null && Math.round(closer * 100) >= 1
+      ? h("p", { class: "guess-closer" }, `Ти си по-близо от ${percent(closer)} от България.`)
+      : null,
+  ];
 }
 
 /** Where everyone's guesses at a number fell: a bar for each part of the range a guess scores in, one at each end for
@@ -880,11 +1041,32 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
     // The right order, as the answer; on each thing, whether the player had it in its place, and if not, where.
     // Nothing put in order (the time ran out first): the right order alone.
     reveal(reveal, given) {
+      done.hidden = true;
+      const mine = given && "order" in given ? given.order : null;
+      // In a game, the player's own order: each in its place with its ✓, each out of it with its ✕ and where it
+      // belongs („мястото му е 3-то“).
+      if (!display && mine) {
+        hint.hidden = true;
+        const right = reveal.order ?? [];
+        list.replaceChildren(
+          ...mine.map((item, place) => {
+            const at = right.indexOf(item);
+            const ok = at === place;
+            return h(
+              "li",
+              { class: ok ? "option right" : "option wrong" },
+              h("span", { class: "letter" }, String(place + 1)),
+              h("span", { class: "row-words" }, wholeWords(view.items[item] ?? "")),
+              ok || at < 0 ? null : h("span", { class: "belongs" }, `мястото му е ${ordinal(at + 1, "n")}`),
+              sign(),
+            );
+          }),
+        );
+        return;
+      }
       // The line over the list stays, saying what it shows now, so the answers don't move under the player's eye.
       hint.replaceChildren("Верният ред:");
       hint.hidden = false;
-      done.hidden = true;
-      const mine = given && "order" in given ? given.order : null;
       const unit = reveal.unit ? ` ${reveal.unit}` : "";
       // Values that are only the places (1, 2, 3…) aren't said again beside the places' own numbers.
       const said = !!unit || (reveal.order ?? []).some((item, place) => reveal.values?.[item] !== place + 1);
@@ -964,14 +1146,14 @@ function truefalse(
         if (truth === mine) b.classList.add("mine");
         const line = b.querySelector(".tf-line");
         if (how !== "dim") line?.append(sign());
-        if (how === "wrong") line?.after(yours());
+        if (how === "wrong" && display) line?.after(yours());
       };
       if (mine !== null) mark(mine ? yes : no, mine);
       let crowd = () => {};
       at(beats.right, () => {
         if (mine !== true) mark(yes, true);
         if (mine !== false) mark(no, false);
-        crowd = crowdOnAll([yes, no], reveal.crowd, mine === null ? -1 : mine ? 0 : 1);
+        if (display) crowd = crowdOnAll([yes, no], reveal.crowd, mine === null ? -1 : mine ? 0 : 1);
       });
       at(beats.crowd, () => crowd());
     },
@@ -1445,7 +1627,7 @@ function clues(
         // „ти“, the share and the ✓ or ✕ in one box at the row's end, as a choice's (choice).
         if (how === "dim") return;
         const end = h("span", { class: "row-end" }) as HTMLElement;
-        if (how === "wrong") end.append(yours());
+        if (how === "wrong" && display) end.append(yours());
         end.append(sign());
         b.append(end);
       };
@@ -1456,7 +1638,7 @@ function clues(
         buttons.forEach((b, i) => {
           if (b !== own) mark(b, i);
         });
-        crowd = crowdOnAll(buttons, reveal.crowd, mine);
+        if (display) crowd = crowdOnAll(buttons, reveal.crowd, mine);
       });
       at(beats.crowd, () => crowd());
     },

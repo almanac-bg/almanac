@@ -72,6 +72,11 @@ func TestRecall(t *testing.T) {
 			t.Fatalf("recalled %s, not a fact in pencil from a week ago", p.ID)
 		}
 	}
+	// Each says since when its fact is in pencil: the day it was last met, a week ago.
+	if shown, err := w.g.Show(ctx, ana, s.ID); err != nil || shown.Question == nil ||
+		shown.Question.Pencilled != DayShift(w.g.Today(), -RecallAfter) {
+		t.Fatalf("the first recalled in pencil since %+v (%v), want %s", shown.Question, err, DayShift(w.g.Today(), -RecallAfter))
+	}
 	// Left after its first answer, it goes on where it was.
 	w.play(ana, s.ID, w.right)
 	again, err := w.g.StartRecall(ctx, ana)
