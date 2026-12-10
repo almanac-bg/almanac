@@ -661,7 +661,12 @@ function factCard(
     return h(
       "article",
       { class: "paper q-fact ink", "aria-label": "Знаеше ли?" },
-      h("p", { class: "label q-label" }, `Знаеш го · ${name}`, how.ink ? h("span", { class: "q-tab" }, "+1") : null),
+      h(
+        "p",
+        { class: "label q-label" },
+        `Знаеш го · ${name}`,
+        how.ink || (recall && how.right) ? h("span", { class: "q-tab" }, "+1") : null,
+      ),
       said,
     );
   return h(

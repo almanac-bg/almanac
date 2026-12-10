@@ -344,3 +344,17 @@ test.describe("on a computer", () => {
     expect(await box()).toBe(just);
   });
 });
+
+test("the day's first question shown in another tab: Днес says „Продължи“, to the same question", async ({ page }) => {
+  await page.goto("/");
+  await startDay(page);
+  await expect(page.locator(".question-head")).toContainText("1 от 10");
+  const asked = await page.locator("article.question .ask").textContent();
+  const other = await page.context().newPage();
+  await other.goto("/");
+  await expect(other.getByRole("button", { name: "Продължи", exact: true })).toBeVisible();
+  await startDay(other, "Продължи");
+  await expect(other.locator(".question-head")).toContainText("1 от 10");
+  await expect(other.locator("article.question .ask")).toHaveText(asked ?? "");
+  await other.close();
+});
