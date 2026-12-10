@@ -1,7 +1,5 @@
 // How the player's friends did with each of the day's questions, as its questions gone over say it (knew.ts).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { test } from "node:test";
 import { friendsLine, groupWords, markAt, shortName } from "./knew.ts";
 
@@ -38,11 +36,4 @@ test("a row of many friends names the first two and how many more, and up to thr
   assert.equal(groupWords(["Стоян Тодоров", "Огнян", "Елена99"]), "Стоян, Огнян и Елена99");
   assert.equal(groupWords(["Niki", "Йордан Йорданов", "А", "Б", "В"]), "Niki, Йордан и още\u00a03");
   assert.equal(groupWords(["Мария"]), "Мария");
-});
-
-test("a first name as the server says it on a shared link (play.FirstName): the same cases, the same answers", () => {
-  const file = resolve(import.meta.dirname, "../../../internal/play/testdata/first_names.json");
-  const cases = JSON.parse(readFileSync(file, "utf8")) as [string, string][];
-  assert.ok(cases.length > 0);
-  for (const [name, want] of cases) assert.equal(shortName(name), want, JSON.stringify(name));
 });

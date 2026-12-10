@@ -26,11 +26,15 @@ import (
 // school or an office behind one address, while one /48 can't make the server deal all day. The calls of a match
 // (some 25 to 45: a question's next, answer and reveal, and the final's; a few more where next says to wait for the
 // others) are writes like any other, within the session's, the network's and the site's floor (mayCall), and what's
-// polled (the room as it fills, who has answered) reads.
+// polled (the room as it fills, who has answered) reads; a face asked for again and again, by player
+// (arenaFacesPlayer) and by network.
 const (
 	arenaStartsPlayer = 60
 	arenaStartsNet    = 300
 	arenaStartsSite   = 1000
+	arenaFacesPlayer  = 300
+	arenaFacesNet     = 1500
+	arenaFacesSite    = 5000
 )
 
 // arenaUser is the player of an Арена call: one with a profile (signed in by email). A guest, who may play the day's
@@ -69,6 +73,31 @@ func (s *Server) arenaBoard(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return ok(w, b)
+}
+
+// arenaFace gives the player another face ({"face": n}), if nobody has it (409: the client tries another).
+func (s *Server) arenaFace(w http.ResponseWriter, r *http.Request) error {
+	u, err := s.arenaUser(r)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Face *int `json:"face"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	if in.Face == nil {
+		return errBadRequest
+	}
+	if !s.limits.allow("arena-face:"+strconv.FormatInt(u.ID, 10), arenaFacesPlayer, time.Hour) ||
+		!s.allowFrom(r, "arena-face", arenaFacesNet, arenaFacesSite, time.Hour) {
+		return errTooMany
+	}
+	if err := s.game.ArenaSetFace(r.Context(), u.ID, *in.Face); err != nil {
+		return err
+	}
+	return ok(w, map[string]int{"face": *in.Face})
 }
 
 // arenaStart starts a match ({"seated": [names], "faces": [their faces]}, or no body: the names the front page showed

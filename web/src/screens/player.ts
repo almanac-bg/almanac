@@ -1,108 +1,95 @@
-// Another player's Алманах, by their tag (/players/tag), on the book's night blue: „‹ Приятели“, their book's title
-// page (their face, „Алманахът на“, their name and @username, what their book knows and their days in a row as they
-// are now, never an ended streak's), how you stand with them on a paper strip under it (friends, or the request
-// either way), and their contents, read only: a line a chapter, its seal, name, grade and ink (screens/almanac.ts,
-// titlePage and contentsLine). Nothing that's only theirs (play/profile.go: no pencil, no week's forgiving, no
-// entries), nothing that's only one's own (another face, Настройки). One's own, opened by its tag, is one's own book:
-// the page goes there (ui.ts, profileHref, links there already). A tag nobody has is said so; a page that couldn't
-// load is said so too, with „Опитай пак“, never as a tag nobody has.
+// Another player's profile, by their tag (/players/tag), laid out as Профил is (screens/me.ts: one column, on a big
+// screen too): the same head (their avatar, their name and tag, and their streak as it is now under them, never an
+// ended one's), a card of how you stand with
+// them under it (friends: the duels between you and „Дуел“; or the request either way), and the same „Печати“ (ui.ts:
+// profileHead, sealsSection). Nothing that's only theirs (play/profile.go: no week's forgiving), and nothing that's
+// only one's own (Смени, Настройки). One's own, opened by its tag, is Профил: the page goes there (ui.ts, profileHref,
+// links there already).
 
-import { ApiError, api, errorText } from "../lib/api.ts";
+import { api, errorText } from "../lib/api.ts";
 import { type Child, h, lifetime, signal } from "../lib/dom.ts";
-import { onStage } from "../lib/heat.ts";
 import { go, title } from "../lib/router.ts";
-import { chapters, checkNews, user } from "../state.ts";
-import { avatar, back, type ChapterRank, failure, isOwnTag } from "../ui.ts";
-import { contentsLine, titlePage } from "./almanac.ts";
+import { withWord } from "../lib/words.ts";
+import { checkNews, user } from "../state.ts";
+import { avatar, type ChapterRank, isOwnTag, nameWords, profileHead, sealsSection } from "../ui.ts";
+import { startDuel } from "./duel.ts";
 
 interface Profile {
   name: string;
   tag: string;
   me?: boolean;
-  face: number;
+  avatar: string;
   ranks: ChapterRank[];
   // The streak as it is now (none: none runs).
   streak?: number;
   friend?: "yes" | "asked" | "asks";
   request?: number;
+  record?: { won: number; lost: number; drawn: number };
+  // Theirs, to call them to a duel: told only to a friend.
+  id?: number;
 }
 
 export function playerProfile([tag]: string[]): Child {
-  // One's own: one's own book, the page with what's one's own on it.
+  // One's own: Профил, the page with what's one's own on it.
   if (isOwnTag(tag ?? "")) {
-    go("/almanac", true);
+    go("/me", true);
     return null;
   }
   title(`@${tag}`);
-  onStage("book");
   const profile = signal<Profile | null>(null);
-  const failed = signal<unknown>(null);
-  // The page gone, a profile still on its way does nothing: never one's own book in place of the page gone to meanwhile.
+  const error = signal("");
+  // The page gone, a profile still on its way does nothing: never Профил in place of the page gone to meanwhile.
   const life = lifetime();
-  const load = () => {
-    failed.set(null);
-    return api<Profile>("GET", `/api/players/${tag}`).then(
+  const load = () =>
+    api<Profile>("GET", `/api/players/${tag}`).then(
       (p) => {
         if (life.aborted) return;
-        // One's own by another spelling of it (the server's word): one's own book too.
-        if (p.me) return go("/almanac", true);
+        // One's own by another spelling of it (the server's word): Профил too.
+        if (p.me) return go("/me", true);
         profile.set(p);
         title(p.name);
       },
-      (err) => {
-        if (life.aborted) return;
-        if (err instanceof ApiError && err.status === 404) title("Няма такъв профил");
-        failed.set(err);
-      },
+      (err) => error.set(errorText(err)),
     );
-  };
-  void load();
-  return h("section", { class: "screen book player-book" }, back("/friends", "Приятели"), (): Child => {
+  load();
+  return h("section", { class: "screen me" }, (): Child => {
     const p = profile();
-    const err = failed();
-    if (err && !p) {
-      if (err instanceof ApiError && err.status === 404)
-        return h(
-          "div",
-          { class: "stage-says" },
-          h("h1", { class: "page-h" }, "Няма такъв профил"),
-          h("p", { class: "lead" }, "Никой не играе с това потребителско име. Може би връзката е стара."),
-          h("a", { class: "btn primary", href: "/friends" }, "Към Приятели"),
-        );
-      return h(
-        "div",
-        { class: "paper slip" },
-        failure(err, () => void load(), ["/friends", "Към Приятели"]),
-      );
+    if (error() && !p) {
+      return [
+        h("h1", null, "Няма такъв профил"),
+        h("p", { class: "lead" }, error()),
+        h("a", { class: "btn primary", href: "/friends" }, "Към Приятели"),
+      ];
     }
-    if (!p) return null;
-    const ink = p.ranks.reduce((n, r) => n + r.ink, 0);
-    const rankOf = (id: string) => p.ranks.find((r) => r.chapter === id);
+    if (!p) return h("p", { class: "muted" }, "…");
     return h(
       "div",
-      { class: "player-spread" },
-      h(
-        "div",
-        { class: "book-leaf player-title" },
-        titlePage(avatar(p.face, { size: "l", name: p.name }), p.name, p.tag, { ink, streak: p.streak }),
+      { class: "me-intro" },
+      profileHead(
+        h("span", { class: "me-avatar" }, avatar(p.avatar, { size: "l", name: p.name })),
+        nameWords(p.name),
+        p.tag,
+        () => p.streak,
       ),
       relation(p, load),
-      h(
-        "div",
-        { class: "book-leaf player-toc" },
-        h("h2", { class: "book-h" }, "Съдържание"),
-        h(
-          "ol",
-          { class: "toc", "aria-label": "Съдържание" },
-          chapters.map((c) => contentsLine(c.id, rankOf(c.id)?.level ?? 0, rankOf(c.id)?.ink ?? 0)),
-        ),
-      ),
+      sealsSection(p.ranks, h("p", { class: "seals-none" }, "Още няма печат.")),
     );
   });
 }
 
-/** How the viewer stands with them, a paper strip under their title page: its label („Приятели“, the request, „Не
- * сте приятели“); as friends, that you see each other's day; else ask to be friends, or answer their asking. */
+/** One count of the duels between two, as the card says it: a heavy numeral, its word under it. */
+function tally(n: number, one: string, many: string): Child {
+  return h(
+    "span",
+    { class: "player-stat" },
+    h("b", { class: "player-n" }, String(n)),
+    h("span", { class: "player-stat-word" }, n === 1 ? one : many),
+  );
+}
+
+/** How the viewer stands with them, a card under the head: a kicker that names it („Приятели“, or the request); as
+ * friends, the duels between the two (wins and losses as numerals, draws where there are any, or that there are none
+ * yet) and „Дуел“, the card's one action; else ask to be friends, or answer their asking. */
 function relation(p: Profile, reload: () => Promise<unknown>): Child {
   const busy = signal(false);
   const note = signal<{ text: string; bad?: boolean } | null>(null);
@@ -117,17 +104,42 @@ function relation(p: Profile, reload: () => Promise<unknown>): Child {
       busy.set(false);
     }
   };
-  const button = (label: string, cls: string, fn: () => Promise<unknown>) =>
-    h("button", { class: `btn ${cls}`, type: "button", disabled: busy, onclick: () => act(fn) }, label);
+  const button = (label: string, cls: string, fn: () => Promise<unknown>, aria?: string) =>
+    h(
+      "button",
+      { class: `btn ${cls}`, type: "button", disabled: busy, "aria-label": aria, onclick: () => act(fn) },
+      label,
+    );
   const line = (text: string) => h("p", { class: "player-relation" }, text);
 
   let kicker: string;
   let body: Child;
   let actions: Child;
   if (p.friend === "yes") {
+    const r = p.record ?? { won: 0, lost: 0, drawn: 0 };
+    const id = p.id;
     kicker = "Приятели";
-    body = line("Виждате резултатите си всеки ден.");
-    actions = null;
+    body =
+      r.won + r.lost + r.drawn
+        ? h(
+            "p",
+            { class: "player-record" },
+            tally(r.won, "твоя победа", "твои победи"),
+            tally(r.lost, "твоя загуба", "твои загуби"),
+            r.drawn ? tally(r.drawn, "равенство", "равенства") : null,
+          )
+        : line("Още нямате дуели.");
+    actions = id
+      ? button(
+          "Дуел",
+          "primary",
+          async () => {
+            const d = await startDuel(id);
+            if (d) go(`/duel/${d.id}`);
+          },
+          `Дуел ${withWord(p.name)}`,
+        )
+      : null;
   } else if (p.friend === "asks") {
     kicker = "Покана за приятелство";
     body = line(`${p.name} иска да сте приятели.`);
@@ -170,8 +182,8 @@ function relation(p: Profile, reload: () => Promise<unknown>): Child {
   }
   return h(
     "section",
-    { class: "paper strip player-actions" },
-    h("h2", { class: "label" }, kicker),
+    { class: "player-actions" },
+    h("h2", { class: "kicker" }, kicker),
     body,
     actions ? h("div", { class: "player-buttons" }, actions) : null,
     () => {

@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // ranked is whether any of a player's ranks is reached.
@@ -16,10 +15,8 @@ func ranked(ranks []ChapterRank) bool {
 
 // A profile, anyone's to see, shows the ranks by chapter (DECISIONS.md, „The direction“), and the streak
 // only as it is now (TestProfileShowsTheStreakNow): no lifetime totals and nothing of mastery. The ranks are kept as a
-// day's issue finishes, so a game under way never shows; nor does the day they started. On a low ladder, so that the
-// day makes a grade.
+// day's issue finishes, so a game under way never shows; nor does the day they started.
 func TestProfileShowsRanks(t *testing.T) {
-	lowLadder(t)
 	w := setup(t)
 	ctx := t.Context()
 	ana := w.user()
@@ -32,9 +29,8 @@ func TestProfileShowsRanks(t *testing.T) {
 	if p, err = w.g.ProfileOf(ctx, "player1", 0); err != nil || !ranked(p.Ranks) {
 		t.Fatalf("after a day: %+v %v", p, err)
 	}
-	// The next day's game, under way: nothing of it shows.
-	w.wait(24 * time.Hour)
-	s, err := w.g.StartDay(ctx, ana)
+	// A chapter's game, under way: nothing of it shows.
+	s, err := w.g.startChapter(ctx, ana, MixChapter)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +39,7 @@ func TestProfileShowsRanks(t *testing.T) {
 		t.Fatalf("a game under way moved the profile: %+v, was %+v", again.Ranks, p.Ranks)
 	}
 	out, _ := json.Marshal(p)
-	for _, total := range []string{`"days"`, `"games"`, `"answers"`, `"right"`, `"won"`, `"mastery"`, `"best"`, `"ended"`, `"forgiven"`, `"spare"`, `"left"`, `"since"`} {
+	for _, total := range []string{`"days"`, `"games"`, `"answers"`, `"right"`, `"duels"`, `"won"`, `"mastery"`, `"best"`, `"ended"`, `"forgiven"`, `"spare"`, `"left"`, `"since"`} {
 		if strings.Contains(string(out), total) {
 			t.Errorf("the profile says %s: %s", total, out)
 		}

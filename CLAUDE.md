@@ -15,13 +15,13 @@ how to work with the owner: a product call goes in DECISIONS.md.
 ## The game, in a paragraph
 
 Every day ten questions; each one a player gets right in the issue writes its fact in ink in their Алманах, and their
-grade in a chapter says how much of it the book holds in ink; played alone, with friends, beside all of Bulgaria. Three
+rank in a chapter says how much of it the book holds in ink; played alone, with friends, beside all of Bulgaria. Three
 places: Днес (the day's issue, the same ten for everyone, asked once, its result shared without the answers, and on it the
-day's rivals among friends), Алманах (the player's book: a chapter per subject, ink from the issues, every other fact
-met in pencil and back a week later to be inked (Повторение), a seal per chapter with a teacher's grade, Среден 3 to Отличен 6), Приятели (friends: the month against each, and
-groups by a link sent to a chat). The streak is the habit and forgives two missed days a week. The score is the number right; nothing
+day's board), Алманах (the player's book: a chapter per subject, ink from the issues, every other fact met in grey, a seal
+per chapter named for the book), Приятели (friends, and duels with them on one's own time, on one
+page). The streak is the habit and forgives two missed days a week. The score is the number right; nothing
 else adds up but ink and the streak. DECISIONS.md, „The direction“, is final: it lists the player's nouns and the rule
-every later change passes. Every evening at 21:00, Днес's live hall, Вечерта (`/evening`): everyone who has played the day, a question a round, the better half go on to a final of two (DECISIONS.md, „Вечерта“). Apart from all this, at `/arena` and linked from none of it, is the Арена: a live match of
+every later change passes. Apart from all this, at `/arena` and linked from none of it, is the Арена: a live match of
 twenty where speed counts, for players with a profile, an exception the owner made (DECISIONS.md, „The Арена is a world of its own“).
 
 ## Direction
@@ -38,7 +38,7 @@ like (DECISIONS.md, „Made for ourselves“); the retention numbers in `/admin`
 | --- | --- |
 | `cmd/almanac` | The program: `serve`, the bank's tools, backups, a player's deletion; `almanac` with no arguments lists every command (its doc comment says what each does) |
 | `cmd/build` | Builds the client into `internal/assets/dist` (esbuild; precompressed; the first screen's budget, which is the player's whole client, and the fonts' ceiling) |
-| `internal/play` | The game's rules and data: runs and their scores (`play.go`, `board.go`), the streak (`runs.go`), the Алманах, its ink and seals (`almanac.go`, `ink.go`, `rank.go`), Повторение (`recall.go`), Вечерта (`evening.go`), groups and the month among friends (`groups.go`), friends; the Арена's matches and опит (`arena*.go`) |
+| `internal/play` | The game's rules and data: runs and their scores (`play.go`, `board.go`), the streak (`runs.go`), the Алманах, its ink and seals (`almanac.go`, `ink.go`, `rank.go`), duels on one's own time (`duels.go`: a friend's, challenged directly), friends; the Арена's matches and опит (`arena*.go`) |
 | `internal/server` | HTTP: the API (`api.go` maps errors to Bulgarian messages), routes (`server.go`), pages (`pages.go`: the paths it sends the app for, the client's router's list again; a test holds them equal) |
 | `internal/store` | SQLite; migrations in `internal/store/migrations`, applied once each by name |
 | `internal/bank` | Question types, the bank on disk, its checks |

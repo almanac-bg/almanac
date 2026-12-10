@@ -15,7 +15,8 @@ import (
 )
 
 // A player deleted at their request by mail (almanac player delete) leaves nothing that names them but the tombstone
-// of their days, as their own deletion does: none of their rows, nothing under their address. Without -yes it only says who they are and what the database holds of them; and it never guesses whom.
+// of their days, as their own deletion does: none of their rows, no duel left open against nobody, nothing under their
+// address. Without -yes it only says who they are and what the database holds of them; and it never guesses whom.
 func TestPlayerDelete(t *testing.T) {
 	db := storetest.Open(t)
 	ctx := t.Context()
@@ -35,7 +36,8 @@ func TestPlayerDelete(t *testing.T) {
 			continue
 		}
 		var n int
-		if err := db.Read.QueryRow(`SELECT count(*) FROM runs WHERE user_id = ?1`, p.ID).Scan(&n); err != nil {
+		if err := db.Read.QueryRow(`SELECT (SELECT count(*) FROM runs WHERE user_id = ?1)
+			+ (SELECT count(*) FROM duels WHERE a_id = ?1 OR b_id = ?1)`, p.ID).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		if p.Email != "" && n > most {
@@ -52,6 +54,12 @@ func TestPlayerDelete(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// An open duel waiting for them, a friend's if they have one (the seed's history may leave them none).
+	if _, err := db.Write.Exec(`INSERT INTO duels (a_id, b_id, created_at, sent_at, expires_at)
+		SELECT u.id, ?1, 1, 1, 9999999999999 FROM users u WHERE u.id <> ?1
+		ORDER BY EXISTS (SELECT 1 FROM friends WHERE user_id = ?1 AND friend_id = u.id) DESC, u.id LIMIT 1`, who.ID); err != nil {
+		t.Fatal(err)
+	}
 	count := func(q string, args ...any) int {
 		t.Helper()
 		var n int
@@ -61,8 +69,8 @@ func TestPlayerDelete(t *testing.T) {
 		return n
 	}
 	days := count(`SELECT count(*) FROM active_days WHERE user_id = ?`, who.ID)
-	if days == 0 {
-		t.Fatalf("%s: no days to leave behind", who.Key)
+	if days == 0 || count(`SELECT count(*) FROM duels WHERE ended_at IS NULL AND (a_id = ?1 OR b_id = ?1)`, who.ID) == 0 {
+		t.Fatalf("%s: no days or no open duel to leave behind", who.Key)
 	}
 
 	for _, bad := range []string{"ivan", "@", "nobody@example.invalid", "@nosuch.player"} {
@@ -106,7 +114,7 @@ func TestPlayerDelete(t *testing.T) {
 }
 
 // residue fails the test for anything left that names a player gone: a row under their id in a column that refers
-// to users, a day under it, their address or their tag in any text.
+// to users, a day under it, a duel left open against nobody, their address or their tag in any text.
 func residue(t *testing.T, db *store.DB, id int64, email, tag string) {
 	t.Helper()
 	rows, err := db.Read.Query(`SELECT m.name, c.name, c.type, EXISTS (SELECT 1 FROM pragma_foreign_key_list(m.name) f
@@ -152,6 +160,14 @@ func residue(t *testing.T, db *store.DB, id int64, email, tag string) {
 		if n > 0 {
 			t.Errorf("%s.%s: %d rows still name the player", c.table, c.name, n)
 		}
+	}
+	var open int
+	if err := db.Read.QueryRow(`SELECT count(*) FROM duels WHERE ended_at IS NULL AND (a_id IS NULL OR b_id IS NULL)`).
+		Scan(&open); err != nil {
+		t.Fatal(err)
+	}
+	if open > 0 {
+		t.Errorf("%d duels left open against nobody", open)
 	}
 }
 

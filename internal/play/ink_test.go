@@ -60,12 +60,6 @@ func TestHistoryQueriesGoByThePlayer(t *testing.T) {
 		if p := plan(factsRule, 1); strings.Contains(p, "answers_question") || strings.Count(p, byKey) != 2 {
 			t.Errorf("%s: factsRule goes by everyone's answers to a question:\n%s", stats, p)
 		}
-		if p := plan(recallDueSQL, 1, 0); strings.Contains(p, "answers_question") || !strings.Contains(p, byKey) {
-			t.Errorf("%s: recallDueSQL goes by everyone's answers to a question:\n%s", stats, p)
-		}
-		if p := plan(pencilledSQL, 1, "his-001", 2); strings.Contains(p, "answers_question") || !strings.Contains(p, byKey) {
-			t.Errorf("%s: pencilledSQL goes by everyone's answers to a question:\n%s", stats, p)
-		}
 		// Its first half goes by the question on purpose (the few answers before the day); the second, by the player.
 		if p := plan(metBeforeSQL, "his-001", 1, 0, 0, 1); strings.Count(p, "answers_question") > 1 ||
 			!strings.Contains(p, byKey) {
@@ -119,7 +113,7 @@ func (w *world) book(user int64) map[string]bool {
 // book in grey, as the answer wrote it.
 func (w *world) met(user int64, id string) {
 	w.t.Helper()
-	res, err := w.db.Write.Exec(`INSERT INTO runs (user_id, kind, pencil, questions, started_at, finished_at) VALUES (?, 'day', 1, '[]', 0, 0)`, user)
+	res, err := w.db.Write.Exec(`INSERT INTO runs (user_id, kind, questions, started_at, finished_at) VALUES (?, 'chapter', '[]', 0, 0)`, user)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -206,11 +200,29 @@ func TestInkAndGrey(t *testing.T) {
 		t.Errorf("the news's chapters in the order %v, the issue asked them %v", order, asked)
 	}
 
+	// Another game: grey only, right or wrong; and the issue's wrong one, right now, stays grey.
+	chapter, err := w.g.StartChapter(ctx, ana, "history")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.play(ana, chapter.ID, append(repeat(w.right, Length/2), repeat(w.wrong, Length/2)...)...)
+	book = w.book(ana)
+	for _, p := range w.picks(chapter.ID) {
+		if ink, written := book[p.ID]; !written || ink {
+			t.Errorf("a chapter's answer: written %v, ink %v", written, ink)
+		}
+	}
+	if n, _ := w.g.NewsOf(ctx, ana, chapter.ID); n.Ink != 0 || n.MetBefore != 0 {
+		t.Fatalf("a chapter's news: %+v", n)
+	}
+	if again, _ := w.g.InkOf(ctx, ana); !maps.Equal(again, ink) {
+		t.Fatalf("a chapter's game moved the ink: %v, was %v", again, ink)
+	}
 	w.consistent(ana)
 }
 
 // An answer says whether it wrote its fact in ink (Result.Ink: the run's „Записано с мастило“), as the book has it:
-// a right one in the issue met there first, never a wrong one or one met before; and an answer
+// a right one in the issue met there first, never a wrong one, one met before, or any in another game; and an answer
 // sent again (its reply lost) says the same.
 func TestAnswerSaysItsInk(t *testing.T) {
 	w := setup(t)
@@ -242,6 +254,15 @@ func TestAnswerSaysItsInk(t *testing.T) {
 				t.Errorf("the first answer sent again: ink %v, %v", again.Ink, err)
 			}
 		}
+	}
+	chapter, err := w.g.StartChapter(ctx, ana, "history")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.show(ana, chapter.ID)
+	w.wait(3 * time.Second)
+	if res, err := w.answer(ana, chapter.ID, 0, w.right(chapter.ID, 0)); err != nil || res.Ink {
+		t.Fatalf("a chapter's right answer: ink %v, %v", res.Ink, err)
 	}
 }
 
@@ -284,9 +305,8 @@ func TestScriptWritesNothing(t *testing.T) {
 	w.consistent(gal)
 }
 
-// The book as the answers write it, one by one, is the book the whole rule writes from them, through days and old
-// games (a chapter's, of a kind that went); and a guest's book brought to an account is written again with it: ink
-// once at most.
+// The book as the answers write it, one by one, is the book the whole rule writes from them, through days, chapters and
+// a duel; and a guest's book brought to an account is written again with it: ink once at most.
 func TestFactsAsTheRule(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
@@ -300,34 +320,26 @@ func TestFactsAsTheRule(t *testing.T) {
 			}
 		}
 		w.dayGame(ana, nil, mixed...)
-		w.oldGame(ana, func(n int) bool { return (n+day)%3 != 0 })
+		w.game(ana, nil, mixed...)
 		w.wait(24 * time.Hour)
 	}
 	w.consistent(ana)
-	// A guest who played an issue too, and an old chapter's game, brought to Ana's account: the book is the two books
-	// (review 2026-12-10), her ink stays hers, a fact in pencil goes to ink only if the guest had it in ink (got it
-	// right in the issue they met it in first, though Ana had met it before), the guest's chapter comes as pencil, and
-	// nothing else is lost; and the rule, written again over the games together, holds that book (facts.kept).
+	// A guest who played today's issue too, and a chapter's game, brought to Ana's account: her ink stays hers, the
+	// guest's chapter comes as pencil, and nothing else is lost.
 	w.dayGame(ana, nil)
 	before := w.book(ana)
 	w.since(ana, 30*24*time.Hour)
 	w.dayGame(bo, nil)
-	chapter := w.oldGame(bo, nil)
-	bos := w.book(bo)
+	chapter := w.game(bo, nil)
 	w.fold(bo, ana)
 	after := w.book(ana)
 	for id, ink := range before {
-		if want := ink || bos[id]; after[id] != want {
-			t.Errorf("%s: %v before the guest came (the guest's: %v), %v after", id, ink, bos[id], after[id])
-		}
-	}
-	for id, ink := range bos {
-		if ink && !after[id] {
-			t.Errorf("%s: in ink in the guest's book, not after", id)
+		if after[id] != ink {
+			t.Errorf("%s: %v before the guest came, %v after", id, ink, after[id])
 		}
 	}
 	for _, p := range w.picks(chapter) {
-		if ink, written := after[p.ID]; !written || ink && !before[p.ID] && !bos[p.ID] {
+		if ink, written := after[p.ID]; !written || ink && !before[p.ID] {
 			t.Errorf("the guest's chapter, %s: written %v, ink %v", p.ID, written, ink)
 		}
 	}
@@ -358,7 +370,7 @@ func TestFactsAsTheRule(t *testing.T) {
 }
 
 // The issue played a second time in one browser (SecondPlay) writes pencil only, as the answers then and by the
-// whole rule.
+// whole rule; a chapter's game is no second play of anything.
 func TestSecondPlayWritesGrey(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()

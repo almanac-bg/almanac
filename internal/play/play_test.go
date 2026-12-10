@@ -28,8 +28,6 @@ type world struct {
 	// clock is the world's time: the test moves it while the game's background work (a run's follow-up) reads it.
 	clock clock
 	next  int64
-	// eye is a player who has played the day and looks at the evening without a seat (evening_test.go: settledTo)
-	eye int64
 	// pace, if set, is how long a player takes over question n (three seconds otherwise).
 	pace func(n int) time.Duration
 	// inPlay is the bank the game plays, swapped as the server swaps it on a reload (one atomic pointer): a test puts
@@ -289,7 +287,7 @@ func TestTheDay(t *testing.T) {
 }
 
 // A question that belongs to the day is „На този ден“ in the day's ten, its day's line in the answer (and the review),
-// never before; the same question on another day has neither.
+// never before; the same question in a chapter's game, or on another day, has neither.
 func TestOnThisDay(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
@@ -344,15 +342,24 @@ func TestOnThisDay(t *testing.T) {
 	if dayOf(review[0].Reveal) != line || dayOf(review[1].Reveal) != "" {
 		t.Errorf("the review: %q, %q", dayOf(review[0].Reveal), dayOf(review[1].Reveal))
 	}
+
+	// A chapter's game, today: the question it deals is no day's.
+	chapter, _ := w.g.startChapter(ctx, u, MixChapter)
+	q, _ := w.b.Get(w.picks(chapter.ID)[0].ID)
+	date(q, "11-12")
+	if on, res := answer(chapter.ID, 0); on || dayOf(res.Reveal) != "" {
+		t.Errorf("a chapter's game: on this day %v, its line %q", on, dayOf(res.Reveal))
+	}
 }
 
-// A game is gone over on the day it ended (one ended just before midnight, right after it too), never days later.
+// A game is gone over on the day it ended (one ended just before midnight, right after it too), never days later;
+// a duel's on any day (TestFriendDuel).
 func TestReviewOnItsDay(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	ana := w.user()
 	w.at(15, 23, 50, 0)
-	s, err := w.g.StartDay(ctx, ana)
+	s, err := w.g.StartChapter(ctx, ana, "history")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -610,7 +617,7 @@ func TestBoardAndStreak(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.Players != 3 || b.Place != 2 {
+	if b.Players != 3 || b.Place != 2 || b.Top[0].Rights != 10 || !b.Top[1].Me || b.Mine.Rights != 7 {
 		t.Fatalf("board %+v", b)
 	}
 	if n, _ := w.g.Streak(ctx, ana); n != 1 {
@@ -690,12 +697,89 @@ func TestStreakForgives(t *testing.T) {
 	}
 }
 
+func TestChapters(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	u := w.user()
+	if _, err := w.g.StartChapter(ctx, u, "astrology"); !errors.Is(err, ErrNoChapter) {
+		t.Fatalf("an unknown chapter: %v", err)
+	}
+	first, err := w.g.StartChapter(ctx, u, "history")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.play(u, first.ID, repeat(w.right, Length)...)
+	firstPicks := map[string]bool{}
+	for _, p := range w.picks(first.ID) {
+		if q, _ := w.b.Get(p.ID); q.Base().Category != "history" {
+			t.Fatalf("%s in a history run", p.ID)
+		}
+		firstPicks[p.ID] = true
+	}
+	// The next run starts with what the player hasn't seen (and isn't today's).
+	second, _ := w.g.StartChapter(ctx, u, "history")
+	today, _ := w.g.DayQuestions(ctx)
+	unseen := 0
+	for _, q := range w.b.Live("history", "") {
+		if !firstPicks[q.Base().ID] && !today[q.Base().ID] {
+			unseen++
+		}
+	}
+	fresh := 0
+	for _, p := range w.picks(second.ID) {
+		if !firstPicks[p.ID] {
+			fresh++
+		}
+	}
+	if fresh < min(unseen, Length) {
+		t.Fatalf("%d fresh questions of %d unseen", fresh, unseen)
+	}
+	mix, err := w.g.startChapter(ctx, u, MixChapter)
+	if err != nil || mix.Total != Length {
+		t.Fatalf("„Микс“: %+v %v", mix, err)
+	}
+}
+
+// A chapter's game left is over: the chapter starts a new one, of questions the player hasn't answered, while the one
+// left still goes on by its id (a reload of the page that played it).
+func TestChapterLeftIsOver(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	u := w.user()
+	first, _ := w.g.StartChapter(ctx, u, "history")
+	w.play(u, first.ID, w.right, w.wrong, w.right)
+	if _, err := w.g.Show(ctx, u, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	again, err := w.g.StartChapter(ctx, u, "history")
+	if err != nil || again.ID == first.ID || again.At != 0 || len(again.Trail) != 0 {
+		t.Fatalf("the chapter again: %+v %v", again, err)
+	}
+	answered := map[string]bool{}
+	for _, p := range w.picks(first.ID)[:3] {
+		answered[p.ID] = true
+	}
+	for _, p := range w.picks(again.ID) {
+		if answered[p.ID] {
+			t.Fatalf("%s answered in the game left, and dealt again", p.ID)
+		}
+	}
+	// The page that played it, reloaded, has its question showing still, and answers it.
+	back, err := w.g.State(ctx, u, first.ID)
+	if err != nil || back.At != 3 || back.Question == nil || back.Done {
+		t.Fatalf("the game left, by its id: %+v %v", back, err)
+	}
+	if _, err := w.g.Answer(ctx, u, first.ID, 3, w.right(first.ID, 3)); err != nil {
+		t.Fatalf("answered after the chapter began again: %v", err)
+	}
+}
+
 func TestMergeKeepsTheAccountsDay(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	guest, owner := w.user(), w.user()
 	gs, _ := w.g.StartDay(ctx, guest)
-	chapter := w.oldGame(guest, nil)
+	chapter, _ := w.g.StartChapter(ctx, guest, "science")
 	os, _ := w.g.StartDay(ctx, owner)
 	// The guest chose no word from friends.
 	_, _ = w.db.Write.Exec(`INSERT INTO push_prefs (user_id, kind, wanted) VALUES (?, 'friends', 0)`, guest)
@@ -707,8 +791,8 @@ func TestMergeKeepsTheAccountsDay(t *testing.T) {
 	if err := w.db.Read.QueryRow(`SELECT wanted FROM push_prefs WHERE user_id = ? AND kind = 'friends'`, owner).Scan(&wanted); err != nil || wanted != 0 {
 		t.Fatalf("the guest's choice of notifications: %d %v", wanted, err)
 	}
-	if _, err := w.g.State(ctx, owner, chapter); err != nil {
-		t.Fatal("the guest's old chapter run didn't move")
+	if _, err := w.g.State(ctx, owner, chapter.ID); err != nil {
+		t.Fatal("the guest's chapter run didn't move")
 	}
 	if _, err := w.g.State(ctx, owner, gs.ID); !errors.Is(err, ErrNoRun) {
 		t.Fatal("the guest's day replaced the account's")
@@ -728,6 +812,8 @@ func TestStats(t *testing.T) {
 	}
 	day, _ := w.g.StartDay(ctx, u)
 	w.play(u, day.ID, append(repeat(w.right, 6), repeat(w.wrong, 4)...)...)
+	chapter, _ := w.g.StartChapter(ctx, u, "music")
+	w.play(u, chapter.ID, repeat(w.right, Length)...)
 	s, err := w.g.StatsOf(ctx, u)
 	if err != nil {
 		t.Fatal(err)
@@ -737,7 +823,7 @@ func TestStats(t *testing.T) {
 	}
 	// No lifetime totals (DECISIONS.md, „The direction“): nothing that counts them is said.
 	out, _ := json.Marshal(s)
-	for _, total := range []string{`"days"`, `"games"`, `"answers"`, `"right"`, `"facts"`, `"won"`, `"mastery"`, `"recent"`} {
+	for _, total := range []string{`"days"`, `"games"`, `"answers"`, `"right"`, `"facts"`, `"duels"`, `"won"`, `"mastery"`, `"recent"`} {
 		if strings.Contains(string(out), total) {
 			t.Errorf("the stats say %s: %s", total, out)
 		}
@@ -795,16 +881,21 @@ func TestFriends(t *testing.T) {
 		t.Fatalf("the friends' board: %+v %v", b, err)
 	}
 
+	// A duel between them counts in the record, from each side.
+	w.duel(ana, bo, repeat(w.right, Length), repeat(w.wrong, Length))
 	list, err := w.g.FriendsOf(ctx, ana)
-	if err != nil || len(list) != 1 || list[0].ID != bo {
+	if err != nil || len(list) != 1 || list[0].ID != bo || list[0].Won != 1 || list[0].Lost != 0 {
 		t.Fatalf("Ana's friends: %+v %v", list, err)
 	}
+	if list, _ := w.g.FriendsOf(ctx, bo); len(list) != 1 || list[0].Lost != 1 {
+		t.Fatalf("Bo's friends: %+v", list)
+	}
 
-	// A guest who signs in to an account brings their friends along.
+	// A guest who signs in to an account brings their friends and their record along.
 	if err := w.db.Tx(ctx, func(tx *sql.Tx) error { return w.g.Merge(tx, bo, vi) }); err != nil {
 		t.Fatal(err)
 	}
-	if list, _ := w.g.FriendsOf(ctx, ana); len(list) != 1 || list[0].ID != vi {
+	if list, _ := w.g.FriendsOf(ctx, ana); len(list) != 1 || list[0].ID != vi || list[0].Won != 1 {
 		t.Fatalf("Ana's friends after Bo signed in as Vi: %+v", list)
 	}
 	if err := w.g.Unfriend(ctx, vi, ana); err != nil {
@@ -882,6 +973,31 @@ func TestFriendRequests(t *testing.T) {
 	}
 }
 
+func TestDuelScore(t *testing.T) {
+	base := duelScore{rights: 7, tie: tiebreak{closeness: 500}}
+	for _, c := range []struct {
+		name string
+		o    duelScore
+		want int
+		by   string
+	}{
+		{"more right answers", duelScore{rights: 8}, 1, ""},
+		{"fewer right answers, closer", duelScore{rights: 6, tie: tiebreak{closeness: 1000}}, -1, ""},
+		{"a closer number", duelScore{rights: 7, tie: tiebreak{closeness: 600}}, 1, TieNumber},
+		{"even in both", duelScore{rights: 7, tie: base.tie}, 0, ""},
+	} {
+		if got := base.against(c.o); got != c.want {
+			t.Errorf("%s: %d, want %d", c.name, got, c.want)
+		}
+		if got := c.o.against(base); got != -c.want {
+			t.Errorf("%s, the other way: %d, want %d", c.name, got, -c.want)
+		}
+		if got := base.tieBy(c.o); got != c.by {
+			t.Errorf("%s: broken by %q, want %q", c.name, got, c.by)
+		}
+	}
+}
+
 // requestsIn is how many friend requests wait for a player's answer.
 func (w *world) requestsIn(user int64) int {
 	w.t.Helper()
@@ -908,7 +1024,8 @@ func TestAlmanac(t *testing.T) {
 	if err != nil || len(a.Facts) != 0 || a.Found != 0 || len(a.Ink) != 0 || a.Next != "" {
 		t.Fatalf("an empty almanac: %+v %v", a, err)
 	}
-	w.oldGame(ana, nil)
+	s, _ := w.g.StartChapter(ctx, ana, "general")
+	w.play(ana, s.ID, repeat(w.right, Length)...)
 	a, _ = w.g.AlmanacOf(ctx, ana, AlmanacQuery{Limit: AlmanacPage})
 	for _, f := range a.Facts {
 		if f.Fact == "" || f.Answer == "" || f.Chapter == "" {
@@ -916,7 +1033,7 @@ func TestAlmanac(t *testing.T) {
 		}
 	}
 	if len(a.Facts) == 0 || a.Found != len(a.Facts) || len(a.Ink) != 0 {
-		t.Fatalf("ten right answers in an old game, in pencil: %d facts of %d, ink %v", len(a.Facts), a.Found, a.Ink)
+		t.Fatalf("ten right answers in „general“, in pencil: %d facts of %d, ink %v", len(a.Facts), a.Found, a.Ink)
 	}
 	// What was learned stays when its question leaves play, unless it wasn't so.
 	n := len(a.Facts)
@@ -1020,14 +1137,14 @@ func TestAlmanacPages(t *testing.T) {
 		t.Fatalf("pages with a fact learned between them: %v", got)
 	}
 	if a, _ := w.g.AlmanacOf(ctx, ana, AlmanacQuery{Limit: 1}); len(a.Facts) != 1 || a.Facts[0].ID != fresh ||
-		a.Found != len(ids)+1 || a.Facts[0].Ink || a.Facts[0].Kind != "day" {
+		a.Found != len(ids)+1 || a.Facts[0].Ink || a.Facts[0].Kind != "chapter" {
 		t.Fatalf("the latest fact first: %+v", a)
 	}
 	// Found by its words, as they're written or not: a word of its answer finds it, in its chapter and in all; „Микс“ is
 	// no chapter of the book, and finds nothing.
 	f := mustQuestion(t, w, ids[0])
 	word := strings.ToUpper(strings.Fields(bank.AnswerText(f))[0])
-	if a, _ := w.g.AlmanacOf(ctx, ana, AlmanacQuery{Chapter: "mix", Search: word, Limit: AlmanacPage}); a.Found != 0 {
+	if a, _ := w.g.AlmanacOf(ctx, ana, AlmanacQuery{Chapter: MixChapter, Search: word, Limit: AlmanacPage}); a.Found != 0 {
 		t.Fatalf("„Микс“ as a chapter: %+v", a)
 	}
 	for _, chapter := range []string{"", f.Base().Category} {

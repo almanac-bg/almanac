@@ -39,9 +39,9 @@ func TestRequestLog(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(&log, nil)))
 	t.Cleanup(func() { slog.SetDefault(slog.New(slog.DiscardHandler)) })
 
-	token := "secretchapter" // a chapter of the book, as its page's path names it
+	token := "987654321098" // a duel, as its page's path names it
 	for _, c := range []struct{ path string }{
-		{"/almanac/" + token}, {"/players/secret_tag"},
+		{"/duel/" + token}, {"/players/secret_tag"},
 		{"/api/players/secret_tag"}, {"/api/health"},
 	} {
 		if status, _ := g.from("203.0.113.7", "GET", c.path, ""); status == 0 {
@@ -65,7 +65,7 @@ func TestRequestLog(t *testing.T) {
 		}
 	}
 	for route, ip := range map[string]bool{
-		"/almanac/…": true, "/players/…": true, // 404s: no such chapter, nobody has that tag
+		"/duel/…": true, "/players/…": true, // 404s: no such duel, nobody has that tag
 		"/api/players/{tag}": true, // 404s: someone may be walking them
 	} {
 		l, ok := routes[route]
@@ -88,7 +88,7 @@ func TestRequestLog(t *testing.T) {
 // (review 2026-11-18, S25).
 func TestPagesPrivate(t *testing.T) {
 	g := start(t)
-	for _, path := range []string{"/", "/almanac", "/privacy", "/nothing-here"} {
+	for _, path := range []string{"/", "/me", "/privacy", "/nothing-here"} {
 		res, err := http.Get(g.url + path)
 		if err != nil {
 			t.Fatal(err)
@@ -110,7 +110,7 @@ func TestPlainPagesFramed(t *testing.T) {
 		"/privacy": {`class="places-foot"`, `href="/friends"`, `<a class="back" href="/settings">`,
 			`<meta name="description" content="Какво пази АЛМАНАХ`, `<link rel="canonical" href="` + g.url + `/privacy">`},
 		"/privacy?from=signin": {`<a class="back" href="/signin">`, `<link rel="canonical" href="` + g.url + `/privacy">`},
-		"/mail/off?t=":         {`class="places-foot"`, `href="/friends"`, `<html lang="bg" data-heat="book">`},
+		"/mail/off?t=":         {`class="places-foot"`, `href="/friends"`, `<script src="/scheme.js">`},
 	} {
 		res, err := http.Get(g.url + path)
 		if err != nil {

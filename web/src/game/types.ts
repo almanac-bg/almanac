@@ -119,8 +119,7 @@ export interface Crowd {
   today?: boolean;
 }
 
-/** Typed guesses around a number's answer: equal parts of lo–hi (on a log scale if log), the shares beyond, and the
- * share that typed the answer itself (in no part: a point at the answer). */
+/** Typed guesses around a number's answer: equal parts of lo–hi (on a log scale if log), and the shares beyond. */
 export interface Spread {
   lo: number;
   hi: number;
@@ -128,7 +127,6 @@ export interface Spread {
   bins: number[];
   below: number;
   above: number;
-  exact?: number;
 }
 
 export type Answer =
@@ -161,13 +159,11 @@ export interface Shown {
   startsMs?: number;
   /** A day's question that belongs to its date: „На този ден“ beside its chapter. */
   onThisDay?: boolean;
-  /** A recall's question: the day its fact was last met, in pencil since („В молив от 29 ноември“). */
-  pencilled?: string;
 }
 
 export interface State {
   id: number;
-  kind: "day" | "recall";
+  kind: "day" | "chapter" | "duel";
   day?: string;
   chapter?: string;
   total: number;
@@ -175,13 +171,19 @@ export interface State {
   void?: number;
   at: number;
   rights: number;
-  /** How each answered question went, in the order dealt: the issue's, unless `first`. */
   trail: Mark[];
-  /** Of a day's run begun by a shared link, the place in the issue of the question it dealt first (play.State.First):
-   * the other nine came after it in the issue's order (link.ts, issueMarks). */
-  first?: number;
   question?: Shown;
   done: boolean;
+  /** In a duel played second, how the other side's answers went as far as the player has come (play.State.Against):
+   * each question answered, nothing of the one shown. */
+  against?: TheirMark[];
+}
+
+/** How a question of a duel went for the other side (play.DuelMark), as the player's run has it. */
+export interface TheirMark {
+  right?: boolean;
+  close?: boolean;
+  missed?: boolean;
 }
 
 export interface Result {
@@ -191,15 +193,10 @@ export interface Result {
   /** A right answer's fact, written in the Алманах in ink (the issue, met there first) or not (grey); not said, nothing
    * is said of which (play/ink.go). */
   ink?: boolean;
-  /** Of the day's issue or a recall, a fact the book has in pencil after this answer: it comes back in a week. */
-  pencil?: boolean;
   timedOut?: boolean;
   /** Of an answer sent again, the one the server took the first time (null: none), shown in place of the one sent now:
    * the same question may have been answered in another tab first (play.Result.Taken). */
   taken?: Answer | null;
-  /** Of the day's ten answered to their end, how many facts in pencil come back today: the last way on is
-   * Повторение then (play.Result.Recall). */
-  recall?: number;
   reveal: Reveal;
   state: State;
 }
@@ -226,11 +223,9 @@ export interface Score {
   /** The row's place on its board (play.Score.Place): shared by those as many right and as close on the number. */
   place?: number;
   me?: boolean;
-  face?: number;
+  avatar?: string;
   /** How each of the ten went: on the friends' board, once the viewer has finished the day. */
   trail?: Mark[];
-  /** The viewer's month against this friend, days won and lost (play.Score.Month). */
-  month?: { won: number; lost: number };
 }
 
 export interface Board {
@@ -238,8 +233,11 @@ export interface Board {
   players: number;
   /** How many of the day's questions count (ten, but for one that counts for nobody): what `average` is out of. */
   of: number;
-  /** The player's place among all, once they've played the day. */
+  top: Score[];
   place?: number;
+  mine?: Score;
   /** The day's right answers on average, once ten have played it. */
   average?: number;
+  /** How many played the day to each count of right answers, 0 to `of`, once ten have (people only). */
+  spread?: number[];
 }

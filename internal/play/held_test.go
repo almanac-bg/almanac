@@ -7,7 +7,7 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// A question new to the bank (from NewHeldFrom on) is held out of the Арена's games until a day has dealt it or
+// A question new to the bank (from NewHeldFrom on) is held out of chapter games and duels until a day has dealt it or
 // it is NewHeld days old; the day itself deals it, and a question without a date of joining, or from before the rule,
 // is old.
 func TestNewQuestionsHeldForTheDays(t *testing.T) {
@@ -43,7 +43,14 @@ func TestNewQuestionsHeldForTheDays(t *testing.T) {
 	if !bars.all[fresh] || bars.all[dealt] || bars.all[old] {
 		t.Fatalf("held: new %v, new but dealt %v, old %v", bars.all[fresh], bars.all[dealt], bars.all[old])
 	}
-	// No game but the day deals it: it's among the barred, which the Арена passes by (TestArenaDeck).
+	// No game but the day deals it: a chapter's draw passes it by.
+	for seed := range uint64(20) {
+		for _, p := range Draw(b, live[0].Base().Category, 0, nil, bars.all, nil, rand.New(rand.NewPCG(seed, 3))) {
+			if p.ID == fresh {
+				t.Fatalf("seed %d: a chapter's game dealt a held question", seed)
+			}
+		}
+	}
 	// The day deals them: a bank all new still makes its days.
 	for _, x := range live {
 		x.Extra().Added = "2026-11-28"

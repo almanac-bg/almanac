@@ -12,12 +12,11 @@ import (
 // Ink and grey (DECISIONS.md, „The direction“, as the Fable review amended it): every question a player meets puts its
 // fact in their Алманах once, and how says where. A right answer in the day's issue, the first time the player meets
 // that question, writes it in ink („мастило“, the one word for it): the one mark of the day's ten, the same that
-// counts in its score. Every other fact met is in the book in grey („в молив“), as met: a miss in the issue, any answer
-// in a game of a kind that went (a chapter's game, a duel's: their facts stay), and a right answer in the issue to a
-// question met before, in any game or in the Арена or Вечерта (a question they served, answered or watched:
-// arena_answers, evening_answers; they write nothing in the book). Grey counts toward no grade, and turns to ink only in a recall („Повторение“, recall.go: a fact in pencil back a
-// week after it was last met, answered right): nothing is ink twice, and a fact met before is in
-// ink only so. A game played at a script's speed (ShadowScript, fair.go) writes nothing. A question that counts for nobody in
+// counts in its score. Every other fact met is in the book in grey, as met: a miss in the issue, any answer (right or
+// not, or let run out) in a chapter's game, a duel, and a right answer in the issue to a question met
+// before, in any game or in the Арена (a question it served, answered or watched: arena_answers; the Арена itself
+// writes nothing in the book). Grey is never counted and never turns to ink: nothing is ink twice, and nothing played before is ink at
+// all. A game played at a script's speed (ShadowScript, fair.go) writes nothing. A question that counts for nobody in
 // its day (Pick.Void, day.go) writes nothing, and what it wrote goes when it's voided. The issue played a second
 // time in one browser (runs.pencil: SecondPlay, the day's answers in sight there) writes grey. A fact is written once.
 //
@@ -28,16 +27,15 @@ import (
 // writing as answers come are one rule: TestFactsAsTheRule plays them against each other.
 //
 // What the book shows of a fact is the bank's: a question whose fact turned out untrue (bank.Tail.Untrue) shows
-// nowhere, and one without a fact has nothing to show; neither counts in a chapter's ink. A chapter shows its ink
-// („180 знам“) and its grey beside it („7 в молив“, Almanac.Pencil), and nothing is out of anything (no denominator).
+// nowhere, and one without a fact has nothing to show; neither counts in a chapter's ink. A chapter shows one number,
+// its ink („180 с мастило“): grey is listed, never counted, and nothing is out of anything (no denominator).
 
 // shadowWrites is, in SQL over runs r, whether a run's answers write the book: any but a script's game.
 var shadowWrites = `r.shadow <> ` + strconv.Itoa(ShadowScript)
 
 // factsRule writes a player's book (?1) from their answers by the rule above, the whole of it: the first time they met
-// each question (any answer, any game), and of their answers in the day's issue or Повторение (the book holds those
-// alone: a game of a kind that went, a chapter's or a duel's, writes nothing in it, the owner, 2026-12-10), for each
-// question the one that's ink if any is (right, in a day's issue, at that first meeting), else the first.
+// each question (any answer, any game), and of their answers that write, for each question the one that's ink if any
+// is (right, in a day's issue, at that first meeting), else the first.
 //
 // It runs inside the one writer (a game found a script's, a merge), so both joins go from the player's runs
 // (runs_user) to their answers by its key, and CROSS JOIN keeps that order whatever the statistics say: left to the
@@ -48,20 +46,18 @@ var factsRule = `WITH met AS (
 		SELECT a.question_id, min(a.at) AS at FROM runs r CROSS JOIN answers a ON a.run_id = r.id
 		WHERE r.user_id = ?1 GROUP BY a.question_id),
 	meets AS (
-		SELECT a.question_id, a.at, a.run_id,
-			a.is_right AND (r.kind = 'day' AND NOT r.pencil AND a.at = m.at OR r.kind = 'recall') AS ink
+		SELECT a.question_id, a.at, a.run_id, a.is_right AND r.kind = 'day' AND NOT r.pencil AND a.at = m.at AS ink
 		FROM runs r CROSS JOIN answers a ON a.run_id = r.id CROSS JOIN met m ON m.question_id = a.question_id
-		WHERE r.user_id = ?1 AND r.kind IN ('day', 'recall') AND ` + shadowWrites + ` AND NOT ` + voidAt + `),
+		WHERE r.user_id = ?1 AND ` + shadowWrites + ` AND NOT ` + voidAt + `),
 	ranked AS (
 		SELECT *, row_number() OVER (PARTITION BY question_id ORDER BY ink DESC, at, run_id) AS k FROM meets)
 	INSERT INTO facts (user_id, question_id, ink, at, run_id)
-	SELECT ?1, question_id, ink, at, run_id FROM ranked WHERE k = 1
-	ON CONFLICT (user_id, question_id) DO NOTHING`
+	SELECT ?1, question_id, ink, at, run_id FROM ranked WHERE k = 1`
 
 // rewriteBook writes a player's book again from their answers (rewriteFacts) and counts their ranks again from it
 // (countRanksIn): a rank never falls, and one risen by it is told with the next news, as any
-// is. Whatever writes a book again does it so, so that a chapter's seal is never behind its ink („20 с мастило ·
-// Добър 4“), but for the ink of a day's issue still being played: it counts as that issue finishes, as any issue's
+// is. Whatever writes a book again does it so, so that a chapter's seal is never behind its ink („15 с мастило ·
+// Страница“), but for the ink of a day's issue still being played: it counts as that issue finishes, as any issue's
 // does, or once its day is over (ranks change only then: the privacy page says so).
 func rewriteBook(ctx context.Context, tx *sql.Tx, b *bank.Bank, userID int64, now time.Time) error {
 	if err := rewriteFacts(tx, userID); err != nil {
@@ -71,10 +67,9 @@ func rewriteBook(ctx context.Context, tx *sql.Tx, b *bank.Bank, userID int64, no
 }
 
 // rewriteFacts writes a player's book again from their answers, by the whole rule (factsRule); rewriteBook counts
-// their ranks again after it. A fact a merge kept in ink (facts.kept: Merge, inkKept) stays as it is: the rule over
-// the two players' games together may say otherwise, but the book is the two books (TestFactsAsTheRule).
+// their ranks again after it.
 func rewriteFacts(tx *sql.Tx, userID int64) error {
-	if _, err := tx.Exec(`DELETE FROM facts WHERE user_id = ? AND NOT kept`, userID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM facts WHERE user_id = ?`, userID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(factsRule, userID); err != nil {
@@ -85,41 +80,32 @@ func rewriteFacts(tx *sql.Tx, userID int64) error {
 }
 
 // arenaMetRule is the rule's last part, apart from factsRule (which the browser tests keep a copy of, over runs alone):
-// a fact the rule wrote in ink (?1's) goes grey if the Арена, or Вечерта (evening_answers, by the player's seats), served
-// its question to the player before it, as metBefore says as the answer comes. It goes from the player's matches (arena_matches_user) to what each served by its key, as
+// a fact the rule wrote in ink (?1's) goes grey if the Арена served its question to the player before it, as metBefore
+// says as the answer comes. It goes from the player's matches (arena_matches_user) to what each served by its key, as
 // metBeforeSQL's last part does (TestHistoryQueriesGoByThePlayer).
-// A fact a merge kept (facts.kept) stays in ink, as does a fact recalled (recall.go): it was in pencil, the Арена's meeting with it before or not, and recalled.
-const arenaMetRule = `UPDATE facts SET ink = 0 WHERE user_id = ?1 AND ink AND NOT kept AND (EXISTS (SELECT 1
+const arenaMetRule = `UPDATE facts SET ink = 0 WHERE user_id = ?1 AND ink AND EXISTS (SELECT 1
 		FROM arena_matches m CROSS JOIN arena_answers x ON x.match_id = m.id
-		WHERE m.user_id = ?1 AND +x.question_id = facts.question_id AND x.at < facts.at)
-	OR EXISTS (SELECT 1 FROM evening_seats s CROSS JOIN evening_answers x ON x.seat_id = s.id
-		WHERE s.user_id = ?1 AND +x.question_id = facts.question_id AND x.at < facts.at))
-	AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.id = facts.run_id AND r.kind = 'recall')`
+		WHERE m.user_id = ?1 AND +x.question_id = facts.question_id AND x.at < facts.at)`
 
 // writeFact writes the fact of the question a run stands at (r.at), just answered (right or not, or let run out), at a
 // moment (ms): in ink if it's right, in the day's issue, and the player's first meeting with it, else in grey; nothing
 // if the book has it already (written once), the run is a script's (shadowWrites), or the question counts for nobody.
 // It says whether it wrote the fact in ink (Result.Ink: the run says so).
 func (g *Game) writeFact(tx *sql.Tx, r *run, at int64, right bool) (bool, error) {
-	p := r.picks[r.now()]
-	if r.shadow == ShadowScript || p.Void || r.kind != "day" && r.kind != "recall" {
-		return false, nil // the book is the issue's and Повторение's alone (factsRule)
+	p := r.picks[r.at]
+	if r.shadow == ShadowScript || p.Void {
+		return false, nil
 	}
 	ink := false
-	switch {
-	case right && r.kind == "day" && !r.pencil:
+	if right && r.kind == "day" && !r.pencil {
 		met, err := metBefore(tx, r, p.ID)
 		if err != nil {
 			return false, err
 		}
 		ink = !met
-	case right && r.kind == "recall":
-		ink = true // a fact in pencil, recalled: in ink now, from this answer (recall.go)
 	}
-	// A fact is written once; one in pencil is written again in ink by a recall's right answer, never the other way.
 	res, err := tx.Exec(`INSERT INTO facts (user_id, question_id, ink, at, run_id) VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT (user_id, question_id) DO UPDATE SET ink = 1, at = excluded.at, run_id = excluded.run_id
-		WHERE excluded.ink AND NOT facts.ink`, r.userID, p.ID, ink, at, r.id)
+		ON CONFLICT (user_id, question_id) DO NOTHING`, r.userID, p.ID, ink, at, r.id)
 	if err != nil {
 		return false, err
 	}
@@ -128,14 +114,13 @@ func (g *Game) writeFact(tx *sql.Tx, r *run, at int64, right bool) (bool, error)
 }
 
 // metBefore is whether a player met a question of their day's run (r) before it: an answer to it before the day began
-// (by the question's answers, in time: only the few from before its day), or in another game of theirs begun late
-// enough to be played into it (a day's or a recall's, in its grace: dayLate), by their own games: never by everyone's
-// answers to the day's question; or
-// in the Арена or Вечерта, at any time before this answer (a day played late, in its grace, after a match that served it).
+// (by the question's answers, in time: only the few from before its day), or in another game of theirs begun in the
+// days a game can last (a duel's DuelFor), by their own games: never by everyone's answers to the day's question; or
+// in the Арена, at any time before this answer (a day played late, in its grace, after a match that served it).
 func metBefore(tx *sql.Tx, r *run, id string) (bool, error) {
 	start, _ := dayBounds(r.day)
 	var met bool
-	err := tx.QueryRow(metBeforeSQL, id, r.userID, start, start-dayLate.Milliseconds(), r.id).Scan(&met)
+	err := tx.QueryRow(metBeforeSQL, id, r.userID, start, start-(DuelFor+dayLate).Milliseconds(), r.id).Scan(&met)
 	return met, err
 }
 
@@ -152,9 +137,7 @@ const metBeforeSQL = `SELECT EXISTS (SELECT 1 FROM answers a JOIN runs o ON o.id
 	OR EXISTS (SELECT 1 FROM runs o CROSS JOIN answers a ON a.run_id = o.id
 		WHERE o.user_id = ?2 AND o.started_at >= ?4 AND o.id <> ?5 AND +a.question_id = ?1)
 	OR EXISTS (SELECT 1 FROM arena_matches m CROSS JOIN arena_answers x ON x.match_id = m.id
-		WHERE m.user_id = ?2 AND +x.question_id = ?1)
-	OR EXISTS (SELECT 1 FROM evening_seats s CROSS JOIN evening_answers x ON x.seat_id = s.id
-		WHERE s.user_id = ?2 AND +x.question_id = ?1)`
+		WHERE m.user_id = ?2 AND +x.question_id = ?1)`
 
 // Written is a fact as the book has it: its question, and ink or grey.
 type written struct {
@@ -190,7 +173,7 @@ func writtenIn(ctx context.Context, db querier, b *bank.Bank, userID int64, asOf
 			return err
 		}
 		r.kind, r.day = w.at.kind, w.at.day
-		if !asOf.IsZero() && !r.finished && !r.dayOver(asOf) {
+		if !asOf.IsZero() && !r.finished && (r.kind != "day" || !r.dayOver(asOf)) {
 			continue
 		}
 		if q, ok := b.Get(w.id); ok && writtenShows(q) {

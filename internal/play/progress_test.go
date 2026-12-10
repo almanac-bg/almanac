@@ -2,36 +2,34 @@ package play
 
 import (
 	"errors"
+	"slices"
 	"testing"
 )
 
-// A player's face is theirs alone: another one nobody has is theirs for the asking; one someone has, or none at all,
-// isn't. Before they have one (past FaceCount players), they show their id's.
-func TestFaces(t *testing.T) {
+// Every animal is every player's from the first day, by its shape alone; nothing else is an avatar.
+func TestAvatars(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
-	ana, bo := w.user(), w.user()
-	if look, _ := w.g.LookOf(ctx, ana); look.Face != int(ana%FaceCount) {
-		t.Fatalf("without one: %+v", look)
+	ana := w.user()
+	if look, _ := w.g.LookOf(ctx, ana); look.Avatar != DefaultAvatar(ana) {
+		t.Fatalf("before choosing: %+v", look)
 	}
-	if err := w.g.SetFace(ctx, bo, 5); err != nil {
-		t.Fatal(err)
-	}
-	if look, _ := w.g.LookOf(ctx, bo); look.Face != 5 {
-		t.Fatalf("Bo's: %+v", look)
-	}
-	if err := w.g.SetFace(ctx, ana, 5); !errors.Is(err, ErrFaceTaken) {
-		t.Fatalf("a face someone has: %v", err)
-	}
-	for _, bad := range []int{-1, FaceCount} {
-		if err := w.g.SetFace(ctx, ana, bad); !errors.Is(err, ErrNoFace) {
-			t.Fatalf("no such face %d: %v", bad, err)
+	for _, shape := range Shapes {
+		if err := w.g.SetAvatar(ctx, ana, shape); err != nil {
+			t.Fatalf("%s: %v", shape, err)
 		}
 	}
-	if err := w.g.SetFace(ctx, bo, 5); err != nil {
-		t.Fatalf("one's own face again: %v", err)
+	if look, _ := w.g.LookOf(ctx, ana); look.Avatar != "lynx" {
+		t.Fatalf("the last chosen: %+v", look)
 	}
-	if err := w.g.SetFace(ctx, bo, 6); err != nil || w.g.SetFace(ctx, ana, 5) != nil {
-		t.Fatalf("a face let go is anyone's: %v", err)
+	for _, bad := range []string{"crown", "flame", "fox-gold", "fox-natural", "", "fox/ring"} {
+		if err := w.g.SetAvatar(ctx, ana, bad); !errors.Is(err, ErrNoAvatar) {
+			t.Fatalf("%q: %v", bad, err)
+		}
+	}
+	// Every starter's animal is drawn among the shapes, first, in order: a new player's default is one a player may
+	// choose.
+	if !slices.Equal(Shapes[:len(Starters)], Starters) || len(Shapes) != 15 {
+		t.Fatalf("shapes %v", Shapes)
 	}
 }

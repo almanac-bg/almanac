@@ -1,15 +1,15 @@
 // Signing in by email, with a code: on a page of its own (`/signin`, „Вход“: signInPage), in Настройки, on Днес
-// (come from the streak's mail, signed out), and on the Алманах's title page (a guest keeping their game). The same code keeps a guest's game with the email, or signs in to the profile the
+// (come from the streak's mail, signed out), on Профил (a guest keeping their game), and wherever a game asks for a
+// profile (a duel with a friend). The same code keeps a guest's game with the email, or signs in to the profile the
 // email has (which the guest's game here then joins): what came of it is said (lib/keep.ts, keptWords) to `done`.
 
 import { type ApiError, api } from "../lib/api.ts";
 import { type Child, h, onCleanup, signal, when } from "../lib/dom.ts";
 import { embedded } from "../lib/embedded.ts";
-import { onStage } from "../lib/heat.ts";
 import { keptWords } from "../lib/keep.ts";
 import { pushable, pushOn } from "../lib/push.ts";
 import { entry, go, leave, title } from "../lib/router.ts";
-import { notice, type User, user } from "../state.ts";
+import { notice, setLook, type User, user } from "../state.ts";
 import { back, emailWords, inSight } from "../ui.ts";
 
 export interface SignInOptions {
@@ -38,45 +38,38 @@ export const noEmailLine = "Тук не може да се влиза с име�
 
 /** The sign-in page (`/signin`: „Вход“, in the bar and on the cover): under the bar's mark alone (app.ts: no places,
  * no „Вход“), the way back to where the visitor came from (else Днес), and the form, nothing else. Signed in, back
- * there, what came of it said where that page says such things (Днес, the Алманах: notice). A player signed in already has
- * nothing to do here: their Алманах. Sent from the Арена (`?to=arena`, a page of its own): back there, signed in. */
+ * there, what came of it said where that page says such things (Днес, Профил: notice). A player signed in already has
+ * nothing to do here: Профил. Sent from the Арена (`?to=arena`, a page of its own): back there, signed in. */
 export function signInPage(): Child {
   title("Вход");
   // come from the Арена (/arena, a page of its own, for players with a profile): back there once signed in
   const arena = new URLSearchParams(location.search).get("to") === "arena";
   if (user.peek()?.email) {
     if (arena) location.replace("/arena");
-    else go("/almanac", true);
+    else go("/me", true);
     return null;
   }
   const from = entry().from ?? "/";
-  // On the cover's blue, the form one sheet of paper under „Вход“.
-  onStage("h1");
   return h(
     "section",
-    { class: "screen stage-form" },
-    back(from, "Назад"),
-    h("h1", { class: "page-h" }, "Вход"),
-    h(
-      "div",
-      { class: "paper form-sheet" },
-      signIn({
-        form: "signin",
-        focus: true,
-        done: (said) => {
-          if (arena) {
-            // in place of this page: Back from the Арена never comes to a form already used
-            location.replace("/arena");
-            return;
-          }
-          if (/^\/(almanac)?([?#]|$)/.test(from)) notice.set(said);
-          // Once the player is set (signIn sets them after this), so that the page come back to draws them as they are.
-          queueMicrotask(() => leave(from));
-        },
-      }),
-    ),
+    { class: "screen narrow" },
+    h("div", { class: "intro" }, back(from, "Назад"), h("h1", null, "Влез в профила си")),
+    signIn({
+      form: "signin",
+      focus: true,
+      done: (said) => {
+        if (arena) {
+          // in place of this page: Back from the Арена never comes to a form already used
+          location.replace("/arena");
+          return;
+        }
+        if (/^\/(me)?([?#]|$)/.test(from)) notice.set(said);
+        // Once the player is set (signIn sets them after this), so that the page come back to draws them as they are.
+        queueMicrotask(() => leave(from));
+      },
+    }),
     // Where an email is asked for, what's kept and why is a tap away, a guest's too (Настройки has it for a player).
-    h("p", { class: "stage-quiet" }, h("a", { class: "link tap", href: "/privacy?from=signin" }, "Какво пазим и защо")),
+    h("p", null, h("a", { class: "link tap", href: "/privacy?from=signin" }, "Какво пазим и защо")),
   );
 }
 
@@ -170,12 +163,13 @@ export function signIn({
             e.preventDefault();
             if (code.peek().length !== digits.peek()) return missing(`Кодът е от ${digits.peek()} цифри.`, codeField);
             run(async () => {
-              const r = await api<{ user: User; new?: boolean }>("POST", "/api/auth/verify", {
+              const r = await api<{ user: User; avatar?: string; daysLeft?: number }>("POST", "/api/auth/verify", {
                 email: email.peek(),
                 code: code.peek(),
               });
               keepSent(null);
-              done?.(keptWords(user.peek(), r.user, r.new), r.user);
+              done?.(keptWords(user.peek(), r.user, r.daysLeft), r.user);
+              setLook(r.avatar ?? "", r.user.id);
               user.set(r.user);
               // The browser has a new session, and its notifications went along with it (account.Verify); any it
               // turned on before they were kept with a session are told again, to be kept with this one.

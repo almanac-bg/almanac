@@ -8,8 +8,9 @@ import (
 	"github.com/almanac-bg/almanac/internal/play"
 )
 
-// finish is the history's last hours: the regular with friends and one asking (as Приятели shows them), then the
-// clock at the end, and the server's sweeps once more.
+// finish is the history's last hours: the regular with friends, a friend's duel waiting for them and one of theirs
+// waiting for a friend (as Приятели and Днес show them), then the clock at the end, and the server's sweeps once
+// more.
 func (w *world) finish() error {
 	w.rewind(w.end.Add(-230 * time.Minute))
 	for _, p := range w.players {
@@ -18,6 +19,24 @@ func (w *world) finish() error {
 		}
 		if err := w.befriended(p, 5); err != nil {
 			return err
+		}
+		ids, err := w.friendIDs(p)
+		if err != nil {
+			return err
+		}
+		for i, id := range ids[:min(2, len(ids))] {
+			for _, o := range w.players {
+				if o.id != id {
+					continue
+				}
+				from, to := o, p // the first: a friend's duel waiting for the regular; the second: theirs, waiting
+				if i == 1 {
+					from, to = p, o
+				}
+				if err := w.friendDuel(from, to); err != nil {
+					return err
+				}
+			}
 		}
 		if err := w.news(p); err != nil {
 			return err
@@ -141,6 +160,10 @@ func (w *world) about(p *player) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	duels, err := w.g.DuelsOf(ctx, p.id)
+	if err != nil {
+		return "", err
+	}
 	ranks, err := w.g.RanksOf(ctx, p.id)
 	if err != nil {
 		return "", err
@@ -167,8 +190,9 @@ func (w *world) about(p *player) (string, error) {
 	if err := w.one(&days, `SELECT count(*) FROM active_days WHERE user_id = ?`, p.id); err != nil {
 		return "", err
 	}
-	facts := fmt.Sprintf("%d days played, streak %d (spare %v), %s, %d friends (%d asking)", days, streak.Days,
-		streak.Spare, rank, len(friends), len(asking))
+	facts := fmt.Sprintf("%d days played, streak %d (spare %v), %s, %d friends (%d asking), "+
+		"duels: %d to play, %d waiting, %d played", days, streak.Days, streak.Spare, rank,
+		len(friends), len(asking), len(duels.Yours), len(duels.Theirs), len(duels.Played))
 	fail := func(why string) (string, error) {
 		return "", fmt.Errorf("seed: the %s persona %s: %s", p.persona, why, facts)
 	}
@@ -179,10 +203,11 @@ func (w *world) about(p *player) (string, error) {
 		}
 		return "day two: played yesterday's ten (a guest), not today's yet; " + facts, nil
 	case keyRegular:
-		if len(friends) < 3 || len(asking) == 0 || days < min(25, w.opt.Days*2/3) {
-			return fail("isn't a month's regular with friends and one asking")
+		if len(friends) < 3 || len(asking) == 0 || days < min(25, w.opt.Days*2/3) || len(duels.Yours) == 0 ||
+			len(duels.Theirs) == 0 {
+			return fail("isn't a month's regular with friends, one asking, a friend's duel to play and one of theirs waiting")
 		}
-		return "a month's regular with friends and one asking; " + facts, nil
+		return "a month's regular with friends, one asking, a friend's duel to play and one waiting; " + facts, nil
 	case keyLapsed:
 		e, err := w.latelyEnded(p)
 		if err != nil || e == nil {

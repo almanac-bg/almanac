@@ -68,9 +68,9 @@ func (a *Accounts) Handoff(ctx context.Context, userID int64) (string, error) {
 // (ErrHandoffHere). Opened where it was made, current is the link's player.
 func handing(tx *sql.Tx, token, session string) (from User, current *User, err error) {
 	var email sql.NullString
-	err = tx.QueryRow(`SELECT u.id, u.name, u.tag, u.email, u.admin, `+userFace+` FROM handoffs h JOIN users u ON u.id = h.user_id
+	err = tx.QueryRow(`SELECT u.id, u.name, u.tag, u.email, u.admin FROM handoffs h JOIN users u ON u.id = h.user_id
 		WHERE h.token_hash = ? AND h.expires_at > ?`, hashToken(token), store.Now()).
-		Scan(&from.ID, &from.Name, &from.Tag, &email, &from.Admin, &from.Face)
+		Scan(&from.ID, &from.Name, &from.Tag, &email, &from.Admin)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && email.Valid) { // a profile's (the guest kept it since): none
 		return from, nil, ErrNoHandoff
 	}

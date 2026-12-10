@@ -1,16 +1,16 @@
 // The pieces several screens draw with: the verdict and the fact, the streak, numbers with what they count, and each
 // chapter's colour. The stylesheet draws them; these only say what to draw.
 
-import { drawFace, faceFromName, faceSpec } from "./art/face.ts";
 import { picture } from "./art/picture.ts";
 import { petal } from "./art/pictures.ts";
-import type { Credit } from "./game/types.ts";
+import type { Credit, Score } from "./game/types.ts";
 import { errorText, passing } from "./lib/api.ts";
-import { append, type Child, h, listen, scope } from "./lib/dom.ts";
-import { calm } from "./lib/prefs.ts";
-import { formatNumber, formatValue, found, hyphenate, issueOf, keepNumbers, keepShort, weekday } from "./lib/words.ts";
-import { empty, gradeOf, press, rankName, rankNames, wax } from "./seal.ts";
-import { chaptersAndMix, user } from "./state.ts";
+import { hourInBulgaria } from "./lib/day.ts";
+import { append, type Child, h, listen, onCleanup, scope, signal } from "./lib/dom.ts";
+import { calm, type Scheme, scheme, setScheme } from "./lib/prefs.ts";
+import { count, formatNumber, formatValue, found, hyphenate, keepNumbers, keepShort, stakeWords } from "./lib/words.ts";
+import { glyphBox, rankName, rankNames, sealParts } from "./seal.ts";
+import { chapters, chaptersAndMix, starters, user } from "./state.ts";
 
 export { formatNumber, formatValue };
 
@@ -41,6 +41,44 @@ export function verdict(kind: VerdictKind, words = verdictWords[kind]): Child {
     h("span", { class: "verdict-sign", "aria-hidden": "true" }),
     h("div", { class: "verdict-says" }, h("strong", { class: "verdict-word" }, words)),
   );
+}
+
+/** A segmented switch of a few choices: tabs that switch what a screen shows, or (`radio`) a setting to choose. */
+export function segmented<T>(
+  label: string,
+  options: [T, Child][],
+  now: () => T,
+  choose: (v: T) => void,
+  small = false,
+  radio = false,
+): Child {
+  return h(
+    "div",
+    { class: small ? "segmented small" : "segmented", role: radio ? "radiogroup" : "tablist", "aria-label": label },
+    options.map(([id, text]) =>
+      h(
+        "button",
+        {
+          type: "button",
+          role: radio ? "radio" : "tab",
+          [radio ? "aria-checked" : "aria-selected"]: () => now() === id,
+          onclick: () => choose(id),
+        },
+        text,
+      ),
+    ),
+  );
+}
+
+/** How the game looks on this device (prefs.ts: scheme): as the device is set, or Night or Day whatever it says. Not
+ * „Тема“: in the game that's what questions are about. */
+export function schemeSwitch(): Child {
+  const schemes: [Scheme, string][] = [
+    ["device", "Като устройството"],
+    ["night", "Нощ"],
+    ["day", "Ден"],
+  ];
+  return segmented("Изглед", schemes, scheme, setScheme, false, true);
 }
 
 /** The fact behind an answer; over it, for a question of the day's ten dealt on its date, what happened that day
@@ -112,7 +150,7 @@ export function leaf(chapter: string, parts: Child, cls = "", fold: { next?: str
 /** How one of the day's ten went, as a tile says it. */
 export type TileState = "right" | "near" | "wrong" | "void" | "later";
 
-export const tileWords: Record<TileState, string> = {
+const tileWords: Record<TileState, string> = {
   right: "вярно",
   near: "близо",
   wrong: "грешно",
@@ -165,41 +203,46 @@ export function mini(marks: { right: boolean; close?: boolean; void?: boolean }[
 
 const svgNS = "http://www.w3.org/2000/svg";
 
-/** A chapter's seal (seal.ts): its grade pressed in wax of its colour, or before one an empty dashed ring; read
- * aloud as „История: Добър 4“. */
+/** A chapter's seal (seal.ts): its rank as its silhouette, the chapter's glyph in its middle, `size` across (24 at the
+ * least; from 32, Летопис's number past the first). Named for a screen reader: „История: Тетрадка“. */
 export function seal(chapter: string, rank: number, size = 32, cls = ""): SVGSVGElement {
   const svg = document.createElementNS(svgNS, "svg");
-  const g = gradeOf(rank);
-  svg.setAttribute("viewBox", "0 0 64 64");
+  svg.setAttribute("viewBox", "0 0 48 48");
   svg.setAttribute("width", String(size));
   svg.setAttribute("height", String(size));
-  svg.setAttribute("class", ["seal", `ch-${chapter}`, g ? "" : "none", cls].filter(Boolean).join(" "));
+  svg.setAttribute("class", ["seal", `ch-${chapter}`, cls].filter(Boolean).join(" "));
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", `${chapterName(chapter)}: ${g ? rankName(rank) : "още без оценка"}`);
-  const path = (d: string, c: string) => {
-    const p = document.createElementNS(svgNS, "path");
-    p.setAttribute("d", d);
-    p.setAttribute("class", c);
-    svg.append(p);
-  };
-  if (!g) {
-    path(empty, "seal-empty");
-    return svg;
+  svg.setAttribute("aria-label", `${chapterName(chapter)}: ${rankName(rank)}`);
+  for (const p of sealParts(rank)) {
+    const path = document.createElementNS(svgNS, "path");
+    path.setAttribute("d", p.d);
+    path.setAttribute("class", [p.fill && `f-${p.fill}`, p.stroke && `s-${p.stroke}`].filter(Boolean).join(" "));
+    if (p.width) path.setAttribute("stroke-width", String(p.width));
+    svg.append(path);
   }
-  path(wax, "seal-wax");
-  path(press, "seal-press");
-  const n = document.createElementNS(svgNS, "text");
-  for (const [k, v] of Object.entries({ x: 32, y: 32, "text-anchor": "middle", "dominant-baseline": "central" }))
-    n.setAttribute(k, String(v));
-  n.setAttribute("class", "seal-grade");
-  n.textContent = String(g);
-  svg.append(n);
+  const art = picture(`chapter-${chapter}`, `ch-${chapter}`);
+  art.setAttribute("x", String(glyphBox.x));
+  art.setAttribute("y", String(glyphBox.y));
+  art.setAttribute("width", String(glyphBox.size));
+  art.setAttribute("height", String(glyphBox.size));
+  svg.append(art);
+  // Летопис · 2 and on: its number on a tab at the corner, where it can be read.
+  if (rank >= 7 && size >= 32) {
+    const tab = document.createElementNS(svgNS, "rect");
+    for (const [k, v] of Object.entries({ x: 29, y: 30, width: 18, height: 14, rx: 4, class: "seal-tab" }))
+      tab.setAttribute(k, String(v));
+    const n = document.createElementNS(svgNS, "text");
+    for (const [k, v] of Object.entries({ x: 38, y: 41, "text-anchor": "middle", class: "seal-n" }))
+      n.setAttribute(k, String(v));
+    n.textContent = String(rank - 5);
+    svg.append(tab, n);
+  }
   return svg;
 }
 
-/** A chapter's rank as a player's page has it (play.ChapterRank): its grade (0 before any), its ink, the ink its grade
- * starts at and the ink the next one does. */
-export interface ChapterRank {
+/** Where a chapter stands between two ranks (play.ChapterRank; play.Step): its rank (0 before any), its ink, the ink
+ * its rank starts at and the ink the next one does. */
+export interface Standing {
   chapter: string;
   level: number;
   ink: number;
@@ -207,81 +250,288 @@ export interface ChapterRank {
   nextAt: number;
 }
 
-/** The ladder of a chapter's grades, Среден 3 to Отличен 6, each its seal and its name: the one reached (`rank`)
- * ringed in ink and its name heavy, those below as they are, those to come faded.
- * On a grade risen. A narrow ladder names only the reached one, by its own width (app.css, a container
+/** The ink still to come to the next rank: never 0 (the next rank, held for a day's count: play.StepOf). */
+const leftOf = (s: Standing) => Math.max(1, s.nextAt - s.ink);
+
+/** The steps of a chapter's way to its next rank, in ink, as its bar shows them: its way halved, and halved again at
+ * its right end, until five or fewer are left, and those one ink each (5: 1, 1, 1, 1, 1; 15: 8, 4, 1, 1, 1; 250: 125, 63,
+ * 31, 16, 8, 4, 1, 1, 1). So the bar is never more steps than an eye counts at a glance, and the last ones before a
+ * rank are each a fact. */
+export function stepsOf(way: number): number[] {
+  const steps: number[] = [];
+  let left = Math.max(1, way);
+  while (left > 5) {
+    const half = Math.ceil(left / 2);
+    steps.push(half);
+    left -= half;
+  }
+  for (; left > 0; left--) steps.push(1);
+  return steps;
+}
+
+/** A chapter's bar as steps (stepsOf), each with how full it is, 0 to 1, and its share of the bar: the way is its ink
+ * out of the next rank's (1 of 5, 40 of 100: never empty just past a rank); past Летопис, where each rank is a further
+ * hundred, the ink within its hundred. Each step takes half the bar the one before it does, the last two alike (1/2,
+ * 1/4, 1/8, 1/8): the big ones far from the rank, the small ones near it. Never the whole: the next rank isn't held
+ * yet. */
+export function barOf(s: Standing): { fill: number; share: number }[] {
+  const start = s.level > rankNames.length ? s.from : 0;
+  const steps = stepsOf(s.nextAt - start);
+  let done = Math.max(0, s.nextAt - leftOf(s) - start);
+  return steps.map((n, i) => {
+    const fill = Math.min(1, done / n);
+    done = Math.max(0, done - n);
+    return { fill, share: 2 ** -Math.min(i + 1, steps.length - 1) };
+  });
+}
+
+/** Where a chapter stands, in words: the rank it holds („Страница“, „Летопис · 2“; before a first, „Още без печат“),
+ * and what's left to the next („още 8 до „Тетрадка““). */
+export function standingWords(s: Standing): [now: string, next: string] {
+  const next = rankName(s.level + 1).replaceAll(" ", " ");
+  // Where it must break, between its halves: „още 8“, „до „Тетрадка““.
+  return [s.level > 0 ? rankName(s.level) : "Още без печат", `още ${leftOf(s)} до „${next}“`];
+}
+
+/** Where a chapter stands, one way everywhere (Профил's seals, a chapter's head and card, the result's line): a bar in
+ * the chapter's colour (in ink on its sheet) of steps filled for its ink out of the next rank's (barOf), so how many
+ * are left shows without reading a number, and under it its two
+ * ends named: the rank held at the left, in ink, and what's left to the next at the right. Where both don't fit on a
+ * line, the right goes under the left, never cut; `named` false (a narrow card, its rank said over the bar), the right
+ * one alone. The bar is for the eye: the words say it. */
+export function standing(s: Standing, named = true): HTMLElement {
+  const [now, next] = standingWords(s);
+  return h(
+    "span",
+    { class: `standing ch-${s.chapter}` },
+    h(
+      "span",
+      { class: "standing-bar", "aria-hidden": "true" },
+      barOf(s).map(({ fill, share }) =>
+        h(
+          "span",
+          { style: { "flex-grow": String(share) } },
+          h("i", { style: { width: `${Math.round(fill * 1000) / 10}%` } }),
+        ),
+      ),
+    ),
+    h(
+      "span",
+      { class: "standing-words" },
+      named ? h("b", { class: s.level > 0 ? "standing-now" : "standing-now none" }, now) : null,
+      h("span", { class: "standing-next" }, next),
+    ),
+  );
+}
+
+/** A chapter's rank as Профил and a player's page have it (play.ChapterRank). */
+export type ChapterRank = Standing;
+
+/** A player's head, one look on Профил and on a player's page: the avatar (`face`: on Профил a button with „Смени“
+ * under it), the name, the @username, the streak as it is now under them (`streak`: its days, „Играе от 11 дни без
+ * прекъсване“ on another's page, „Играеш от …“ on one's own, `own`; nothing while there's none, never an ended one's,
+ * DECISIONS.md). `why`, Профил's only: what the week forgives, said when the pointer rests on the streak (a phone has
+ * it where a day missed is forgiven). */
+export function profileHead(
+  face: Child,
+  name: Child,
+  tag: string | (() => string | undefined),
+  streak: () => number | undefined,
+  why?: () => string | undefined,
+  own = false,
+): HTMLElement {
+  const at = (t: string | undefined) => (t ? h("span", { class: "me-tag" }, `@${t}`) : null);
+  return h(
+    "div",
+    { class: "me-head" },
+    face,
+    h(
+      "div",
+      { class: "me-who" },
+      h("h1", null, name),
+      h("p", { class: "me-ids" }, typeof tag === "function" ? () => at(tag()) : at(tag)),
+      () => streakLine(streak(), why?.(), own),
+    ),
+  );
+}
+
+/** The streak in a player's head, a quiet line under the @username: „Играеш от 58 дни без прекъсване“ (one's own) or
+ * „Играе от …“ (another's), its number heavy. Nothing while there's none. */
+function streakLine(days: number | undefined, why: string | undefined, own: boolean): Child {
+  if (!days) return null;
+  return h(
+    "p",
+    { class: "me-line me-streak", title: why },
+    own ? "Играеш от " : "Играе от ",
+    h("b", { class: "num" }, formatNumber(days)),
+    days === 1 ? " ден без прекъсване" : " дни без прекъсване",
+  );
+}
+
+/** „Печати“, one section on Профил and on a player's page: the seals' list (sealList), or `none` before a first seal;
+ * beside the heading the book's whole ink, the rows' summed („47 факта с мастило“; nothing at none). */
+export function sealsSection(ranks: ChapterRank[], none: Child): HTMLElement {
+  const had = sealsHad(ranks);
+  const ink = had.reduce((n, r) => n + r.ink, 0);
+  return h(
+    "section",
+    { class: "sect me-seals" },
+    h(
+      "div",
+      { class: "sect-head" },
+      h("h2", null, "Печати"),
+      ink > 0 ? h("span", { class: "sect-note seals-ink" }, `${count(ink, "факт", "факта")} с мастило`) : null,
+    ),
+    sealList(had) ?? none,
+  );
+}
+
+/** The chapters with a rank, the most ink first (then in the bank's order: a stable sort keeps it). */
+function sealsHad(ranks: ChapterRank[]): ChapterRank[] {
+  return chapters
+    .map((c) => ranks.find((r) => r.chapter === c.id))
+    .filter((r): r is ChapterRank => !!r && r.level > 0)
+    .sort((a, b) => b.ink - a.ink);
+}
+
+/** A player's seals, one list, a row a chapter with a rank, the most ink first (sealsHad): the seal (its glyph in
+ * it); the chapter's name with its ink at the row's end; under them where it stands (standing: its bar, „Страница“
+ * under its left end and „още 8 до „Тетрадка““ under its right). A view, never a choice. Nothing before a first seal:
+ * the page says what brings one. */
+function sealList(had: ChapterRank[]): Child {
+  if (!had.length) return null;
+  return h(
+    "ul",
+    { class: "seal-list" },
+    had.map((r) => {
+      // The seal for the eye: the words beside it say it.
+      const s = seal(r.chapter, r.level, 40);
+      s.removeAttribute("role");
+      s.removeAttribute("aria-label");
+      s.setAttribute("aria-hidden", "true");
+      return h(
+        "li",
+        { class: `seal-row ch-${r.chapter}` },
+        s,
+        h(
+          "span",
+          { class: "seal-row-body" },
+          // The name and the ink on a line while they fit; the ink under the name where they don't (large text).
+          h(
+            "span",
+            { class: "seal-row-head" },
+            h("b", { class: "seal-row-name" }, chapterName(r.chapter)),
+            h(
+              "span",
+              { class: "seal-row-ink" },
+              h("b", { class: "num" }, formatNumber(r.ink)),
+              h("span", null, " с мастило"),
+            ),
+          ),
+          standing(r),
+        ),
+      );
+    }),
+  );
+}
+
+/** The ladder of a chapter's ranks, Бележка to Летопис, each its seal and its name: the one reached (`rank`; Летопис
+ * for „Летопис · 2“ and on, named so) ringed in ink and its name heavy, those below as they are, those to come faded.
+ * On a rank-up and Профил. A narrow ladder names only the reached one, by its own width (app.css, a container
  * query); every seal stays. */
 export function ladder(chapter: string, rank: number, size = 24): HTMLElement {
   const at = Math.min(rank, rankNames.length);
   return h(
     "ol",
     { class: `ladder ch-${chapter}`, "aria-label": `${chapterName(chapter)}: ${rankName(rank)}` },
-    rankNames.map((_, i) => {
+    rankNames.map((name, i) => {
       const step = i + 1;
       return h(
         "li",
         { class: step < at ? "past" : step === at ? "now" : "later", "aria-current": step === at ? "step" : undefined },
         seal(chapter, step, size),
-        h("span", { class: "ladder-name" }, rankName(step)),
+        h("span", { class: "ladder-name" }, step === at ? rankName(rank) : name),
       );
     }),
   );
 }
 
-/** The day's masthead (`.masthead`, the v7 mockup's „НЕДЕЛЯ · ДНЕС Е НИКУЛДЕН“): the weekday, and the day's name
- * where it has one (bank.DayName: „Днес е Никулден“, „В памет на Левски“), else its issue („Брой 29“: `issue`, else
- * the day's). A narrow screen breaks the line after the „·“, never before it (`.day-mast`). */
-export function dayMasthead(day: string, name?: string, issue = issueOf(day)): HTMLElement {
+/** A streak at stake while the day's ten wait (play/runs.go: it runs to yesterday until they're played), in a line
+ * (stakeWords), read again each minute, so a screen left open turns to the evening's line: on the day's card and under
+ * a chapter's result. */
+export function stakeLine(days: number, spare: boolean): Child {
+  if (days < 1) return null;
+  const hour = signal(hourInBulgaria());
+  const every = setInterval(() => hour.set(hourInBulgaria()), 60_000);
+  onCleanup(() => clearInterval(every));
+  return h("p", { class: "day-stake" }, () => stakeWords(days, spare, hour()));
+}
+
+/** Duels between two players, the way it's said to one of them: „печелиш 2, губиш 1, 1 равенство“, by verbs, so whose
+ * wins they are is never in doubt (each part only when there are some; „2 победи“ under a friend's name read as
+ * theirs as well as one's own). */
+export const record = (won: number, lost: number, drawn: number) =>
+  [won ? `печелиш ${won}` : "", lost ? `губиш ${lost}` : "", drawn ? count(drawn, "равенство", "равенства") : ""]
+    .filter(Boolean)
+    .join(", ");
+
+/** How a player shows to others: their avatar (a shape). */
+export interface Look {
+  avatar?: string;
+}
+
+/** Every avatar's name: the animals, each anyone's to choose from the first day (account.Animals), in the order the
+ * choice shows them. */
+export const shapeNames: Record<string, string> = {
+  fox: "Лисица",
+  bear: "Мечка",
+  cat: "Котка",
+  hare: "Заек",
+  hedgehog: "Таралеж",
+  dog: "Куче",
+  deer: "Елен",
+  stork: "Щъркел",
+  frog: "Жаба",
+  mouse: "Мишка",
+  squirrel: "Катерица",
+  sheep: "Овца",
+  turtle: "Костенурка",
+  badger: "Язовец",
+  lynx: "Рис",
+};
+
+/** An avatar for someone without one of their own: picked from their name, the same every time. */
+function fromName(name: string): string {
+  let n = 0;
+  for (const c of name) n = (n * 31 + (c.codePointAt(0) ?? 0)) >>> 0;
+  return starters[n % starters.length] ?? "fox";
+}
+
+/** An avatar: the drawn animal in its own colours, on a rounded tile of its scene (DECISIONS.md: an avatar is a face,
+ * so an animal, in its own colours, and nothing on it: never a seal). `id` is the shape, as the server sends a look;
+ * what isn't an animal is the one their name gives. The picture is for the eye (the name is said in words nearby). */
+export function avatar(id: string | undefined, opts: { size?: "s" | "l"; name?: string } = {}) {
+  const shape = id && Object.hasOwn(shapeNames, id) ? id : fromName(opts.name ?? "");
   return h(
-    "p",
-    { class: "masthead day-mast" },
-    h("span", null, weekday(day)),
-    name
-      ? h("span", null, /^В /.test(name) ? null : "Днес е\u00a0", h("span", { class: "issue-national" }, name))
-      : h("span", { class: "issue-n" }, `Брой\u00a0${issue}`),
+    "span",
+    // The shape's class gives it its colours and its scene's (app.css, .tone-natural).
+    { class: ["avatar", opts.size, "tone-natural", `sh-${shape}`].filter(Boolean).join(" ") },
+    h("span", { class: "avatar-tile", "aria-hidden": "true" }, picture(shape, "avatar-pic")),
   );
 }
 
-/** How a player shows to others: their face (its number: art/face.ts). */
-export interface Look {
-  face?: number;
-}
-
-/** A player's avatar: their face, bold shapes on a dark disc of its own tint, theirs alone (DECISIONS.md: nothing on
- * it, never a seal). `face` is its number, as the server sends a look; without one, the face their name gives. The
- * picture is for the eye (the name is said in words nearby). */
-export function avatar(face: number | undefined, opts: { size?: "s" | "l"; name?: string } = {}) {
-  const cls = ["avatar", opts.size].filter(Boolean).join(" ");
-  const disc = h("span", { class: "avatar-disc", "aria-hidden": "true" });
-  // A player gone: a bare disc, nobody's face.
-  if (face !== undefined && face < 0) return h("span", { class: cls }, disc);
-  const n = face ?? faceFromName(opts.name ?? "");
-  const f = drawFace(faceSpec(n));
-  disc.innerHTML = f.svg; // drawn here from numbers, never from text
-  return h("span", { class: cls, style: { "--d1": f.d1, "--d2": f.d2 }, "data-face": String(n) }, disc);
-}
-
-/** The mark's four petals, leaning as the wordmark's letters do: each petal the same shape, grown a little and moved
- * out from the middle, the top two shifted right and the bottom two left (tan 11° of their height); the gold one leads,
- * up and to the right (web/public/favicon.svg, internal/card: the same numbers). */
-export const markPetals: { turn: number; gold: boolean; transform: string }[] = [45, 135, 225, 315].map((turn) => ({
-  turn,
-  gold: turn === 45,
-  transform: `translate(${turn === 45 || turn === 315 ? 2.4 : -2.4} 0) rotate(${turn} 32 32) translate(0 -2) translate(32 32) scale(1.14) translate(-32 -32)`,
-}));
-
-/** The mark: the rosette leaning, its gold petal up and to the right (web/public/favicon.svg, bare). */
+/** The mark: the rosette, four petals, the gold one up and to the left (web/public/favicon.svg, bare). */
 export function rosette(): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "4 5 56 54");
+  svg.setAttribute("viewBox", "5 5 54 54");
   svg.setAttribute("class", "rosette");
   svg.setAttribute("aria-hidden", "true");
-  for (const p of markPetals) {
+  for (const turn of [-45, 45, 135, 225]) {
     const path = document.createElementNS(ns, "path");
     path.setAttribute("d", petal);
-    path.setAttribute("transform", p.transform);
-    path.setAttribute("class", p.gold ? "petal gold" : "petal");
+    path.setAttribute("transform", `rotate(${turn} 32 32)`);
+    path.setAttribute("class", turn < 0 ? "petal gold" : "petal");
     svg.append(path);
   }
   return svg;
@@ -290,8 +540,15 @@ export function rosette(): SVGSVGElement {
 /** Whether a tag is the player's own (tags are lower case on the server: account.NormalTag). */
 export const isOwnTag = (tag: string) => !!tag && tag.toLowerCase() === user.peek()?.tag?.toLowerCase();
 
-/** Where a player's page is: by their tag; one's own is their Алманах, wherever it's named (a board, friends). */
-export const profileHref = (tag: string) => (isOwnTag(tag) ? "/almanac" : `/players/${tag}`);
+/** Where a player's profile is: by their tag; one's own is Профил, wherever it's named (a board, friends, a duel). */
+export const profileHref = (tag: string) => (isOwnTag(tag) ? "/me" : `/players/${tag}`);
+
+/** A day's score as a row says it (a friend's, a board's): the right answers in a heavy numeral, „от 10“ small beside
+ * them, never parted from them. */
+export const rightsOf = (rights: number, of: number): Child => [
+  h("b", { class: "rank-n" }, String(rights)),
+  h("small", null, ` от ${of}`),
+];
 
 const latinVowel = /[aeiouyàáâãäåæèéêëìíîïòóôõöøùúûüý]/i;
 
@@ -405,7 +662,7 @@ export function who(name: Child, look: Look = {}, extra: Child = null, plainName
   return h(
     tag ? "a" : "span",
     tag ? { class: "who", href: profileHref(tag) } : { class: "who" },
-    avatar(look.face, { size: "s", name: plainName }),
+    avatar(look.avatar, { size: "s", name: plainName }),
     h(
       "span",
       { class: "who-text" },
@@ -423,10 +680,10 @@ export function who(name: Child, look: Look = {}, extra: Child = null, plainName
 
 /** A player's row, a friend's or a board's (Приятели's lists, Днес's friends): what comes before the avatar (a board's
  * place), the avatar, the name across the row (a way to their profile; on a second line rather than
- * cut), their day on a line under it, and what comes after (removing a friend). */
+ * cut), their day on a line under it, and what comes after (a friend's duel). */
 export function playerRow(
   cls: string,
-  look: { name: string; face?: number },
+  look: { name: string; avatar?: string },
   tag: string | undefined,
   name: Child,
   day: Child,
@@ -437,7 +694,7 @@ export function playerRow(
     "li",
     { class: cls },
     before,
-    avatar(look.face, { name: look.name }),
+    avatar(look.avatar, { name: look.name }),
     h(
       "div",
       { class: "friend-text" },
@@ -447,6 +704,20 @@ export function playerRow(
     after,
   );
 }
+
+/** A day's row on a board (Приятели's, Днес's friends), built as a friend's (`playerRow`): its place before the
+ * avatar (none on Днес, whose list leaves the player out, so places would skip), „ти“ after the player's own name
+ * (their row washed), and under the name the score, the day's small squares after it (only where the server sends
+ * them: once the viewer has finished the day). */
+export const scoreRow = (s: Score, place: number | null, gap = false) =>
+  playerRow(
+    ["rank-row", s.me && "me", gap && "gap", place === null && "unplaced"].filter(Boolean).join(" "),
+    s,
+    s.tag,
+    nameWords(s.name, s.me ? h("span", { class: "rank-you" }, " ти") : null),
+    [h("span", { class: "rank-score" }, rightsOf(s.rights, s.of)), s.trail?.length ? mini(s.trail) : null],
+    place === null ? null : h("span", { class: "rank-place" }, String(place)),
+  );
 
 /** A screen that couldn't load, never a dead end: what went wrong (lib/api.ts, errorText); „Опитай пак“ where trying
  * again can help, and the same by itself as the line comes back; and a way on (`way`: Днес, unless the screen is
@@ -524,7 +795,7 @@ export function sheet(
   return box;
 }
 
-/** The way back to where a screen is reached from (a chapter, from the Алманах; Настройки, from it too): back in the
+/** The way back to where a screen is reached from (a way to play, from Днес; Настройки, from Профил): back in the
  * history when that's the page before, else that page in place of this one (router.ts, leave), never a new entry. */
 export function back(href: string, label: string): Child {
   return h(

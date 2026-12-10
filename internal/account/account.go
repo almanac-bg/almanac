@@ -61,18 +61,29 @@ type User struct {
 	Tag   string `json:"tag"`
 	Email string `json:"email,omitempty"`
 	Admin bool   `json:"admin,omitempty"`
-	// Face is the player's face (play.SetFace changes it), as their own pages show it in the corner.
-	Face int `json:"face"`
-	// New is, as Verify answers, that the sign-in made the profile: its email had none (a slip in it, maybe), and the
-	// browser had no guest to keep with it.
-	New bool `json:"-"`
 }
-
-// userFace is a player's face in a query over users u: theirs, or, past FaceCount players, their id's (play.faceColumn).
-var userFace = `coalesce(u.face, u.id % ` + strconv.Itoa(FaceCount) + `)`
 
 // Guest is a player without an email yet: their progress lives on this browser only.
 func (u *User) Guest() bool { return u.Email == "" }
+
+// Drawn is whether the player still has the name drawn for them (createUser): their animal and three digits.
+func (u User) Drawn() bool {
+	rest, ok := strings.CutPrefix(u.Name, AnimalOf(u.ID).Name+" ")
+	if !ok || len(rest) != 3 && len(rest) != 5 {
+		return false
+	}
+	return strings.Trim(rest, "0123456789") == ""
+}
+
+// TagDrawn is whether the player still has the tag drawn for them (draw): their animal's and four digits, or "new"
+// and nine. Name and tag are chosen apart (Rename), so each is drawn or not on its own.
+func (u User) TagDrawn() bool {
+	number := func(prefix string, n int) bool {
+		rest, ok := strings.CutPrefix(u.Tag, prefix)
+		return ok && len(rest) == n && strings.Trim(rest, "0123456789") == ""
+	}
+	return number(AnimalOf(u.ID).Tag, 4) || number("new", 9)
+}
 
 // MarshalJSON is a player as their own screen knows them: with Drawn, wherever they're sent.
 func (u User) MarshalJSON() ([]byte, error) {
@@ -141,22 +152,15 @@ var (
 	ErrNoMail      = errors.New("mail doesn't reach the address")
 )
 
-// WrongCode is a wrong code that may still be tried again: Left tries remain (ErrBadCode). Replaced: it's the code
-// this one replaced (SendCode), from the earlier mail, which works no more: the latest mail has the one that does.
-type WrongCode struct {
-	Left     int
-	Replaced bool
-}
+// WrongCode is a wrong code that may still be tried again: Left tries remain (ErrBadCode).
+type WrongCode struct{ Left int }
 
 func (e WrongCode) Error() string        { return fmt.Sprintf("wrong code, %d tries left", e.Left) }
 func (e WrongCode) Is(target error) bool { return target == ErrBadCode }
 
 // TooSoon is a code asked for while the browser's last one, to the same address, is still alive and was sent less
-// than CodeEvery ago: another may go in Wait (ErrTooSoon). Digits is how long that one is, on its way to the browser.
-type TooSoon struct {
-	Wait   time.Duration
-	Digits int
-}
+// than CodeEvery ago: another may go in Wait (ErrTooSoon).
+type TooSoon struct{ Wait time.Duration }
 
 func (e TooSoon) Error() string        { return fmt.Sprintf("a code was just sent, again in %v", e.Wait) }
 func (e TooSoon) Is(target error) bool { return target == ErrTooSoon }
@@ -264,9 +268,9 @@ func sessionUser(tx *sql.Tx, token string) (*User, error) {
 	}
 	var u User
 	var email sql.NullString
-	err := tx.QueryRow(`SELECT u.id, u.name, u.tag, u.email, u.admin, `+userFace+` FROM sessions s
-		JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?`, hashToken(token), store.Now()).
-		Scan(&u.ID, &u.Name, &u.Tag, &email, &u.Admin, &u.Face)
+	err := tx.QueryRow(`SELECT u.id, u.name, u.tag, u.email, u.admin FROM sessions s JOIN users u ON u.id = s.user_id
+		WHERE s.token_hash = ? AND s.expires_at > ?`, hashToken(token), store.Now()).
+		Scan(&u.ID, &u.Name, &u.Tag, &email, &u.Admin)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -327,15 +331,15 @@ func (a *Accounts) Guest(ctx context.Context) (User, string, error) {
 	return u, token, err
 }
 
-// createUser makes a player with a name and a tag drawn for them, until they choose their own (draw: drawn.go), and
-// the lowest face nobody has (none past FaceCount).
+// createUser makes a player with a name and a tag drawn for them, until they choose their own: one animal for both,
+// the one their avatar starts as (Animals), and a number.
 func createUser(tx *sql.Tx, email string) (User, error) {
 	now := store.Now()
 	var mail any
 	if email != "" {
 		mail = email
 	}
-	// Made first, under a tag of its own, then named.
+	// The id picks the animal, so the player is made first, under a tag of its own, and named after.
 	var u User
 	for range 50 {
 		tag := "new" + digits(9)
@@ -353,21 +357,54 @@ func createUser(tx *sql.Tx, email string) (User, error) {
 	if u.ID == 0 {
 		return User{}, errors.New("no free tag")
 	}
-	if _, err := tx.Exec(`UPDATE users SET face = (SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM users WHERE face = 0) THEN 0
-		ELSE (SELECT min(a.face) + 1 FROM users a WHERE a.face IS NOT NULL AND a.face + 1 < ?2
-			AND NOT EXISTS (SELECT 1 FROM users b WHERE b.face = a.face + 1)) END) WHERE id = ?1`, u.ID, FaceCount); err != nil {
-		return User{}, err
-	}
-	if err := tx.QueryRow(`SELECT `+userFace+` FROM users u WHERE u.id = ?`, u.ID).Scan(&u.Face); err != nil {
-		return User{}, err
-	}
 	var err error
 	u.Name, u.Tag, err = draw(tx, u.ID)
 	return u, err
 }
 
-// FaceCount is how many faces there are (play.FaceCount: web/src/art/face.ts draws face n of them).
-const FaceCount = 62400
+// draw gives a player the name and tag drawn for them: their animal (the one their avatar starts as: Animals) and a
+// number, each free. Every tag of the animal taken, the tag is "new" and nine digits.
+func draw(tx *sql.Tx, id int64) (name, tag string, err error) {
+	if name, err = drawName(tx, id); err != nil {
+		return "", "", err
+	}
+	a := AnimalOf(id)
+	for i := range 60 {
+		tag = a.Tag + digits(4)
+		if i >= 50 {
+			tag = "new" + digits(9)
+		}
+		res, err := tx.Exec(`UPDATE OR IGNORE users SET tag = ? WHERE id = ?`, tag, id)
+		if err != nil {
+			return "", "", err
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			return name, tag, nil
+		}
+	}
+	return "", "", errors.New("no free tag")
+}
+
+// drawName gives a player the name drawn for them, one no other player has: their animal and three digits, or, with
+// those hard to find free, five.
+func drawName(tx *sql.Tx, id int64) (string, error) {
+	a := AnimalOf(id)
+	for i := range 60 {
+		n := 3
+		if i >= 30 {
+			n = 5
+		}
+		name := a.Name + " " + digits(n)
+		res, err := tx.Exec(`UPDATE OR IGNORE users SET name = ?, name_key = ? WHERE id = ?`, name, NameKey(name), id)
+		if err != nil {
+			return "", err
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			return name, nil
+		}
+	}
+	return "", errors.New("no free name")
+}
 
 // Session finds who a token signs in, and keeps the session alive while it's used: each day it's used (once a day at
 // most) its end moves SessionDays on, and renewed says so, for the browser's cookie to move on with it.
@@ -379,9 +416,9 @@ func (a *Accounts) Session(ctx context.Context, token string) (*User, bool, erro
 	var u User
 	var email sql.NullString
 	var seen, expires int64
-	err := a.DB.Read.QueryRowContext(ctx, `SELECT u.id, u.name, u.tag, u.email, u.admin, `+userFace+`, s.seen_at,
-		s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, hash,
-	).Scan(&u.ID, &u.Name, &u.Tag, &email, &u.Admin, &u.Face, &seen, &expires)
+	err := a.DB.Read.QueryRowContext(ctx, `SELECT u.id, u.name, u.tag, u.email, u.admin, s.seen_at, s.expires_at
+		FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, hash,
+	).Scan(&u.ID, &u.Name, &u.Tag, &email, &u.Admin, &seen, &expires)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
@@ -417,8 +454,8 @@ func (a *Accounts) Delete(ctx context.Context, userID int64) error {
 
 // remove deletes a player, inside the caller's transaction: every way a player goes (Delete, CleanUp, a guest folded
 // into an account, a guest a game is brought to: TakeHandoff) comes here. What's theirs goes with them by the schema (ON DELETE CASCADE: sessions, runs and
-// answers, friends, ...); what others keep of them is kept without them, by the schema (SET NULL: a report of a
-// question) and by each part of the game's Forget, told first; and their address goes from wherever else it's kept: mail
+// answers, friends, ...); what others keep of them is kept without them, by the schema (SET NULL: the other side of a
+// duel) and by each part of the game's Forget, told first; and their address goes from wherever else it's kept: mail
 // on its way to it, codes, wrong codes and codes mailed counted, and whether mail reaches it (mail.Unqueue).
 func (a *Accounts) remove(tx *sql.Tx, id int64) error {
 	var email sql.NullString
@@ -626,8 +663,7 @@ func (a *Accounts) SendCode(ctx context.Context, email, asked, site string) (Ask
 		if misses >= Misses {
 			out.Digits = LongCodeDigits
 		}
-		replaced, err := a.replace(tx, asked, email, out.Digits, now)
-		if err != nil {
+		if err := a.replace(tx, asked, email, out.Digits, now); err != nil {
 			return err
 		}
 		if off, err := mailer.Suppressed(tx, email, now); err != nil || off {
@@ -652,9 +688,9 @@ func (a *Accounts) SendCode(ctx context.Context, email, asked, site string) (Ask
 		if _, err := tx.Exec(`INSERT INTO code_mails (email, at) VALUES (?, ?)`, email, store.Ms(now)); err != nil {
 			return err
 		}
-		_, err = tx.Exec(`INSERT INTO sign_in_codes (asker, email, code_hash, digits, sent_at, expires_at, mail, replaced)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			asker, email, a.codeHash(email, code), out.Digits, store.Ms(now), store.Ms(now.Add(CodeTTL)), mail, replaced)
+		_, err = tx.Exec(`INSERT INTO sign_in_codes (asker, email, code_hash, digits, sent_at, expires_at, mail)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			asker, email, a.codeHash(email, code), out.Digits, store.Ms(now), store.Ms(now.Add(CodeTTL)), mail)
 		return err
 	})
 	if err != nil {
@@ -666,43 +702,34 @@ func (a *Accounts) SendCode(ctx context.Context, email, asked, site string) (Ask
 
 // replace ends the last code of the browser that kept the token asked, as it asks for another (to email, of so many
 // digits): not within CodeEvery while it's alive and to the same address (TooSoon; a short one is dead once the next
-// is long), and its mail goes no more if it's still waiting. It gives back the ended code's hash if that was to the
-// same address and its time not out (else nil): kept with the next (sign_in_codes.replaced), so that the code of a
-// mail that came first, put in, is told it was replaced (WrongCode.Replaced), not merely wrong. Only the latest
-// works: two alive at once would be two codes to guess.
-func (a *Accounts) replace(tx *sql.Tx, asked, email string, digits int, now time.Time) ([]byte, error) {
+// is long), and its mail goes no more if it's still waiting.
+func (a *Accounts) replace(tx *sql.Tx, asked, email string, digits int, now time.Time) error {
 	if asked == "" {
-		return nil, nil
+		return nil
 	}
 	var to string
-	var hash []byte
 	var sent, expires int64
 	var was, tries int
 	var mail sql.NullInt64
-	err := tx.QueryRow(`SELECT email, code_hash, digits, sent_at, expires_at, tries, mail FROM sign_in_codes
-		WHERE asker = ?`, hashToken(asked)).Scan(&to, &hash, &was, &sent, &expires, &tries, &mail)
+	err := tx.QueryRow(`SELECT email, digits, sent_at, expires_at, tries, mail FROM sign_in_codes WHERE asker = ?`,
+		hashToken(asked)).Scan(&to, &was, &sent, &expires, &tries, &mail)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+		return nil
 	}
 	if err != nil {
-		return nil, err
+		return err
 	}
 	alive := to == email && expires > store.Ms(now) && tries < CodeTries && was >= digits
 	if wait := CodeEvery - time.Duration(store.Ms(now)-sent)*time.Millisecond; alive && wait > 0 {
-		return nil, TooSoon{Wait: wait, Digits: was}
+		return TooSoon{Wait: wait}
 	}
 	if mail.Valid {
 		if err := a.Outbox.Drop(tx, mail.Int64); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	if _, err := tx.Exec(`DELETE FROM sign_in_codes WHERE asker = ?`, hashToken(asked)); err != nil {
-		return nil, err
-	}
-	if to != email || expires <= store.Ms(now) {
-		return nil, nil
-	}
-	return hash, nil
+	_, err = tx.Exec(`DELETE FROM sign_in_codes WHERE asker = ?`, hashToken(asked))
+	return err
 }
 
 // missesOf is how many wrong codes an address has had in its stretch of MissesKept.
@@ -794,11 +821,11 @@ func (a *Accounts) Verify(ctx context.Context, p Proof, session string) (User, s
 	err = a.DB.Tx(ctx, func(tx *sql.Tx) error {
 		now := time.Now()
 		var to string
-		var hash, replaced []byte
+		var hash []byte
 		var digits, tries int
 		var expires int64
-		err := tx.QueryRow(`SELECT email, code_hash, digits, expires_at, tries, replaced FROM sign_in_codes
-			WHERE asker = ?`, asker).Scan(&to, &hash, &digits, &expires, &tries, &replaced)
+		err := tx.QueryRow(`SELECT email, code_hash, digits, expires_at, tries FROM sign_in_codes WHERE asker = ?`,
+			asker).Scan(&to, &hash, &digits, &expires, &tries)
 		switch {
 		case p.Asked == "", errors.Is(err, sql.ErrNoRows), err == nil && (to != email || expires <= store.Ms(now)):
 			return ErrCodeExpired
@@ -818,9 +845,7 @@ func (a *Accounts) Verify(ctx context.Context, p Proof, session string) (User, s
 			return err
 		}
 		if !hmac.Equal(hash, a.codeHash(email, code)) {
-			// The code of a mail before the latest, put in: a try all the same (it was as guessable as any).
-			wrong = WrongCode{Left: CodeTries - tries - 1,
-				Replaced: replaced != nil && hmac.Equal(replaced, a.codeHash(email, code))}
+			wrong = WrongCode{Left: CodeTries - tries - 1}
 			if tries+1 >= CodeTries || short && misses+1 >= Misses {
 				wrong = ErrCodeTries
 			}
@@ -840,8 +865,8 @@ func (a *Accounts) Verify(ctx context.Context, p Proof, session string) (User, s
 
 		var owner User
 		var fold, upgraded bool
-		err = tx.QueryRow(`SELECT u.id, u.name, u.tag, u.admin, `+userFace+` FROM users u WHERE u.email = ?`, email).
-			Scan(&owner.ID, &owner.Name, &owner.Tag, &owner.Admin, &owner.Face)
+		err = tx.QueryRow(`SELECT id, name, tag, admin FROM users WHERE email = ?`, email).
+			Scan(&owner.ID, &owner.Name, &owner.Tag, &owner.Admin)
 		switch {
 		case err == nil:
 			owner.Email = email
@@ -858,7 +883,6 @@ func (a *Accounts) Verify(ctx context.Context, p Proof, session string) (User, s
 			if u, err = createUser(tx, email); err != nil {
 				return err
 			}
-			u.New = true
 		default:
 			return err
 		}
@@ -894,7 +918,7 @@ func (a *Accounts) Verify(ctx context.Context, p Proof, session string) (User, s
 
 // fold moves what player `from` has into player `to` (Merge), and deletes `from`. A name `from` chose becomes `to`'s
 // if `to` still has the one drawn for it (Drawn), and a tag `from` chose likewise (TagDrawn), each on its own, since
-// they're chosen apart (Rename): chosen beats drawn (the face is the account's: play.Merge). The tag is taken
+// they're chosen apart (Rename): the player's own look, as the avatar is (Merge), chosen beats drawn. The tag is taken
 // once `from` is gone, since a tag is one player's.
 func (a *Accounts) fold(tx *sql.Tx, from, to int64) error {
 	guest, account := User{ID: from}, User{ID: to}
@@ -923,4 +947,32 @@ func (a *Accounts) fold(tx *sql.Tx, from, to int64) error {
 	_, err := tx.Exec(`UPDATE users SET name = ?, name_key = ?, tag = ? WHERE id = ?`, account.Name,
 		NameKey(account.Name), account.Tag, to)
 	return err
+}
+
+// Animal is what a new player starts as, until they choose: a name (with a number), a tag (with digits) and the
+// avatar of the same animal.
+type Animal struct {
+	Name  string // in Bulgarian, as players read it
+	Tag   string // in Latin letters, as tags are
+	Shape string // the avatar's shape (play.Starters, in the same order)
+}
+
+// Animals are what new players start as: the starters' animals, in play.Starters's order (a test keeps it).
+var Animals = []Animal{
+	{"Лисица", "fox", "fox"}, {"Мечка", "bear", "bear"}, {"Котка", "cat", "cat"}, {"Заек", "hare", "hare"},
+	{"Таралеж", "hedgehog", "hedgehog"}, {"Куче", "dog", "dog"}, {"Елен", "deer", "deer"},
+	{"Щъркел", "stork", "stork"}, {"Жаба", "frog", "frog"},
+}
+
+// AnimalOf is the animal a player starts as: the same one play.DefaultAvatar draws for them.
+func AnimalOf(userID int64) Animal { return Animals[max(userID, 0)%int64(len(Animals))] }
+
+// digits are n random digits, the first not a zero.
+func digits(n int) string {
+	lo := int64(1)
+	for range n - 1 {
+		lo *= 10
+	}
+	d, _ := rand.Int(rand.Reader, big.NewInt(9*lo))
+	return fmt.Sprint(lo + d.Int64())
 }

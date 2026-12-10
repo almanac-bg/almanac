@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { knows, ranked, readText } from "./play.ts";
+import { knows, readText } from "./play.ts";
 import { expect, test } from "./test.ts";
 
 /** Every live question with a fact in the sample bank (in one chapter's file, `chapter`). */
@@ -15,92 +15,33 @@ function sampleFacts(chapter = ""): string[] {
     );
 }
 
-test("the book: its title page's sums, its contents a line a chapter with its ink, the chapter last written in", async ({
-  page,
-}) => {
-  // Every fact of the sample's „Кино и телевизия“ in ink, and a minute later one of „История“ in pencil.
+test("the book's contents: a chapter a row with its ink, and no count of it all", async ({ page }) => {
+  // Every fact of the sample's „Кино и телевизия“ in ink, and one of „История“ in pencil.
   await page.goto("/");
-  const films = ["mov-300", "mov-302", "mov-960", "mov-961", "mov-962", "mov-963", "mov-964"];
-  await knows(page, films, Date.now() - 60_000, true);
+  await knows(page, ["mov-300", "mov-302", "mov-960", "mov-961", "mov-962", "mov-963", "mov-964"], Date.now(), true);
   await knows(page, ["his-002"]);
 
   await page.goto("/almanac");
-  // The title page: whose book, and what it knows and has in pencil.
-  const title = page.locator(".book-leaf.left .title-page");
-  await expect(title).toContainText("Алманахът на");
-  // The days in a row at none are not said (a count at zero is hidden).
-  await expect(title.locator(".tp-nums > p")).toHaveText([/^7\s*знам$/, /^1\s*в молив$/]);
-  // The contents: ten chapters, a line each with its seal and its ink, none graded yet (a grade is counted as a day's
-  // issue is over), and nothing else to play at the book's head.
-  await expect(page.locator(".book-h")).toHaveText("Съдържание");
-  const lines = page.locator(".toc > li");
-  await expect(lines).toHaveCount(10);
-  const movies = lines.filter({ hasText: "Кино и телевизия" });
-  await expect(movies.locator(".toc-n")).toHaveText("7");
-  await expect(lines.filter({ hasText: "География" }).locator(".toc-n")).toHaveText("0");
-  await expect(page.locator(".toc-grade:not(:empty)")).toHaveCount(0);
-  await expect(lines.locator("svg.seal.none")).toHaveCount(10);
-  await expect(page.locator(".title-page a:not(.tp-settings, .keep-slip a)")).toHaveCount(0);
+  await expect(page.locator(".book")).not.toContainText("факта");
+  // Ten chapters, each a chapter's card with its ink, and nothing else to play at the book's head.
+  const cards = page.locator(".chapter-card");
+  await expect(cards).toHaveCount(10);
+  const movies = cards.filter({ hasText: "Кино и телевизия" });
+  await expect(movies).toContainText(/7\s*с\sмастило/);
+  // A counter at zero is hidden: the book's head says how ink is written.
+  await expect(cards.filter({ hasText: "География" })).not.toContainText("с мастило");
+  // A chapter before its first rank has the foot the others have: no seal yet, and how far the first is.
+  await expect(cards.filter({ hasText: "География" })).toContainText(/Още\sбез\sпечат\s*още\s1\sдо\s„Бележка“/);
+  await expect(page.locator(".book-head a")).toHaveCount(0);
   // The chapters in their numbers' order, whatever their ink: a book's contents.
-  await expect(lines.first()).toContainText("Обща култура");
-  await expect(lines.nth(4)).toContainText("Кино и телевизия");
-  // On the right leaf the chapter last written in, its entries, pencil said so, and the way to the rest of it.
-  const right = page.locator(".book-leaf.right");
-  await expect(right.locator(".ch-name")).toHaveText("История");
-  await expect(right.locator(".ch-head .label")).toHaveText("Глава");
-  await expect(right.locator(".ch-sub")).toHaveText(/^1\sв молив$/);
-  await expect(right.locator(".entry")).toHaveCount(1);
-  await expect(right.locator(".entry-when")).toHaveText(/^В молив от\s.*\s·\sще\sсе\sвърне\sв\sПовторение$/);
-  await expect(right.locator(".book-more")).toHaveAttribute("href", "/almanac/history");
-  await movies.getByRole("link").click();
+  await expect(cards.first()).toContainText("Обща култура");
+  await expect(cards.nth(4)).toContainText("Кино и телевизия");
+  await movies.click();
   await expect(page).toHaveURL(/\/almanac\/movies$/);
   await expect(page.getByRole("heading", { level: 1, name: "Кино и телевизия" })).toBeVisible();
   await expect(page.locator(".entry")).toHaveCount(7);
-  await expect(page.locator(".entry-when").first()).toHaveText(/^Знам го ·\s/);
-  // The way back to the contents.
-  await expect(page.locator(".chapter-book > a.back")).toHaveText(/Съдържание/);
-  // A chapter with no ink yet: how far its first grade is, and what writes it.
-  await page.goto("/almanac/geography");
-  await expect(page.locator(".ch-next")).toHaveText(
-    /^Още 5\sфакта с мастило до първата оценка, Среден\s3\. Всеки верен отговор в броя на деня записва един\.$/,
-  );
-});
-
-test("a chapter's grade: in the contents, on its leaf, and what's left to the next", async ({ page }) => {
-  // Every chapter at Среден 3, its kept ink the grade's first (5), „Кино и телевизия“ with seven in ink.
-  await page.goto("/");
-  await knows(page, ["mov-300", "mov-302", "mov-960", "mov-961", "mov-962", "mov-963", "mov-964"], Date.now(), true);
-  await ranked(page, 1, { movies: 7 });
-  await page.goto("/almanac");
-  const movies = page.locator(".toc > li").filter({ hasText: "Кино и телевизия" });
-  await expect(movies.locator(".toc-grade")).toHaveText(/^Среден\s3$/);
-  await expect(movies.locator("svg.seal")).not.toHaveClass(/\bnone\b/);
-  await expect(movies.locator(".seal-grade")).toHaveText("3");
-  await expect(page.locator(".toc-grade:not(:empty)")).toHaveCount(10);
-  // On any phone the grade in words goes under the name, which keeps its line (review 2026-12-10: beside it, from
-  // 360 to 414 px it broke the names); on a big screen it stays beside.
-  const under = () =>
-    page.locator(".toc-row").evaluateAll((rows) =>
-      rows.map((r) => {
-        const name = r.querySelector(".toc-name")?.getBoundingClientRect();
-        const grade = r.querySelector(".toc-grade")?.getBoundingClientRect();
-        return (grade?.top ?? 0) >= (name?.bottom ?? 0) - 1;
-      }),
-    );
-  for (const width of [360, 414]) {
-    await page.setViewportSize({ width, height: 800 });
-    expect(await under()).toEqual(Array(10).fill(true));
-  }
-  await page.setViewportSize({ width: 1280, height: 800 });
-  expect(await under()).toEqual(Array(10).fill(false));
-  await page.goto("/almanac/movies");
-  await expect(page.locator(".ch-sub")).toHaveText(/^Среден\s3 · 7\sзнам$/);
-  await expect(page.locator(".ch-next")).toHaveText(/^Още 13\sфакта с мастило до Добър\s4\.$/);
-  // At the top, Отличен 6, nothing is left to say.
-  await ranked(page, 4, { movies: 150 });
-  await page.reload();
-  await expect(page.locator(".ch-sub")).toHaveText(/^Отличен\s6 · 7\sзнам$/);
-  await expect(page.locator(".ch-next")).toHaveCount(0);
+  // Its game, a tap away.
+  await expect(page.getByRole("link", { name: "Играй 10 въпроса" })).toHaveAttribute("href", "/play/movies");
 });
 
 test("a chapter says nothing of its ink until its numbers have come", async ({ page }) => {
@@ -118,10 +59,9 @@ test("a chapter says nothing of its ink until its numbers have come", async ({ p
   await page.goto("/almanac/movies");
   await expect(page.getByRole("heading", { level: 1, name: "Кино и телевизия" })).toBeVisible();
   // Not „no ink yet“ while they're on their way: nothing.
-  await expect(page.locator(".ch-head")).not.toContainText("знам");
-  await expect(page.locator(".ch-next")).toHaveCount(0);
+  await expect(page.locator(".chapter-stand")).toHaveCount(0);
   release();
-  await expect(page.locator(".ch-sub")).toHaveText(/^1\sзнам$/);
+  await expect(page.locator(".chapter-ink")).toContainText(/1\s*с\sмастило/);
 });
 
 test("a chapter comes a page at a time, by its numbers", async ({ page }) => {
@@ -149,6 +89,7 @@ test("a chapter comes a page at a time, by its numbers", async ({ page }) => {
   await page.goto("/almanac/geography");
   const entries = page.locator(".entry");
   await expect(entries).toHaveCount(30);
+  await expect(page.locator(".chapter-facts .sect-note")).toHaveText(`${found} факта, най-новите първи`);
   await page.locator(".pages").getByRole("link", { name: "По-стари" }).click();
   await expect(page).toHaveURL(/\/almanac\/geography\?page=2$/);
   await expect(page.locator(".pages-at")).toHaveText("Страница 2\u00a0от\u00a04");
@@ -205,10 +146,10 @@ test("a chapter finds its facts by their words", async ({ page }) => {
   await expect(page.getByText("Нищо не е намерено. Опитай с друга дума.")).toBeVisible();
 });
 
-test("a page is of one chapter: every chapter at once and Bulgaria's are no page", async ({ page }) => {
+test("a game is of one chapter: every chapter at once and Bulgaria's are no page and no game", async ({ page }) => {
   await page.goto("/");
   await knows(page, ["his-002", "geo-961"]);
-  for (const path of ["/almanac/mix", "/almanac/bulgaria"]) {
+  for (const path of ["/almanac/mix", "/almanac/bulgaria", "/play/mix", "/play/bulgaria"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1, name: "Няма такава страница" })).toBeVisible();
   }
@@ -255,7 +196,7 @@ test("a chapter opened at facts shows them marked for a moment, and its address 
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto("/");
   const day = 24 * 3600 * 1000;
-  // The day's two, in ink, under facts met since (in pencil): they're down the page.
+  // The day's two, in ink, under a chapter's game played since (grey): they're down the page.
   await knows(page, ["his-002", "his-960"], Date.now() - day, true);
   await knows(
     page,
@@ -345,14 +286,12 @@ test("on a big screen a chapter's entries are one column, the latest first, top 
   await expect(entries.first()).toBeVisible();
   const boxes = await entries.evaluateAll((all) => all.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
   expect(new Set(boxes.map((b) => Math.round(b.left))).size).toBe(1);
-  // One under the other, ruled apart: none over the one before it.
-  for (const [i, b] of boxes.slice(1).entries()) expect(b.top).toBeGreaterThanOrEqual((boxes[i]?.bottom ?? 0) - 0.5);
-  // One leaf, nothing beside it: its head over the facts, in the same column.
-  const head = await page.locator(".ch-head").boundingBox();
-  expect(head && head.y + head.height <= (boxes[0]?.top ?? 0)).toBe(true);
-  expect(Math.abs((head?.x ?? 0) - (boxes[0]?.left ?? 0))).toBeLessThanOrEqual(24);
-  // No line runs too long: the chapter is one leaf, at most 47.5rem.
-  expect(boxes[0]?.width).toBeLessThanOrEqual(47.5 * 16 + 1);
+  for (const [i, b] of boxes.slice(1).entries()) expect(b.top).toBeGreaterThan(boxes[i]?.bottom ?? 0);
+  expect(boxes[0]?.width).toBeLessThanOrEqual(44 * 16 + 1);
+  // Scrolled to its last fact, the chapter's head and its „Играй“ are still beside them: no half a screen left empty.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const play = await page.getByRole("link", { name: "Играй 10 въпроса" }).boundingBox();
+  expect(play && play.y >= 0 && play.y + play.height <= 900).toBe(true);
 });
 
 test("a chapter the book doesn't have is the page that isn't there; the book with a slash after it is the book", async ({
@@ -362,54 +301,36 @@ test("a chapter the book doesn't have is the page that isn't there; the book wit
   await expect(page.getByRole("heading", { level: 1, name: "Няма такава страница" })).toBeVisible();
   await page.goto("/almanac/");
   await expect(page).toHaveURL(/\/almanac$/);
-  await expect(page.locator(".toc > li")).toHaveCount(10);
+  await expect(page.locator(".chapter-card")).toHaveCount(10);
 });
 
-test("on a big screen the book is a spread, its contents a line a chapter; on a phone its leaves one under the other", async ({
-  page,
-}) => {
+test("on a big screen the book's chapters are five across, none over another", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
   await knows(page, sampleFacts().slice(0, 12));
   await page.goto("/almanac");
-  const lines = page.locator(".toc > li");
-  await expect(lines).toHaveCount(10);
-  const leaves = async () => {
-    const [l, r] = [
-      await page.locator(".book-leaf.left").boundingBox(),
-      await page.locator(".book-leaf.right").boundingBox(),
-    ];
-    return { l: l ?? { x: 0, y: 0, width: 0, height: 0 }, r: r ?? { x: 0, y: 0, width: 0, height: 0 } };
-  };
-  // Side by side, the contents on the left, the chapter last written in on the right, at the same height.
-  const wide = await leaves();
-  expect(wide.r.x).toBeGreaterThanOrEqual(wide.l.x + wide.l.width - 1);
-  expect(Math.abs(wide.r.y - wide.l.y)).toBeLessThanOrEqual(1);
-  // A line a chapter, one under the other, each with its name, its dots and its ink on one row.
-  const boxes = await lines.evaluateAll((all) =>
+  const rows = page.locator(".chapter-card");
+  await expect(rows).toHaveCount(10);
+  const boxes = await rows.evaluateAll((all) =>
     all.map((e) => {
       const r = e.getBoundingClientRect();
-      const n = e.querySelector(".toc-n")?.getBoundingClientRect();
-      const name = e.querySelector(".toc-name")?.getBoundingClientRect();
-      return {
-        left: r.left,
-        top: r.top,
-        bottom: r.bottom,
-        n: n?.right ?? 0,
-        right: r.right,
-        name: name?.right ?? 0,
-        nl: n?.left ?? 0,
-      };
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
     }),
   );
-  expect(new Set(boxes.map((b) => Math.round(b.left))).size).toBe(1);
-  for (const [i, b] of boxes.slice(1).entries()) expect(b.top).toBeGreaterThanOrEqual((boxes[i]?.bottom ?? 0) - 1);
-  for (const b of boxes) {
-    expect(b.n).toBeLessThanOrEqual(b.right + 1);
-    expect(b.name).toBeLessThan(b.nl);
-  }
-  // On a phone the leaves one under the other.
-  await page.setViewportSize({ width: 390, height: 800 });
-  const narrow = await leaves();
-  expect(narrow.r.y).toBeGreaterThanOrEqual(narrow.l.y + narrow.l.height - 1);
+  expect(new Set(boxes.map((b) => Math.round(b.left))).size).toBe(5);
+  for (const [i, a] of boxes.entries())
+    for (const b of boxes.slice(i + 1))
+      expect(a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).toBe(false);
+  // Narrower, where names take two lines: each card's foot (its rank and bar) at the card's foot, level along a row.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const feet = await page
+    .locator(".chapter-card")
+    .evaluateAll((all) =>
+      all.map((c) => [
+        Math.round(c.getBoundingClientRect().top),
+        Math.round(c.querySelector(".card-rank")?.getBoundingClientRect().bottom ?? 0),
+      ]),
+    );
+  for (const [top, foot] of feet)
+    expect(feet.filter(([t]) => t === top).map(([, f]) => f)).toEqual(feet.filter(([t]) => t === top).map(() => foot));
 });

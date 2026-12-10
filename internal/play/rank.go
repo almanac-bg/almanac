@@ -10,19 +10,20 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// The seal (DECISIONS.md, „The Алманах“): a player's seal in a chapter is a teacher's grade, by how much of it their
-// book holds in ink (ink.go): Среден 3 at 5 facts, Добър 4 at 20, Много добър 5 at 50, Отличен 6 at 150, the
-// highest; none under 5. The grades are the only levels, titles and unlocks the game has. In code a chapter's grade is
-// its rank, and its level counts from 1 (Среден) to 4 (Отличен); the grade a player reads is the level and 2.
+// The seal (DECISIONS.md, „The direction“, as the Fable review amended it): a player's seal in a chapter says how much
+// of it their book holds in ink (ink.go). Its states are named for the book, not the person: Бележка at 1, Страница
+// at 5, Тетрадка at 15, Книга at 40, Том at 100, Летопис at 250, then „Летопис · 2“ at 350 and another for each
+// further 100 (RankAt). A seal's word (its rank's name) is the Алманах's, Профил's and a rank-up's.
+// The seals are the only levels, titles and unlocks the game has. In code a seal's state is its rank.
 //
 // A rank is kept, never worked out on view (ranks): it's counted as a day's issue is finished (afterRun: only the
 // issue writes ink), and it never falls, whatever the bank does to the facts under it later. With it is kept the
-// chapter's ink as counted; a player is shown the way from one grade's ink to the next's (ChapterRank: From, NextAt).
-// There's no check of guessing: a tapper climbs as slowly as their ink does.
+// chapter's ink as counted; a player is shown the way from one rank's ink to the next's (ChapterRank: From, NextAt)
+// as a bar. There's no check of guessing: a tapper climbs as slowly as their ink does.
 //
-// A grade risen is told once, with the game's news (NewsOf: Rose), several at once as one, the first too.
-// A grade's reward is the grade itself: it unlocks nothing (a face is anyone's: progress.go, SetFace), and it is
-// never on the face: a player's grades are shown on their profile and in their Алманах.
+// A rank risen is told once, with the game's news (NewsOf: Rose), several at once as one; Бележка, the first, never.
+// A seal's reward is the seal itself: it unlocks nothing (an avatar is an animal: progress.go, SetAvatar), and it is
+// never on the avatar (the owner, 2026-11-22): a player's seals are shown on their profile and in their Алманах.
 
 // Rank is a step of the ladder: its name, and the ink it starts at.
 type Rank struct {
@@ -30,11 +31,20 @@ type Rank struct {
 	From int    `json:"from"`
 }
 
-// Ranks are the ladder's steps, level 1 to 4: the grades Среден 3 to Отличен 6.
-var Ranks = []Rank{{"Среден", 5}, {"Добър", 20}, {"Много добър", 50}, {"Отличен", 150}}
+// Ranks are the ladder's named steps (level 1 to 6); past the last, each further LetopisEvery is another „Летопис“.
+var Ranks = []Rank{
+	{"Бележка", 1}, {"Страница", 5}, {"Тетрадка", 15}, {"Книга", 40}, {"Том", 100}, {"Летопис", 250},
+}
 
-// RankAt is the level a chapter's ink makes: 0 none, 1 Среден … 4 Отличен.
+// LetopisEvery is how much more ink each „Летопис · N“ past the first takes.
+const LetopisEvery = 100
+
+// RankAt is the level a chapter's ink makes: 0 none, 1 Бележка … 6 Летопис, 7 „Летопис · 2“ and on.
 func RankAt(ink int) int {
+	last := Ranks[len(Ranks)-1]
+	if ink >= last.From {
+		return len(Ranks) + (ink-last.From)/LetopisEvery
+	}
 	level := 0
 	for i, r := range Ranks {
 		if ink >= r.From {
@@ -44,25 +54,31 @@ func RankAt(ink int) int {
 	return level
 }
 
-// RankFrom is the ink a level starts at; 0 for none, and past the highest.
+// RankFrom is the ink a level starts at.
 func RankFrom(level int) int {
-	if level <= 0 || level > len(Ranks) {
+	switch {
+	case level <= 0:
 		return 0
+	case level <= len(Ranks):
+		return Ranks[level-1].From
 	}
-	return Ranks[level-1].From
+	return Ranks[len(Ranks)-1].From + (level-len(Ranks))*LetopisEvery
 }
 
-// RankName is a level's grade as it's read: „Много добър 5“; "" for none, and past the highest.
+// RankName is a level's name: „Тетрадка“, „Летопис · 3“; "" for none.
 func RankName(level int) string {
-	if level <= 0 || level > len(Ranks) {
+	switch {
+	case level <= 0:
 		return ""
+	case level <= len(Ranks):
+		return Ranks[level-1].Name
 	}
-	return Ranks[level-1].Name + "\u00a0" + strconv.Itoa(level+2)
+	return Ranks[len(Ranks)-1].Name + " · " + strconv.Itoa(level-len(Ranks)+1)
 }
 
-// ChapterRank is a player's grade in a chapter, as kept: its level and name, the ink it starts at (From), the
-// chapter's ink as counted then, and the next grade and the ink it starts at (none past Отличен): the way from From
-// to NextAt is the bar beside a seal (web/src/ui.ts, standing).
+// ChapterRank is a player's rank in a chapter, as kept: its level and name, the ink it starts at (From), the
+// chapter's ink as counted then, and the next rank and the ink it starts at: the way from From to NextAt is the bar
+// beside a seal (web/src/ui.ts, standing).
 type ChapterRank struct {
 	Chapter string `json:"chapter"`
 	Level   int    `json:"level"`
@@ -80,7 +96,8 @@ func chapterRank(chapter string, k keptRank) ChapterRank {
 
 // rightChance is the chance a guess at a question of each kind is right: one of four options; one of two; an order of
 // four, one of 24; four pairs, one of 24; a split of four or five, about one of 16; a number typed blind, next to
-// none. How hard a question is (countHardness, Calibrate) counts the guesses so.
+// none. How hard a question is (countHardness, Calibrate) and how well a player knows a chapter (ability.learn) count
+// the guesses so.
 var rightChance = map[string]float64{"choice": 0.25, "clues": 0.25, "truefalse": 0.5, "order": 1.0 / 24,
 	"match": 1.0 / 24, "split": 1.0 / 16, "number": 0.02}
 
@@ -185,7 +202,8 @@ type RankUp struct {
 	Ink     int    `json:"ink"`
 }
 
-// roseOf tells the grades risen since last told, and marks them told: nil if none.
+// roseOf tells the ranks risen since last told, and marks them told: nil if none worth telling (Бележка alone is
+// never told).
 func roseOf(tx *sql.Tx, userID int64) (*Rose, error) {
 	rows, err := tx.Query(`SELECT chapter, level, told, ink FROM ranks WHERE user_id = ?`, userID)
 	if err != nil {
@@ -201,7 +219,7 @@ func roseOf(tx *sql.Tx, userID int64) (*Rose, error) {
 			return nil, err
 		}
 		before, after = max(before, min(told, level)), max(after, level)
-		if level > told {
+		if level > told && level > 1 {
 			r.Ranks = append(r.Ranks, RankUp{Chapter: chapter, From: told, To: level, Name: RankName(level), Ink: ink})
 		}
 	}
@@ -220,7 +238,7 @@ func roseOf(tx *sql.Tx, userID int64) (*Rose, error) {
 	return &r, nil
 }
 
-// Step is the chapter nearest its next grade, as the reminder says it („История: още 2 до „Добър 4““): the chapter,
+// Step is the chapter nearest its next rank, as the reminder says it („История: още 2 до Тетрадка“): the chapter,
 // the ink it still needs (Left), the rank's name (Next), and the rank it has (Level, 0 before any).
 type Step struct {
 	Chapter string
@@ -248,9 +266,6 @@ func (g *Game) StepOf(ctx context.Context, userID int64) (*Step, error) {
 			continue
 		}
 		level := max(RankAt(n), kept[c.ID].level)
-		if level >= len(Ranks) {
-			continue // Отличен: nothing higher
-		}
 		left := RankFrom(level+1) - n
 		if left <= 0 {
 			left = 1 // the next rank, held for a day's count

@@ -32,8 +32,8 @@ import (
 // (StartNow) or twenty people are in. Left before its first question, a seat is free: a simulated one takes it while
 // the room gathers; once it has started, it stays the person's, left (the others saw them sit). The room goes with its
 // last person, and an hour after it started, once it has ended for everyone (arenaDropRooms). It starts as the first call after that moment comes (the room polled,
-// next): the deck is dealt then, one question for each it can ask, drawn by everyone's past, those none of them has
-// seen first (drawArena).
+// next): the deck is dealt then, one question for each it can ask, drawn as a chapter's game for several is, by
+// everyone's past, those none of them has seen first (drawArena).
 //
 // The match: a question is served for everyone at once (next), once every person in it has asked for it or
 // ArenaSync after the first did, so that a slow page never holds the others; its clock starts ArenaLead after, the
@@ -184,7 +184,7 @@ func arenaHeld(tx *sql.Tx, faces []int) (map[int]bool, error) {
 	for i, f := range faces {
 		args[i] = f
 	}
-	rows, err := tx.Query(`SELECT face FROM users WHERE face IN (?`+strings.Repeat(", ?", len(faces)-1)+`)`, args...)
+	rows, err := tx.Query(`SELECT face FROM arena_players WHERE face IN (?`+strings.Repeat(", ?", len(faces)-1)+`)`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -199,9 +199,8 @@ func arenaHeld(tx *sql.Tx, faces []int) (map[int]bool, error) {
 	return held, rows.Err()
 }
 
-// arenaFreeFaces are n faces for simulated seats, none a player's (theirs is theirs alone: SetFace) nor one of
-// avoid, drawn at random from the upper half, since players are given the lowest free ones (a player may later take
-// one a seat has: rare by chance, and only that player's to see).
+// arenaFreeFaces are n faces for simulated seats, none a player's (theirs is theirs alone: ArenaSetFace) nor one of
+// avoid, drawn at random (a player may later take one a seat has: rare by chance, and only that player's to see).
 func arenaFreeFaces(tx *sql.Tx, n int, avoid map[int]bool, r *rand.Rand) ([]int, error) {
 	var out []int
 	for range 5 {
@@ -210,7 +209,7 @@ func arenaFreeFaces(tx *sql.Tx, n int, avoid map[int]bool, r *rand.Rand) ([]int,
 		}
 		var draw []int
 		for len(draw) < n-len(out)+8 {
-			f := FaceCount/2 + r.IntN(FaceCount-FaceCount/2)
+			f := r.IntN(FaceCount)
 			if !avoid[f] && !slices.Contains(out, f) && !slices.Contains(draw, f) {
 				draw = append(draw, f)
 			}
@@ -284,8 +283,8 @@ func arenaPlayable(q bank.Question) bool {
 
 // drawArena deals a match's deck: a question for each of its difficulties (slots), of the Арена's kinds, never one
 // barred (the days ahead's: DayQuestions), none twice (nor one in taken): those the player has seen least first
-// (seen: by seenBy), then of a difficulty that fits, then one somebody has met (met), which the days to come won't
-// take. A slot for the easiest (arenaVeryEasy) takes an easy one among the third of them the
+// (seen: seenAmong), then of a difficulty that fits, then one somebody has met (met), which the days to come won't
+// take (Draw does the same). A slot for the easiest (arenaVeryEasy) takes an easy one among the third of them the
 // most players know (hard: how hard each is, nil before the game has counted it: any easy one), and with none of
 // those left, any easy one.
 func drawArena(b *bank.Bank, slots []bank.Difficulty, seen map[string]int, barred, met, taken map[string]bool,
@@ -580,7 +579,7 @@ func arenaJoinable(tx *sql.Tx, now time.Time) (*arenaRoom, error) {
 
 // arenaWho is a person's name and face, as a room shows them.
 func arenaWho(tx *sql.Tx, userID int64) (name string, face int, err error) {
-	err = tx.QueryRow(`SELECT u.name, `+faceColumn+` FROM users u JOIN arena_players a ON a.user_id = u.id
+	err = tx.QueryRow(`SELECT u.name, `+arenaFace+` FROM users u JOIN arena_players a ON a.user_id = u.id
 		WHERE u.id = ?`, userID).Scan(&name, &face)
 	return name, face, err
 }

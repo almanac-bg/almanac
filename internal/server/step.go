@@ -7,10 +7,9 @@ import (
 )
 
 // The nearest step in a player's book, as the reminders' last word names it (remind.go, lastReminder): the chapter
-// nearest its next grade, how much ink it still takes, and the grade („Днешният брой те чака · История: още 1 с
-// мастило до „Добър 4““; a chapter at Отличен, the top, has none). The grades are play's (ink per chapter, rank.go):
-// Server.nearestStep asks play for the step, and until it's set, or when a player has none, the word is the day's
-// issue alone. Never a question's text.
+// nearest its next rank, how much ink it still takes, and the rank („Днешният брой те чака · История: още 1 до
+// Тетрадка“). The ranks are play's (ink per chapter, DECISIONS.md, the direction): Server.nearestStep asks play for the
+// step, and until it's set, or when a player has none, the word is the day's issue alone. Never a question's text.
 
 // Step is a player's nearest step in their book.
 type Step struct {
@@ -18,7 +17,7 @@ type Step struct {
 	Chapter string
 	// Left is the ink the chapter still takes to reach Rank (1 or more).
 	Left int
-	// Rank is the rank it reaches, its grade as read („Добър 4“).
+	// Rank is the rank it reaches („Тетрадка“).
 	Rank string
 }
 

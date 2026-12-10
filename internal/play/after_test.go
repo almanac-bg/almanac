@@ -20,9 +20,8 @@ func (w *world) count(query string, args ...any) int {
 }
 
 // What follows a finished run is done by the request that finished it, and crossed off; what that request left (a
-// restart in between) the sweep does, in turn, a few times at most. On a low ladder, so that the day makes a grade.
+// restart in between) the sweep does, in turn, a few times at most.
 func TestAfterARun(t *testing.T) {
-	lowLadder(t)
 	w := setup(t)
 	ctx := context.Background()
 	ana := w.user()
@@ -121,10 +120,8 @@ func TestAnsweredQuestions(t *testing.T) {
 }
 
 // The last answer of a game doesn't wait for what follows it (the ranks its ink raised): that's
-// done in the background, and the game's news waits for it instead, so it still tells all of it. On a low ladder, so
-// that the day makes a grade.
+// done in the background, and the game's news waits for it instead, so it still tells all of it.
 func TestTheLastAnswerDoesntWaitForWhatFollows(t *testing.T) {
-	lowLadder(t)
 	w := setup(t)
 	ctx := t.Context()
 	ana := w.user()

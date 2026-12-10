@@ -30,7 +30,7 @@ export async function answer(page: Page): Promise<void> {
   if (await q.locator(".keypad").count()) {
     for (const k of "1900") await q.locator(".keypad").getByRole("button", { name: k, exact: true }).click();
     await expect(q.locator(".typed")).toHaveText("1900");
-    await q.getByRole("button", { name: "Готово" }).click();
+    await q.getByRole("button", { name: "Отговори" }).click();
   } else if (await q.locator(".sortable-list").count()) {
     await uncover(page);
     const rows = q.locator(".sortable-list .option");
@@ -134,18 +134,26 @@ async function uncover(page: Page): Promise<void> {
   });
 }
 
+/** Opens a game by its address, as a link from outside the game does (nothing starts by itself: „Започни“ first), and
+ * starts it, cutting its count short. */
+export async function openGame(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await page.getByRole("button", { name: "Започни", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
+  await page.getByRole("button", { name: "Веднага" }).click();
+}
+
 /** Starts the day's ten from Днес (or the rest of them: „Продължи“), cutting its count short. */
-export async function startDay(page: Page, button = "Играй"): Promise<void> {
+export async function startDay(page: Page, button = "Започни"): Promise<void> {
   await page.getByRole("button", { name: button, exact: true }).click();
   await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
   await page.getByRole("button", { name: "Веднага" }).click();
 }
 
 /** Plays a run's ten questions, solo: answer, see the answer (and its fact), and move on. Each question opens at the
- * top of the page, wherever the answer before it was scrolled to. From the `from`th on (a link's question answered
- * first: the rest). */
-export async function playRun(page: Page, from = 0): Promise<void> {
-  for (let n = from; n < 10; n++) {
+ * top of the page, wherever the answer before it was scrolled to. */
+export async function playRun(page: Page): Promise<void> {
+  for (let n = 0; n < 10; n++) {
     await expect(page.locator(".question-head")).toContainText(`${n + 1} от 10`, { timeout: 10_000 });
     expect(await page.evaluate(() => scrollY)).toBe(0);
     await answer(page);
@@ -154,15 +162,19 @@ export async function playRun(page: Page, from = 0): Promise<void> {
   await expect(page.locator(".summary, .screen h1").first()).toBeVisible({ timeout: 10_000 });
 }
 
-/** After an answer: its verdict shows, then the paper „Напред“ (on the last question „Виж деня си“) in the page's flow
- * under the answers; the game waits for it (no question moves on by itself). */
+/** After an answer: its verdict shows; with a fact to read, a tap moves on (as a quick reader would), else the game
+ * moves on by itself. */
 export async function moveOn(page: Page): Promise<void> {
-  await expect(page.locator(".q-word")).toBeVisible();
+  await expect(page.locator(".verdict")).toBeVisible();
   // The answer shows in steps: the way on comes with the fact, a moment after the verdict.
-  const go = page.locator("article.question.revealed .q-next");
-  await expect(go).toBeVisible();
-  await expect(go).toHaveText(/^(Напред|Виж деня си)$/);
-  await go.click();
+  await expect(page.locator(".after .up-next").or(page.locator(".summary"))).toBeVisible();
+  // This answer's own button, and only it: the game moves on by itself a few seconds after it shows, and a tap that
+  // comes later (a busy machine) must not wait for the next question's button and press that one, which would skip
+  // the next question unanswered.
+  const go = page.locator(".after").getByRole("button", { name: /^(Напред|Към резултата|Към дуела)$/ });
+  const button = (await go.count()) ? await go.elementHandle({ timeout: 1000 }).catch(() => null) : null;
+  await button?.click({ timeout: 5000 }).catch(() => {}); // gone already: the game moved on
+  await button?.dispose();
 }
 
 /** Makes the player (a guest, made now if there's none) one who finished a game on each of the `days` days before
@@ -196,28 +208,31 @@ export async function daysPlayed(page: Page, ...back: number[]): Promise<void> {
   });
 }
 
-/** Deals the player (a guest, made now if there's none) today's Повторение (or day) with these questions, in this order,
- * straight in the test server's database, as this tab's game: started now and not finished, /recall come to without a
- * tap offers to go on with it („Продължи“), as after a reload (screens/play.ts, tabRun): playDealt opens it. */
-export async function dealt(page: Page, ids: string[], kind: "recall" | "day" = "recall"): Promise<void> {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(Date.now());
+/** Deals the player (a guest, made now if there's none) a game of a chapter with these questions, in this order,
+ * straight in the test server's database, as this tab's game: started now and not finished, /play/<chapter> come to
+ * without a tap offers to go on with it („Продължи“), as after a reload (screens/play.ts, tabRun). */
+export async function dealt(page: Page, chapter: string, ids: string[]): Promise<void> {
   let run = 0;
   await inDB(page, (db, id) => {
     const picks = JSON.stringify(ids.map((q, i) => ({ id: q, seed: i + 1 })));
     run = Number(
       db
-        .prepare("INSERT INTO runs (user_id, kind, day, questions, started_at) VALUES (?, ?, ?, ?, ?)")
-        .run(id, kind, today, picks, Date.now()).lastInsertRowid,
+        .prepare("INSERT INTO runs (user_id, kind, chapter, questions, started_at) VALUES (?, 'chapter', ?, ?, ?)")
+        .run(id, chapter, picks, Date.now()).lastInsertRowid,
     );
   });
   await page.evaluate((run) => sessionStorage.setItem("almanac.showing", String(run)), run);
 }
 
-/** Opens the game dealt (`dealt`) at its first question: /recall, „Продължи“, its count cut short. */
-export async function playDealt(page: Page): Promise<void> {
-  await page.goto("/recall");
-  await page.getByRole("button", { name: "Продължи", exact: true }).click();
-  await page.getByRole("button", { name: "Веднага" }).click();
+/** Makes the player's finished games ones that ended `days` days ago, straight in the test server's database: games
+ * of another day, as a duel's card still lists them. */
+export async function endedBefore(page: Page, days: number): Promise<void> {
+  await inDB(page, (db, id) => {
+    db.prepare(
+      `UPDATE runs SET started_at = started_at - ?1, finished_at = finished_at - ?1
+        WHERE user_id = ?2 AND finished_at IS NOT NULL`,
+    ).run(days * 86_400_000, id);
+  });
 }
 
 /** Makes the player's games count as a person's for the others (a test plays quicker than a person: play/fair.go),
@@ -236,18 +251,16 @@ const factsRule = `WITH met AS (
 		SELECT a.question_id, min(a.at) AS at FROM runs r CROSS JOIN answers a ON a.run_id = r.id
 		WHERE r.user_id = ?1 GROUP BY a.question_id),
 	meets AS (
-		SELECT a.question_id, a.at, a.run_id,
-			a.is_right AND (r.kind = 'day' AND NOT r.pencil AND a.at = m.at OR r.kind = 'recall') AS ink
+		SELECT a.question_id, a.at, a.run_id, a.is_right AND r.kind = 'day' AND NOT r.pencil AND a.at = m.at AS ink
 		FROM runs r CROSS JOIN answers a ON a.run_id = r.id CROSS JOIN met m ON m.question_id = a.question_id
-		WHERE r.user_id = ?1 AND r.kind IN ('day', 'recall') AND r.shadow <> 1 AND NOT coalesce(json_extract(r.questions, '$[' || a.n || '].void'), 0)),
+		WHERE r.user_id = ?1 AND r.shadow <> 1 AND NOT coalesce(json_extract(r.questions, '$[' || a.n || '].void'), 0)),
 	ranked AS (
 		SELECT *, row_number() OVER (PARTITION BY question_id ORDER BY ink DESC, at, run_id) AS k FROM meets)
 	INSERT INTO facts (user_id, question_id, ink, at, run_id)
-	SELECT ?1, question_id, ink, at, run_id FROM ranked WHERE k = 1
-	ON CONFLICT (user_id, question_id) DO NOTHING`;
+	SELECT ?1, question_id, ink, at, run_id FROM ranked WHERE k = 1`;
 
 /** Makes the player one who has answered these questions right (in a game of nothing), straight in the test server's
- * database: their facts are in the Алманах (play/ink.go), in pencil (grey), or in `ink`, written at a moment (`at`, ms; now
+ * database: their facts are in the Алманах (play/ink.go), in grey, or in `ink`, written at a moment (`at`, ms; now
  * if not given). */
 export async function knows(page: Page, ids: string[], at = Date.now(), ink = false): Promise<void> {
   await inDB(page, (db, id) => {
@@ -281,22 +294,19 @@ export const chapters = [
   "nature",
 ];
 
-/** The ink each grade starts at, by level (play.Ranks): none, Среден 3, Добър 4, Много добър 5, Отличен 6. */
-const gradeFrom = [0, 5, 20, 50, 150];
-
-/** Makes the player (a guest, made now if there's none) one with a grade of `level` in every chapter (1 Среден 3, 2
- * Добър 4, 3 Много добър 5, 4 Отличен 6), its rank told, straight in the test server's database: the book's grades, a
- * long name („Изкуство и литература“) among them. Each chapter's ink is its grade's first, or as `ink` gives it. */
+/** Makes the player (a guest, made now if there's none) one with a seal of `level` in every chapter (2 Страница, 3
+ * Тетрадка …), its rank told, straight in the test server's database: Профил's seals, a long name („Изкуство и
+ * литература“) among them. Each chapter's ink is its rank's first, or as `ink` gives it. */
 export async function ranked(page: Page, level = 3, ink: Record<string, number> = {}): Promise<void> {
   await inDB(page, (db, id) => {
     const add = db.prepare(`INSERT OR REPLACE INTO ranks (user_id, chapter, level, ink, told)
       VALUES (?, ?, ?, ?, ?)`);
-    for (const c of chapters) add.run(id, c, level, ink[c] ?? gradeFrom[level] ?? 50, level);
+    for (const c of chapters) add.run(id, c, level, ink[c] ?? [0, 1, 5, 15, 40][level] ?? 15, level);
   });
 }
 
-/** Днес as the server sends it, changed by `change`: in the page's boot and in GET /api/day (a national day, a game's
- * score). */
+/** Днес as the server sends it, changed by `change`: in the page's boot and in GET /api/day (a national day, a duel
+ * waiting, a game's score). */
 export async function dayAs(page: Page, change: (day: Record<string, unknown>) => void): Promise<void> {
   await page.route(
     (url) => url.pathname === "/",
@@ -331,13 +341,13 @@ export const longestNational = [
   .map((m) => m[1] ?? "")
   .reduce((a, b) => (b.length > a.length ? b : a), "");
 
-/** Makes the player's grade in these chapters `level`, risen from the one under it and not yet told: the next news
- * tells it (play.roseOf), as the player's best grade risen if no chapter is higher (after ranked(page, level - 1)). */
+/** Makes the player's rank in these chapters `level`, risen from the one under it and not yet told: the next news
+ * tells it (play.roseOf), as the player's best rank risen if no chapter is higher (after ranked(page, level - 1)). */
 export async function rose(page: Page, level: number, risen: string[]): Promise<void> {
   await inDB(page, (db, id) => {
     const add = db.prepare(`INSERT OR REPLACE INTO ranks (user_id, chapter, level, ink, told)
       VALUES (?, ?, ?, ?, ?)`);
-    for (const c of risen) add.run(id, c, level, gradeFrom[level] ?? 50, level - 1);
+    for (const c of risen) add.run(id, c, level, [0, 1, 5, 15, 40][level] ?? 15, level - 1);
   });
 }
 
@@ -376,24 +386,31 @@ async function inDB(page: Page, f: (db: DatabaseSync, id: number) => void): Prom
   }
 }
 
-/** Makes the page's player a guest, if it has no player yet (as playing the day would), and leaves it on Приятели,
- * opened anew (the player known to it). */
-export async function aGuest(page: Page): Promise<void> {
-  if (!page.url().startsWith("http")) await page.goto("/friends");
-  await page.evaluate(async () => {
-    const me = await (await fetch("/api/me")).json();
-    if (!me.user) await fetch("/api/guest", { method: "POST", headers: { "Content-Type": "application/json" } });
-  });
-  await page.goto("/friends");
+/** A player still with the name drawn for them, about to meet others for the first time on this device (a duel sent to
+ * a friend: screens/name.ts), is asked for a name first: given `name`, or kept as drawn („Не сега“). */
+export async function meetAs(page: Page, name?: string): Promise<void> {
+  const sheet = page.getByRole("dialog", { name: "Как да те виждат останалите?" });
+  if (!name) return sheet.getByRole("button", { name: "Не сега" }).click();
+  await sheet.getByRole("textbox", { name: "Име" }).fill(name);
+  await sheet.getByRole("button", { name: "Готово" }).click();
+  await expect(sheet).toBeHidden();
 }
 
 /** Two players made friends the one way there is: `b` asks `a` by `a`'s username (each made a player first, if not
- * yet, and `b` one who has finished a game, as a guest asks only then: Приятели has the field to add one only
- * then), and `a` says yes in Приятели. */
+ * yet, and `b` one who has finished a game, as a guest asks only then), and `a` says yes in Приятели. */
 export async function befriend(a: Page, b: Page): Promise<void> {
-  for (const p of [a, b]) await aGuest(p);
+  for (const p of [a, b]) {
+    await p.goto("/friends");
+    // Not yet a player: „Добави приятел“ makes them one first. Either shows once the page has loaded, not at once
+    // (looked for at once, a slow engine had neither yet, and the field never came): looked for till one does.
+    const make = p.locator(".friends").getByRole("button", { name: "Добави приятел" });
+    const field = p.getByLabel("Потребителско име или имейл на приятел");
+    await expect(async () => {
+      if (await make.isVisible()) await make.click({ timeout: 1000 });
+      await expect(field).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+  }
   await playedBefore(b, 1);
-  await b.goto("/friends");
   const tag = await a.evaluate(async () => (await (await fetch("/api/me")).json()).user.tag as string);
   await b.getByLabel("Потребителско име или имейл на приятел").fill(`@${tag}`);
   await b.getByRole("button", { name: "Добави", exact: true }).click();
@@ -413,9 +430,9 @@ export function mailedCode(email: string): string {
   }
 }
 
-/** A player kept a while, as their places show them: a grade in every chapter, a friend of a long name with seals too,
- * the keys to /admin. Returns the friend's username. */
-export async function keptPlayer(page: Page, browser: Browser): Promise<{ tag: string }> {
+/** A player kept a while, as their places show them: a seal in every chapter, a friend of a long name with seals too,
+ * a duel with the friend played to its end, the keys to /admin. Returns the friend's username and the duel. */
+export async function keptPlayer(page: Page, browser: Browser): Promise<{ tag: string; duel: number }> {
   const other = await (await browser.newContext()).newPage();
   await page.goto("/");
   await ranked(page);
@@ -437,8 +454,15 @@ export async function keptPlayer(page: Page, browser: Browser): Promise<{ tag: s
   const friend = await other.evaluate(
     async () => (await (await fetch("/api/me")).json()).user as { id: number; tag: string },
   );
+  const made = await (await page.request.post("/api/duels", { data: { friend: friend.id } })).json();
+  const duel = made.duel as { id: number; runId?: number };
+  const mine =
+    duel.runId ?? (await (await page.request.post(`/api/duels/${duel.id}/play`, { data: {} })).json()).duel.runId;
+  await givenUp(page, mine);
+  const theirs = (await (await other.request.post(`/api/duels/${duel.id}/play`, { data: {} })).json()).duel.runId;
+  await givenUp(other, theirs);
   await other.context().close();
-  return { tag: friend.tag };
+  return { tag: friend.tag, duel: duel.id };
 }
 
 /** A player's name as a link, one rule everywhere (web/src/app.css, .name-words): never underlined at rest, as no
@@ -468,7 +492,7 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
     // A name in a wide row whole: never clipped or ended with „…“. A name set inline (its words wrapping in its row)
     // has no box of its own to be cut in: its row's box is the one measured (and an inline box's own widths are
     // nothing to go by: Chromium has none, Firefox its words' run against a clientWidth of 0).
-    for (const el of document.querySelectorAll(".friend-name, .title-page h1, .toc-name")) {
+    for (const el of document.querySelectorAll(".friend-name, .duel-card-name, .me-who h1, .seal-row-name")) {
       let box: Element = el;
       while (box.parentElement && getComputedStyle(box).display === "inline") box = box.parentElement;
       const style = getComputedStyle(box);
@@ -478,8 +502,10 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
     // A friend's @username only where two share a name.
     for (const el of document.querySelectorAll(".friend-tag:not(.same)"))
       if ((el as HTMLElement).offsetParent !== null) out.push(`a tag shown ${say(el)}`);
-    // Inside its card: a friend's day, a chapter's words, a line of the book's contents.
-    for (const card of document.querySelectorAll(".friend, .ch-head, .entry, .way, .toc-row")) {
+    // Inside its card: a seal's name, a friend's day, a chapter's words.
+    for (const card of document.querySelectorAll(
+      ".seal-row, .friend, .duel-card, .chapter-stand, .entry, .way, .card-leaf",
+    )) {
       const box = card.getBoundingClientRect();
       for (const el of card.querySelectorAll("*")) {
         // What shows of it: a box that clips (a bar's fill) cuts it to its own.
@@ -497,12 +523,12 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
       }
     }
     // The seals side by side, never over each other.
-    const seals = [...document.querySelectorAll(".toc-row > .seal")].map((s) => s.getBoundingClientRect());
+    const seals = [...document.querySelectorAll(".seal-list > li")].map((li) => li.getBoundingClientRect());
     for (const [i, a] of seals.entries())
       for (const b of seals.slice(i + 1))
         if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
           out.push("two seals over each other");
-    // A ladder of grades: its names apart („Среден 3Добър 4“ once), each inside the ladder, and the reached seal's
+    // A ladder of ranks: its names apart („СтраницаТетрадка“ once), each inside the ladder, and the reached seal's
     // ring (5.5px outside it) inside its own column, clear of the next seal.
     for (const ladder of document.querySelectorAll(".ladder")) {
       const box = ladder.getBoundingClientRect();

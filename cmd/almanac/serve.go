@@ -171,9 +171,6 @@ func serve([]string) error {
 	if err := accounts.KeyNames(context.Background()); err != nil {
 		return fmt.Errorf("keying the names: %w", err)
 	}
-	if err := accounts.Redraw(context.Background()); err != nil {
-		return fmt.Errorf("drawing the names again: %w", err)
-	}
 	if pub, priv := os.Getenv("PUSH_PUBLIC_KEY"), os.Getenv("PUSH_PRIVATE_KEY"); pub != "" || priv != "" {
 		keys, err := push.ParseKeys(pub, priv)
 		if err != nil {

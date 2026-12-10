@@ -265,11 +265,11 @@ func TestArenaOverHTTP(t *testing.T) {
 		len(b["top"].([]any)) != 1 || len(b["friends"].([]any)) != 1 {
 		t.Fatalf("the board: %d %v", status, b)
 	}
-	if status, out := p.call("PATCH", "/api/me/face", map[string]int{"face": 77}); status != 200 || out["face"] != float64(77) {
+	if status, out := p.call("POST", "/api/arena/face", map[string]int{"face": 77}); status != 200 || out["face"] != float64(77) {
 		t.Fatalf("another face: %d %v", status, out)
 	}
 	other, _ := g.profiled()
-	if status, out := other.call("PATCH", "/api/me/face", map[string]int{"face": 77}); status != 409 || out["error"] != "face_taken" {
+	if status, out := other.call("POST", "/api/arena/face", map[string]int{"face": 77}); status != 409 || out["error"] != "face_taken" {
 		t.Fatalf("a face taken: %d %v", status, out)
 	}
 	if status, out := other.call("POST", base+"/next", nil); status != 404 || out["error"] != "no_match" {

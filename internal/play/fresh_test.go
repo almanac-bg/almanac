@@ -22,19 +22,22 @@ import (
 // of them), each with the game below that holds it to the rule (TestNothingPlayedAgain), or why it's a repeat by
 // design. A new way fails the test until it's here.
 var freshFor = map[string]string{
-	"drawArena": "the Арена",
+	"startChapter": "a chapter",
+	"Draw":         "a chapter",
+	"DuelFriend":   "a friend's duel",
+	"drawArena":    "the Арена",
 	// By design:
-	"StartDay":    "by design: the day's ten are the same for everyone",
-	"drawDay":     "by design: the day's ten are the same for everyone",
-	"StartRecall": "by design: a recall deals the facts in pencil again, a week after they were last met (recall.go)",
+	"StartDay": "by design: the day's ten are the same for everyone",
+	"drawDay":  "by design: the day's ten are the same for everyone",
+	"PlayDuel": "by design: a duel's second side plays the first's ten",
 }
 
 // TestNothingPlayedAgain holds the rule across every way a game starts: a player who has just played a game, starting
-// any other kind (or the same again), is dealt questions they haven't seen while the bank has them. A match of two is
-// drawn for both its players: none of them has seen a question dealt while some are left that none has. The player
-// has played most of the bank before (all but three chapters), so that a draw that didn't prefer what they haven't
-// seen would deal it again almost surely. The repeats by design (freshFor) are the day (the same for everyone) and
-// Повторение (the facts in pencil, again).
+// any other kind (or the same again: a rematch), is dealt questions they haven't seen while the bank has them. A
+// friend's duel is drawn for both its players: none of them has seen a question dealt while some are left that none
+// has. The player has played most of the bank before (all but three chapters), so that a draw that didn't prefer what
+// they haven't seen would deal it again almost surely. The repeats by design (freshFor) are the day (the same for
+// everyone), and a duel's second side (the same ten as the first).
 func TestNothingPlayedAgain(t *testing.T) {
 	t.Run("every way is here", func(t *testing.T) {
 		ways := choosers(t)
@@ -60,17 +63,44 @@ func TestNothingPlayedAgain(t *testing.T) {
 			f.must(err)
 			f.w.play(f.ana, s.ID, repeat(f.w.right, Length)...)
 		}},
+		{"a chapter", func(f *fresh) {
+			s, err := f.w.g.startChapter(f.ctx(), f.ana, MixChapter)
+			f.must(err)
+			f.w.play(f.ana, s.ID, repeat(f.w.right, Length)...)
+		}},
+		{"a friend's duel", func(f *fresh) {
+			id, err := f.w.g.DuelFriend(f.ctx(), f.ana, f.bo)
+			f.must(err)
+			f.w.playSide(f.ana, id, repeat(f.w.right, Length))
+			f.w.playSide(f.bo, id, repeat(f.w.wrong, Length))
+		}},
 		{"the Арена", func(f *fresh) {
 			f.w.arenaWatch(f.ana, f.w.arenaStart(f.ana))
 		}},
 	}
 
 	// The games held to the rule: what each deals the player, of which questions (pool), drawn for whom (players).
+	// After a friend's duel, a friend's duel again is a rematch.
 	type next struct {
 		name string
 		deal func(f *fresh) (picks []Pick, pool func(bank.Question) bool, players []int64)
 	}
 	nexts := []next{
+		{"a chapter", func(f *fresh) ([]Pick, func(bank.Question) bool, []int64) {
+			s, err := f.w.g.startChapter(f.ctx(), f.ana, MixChapter)
+			f.must(err)
+			return f.w.picks(s.ID), anyQuestion, []int64{f.ana}
+		}},
+		{"a chapter of one", func(f *fresh) ([]Pick, func(bank.Question) bool, []int64) {
+			s, err := f.w.g.StartChapter(f.ctx(), f.ana, freshChapters[0])
+			f.must(err)
+			return f.w.picks(s.ID), func(q bank.Question) bool { return q.Base().Category == freshChapters[0] }, []int64{f.ana}
+		}},
+		{"a friend's duel", func(f *fresh) ([]Pick, func(bank.Question) bool, []int64) {
+			id, err := f.w.g.DuelFriend(f.ctx(), f.ana, f.bo)
+			f.must(err)
+			return f.w.picks(f.w.playSide(f.ana, id, nil)), anyQuestion, []int64{f.ana, f.bo}
+		}},
 		{"the Арена", func(f *fresh) ([]Pick, func(bank.Question) bool, []int64) {
 			var picks []Pick
 			for _, c := range f.w.arena(f.w.arenaStart(f.ana)).Deck {
@@ -134,6 +164,8 @@ func TestNothingPlayedAgain(t *testing.T) {
 // freshChapters are the chapters the player hasn't played before the test's games (newFresh): the rest they have, all.
 var freshChapters = []string{"geography", "history", "science"}
 
+func anyQuestion(bank.Question) bool { return true }
+
 // fresh is a world for TestNothingPlayedAgain, the day after the first issue (neither Ана nor Бо played it): Ана, who
 // has played every question but those of freshChapters (some wrong, days ago), and her friend Бо.
 type fresh struct {
@@ -160,7 +192,7 @@ func newFresh(t *testing.T) *fresh {
 	}
 	var runID int64
 	f.must(w.g.DB.Tx(f.ctx(), func(tx *sql.Tx) error {
-		r, err := w.g.insertRun(f.ctx(), tx, f.ana, "chapter", nil, nil, picks, -1) // an old chapter's game
+		r, err := w.g.insertRun(f.ctx(), tx, f.ana, "chapter", nil, MixChapter, picks)
 		if err != nil {
 			return err
 		}
@@ -175,7 +207,7 @@ func newFresh(t *testing.T) *fresh {
 		_, err = tx.Exec(`UPDATE runs SET at = ?, finished_at = ? WHERE id = ?`, len(picks), store.Ms(w.clock.now()), r.id)
 		return err
 	}))
-	w.g.finished(f.ana, runID)
+	w.g.finished(f.ctx(), f.ana, runID)
 	w.g.AftersDone(f.ctx())
 	return f
 }

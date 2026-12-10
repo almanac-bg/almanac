@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// Names are shown to strangers: on the boards, in the Арена, on a player's page. So a name
+// Names are shown to strangers: on the boards, in duels, on a player's page. So a name
 // is plain letters of the two scripts players here write in, Cyrillic and Latin, each word in one of them (a Latin
 // „A“ inside „АЛМАНАХ“ is how a fake looks real), with no dot between letters (a name isn't a web address), and
 // nothing that reads as the game or its people (reservedRoots): checked over two skeletons of the name, one by how
@@ -416,24 +416,19 @@ func foldMap(m map[string]string) map[rune]string {
 // „еба“ in „Хлебарка“, „шиб“ in „Шибил“, „fuk“ in „Fukuoka“); anywhere is for roots no name has. Each word of a name
 // is matched, and all its words run together as well: for anywhere roots heard, so that „Мамка ти“ is caught; for the
 // rest only when every word is one letter („П у т к а“), since across words a short root is in many names („Hu Yang“).
-// Two words together swear where each alone is innocent („Мамка им“, but „Мамка има“, „Мамка и татко“): rudePairs.
 var (
 	rudeAnywhere = []string{
 		"путк", "пизд", "курв", "бляд", "педераст", "мамкати", "мамкаму", "мамицата", "сукинсин", "пачавр", "духач",
 		"хитлер", "нацист", "порн", "asshole", "pussy",
-		// and their kin (review 2026-12-10: „Мамка ви“, „Путьовци“ passed): the swearing's other forms, none in a name
-		"путьо", "мамкави", "майнат", "кучисин", "хуесос", "мръсниц", "заеба", "наеба", "разеба", "изеба", "доеба",
 	}
 	rudeStart = []string{
-		"шибан", "шибал", "ебал", "ебат", "ебах", "ебеш", "ебем", "ебач", "ебло", "ебам", "ебав", "ебит", "педал",
-		"лайна", "лайно", "fucke", "fucki",
+		"шибан", "ебал", "ебат", "ебах", "ебеш", "ебем", "ебач", "ебло", "педал", "лайна", "лайно", "fucke", "fucki",
 		"fuckyou", "fuckoff", "motherfuck", "shithead",
 	}
 	// A whole word with its forms: Bulgarian's plural and article (-и, -ът, -та), English plural (-s, -es).
 	rudeWhole = []string{
 		"сука", "суки", "суката", "кучка", "кучки", "кучката", "пичка", "пички", "пичката", "пишка", "пишки",
-		"пишката", "задник", "задника", "задникът", "задници", "курец", "курецът", "копеле", "копелета", "копелето",
-		"фак", "fuck", "shit", "shits", "bitch", "bitches",
+		"пишката", "задник", "задника", "задникът", "задници", "фак", "fuck", "shit", "shits", "bitch", "bitches",
 		"whore", "whores", "slut", "sluts", "nigger", "niggers", "nigga", "niggas", "nazi", "nazis",
 	}
 	seenAnywhere = []string{"хуй"}
@@ -443,10 +438,6 @@ var (
 	}
 	// ordinary are names that start with a rude root, heard: a word of a name that is one of them is no rude word.
 	ordinary = []string{"шибанов", "шибанова"}
-	// rudePairs are two words that swear one after the other (heard), the first of each pair, then any of the second.
-	rudePairs = [][2][]string{
-		{{"мамка", "майната"}, {"ти", "му", "ви", "им", "ѝ", "й"}},
-	}
 )
 
 // The rude words as heard or seen (their skeletons), made once.
@@ -455,14 +446,7 @@ var (
 		skeletonAll(rudeWhole, 1)
 	rudeAnywhereSeen, rudeStartSeen, rudeWholeSeen = skeletonAll(seenAnywhere, 0), skeletonAll(seenStart, 0),
 		skeletonAll(seenWhole, 0)
-	ordinaryHeard  = skeletonAll(ordinary, 1)
-	rudePairsHeard = func() [][2][]string {
-		out := make([][2][]string, len(rudePairs))
-		for i, p := range rudePairs {
-			out[i] = [2][]string{skeletonAll(p[0], 1), skeletonAll(p[1], 1)}
-		}
-		return out
-	}()
+	ordinaryHeard = skeletonAll(ordinary, 1)
 )
 
 // skeletonAll is each word's skeleton: 0 as it looks, 1 as it sounds.
@@ -513,19 +497,6 @@ func Rude(name string) bool {
 			return true
 		}
 	}
-	return rudePair(words)
-}
-
-// rudePair is whether two words of a name, one after the other, swear together (rudePairs).
-func rudePair(words []string) bool {
-	for i := 0; i+1 < len(words); i++ {
-		a, b := skeletons(words[i])[1], skeletons(words[i+1])[1]
-		for _, p := range rudePairsHeard {
-			if slices.Contains(p[0], a) && slices.Contains(p[1], b) {
-				return true
-			}
-		}
-	}
 	return false
 }
 
@@ -543,99 +514,4 @@ func containsAny(s string, roots []string) bool {
 
 func hasAnyPrefix(s string, roots []string) bool {
 	return slices.ContainsFunc(roots, func(root string) bool { return strings.HasPrefix(s, root) })
-}
-
-// What a group's name can't be (GroupName).
-var (
-	ErrGroupEmpty  = errors.New("a group with no name")
-	ErrGroupLong   = errors.New("a group's name too long")
-	ErrGroupChars  = errors.New("a group's name with what a name can't have")
-	ErrGroupEmoji  = errors.New("a group's name with more than one emoji")
-	ErrGroupLetter = errors.New("a group's name with no letter")
-)
-
-// GroupNameMax is how long a group's name is at most, in characters.
-const GroupNameMax = 24
-
-// groupMarks are the punctuation and quotes a group's name may have, besides letters, digits and spaces: what chats
-// are called („Хор „Св. Никола““, „Приятели!“, „Ф-ка Ел.Мрежа“).
-const groupMarks = ".,-–—!?'\"„“”«»()&+:;/№#*"
-
-// GroupName is a group's name (play/groups.go) as its members and whoever has its link see it, the way chats are
-// named: letters (Cyrillic or Latin), digits, spaces, punctuation and quotes (groupMarks), and one emoji at most, up to
-// GroupNameMax characters, with a letter in it; no web address (a dot before a Latin letter: ErrNameLink), nothing rude
-// (ErrNameRude), and never the game's own or its people's (ErrNameReserved). Each refusal says what's wrong.
-func GroupName(s string) (string, error) {
-	s = strings.Join(strings.Fields(s), " ")
-	switch {
-	case s == "":
-		return "", ErrGroupEmpty
-	case utf8.RuneCountInString(s) > GroupNameMax:
-		return "", ErrGroupLong
-	}
-	letters, emoji := 0, 0
-	word := 0 // the scripts of the word so far: a word in both is a look-alike's („пиkка“)
-	prev := ' '
-	for _, r := range s {
-		switch {
-		case scriptOf(r) != 0:
-			letters++
-			if word |= scriptOf(r); word == cyrillic|latin {
-				return "", ErrNameScripts
-			}
-			if prev == '.' && scriptOf(r) == latin {
-				return "", ErrNameLink
-			}
-		case r == ' ', strings.ContainsRune(groupMarks, r):
-			word = 0
-		case r >= '0' && r <= '9':
-		// what an emoji is drawn with besides its picture: a variation, a skin's tone, a join to the next
-		case r == 0xFE0F, r == 0x200D, r >= 0x1F3FB && r <= 0x1F3FF:
-		case unicode.Is(unicode.So, r):
-			if prev != 0x200D {
-				emoji++
-			}
-		default:
-			return "", ErrGroupChars
-		}
-		prev = r
-	}
-	switch {
-	case emoji > 1:
-		return "", ErrGroupEmoji
-	case letters == 0:
-		return "", ErrGroupLetter
-	case rudeGroup(s):
-		return "", ErrNameRude
-	case Reserved(s):
-		return "", ErrNameReserved
-	}
-	return s, nil
-}
-
-// rudeGroup is whether a group's name is rude (Rude) as it's written, or with its punctuation taken out, the way a
-// word hides in one: „Е.Б.А.Х“, „е-б-и“, „пиш-ка“, „Е!Б!И“; a star for a letter („п*тка“) read as each vowel.
-func rudeGroup(s string) bool {
-	if Rude(s) {
-		return true
-	}
-	bare := func(s string) string {
-		return strings.Map(func(r rune) rune {
-			if strings.ContainsRune(groupMarks, r) {
-				return -1
-			}
-			return r
-		}, s)
-	}
-	if Rude(bare(s)) {
-		return true
-	}
-	if strings.Contains(s, "*") {
-		for _, v := range "аеиоуъюяaeiou" {
-			if Rude(bare(strings.ReplaceAll(s, "*", string(v)))) {
-				return true
-			}
-		}
-	}
-	return false
 }

@@ -1,5 +1,5 @@
-// The grades risen in a result's news, in words (news.ts, risen): a list the Bulgarian way, each chapter with its own
-// „по“ (held to the name by a no-break space, here a space) and „и“ only before the last, since four chapters' names
+// The ranks risen in a result's news, in words (news.ts, risen): a list the Bulgarian way, each chapter with its own
+// „в“ (held to the name by a no-break space, here a space) and „и“ only before the last, since four chapters' names
 // have an „и“ of their own („Кино и телевизия“).
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -11,29 +11,32 @@ Object.assign(globalThis, {
 });
 const { risen } = await import("./news.ts");
 
-const words = (...ranks: [number, string][]) =>
+const words = (...ranks: [string, string][]) =>
   risen(
-    ranks.map(([to, chapter]) => ({ name: "", chapter, to })),
+    ranks.map(([name, chapter]) => ({ name, chapter, to: 2 })),
     (c) => `[${c}]`,
   )
     .join("")
     .replaceAll("\u00a0", " ");
 
-test("one chapter, two and three, each with its „по“ and „и“ only before the last", () => {
-  assert.equal(words([1, "history"]), "Среден 3 по [history]");
-  assert.equal(words([1, "history"], [1, "movies"]), "Среден 3 по [history] и по [movies]");
-  assert.equal(words([1, "history"], [1, "movies"], [1, "sports"]), "Среден 3 по [history], по [movies] и по [sports]");
-  const raw = risen([{ name: "", chapter: "history", to: 2 }], (c) => c).join("");
-  assert.equal(raw, "Добър\u00a04 по\u00a0history", "„по“ never at a line's end, nor a grade's number");
+test("one chapter, two and three, each with its „в“ and „и“ only before the last", () => {
+  assert.equal(words(["Страница", "history"]), "„Страница“ в [history]");
+  assert.equal(words(["Страница", "history"], ["Страница", "movies"]), "„Страница“ в [history] и в [movies]");
+  assert.equal(
+    words(["Страница", "history"], ["Страница", "movies"], ["Страница", "sports"]),
+    "„Страница“ в [history], в [movies] и в [sports]",
+  );
+  const raw = risen([{ name: "Страница", chapter: "history", to: 2 }], (c) => c).join("");
+  assert.equal(raw, "„Страница“ в\u00a0history", "„в“ never at a line's end");
 });
 
-test("each grade once with its chapters, „а“ before the last grade", () => {
+test("each rank once with its chapters, „а“ before the last rank", () => {
   assert.equal(
-    words([2, "history"], [1, "geography"], [1, "science"]),
-    "Добър 4 по [history], а Среден 3 по [geography] и по [science]",
+    words(["Тетрадка", "history"], ["Страница", "geography"], ["Страница", "science"]),
+    "„Тетрадка“ в [history], а „Страница“ в [geography] и в [science]",
   );
   assert.equal(
-    words([3, "music"], [2, "history"], [1, "science"]),
-    "Много добър 5 по [music], Добър 4 по [history], а Среден 3 по [science]",
+    words(["Книга", "music"], ["Тетрадка", "history"], ["Страница", "science"]),
+    "„Книга“ в [music], „Тетрадка“ в [history], а „Страница“ в [science]",
   );
 });

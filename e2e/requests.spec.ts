@@ -47,7 +47,7 @@ async function once(page: Page, what: string, go: () => Promise<unknown>): Promi
 }
 
 const tab = (page: Page, href: string) =>
-  page.locator(`nav.places-foot a[href='${href}'], a.tp-settings[href='${href}']`).first().click();
+  page.locator(`nav.places-foot a[href='${href}'], .bar a.bar-me[href='${href}']`).first().click();
 
 test("each screen asks the server for each thing once a visit, and a deploy loads the page once", async ({ page }) => {
   test.slow();
@@ -63,12 +63,21 @@ test("each screen asks the server for each thing once a visit, and a deploy load
   home(await once(page, "Днес, loaded", () => page.reload()));
   await once(page, "Приятели", () => tab(page, "/friends"));
   await once(page, "Алманах", () => tab(page, "/almanac"));
-  await once(page, "Настройки, from the Алманах", () => tab(page, "/settings"));
-  home(await once(page, "Днес, from Настройки", () => tab(page, "/")));
+  await once(page, "Профил", () => tab(page, "/me"));
+  home(await once(page, "Днес, from Профил", () => tab(page, "/")));
   // Днес tapped on Днес opens it afresh: once more, not more than that.
   home(await once(page, "Днес, tapped again", () => tab(page, "/")));
-  // A chapter of the book.
+  // A chapter, its game's count backed out of: back on the chapter.
   await once(page, "a chapter", () => page.goto("/almanac/history"));
+  await once(page, "a chapter", async () => {
+    await page.getByRole("link", { name: "Играй 10 въпроса" }).click();
+    await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
+  });
+  await once(page, "a chapter, the count backed out of", async () => {
+    await page.getByRole("button", { name: "Отказ", exact: true }).click();
+    await expect(page).toHaveURL(/\/almanac\/history$/);
+  });
+  await once(page, "a chapter, loaded", () => page.goto("/play/music"));
   await once(page, "the Алманах", () => page.goto("/almanac"));
   home(await once(page, "Днес, from the Алманах", () => tab(page, "/")));
 

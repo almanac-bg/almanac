@@ -100,7 +100,9 @@ func TestSeededGame(t *testing.T) {
 	// The history has what the screens show: every kind of game, friends.
 	for what, q := range map[string]string{
 		"day runs":         `SELECT count(*) FROM runs WHERE kind = 'day' AND finished_at IS NOT NULL`,
-		"recall runs":      `SELECT count(*) FROM runs WHERE kind = 'recall'`,
+		"chapter runs":     `SELECT count(*) FROM runs WHERE kind = 'chapter'`,
+		"friends' duels":   `SELECT count(*) FROM duels WHERE outcome IN ('a', 'b', 'draw')`,
+		"duels waiting":    `SELECT count(*) FROM duels WHERE sent_at IS NOT NULL AND ended_at IS NULL`,
 		"friends":          `SELECT count(*) FROM friends`,
 		"requests waiting": `SELECT count(*) FROM friend_requests WHERE NOT declined`,
 		"ranks":            `SELECT count(*) FROM ranks`,
@@ -150,6 +152,7 @@ func TestSeededGame(t *testing.T) {
 	}
 	screens := []string{"/api/me", "/api/me/stats",
 		"POST /api/me/news", "/api/day",
+		"/api/duels",
 		"/api/almanac", "/api/friends",
 		"/api/friends/news", "/api/push/prefs", "/api/mail/prefs"}
 	for _, p := range personas {
@@ -162,7 +165,16 @@ func TestSeededGame(t *testing.T) {
 		if u, _ := me["user"].(map[string]any); code != http.StatusOK || u["tag"] != p.Tag {
 			t.Errorf("%s isn't signed in by their cookie: %v", p.Key, me)
 		}
-		// A game gone over, of those who have one.
+		// Each of their duels (to play, waiting, played), and a game gone over, of those who have them.
+		_, d := get(p, "/api/duels")
+		for _, kind := range []string{"yours", "theirs", "played"} {
+			if list, _ := d[kind].([]any); len(list) > 0 {
+				id := list[0].(map[string]any)["id"]
+				if code, v := get(p, fmt.Sprintf("/api/duels/%v", id)); code != http.StatusOK {
+					t.Errorf("%s: a duel: %d %v", p.Key, code, v)
+				}
+			}
+		}
 		var run int64 // today's: a game is gone over on its day
 		today, _ := time.ParseInLocation(time.DateOnly, time.Now().In(play.Bulgaria).Format(time.DateOnly), play.Bulgaria)
 		_ = db.Read.QueryRow(`SELECT coalesce(max(id), 0) FROM runs WHERE user_id = ? AND finished_at >= ?`,

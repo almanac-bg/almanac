@@ -140,7 +140,7 @@ func TestGuestSigningInMergesIntoAccount(t *testing.T) {
 }
 
 // A guest who chose a name or a tag signs in to an account still with the one drawn for it: what the guest chose is
-// the player's after (audit 2026-11-24, A25b-6); what the account chose stays. Name and tag
+// the player's after (audit 2026-11-24, A25b-6), as the guest's avatar is; what the account chose stays. Name and tag
 // are chosen apart (Настройки saves each on its own), so each is decided on its own.
 func TestSignInKeepsTheChosenName(t *testing.T) {
 	a, _, out, in := setup(t)
@@ -461,63 +461,6 @@ func TestNewCodeDropsTheLastMail(t *testing.T) {
 	}
 }
 
-// Mails come in any order: the code of one before the latest, put in, says it was replaced by a newer one, not that
-// it's wrong; and it signs nobody in (review 2026-12-10). A sign-in by an email with no profile says it made one: a
-// slip in the address isn't taken for a lost book.
-func TestReplacedCodeSaysSo(t *testing.T) {
-	a, db, out, in := setup(t)
-	ctx := t.Context()
-	first, err := a.SendCode(ctx, "me@example.com", "", "site")
-	if err != nil {
-		t.Fatal(err)
-	}
-	old := read(t, out, in, "me@example.com", CodeDigits)
-	_, _ = db.Write.Exec(`UPDATE sign_in_codes SET sent_at = 0`) // past the wait between codes
-	second, err := a.SendCode(ctx, "me@example.com", first.Token, "site")
-	if err != nil {
-		t.Fatal(err)
-	}
-	latest := read(t, out, in, "me@example.com", CodeDigits)
-	if old == latest {
-		t.Skip("the same code twice, by chance")
-	}
-	var wrong WrongCode
-	if _, _, err := a.Verify(ctx, Proof{Email: "me@example.com", Code: old, Asked: second.Token}, ""); !errors.As(err, &wrong) ||
-		!wrong.Replaced || wrong.Left != CodeTries-1 {
-		t.Fatalf("the code of the first mail: %v %+v", err, wrong)
-	}
-	other := wrongFor(latest)
-	if other == old {
-		other = "222222"
-	}
-	if _, _, err := a.Verify(ctx, Proof{Email: "me@example.com", Code: other, Asked: second.Token}, ""); !errors.As(err, &wrong) ||
-		wrong.Replaced {
-		t.Fatalf("a wrong code: %v %+v", err, wrong)
-	}
-	u, _, err := a.Verify(ctx, Proof{Email: "me@example.com", Code: latest, Asked: second.Token}, "")
-	if err != nil || !u.New {
-		t.Fatalf("the latest code, an email with no profile: %+v %v", u, err)
-	}
-	if again, _, err := a.Verify(ctx, code(t, a, out, in, "me@example.com"), ""); err != nil || again.New || again.ID != u.ID {
-		t.Fatalf("signed in again: %+v %v", again, err)
-	}
-	// Another address's code, asked by the same browser, is no replacement of this one's.
-	mine, err := a.SendCode(ctx, "me@example.com", "", "site")
-	if err != nil {
-		t.Fatal(err)
-	}
-	read(t, out, in, "me@example.com", CodeDigits)
-	third, err := a.SendCode(ctx, "you@example.com", mine.Token, "site")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var kept []byte
-	_ = db.Read.QueryRow(`SELECT replaced FROM sign_in_codes WHERE asker = ?`, hashToken(third.Token)).Scan(&kept)
-	if kept != nil {
-		t.Fatal("a code to another address kept as replaced")
-	}
-}
-
 // At most CodesAMinute codes go a minute to new addresses, and apart to addresses with a profile: a flood to made-up
 // addresses doesn't stop players with a profile signing in.
 func TestCodesAMinute(t *testing.T) {
@@ -721,11 +664,7 @@ func TestRudeNames(t *testing.T) {
 		"Hitler 88", "Хитлер", "сука", "Гъз", "кур", "Pussy cat",
 		// Spaced out, run together with another word, with an ending, and the rest of the bypasses found.
 		"F U C K", "С У К А", "s h i t", "Fuckyou", "Fuckoff", "Shithead", "bitches", "Cunts", "Niggers", "Whores",
-		"Курът", "Гъзът", "Сукин син", "Кучка", "Пачавра", "Мамицата", "Суката",
-		// Bulgarian swearing in its other forms (review 2026-12-10: „Мамка ви“ and „Путьовци“ passed as groups).
-		"Мамка ви", "Мамка им", "мамка ѝ", "Мамка й", "Мамкави", "Путьовци", "Путьо", "Шибаняци", "шибалник",
-		"Ебам ти", "Ебаваш ли", "Заебан", "Наебаха ни", "Разебахме", "Майната ви", "Кучи син", "Хуесос",
-		"Мръсници", "Копеле", "Копелета", "Курец"} {
+		"Курът", "Гъзът", "Сукин син", "Кучка", "Пачавра", "Мамицата", "Суката"} {
 		if !Rude(rude) {
 			t.Errorf("%q isn't rude", rude)
 		}
@@ -744,10 +683,7 @@ func TestRudeNames(t *testing.T) {
 		// Clubs, names and words that sound like a rude one, or have one where a word ends and the next starts.
 		"ФК Левски", "FC Barcelona", "Газ", "Gaz", "Фуксия", "Иван Фукс", "Huy", "Nguyen Huy", "Huynh", "Hu Yang",
 		"Ebi", "Ebbe", "Hui", "Шибанов", "Иван Шибанов", "Cur", "Kunt", "Ebanks", "Кура", "Ебру Гюндеш", "Сукин",
-		"Мамица", "Кучков", "Shitara", "Fuchs", "Ф У К С", "Курта",
-		// Words the new stems sit inside, innocent: a mother, a road, a bunch, a lunch, a bug.
-		"Мамка и татко", "Мамка има рожден ден", "Майка ти и аз", "Майна", "Пътешественици", "Путин", "Шибил",
-		"Хлебарка", "Заедно", "Небесна", "Ебру", "Копелия", "Кучета", "Изебел", "Пребарвам", "Мръсно коте"} {
+		"Мамица", "Кучков", "Shitara", "Fuchs", "Ф У К С", "Курта"} {
 		if Rude(good) {
 			t.Errorf("%q is taken for rude", good)
 		}
@@ -762,119 +698,20 @@ func TestRudeNames(t *testing.T) {
 	}
 }
 
-// No name or tag a player is drawn is rude, nor reserved, whatever its number (draw): a number on its own isn't
-// letters written with digits; each is a drawn one (Drawn), and only those are.
-func TestDrawnNames(t *testing.T) {
-	all := DrawnNames()
-	if len(all) < 2000 {
-		t.Fatalf("only %d names to draw", len(all))
-	}
-	for _, name := range all {
-		name = capital(name)
-		for _, n := range []string{"", " 10", " 99", " 1000", " 9999"} {
-			if Rude(name+n) || Reserved(name+n) || !(User{Name: name + n}).Drawn() {
-				t.Errorf("the drawn name %q", name+n)
+// No name or tag a player is drawn is rude, whatever its number (draw): a number on its own isn't letters written
+// with digits („Лисица 381“ isn't „еби“).
+func TestDrawnNamesArentRude(t *testing.T) {
+	for _, an := range Animals {
+		for n := 100; n <= 999; n++ {
+			if name := fmt.Sprintf("%s %d", an.Name, n); Rude(name) {
+				t.Errorf("the drawn name %q is rude", name)
 			}
 		}
-	}
-	for n := 10000000; n <= 99999999; n += 99991 {
-		if tag := fmt.Sprintf("n%d", n); Rude(tag) || !(User{Tag: tag}).TagDrawn() {
-			t.Errorf("the drawn tag @%s", tag)
+		for n := 1000; n <= 9999; n++ {
+			if tag := fmt.Sprintf("%s%d", an.Tag, n); Rude(tag) {
+				t.Errorf("the drawn tag @%s is rude", tag)
+			}
 		}
-	}
-	for _, name := range []string{"Тиха Река", "тиха река", "Тих река", "Тиха река 05", "Тиха река 1а", "Тиха", "Мария"} {
-		if (User{Name: name}).Drawn() {
-			t.Errorf("%q is taken for drawn", name)
-		}
-	}
-}
-
-// The animals drawn before are drawn again as the server starts, and only they: a name chosen, or a drawn one of
-// today's, stays.
-func TestRedraw(t *testing.T) {
-	a, db, _, _ := setup(t)
-	ctx := t.Context()
-	var us []User
-	for range 3 {
-		u, _, err := a.Guest(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		us = append(us, u)
-	}
-	old := oldAnimalOf(us[0].ID).name + " 439"
-	chosen := oldAnimalOf(us[2].ID+1).name + " 123" // another's animal: chosen, not drawn
-	for i, name := range []string{old, us[1].Name, chosen} {
-		if _, err := db.Write.Exec(`UPDATE users SET name = ?, name_key = ? WHERE id = ?`, name, NameKey(name), us[i].ID); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := a.Redraw(ctx); err != nil {
-		t.Fatal(err)
-	}
-	var names []string
-	for _, u := range us {
-		var name string
-		if err := db.Read.QueryRow(`SELECT name FROM users WHERE id = ?`, u.ID).Scan(&name); err != nil {
-			t.Fatal(err)
-		}
-		names = append(names, name)
-	}
-	if !drawnPair(names[0]) || names[1] != us[1].Name || names[2] != chosen {
-		t.Fatalf("after: %q", names)
-	}
-}
-
-// A group's name with a rude word hidden by its punctuation, a star for a letter, or a Latin look-alike in a Cyrillic
-// word is refused; what chats are called with punctuation stays.
-func TestGroupNameHidden(t *testing.T) {
-	for bad, want := range map[string]error{
-		"Е.Б.А.Х група": ErrNameRude, "е-б-и група": ErrNameRude, "п*тка група": ErrNameRude, "пиш-ка група": ErrNameRude,
-		"Е!Б!И група": ErrNameRude, "пиkка група": ErrNameScripts,
-	} {
-		if _, err := GroupName(bad); !errors.Is(err, want) {
-			t.Errorf("%q: %v, want %v", bad, err, want)
-		}
-	}
-	for _, good := range []string{"Приятели!", `Отбор "Левски"`, "Хор „Св. Никола“", "Ф-ка Ел.Мрежа", "Колеги (офис)",
-		"Клас 12Б", "По-по-добрите", "Пи*а и бира", "Rock & Roll", "Мама и татко"} {
-		if _, err := GroupName(good); err != nil {
-			t.Errorf("%q: %v", good, err)
-		}
-	}
-}
-
-// With every pair taken, a name is drawn with digits after a few tries, not dozens of failed writes: a new guest
-// costs little however full the pool, and so does Redraw.
-func TestDrawnNameFullPool(t *testing.T) {
-	a, db, _, _ := setup(t)
-	ctx := t.Context()
-	u, _, err := a.Guest(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tx, err := db.Write.BeginTx(ctx, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback()
-	// Every pair without a number taken: such a write changes nothing, counted.
-	for _, q := range []string{
-		`CREATE TEMP TABLE tried (n INTEGER)`,
-		`CREATE TEMP TRIGGER pairs_taken BEFORE UPDATE OF name ON users WHEN NEW.name NOT GLOB '*[0-9]'
-			BEGIN INSERT INTO tried VALUES (1); SELECT RAISE(IGNORE); END`,
-	} {
-		if _, err := tx.Exec(q); err != nil {
-			t.Fatal(err)
-		}
-	}
-	name, err := drawName(tx, u.ID)
-	if err != nil || !regexp.MustCompile(` [1-9][0-9]$`).MatchString(name) {
-		t.Fatalf("drawn: %q %v", name, err)
-	}
-	var tries int
-	if err := tx.QueryRow(`SELECT count(*) FROM tried`).Scan(&tries); err != nil || tries != 3 {
-		t.Fatalf("pairs tried: %d %v", tries, err)
 	}
 }
 
@@ -890,7 +727,7 @@ func TestResetName(t *testing.T) {
 		t.Fatal(err)
 	}
 	name, tag, err := a.ResetName(ctx, u.ID)
-	if err != nil || !drawnPair(name) || !strings.HasPrefix(tag, "n") {
+	if err != nil || !strings.HasPrefix(name, AnimalOf(u.ID).Name+" ") || !strings.HasPrefix(tag, AnimalOf(u.ID).Tag) {
 		t.Fatalf("reset: %q @%s %v", name, tag, err)
 	}
 	if s, _, _ := a.Session(ctx, token); s == nil || s.Name != name || s.Tag != tag || !s.Drawn() {
@@ -1014,11 +851,8 @@ func TestDrawnName(t *testing.T) {
 	if data, _ := json.Marshal(u); !strings.Contains(string(data), `"drawn":true`) {
 		t.Fatalf("sent as %s", data)
 	}
-	if !(User{ID: u.ID, Name: oldAnimalOf(u.ID).name + " 123"}).Drawn() {
-		t.Error("an animal drawn before isn't drawn")
-	}
-	other := oldAnimalOf(u.ID+1).name + " 123"
-	for _, name := range []string{oldAnimalOf(u.ID).name + " 12", oldAnimalOf(u.ID).name + " 12а", other, "Мария"} {
+	other := AnimalOf(u.ID+1).Name + " 123"
+	for _, name := range []string{AnimalOf(u.ID).Name + " 12", AnimalOf(u.ID).Name + " 12а", other, "Мария"} {
 		if (User{ID: u.ID, Name: name}).Drawn() {
 			t.Errorf("%q is taken for drawn", name)
 		}
@@ -1059,8 +893,8 @@ func TestCleanUpIdleGuests(t *testing.T) {
 	exec(`INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, ?), (?, ?, ?)`, friended, recent, old, recent, friended, old)
 	exec(`INSERT INTO friend_requests (from_id, to_email, at) VALUES (?, 'x@example.com', ?)`, asked, old)
 	looked, matched := guest(old), guest(old)
-	exec(`INSERT INTO arena_players (user_id) VALUES (?)`, looked)
-	exec(`INSERT INTO arena_players (user_id, games) VALUES (?, 1)`, matched)
+	exec(`INSERT INTO arena_players (user_id, face) VALUES (?, 7)`, looked)
+	exec(`INSERT INTO arena_players (user_id, face, games) VALUES (?, 8, 1)`, matched)
 	c := code(t, a, out, in, "kept@example.com")
 	profile, _, err := a.Verify(ctx, c, "")
 	if err != nil {
@@ -1080,6 +914,10 @@ func TestCleanUpIdleGuests(t *testing.T) {
 		if (n == 1) != want {
 			t.Errorf("player %d kept: %v, want %v", id, n == 1, want)
 		}
+	}
+	var faces int
+	if err := db.Read.QueryRowContext(ctx, `SELECT count(*) FROM arena_players WHERE face = 7`).Scan(&faces); err != nil || faces != 0 {
+		t.Errorf("the face of a guest gone: %d %v", faces, err)
 	}
 }
 
@@ -1299,7 +1137,7 @@ func TestKeyNames(t *testing.T) {
 		us = append(us, u)
 	}
 	long := strings.Repeat("Я", NameMax)
-	drawn := "Тиха река 77"
+	drawn := AnimalOf(us[3].ID).Name + " 123"
 	before := []string{"Ицо Иванов", "ицо-иванов", drawn, drawn, long, long, "Мария"}
 	// as they were kept before names were keyed: us[2] chose the name us[3] had drawn, and keeps it, younger or not
 	for i, u := range us {

@@ -9,14 +9,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/almanac-bg/almanac/internal/account"
 	"github.com/almanac-bg/almanac/internal/play"
 	"github.com/almanac-bg/almanac/internal/push"
 )
 
-// Pushes that other players cause (a friend request) are what a stranger could turn into a flood: so one from one
+// Pushes that other players cause (a friend request, a duel sent or played back) are what a stranger could turn into a flood: so one from one
 // player goes once a day at most (asking again after a no included), and a player gets at most peoplePushes of them a
 // day, whoever they're from.
 const peoplePushes = 20
@@ -59,37 +58,15 @@ func (s *Server) friends(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	groups, err := s.game.GroupsOf(r.Context(), u.ID)
-	if err != nil {
-		return err
-	}
-	if groups == nil {
-		groups = []play.Group{}
-	}
-	// A guest who hasn't finished a game yet can't ask anyone (errPlayFirst): the page says to play first instead.
-	asks := u.Email != ""
-	if !asks {
-		if asks, err = s.game.Played(r.Context(), u.ID); err != nil {
-			return err
-		}
-	}
 	return ok(w, map[string]any{
 		"friends":  list,
-		"groups":   groups,
 		"requests": map[string]any{"in": in, "out": out},
 		"accepted": accepted,
-		"asks":     asks,
 	})
 }
 
 // errPlayFirst is a friend request from a guest who has yet to finish a game.
 var errPlayFirst = &apiError{http.StatusForbidden, "play_first", "Първо изиграй една игра, после добавяй приятели."}
-
-// errByName is a request by what reads as a name („Елена“, „Иван Петров“): friends are found by their username or
-// email, never by a name, which is no one's address (names are each one player's, but a stranger's guess at one isn't
-// asking a friend).
-var errByName = &apiError{http.StatusBadRequest, "by_name",
-	"Търси се по потребителско име (например @elena) или по имейл, не по име."}
 
 // errNoLink is a request by a shared link (askSharer) that isn't one, or is of a day that isn't today's (nor
 // yesterday's, in the grace after midnight).
@@ -138,12 +115,9 @@ func (s *Server) requestFriend(w http.ResponseWriter, r *http.Request) error {
 		return s.askSharer(w, r, u, in.Link)
 	}
 	to, byEmail := strings.TrimSpace(in.To), strings.Contains(in.To, "@") && !strings.HasPrefix(strings.TrimSpace(in.To), "@")
-	switch {
-	case byEmail:
+	if byEmail {
 		to, err = account.NormalEmail(to)
-	case byName(to):
-		return errByName
-	default:
+	} else {
 		to, err = account.NormalTag(to)
 	}
 	if err != nil {
@@ -157,15 +131,10 @@ func (s *Server) requestFriend(w http.ResponseWriter, r *http.Request) error {
 	return ok(w, sent)
 }
 
-// byName is whether what a request is to reads as a name, not a username: a word in Cyrillic, or two words.
-func byName(to string) bool {
-	return strings.ContainsFunc(to, func(r rune) bool { return unicode.Is(unicode.Cyrillic, r) || unicode.IsSpace(r) })
-}
-
 // askSharer asks whoever shared the day by the link the player played it by (play.AskSharer), within the limits of
 // any request (requestFriend's) and the link's own (play.SharerAsks). Its answer is the same whoever it went to, and
 // whether a request was made or one stood already; and none of its failures depends on whose the link is: it names
-// nobody (DECISIONS.md, Sharing: the link says a first name at most, which is no one's id).
+// nobody (DECISIONS.md, Sharing: unsigned).
 func (s *Server) askSharer(w http.ResponseWriter, r *http.Request, u *account.User, link string) error {
 	m := linkOf.FindStringSubmatch(link)
 	if m == nil {

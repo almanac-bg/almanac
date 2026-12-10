@@ -17,8 +17,7 @@ function tokens(block: string): Record<string, string> {
 
 const dayAt = css.indexOf(":root {");
 const day = tokens(css.slice(dayAt, css.indexOf("@media (prefers-color-scheme: dark)", dayAt)));
-const nightAt = css.indexOf("@media (prefers-color-scheme: dark) {\n    :root {\n      --bg");
-assert.ok(nightAt > dayAt, "app.css's Night tokens not found: the check no longer reads the style?");
+const nightAt = css.indexOf(':root[data-scheme="night"] {\n    --bg');
 const night = { ...day, ...tokens(css.slice(nightAt, css.indexOf("}", nightAt))) };
 
 function luminance(hex: string): number {
@@ -105,42 +104,6 @@ test("by night a light chapter's sheet is darker by a fifth, the four deep ones'
     if (deep.includes(ch)) assert.ok(k >= 0.875 && k < 1, `${ch}: ${k.toFixed(3)}`);
     else assert.ok(Math.abs(k - 0.8) < 0.01, `${ch}: ${k.toFixed(3)}`);
   }
-});
-
-// The stage (DESIGN.md, „The stage“): white text holds 4.5:1 on every heat's stage under its light at the top (a white
-// glow of 14% at most, at its height), the ink 4.5:1 on paper, pencil and lime, and the warm error 4.5:1 on Днес's blue.
-test("the stage: white on every heat under its light, ink on paper, pencil and lime", () => {
-  const at = css.indexOf("/* ---- The stage (web/DESIGN.md");
-  const blocks = [...css.slice(at).matchAll(/:root\[data-heat(?:="(h\d)")?\] \{([^}]*)\}/g)];
-  const base = tokens(blocks.find((b) => !b[1])?.[2] ?? "");
-  const glow = /--glow: radial-gradient\([^)]*rgb\(255 255 255 \/ ([0-9.]+)\)/.exec(css.slice(at))?.[1];
-  assert.ok(glow, "the stage's light is found");
-  const lit = (hex: string) =>
-    `#${[1, 3, 5]
-      .map((i) => {
-        const c = Number.parseInt(hex.slice(i, i + 2), 16);
-        return Math.round(c + (255 - c) * Number(glow) * 0.7)
-          .toString(16)
-          .padStart(2, "0");
-      })
-      .join("")}`;
-  const heats = ["h1", "h2", "h3", "h4"].map((h) => ({
-    ...base,
-    ...tokens(blocks.find((b) => b[1] === h)?.[2] ?? ""),
-  }));
-  for (const [i, t] of heats.entries()) {
-    const stage = t.stage ?? "";
-    for (const ground of [stage, lit(stage)]) {
-      const c = contrast("#ffffff", ground);
-      assert.ok(c >= 4.5, `h${i + 1}: white on ${ground} is ${c.toFixed(2)}`);
-    }
-  }
-  for (const ground of ["paper", "pencil", "lime"]) {
-    const c = contrast("#17141f", base[ground] ?? "");
-    assert.ok(c >= 4.5, `ink on --${ground} is ${c.toFixed(2)}`);
-  }
-  const c = contrast(base.danger ?? "", base.stage ?? "");
-  assert.ok(c >= 4.5, `--danger on the blue stage is ${c.toFixed(2)}`);
 });
 
 test("no stylesheet reorders a screen: what's read is in the HTML's order", () => {

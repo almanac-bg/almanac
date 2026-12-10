@@ -1,7 +1,7 @@
 // Keeping a guest's game: asked under the day's result from the second day, at once in an app's own browser (with
 // the way out to the phone's browser, the game with it); where no notification can come (as in these tests: the
 // test server has no keys for them), by the reminder by mail, which asks for the email from the first day; on
-// the Алманах's title page from the first game; and the way in for a player with a profile elsewhere.
+// Профил from the first game; and the way in for a player with a profile elsewhere.
 
 import { daysPlayed, mailedCode, own, playRun, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
@@ -39,46 +39,6 @@ test("from the second day, where no notification comes, the reminder by mail ask
   await page.goto("/settings");
   await expect(page.getByRole("switch", { name: "Напомняне по имейл" })).toHaveAttribute("aria-checked", "true");
 });
-
-// A phone gone to its mail and back reloads the page, or opens it in a new tab: the code sent from the reminder's form
-// under the result is waited for there still (review 2026-12-10: the form came back empty, and a new code was refused
-// for a minute with nowhere to put the one mailed). Asked again, the code on its way is the step (server: sendCode).
-// (The code of an earlier mail, replaced, says so: the server's TestCodeReplacedAndNewProfile.)
-for (const [day, days] of [
-  ["a first day", 0],
-  ["a second day", 1],
-] as const)
-  test(`the reminder's form under the result keeps its code over a reload and in a new tab, on ${day}`, async ({
-    page,
-  }, info) => {
-    test.setTimeout(90_000);
-    const email = `remind-reload-${days}-${info.project.name}-${Date.now()}@example.com`;
-    await page.goto("/");
-    if (days) {
-      await daysPlayed(page, days);
-      await page.reload();
-    }
-    await startDay(page);
-    await playRun(page);
-    const asks = page.locator(".asks");
-    await asks.getByLabel("Имейл").fill(email);
-    await asks.getByRole("button", { name: "Напомняй ми по имейл" }).click();
-    await expect.poll(() => mailedCode(email)).not.toBe("");
-    await expect(asks.getByLabel("Код")).toBeVisible();
-    await page.reload();
-    await expect(asks.getByLabel("Код")).toBeVisible();
-    await expect(asks).toContainText(`Пратихме код на ${email}`);
-    // A new tab keeps nothing of the form: asked again, it's the step that takes the code already mailed.
-    const tab = await page.context().newPage();
-    await tab.goto("/");
-    const again = tab.locator(".asks");
-    await again.getByLabel("Имейл").fill(email);
-    await again.getByRole("button", { name: "Напомняй ми по имейл" }).click();
-    await expect(again).toContainText(`Пратихме код на ${email}`);
-    await again.getByLabel("Код").fill(mailedCode(email));
-    await again.getByRole("button", { name: "Потвърди" }).click();
-    await expect(again.getByRole("status")).toContainText(`Играта ти е запазена с имейла ${email}`);
-  });
 
 test("a guest who signs in to another profile from the reminder under the result: Днес is theirs at once", async ({
   page,
@@ -118,10 +78,9 @@ test("a guest who signs in to another profile from the reminder under the result
   await asks.getByLabel("Код").fill(mailedCode(email));
   await asks.getByRole("button", { name: "Потвърди" }).click();
   // Днес drawn again as hers (bug hunt 2026-11-23: the guest's row stayed on the board till a reload), and what came
-  // of it said once, over it: the whole game here came along (yesterday's issue, which both played, the better game of
-  // the two, and the ink of both: play.Merge).
-  await expect(page.locator(".said-line")).toHaveText(
-    `Влезе като ${ana}. Играта оттук е добавена към профила ти. Ще ти напомняме по имейл, ако броят още те чака.`,
+  // of it said once, over it: yesterday's issue, which both played, stays hers (play.DaysLeft), today's comes along.
+  await expect(page.locator(".notice")).toHaveText(
+    `Влезе като ${ana}. Играта оттук е добавена към профила ти, без един брой: в него профилът вече има своя игра. Ще ти напомняме по имейл, ако броят още те чака.`,
   );
   await expect(page.locator(".summary .score-n")).toBeVisible();
   await expect(page.locator("main")).not.toContainText(guest);
@@ -148,7 +107,7 @@ test("a player with a profile is asked under the result to be reminded while it'
   const asks = page.locator(".asks");
   await expect(asks).toContainText(`Да ти пишем на ${email}, ако броят още те чака?`);
   // The result's one action is „Сподели“; the ask is a plain button under the result.
-  await expect(page.locator(".result-action .asks")).toHaveCount(0);
+  await expect(page.locator(".result-first")).toHaveCount(0);
   await expect(asks.getByRole("button", { name: "Напомняй ми по имейл" })).not.toHaveClass(/primary/);
   await asks.getByRole("button", { name: "Не сега" }).click();
   await expect(page.locator(".summary")).not.toContainText("Да ти пишем");
@@ -165,13 +124,13 @@ test("a first day asks for the reminder only, not yet to keep the game; „Не 
   await page.goto("/");
   await startDay(page);
   await playRun(page);
-  // The first result's action, right under the score.
-  const ask = page.locator(".result-action .asks");
+  // The first result's action, under what the day wrote in the book.
+  const ask = page.locator(".result-share.result-first");
   // A newcomer may not know yet that the ten are new every day: said first.
   await expect(ask).toContainText("Всеки ден излизат нови десет. Да ти пишем, ако броят още те чака?");
   await expect(ask).not.toContainText("само на това устройство");
-  // Sending the day stays, an outline under the card.
-  await expect(page.locator(".day-share .share-go.ghost")).toBeVisible();
+  // Sharing stays, a quiet link beside the tiles.
+  await expect(page.locator(".score-leaf .result-share-link")).toBeVisible();
   await ask.getByRole("button", { name: "Не сега" }).click();
   await expect(page.locator(".summary")).not.toContainText("Да ти пишем");
   await page.reload();
@@ -258,10 +217,10 @@ test.describe("in Messenger's own browser", () => {
     await page.goto("/");
     await startDay(page);
     await playRun(page);
-    const action = page.locator(".result-action");
+    const action = page.locator(".result-share");
     await expect(action).toContainText("Играта ти е само тук, в Messenger.");
     await expect(action.getByRole("button", { name: "Отвори в браузъра" })).toBeVisible();
-    // No email or code is asked for in Meta's browsers, here nor on the Алманах.
+    // No email or code is asked for in Meta's browsers, here nor on Профил.
     await expect(action.getByRole("button", { name: "Или я запази с имейл" })).toHaveCount(0);
     await expect(action).not.toContainText("число");
     // The link's token is in the address, its fragment, while the way out is offered: the app's „Open in browser“
@@ -283,7 +242,7 @@ test.describe("in Messenger's own browser", () => {
     await expect(there.getByRole("status").filter({ hasText: "Готово: играта ти е тук." })).toBeVisible();
     await expect(there).toHaveURL(/\/$/);
     await expect(there.locator(".score-n")).toHaveText(rights ?? "");
-    await expect(there.locator(".result-action")).toContainText("Да ти пишем, ако броят още те чака?");
+    await expect(there.locator(".result-share")).toContainText("Да ти пишем, ако броят още те чака?");
     // Messenger's browser keeps the game too: the same player.
     const still = await page.evaluate(
       async () => ((await (await fetch("/api/me")).json()) as { user: { name: string } | null }).user?.name,
@@ -292,7 +251,7 @@ test.describe("in Messenger's own browser", () => {
     // Used once.
     const late = await (await browser.newContext({ userAgent: chromeOnAndroid })).newPage();
     await late.goto(url);
-    await expect(late.locator(".said-line")).toContainText("Тази връзка вече не работи");
+    await expect(late.locator(".notice")).toContainText("Тази връзка вече не работи");
     await late.context().close();
 
     // Another link, made as the page comes back: opened elsewhere, it names the game, and „Отказ“ takes nothing.
@@ -316,10 +275,10 @@ test.describe("in Messenger's own browser", () => {
     await laptop.close();
   });
 
-  test("the Алманах and Настройки offer no email here: the way is the phone's browser, said once", async ({ page }) => {
+  test("Профил and Настройки offer no email here: the way is the phone's browser, said once", async ({ page }) => {
     await page.goto("/");
     await daysPlayed(page, 1);
-    for (const path of ["/almanac", "/settings"]) {
+    for (const path of ["/me", "/settings"]) {
       await page.goto(path);
       await expect(page.getByText("Тук не може да се влиза с имейл")).toHaveCount(1);
       await expect(page.getByRole("button", { name: "Запази я с имейл" })).toHaveCount(0);
@@ -348,7 +307,7 @@ test.describe("in Messenger's own browser on an older iPhone, with no clipboard 
     await page.goto("/");
     await startDay(page);
     await playRun(page);
-    const action = page.locator(".result-action");
+    const action = page.locator(".result-share");
     await expect(action.locator(".exit-menu")).toHaveText("Или от менюто на приложението: ··· → Отвори в Safari");
     await expect(page).toHaveURL(/\/#hand=[A-Za-z0-9_-]{43}$/);
     await action.getByRole("button", { name: "Копирай връзката за Safari" }).click();
@@ -365,19 +324,19 @@ test.describe("in Messenger's own browser on an older iPhone, with no clipboard 
   });
 });
 
-test("a guest's Алманах asks to keep the game and says it's kept; the way in for a profile from elsewhere is apart", async ({
+test("a guest's Профил asks to keep the game and says it's kept; the way in for a profile from elsewhere is apart", async ({
   page,
 }, info) => {
   const email = `keep-${info.project.name}-${Date.now()}@example.com`;
   await page.goto("/");
   await daysPlayed(page, 1);
-  await page.goto("/almanac");
-  // The way in for a profile from elsewhere is the sign-in page, and back from it is the book.
+  await page.goto("/me");
+  // The way in for a profile from elsewhere is the sign-in page, and back from it is Профил.
   await page.getByRole("link", { name: "Имаш профил? Влез" }).click();
   await expect(page).toHaveURL(/\/signin$/);
-  await expect(page.getByRole("heading", { name: "Вход", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Влез в профила си" })).toBeVisible();
   await page.getByRole("link", { name: "Назад" }).click();
-  await expect(page).toHaveURL(/\/almanac$/);
+  await expect(page).toHaveURL(/\/me$/);
   await expect(page.getByText("Играта ти е само на това устройство.")).toBeVisible();
   await page.getByRole("button", { name: "Запази я с имейл" }).click();
   await expect(page.getByRole("heading", { name: "Запази играта си" })).toBeVisible();
@@ -393,14 +352,14 @@ test("a guest's Алманах asks to keep the game and says it's kept; the way
   await expect(page.getByRole("link", { name: "Имаш профил? Влез" })).toHaveCount(0);
 });
 
-test("the title page names Настройки in words, and says nothing of a name still drawn", async ({ page }) => {
+test("Профил names Настройки in words, and says nothing of a name still drawn", async ({ page }) => {
   await page.goto("/");
   await daysPlayed(page, 1);
-  await page.goto("/almanac");
-  await expect(page.locator(".title-page")).not.toContainText("наслуки");
-  await expect(page.locator(".tp-settings")).toHaveText("Настройки");
-  await expect(page.locator(".tp-settings")).toHaveAttribute("href", "/settings");
-  await page.locator(".tp-settings").click();
+  await page.goto("/me");
+  await expect(page.locator(".me-head")).not.toContainText("наслуки");
+  await expect(page.locator(".me-settings strong")).toHaveText("Настройки");
+  await expect(page.locator(".me-settings")).toHaveAttribute("href", "/settings");
+  await page.locator(".me-settings").click();
   await expect(page.getByLabel("Име", { exact: true })).toBeVisible();
   // Известия are there wherever notifications can't come, and say why.
   await expect(page.locator("section.stack", { has: page.getByRole("heading", { name: "Известия" }) })).toContainText(
@@ -413,8 +372,8 @@ test("come from the streak's mail, signed out: the way in comes first", async ({
   await expect(page.getByRole("heading", { name: "Влез в профила си" })).toBeVisible();
   await expect(page.getByLabel("Имейл")).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
-  // Without the mail, the way in is the cover's „Влез“ only.
+  // Without the mail, the way in is the cover's „Вход“ only.
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Влез в профила си" })).toHaveCount(0);
-  await expect(page.locator(".bar-in")).toHaveText("Влез");
+  await expect(page.locator(".bar-in")).toHaveText("Вход");
 });

@@ -1,4 +1,4 @@
-import { aGuest, befriend, linkedNames, own, playedBefore, playedFair, playRun, readText, startDay } from "./play.ts";
+import { befriend, linkedNames, own, playedBefore, playedFair, playRun, readText, startDay } from "./play.ts";
 import { expect, type Locator, test } from "./test.ts";
 
 test("friends on the day: who has played it, and how each went", async ({ browser }) => {
@@ -6,40 +6,51 @@ test("friends on the day: who has played it, and how each went", async ({ browse
   const a = await (await browser.newContext()).newPage();
   const b = await (await browser.newContext()).newPage();
 
-  // Ana plays the day with no friends yet: her rivals say she has none, with the way to Приятели to add some.
+  // Ana plays the day with no friends yet: the day's board on her result opens on all България; among friends it says
+  // she has none, with the way to Приятели to add some.
   await a.goto("/");
   await startDay(a);
   await playRun(a);
   await playedFair(a);
   await a.reload();
-  const alone = a.locator(".rivals");
-  await expect(alone).toContainText("Още нямаш приятели.");
-  await expect(alone.getByRole("link", { name: "Добави приятели" })).toHaveAttribute("href", "/friends");
+  const hersBoard = a.locator(".day-board");
+  await expect(hersBoard.getByRole("tab", { name: "Всички" })).toHaveAttribute("aria-selected", "true");
+  await hersBoard.getByRole("tab", { name: "Приятели" }).click();
+  await expect(hersBoard).toContainText("Още нямаш приятели.");
+  await expect(hersBoard.getByRole("link", { name: "Добави приятели" })).toHaveAttribute("href", "/friends");
+  // Her own day is on the board all the same.
+  await expect(hersBoard.locator(".rank-row.me")).toHaveCount(1);
   const ana = await a.evaluate(async () => (await (await fetch("/api/me")).json()).user.name as string);
 
-  // Bo asks her by her username, and she says yes. Днес is the day alone: the rivals come with his result.
+  // Bo asks her by her username, and she says yes. Днес is the day alone: the day's board comes with his result.
   await befriend(a, b);
   await b.goto("/");
-  await expect(b.locator(".rivals")).toHaveCount(0);
+  await expect(b.locator(".day-board")).toHaveCount(0);
 
-  // He plays the day: one gold action, and under his result his rival: Ana, by her first name and face, his score
-  // against hers and who won, opened to the ten side by side.
+  // He plays the day: one gold action, and under his result the day's board, open among friends: both of them, in
+  // places, each with their score and squares, his own row marked.
   await startDay(b);
   await playRun(b);
   await expect(b.locator(".summary .score-n")).toBeVisible();
-  await expect(b.locator(".summary .slab")).toHaveCount(1);
-  const rivals = b.locator(".rivals");
-  await expect(rivals.getByRole("heading", { name: "Днешните съперници" })).toBeVisible();
-  const row = rivals.locator(".match-list > li");
-  await expect(row).toHaveCount(1);
-  await expect(row.locator(".m-name")).toContainText(ana.split(" ")[0] ?? ana);
-  await expect(row.locator(".m-score")).toHaveText(/^\d+:\d+$/);
-  await expect(row.locator(".m-word")).toHaveText(/^(Победа|Загуба|Равно)/);
-  await expect(row.locator(".lane")).toHaveCount(2);
-  await expect(row.locator(".lane").first().locator("i")).toHaveCount(10);
-  // A face and a name, no seal (the owner, 2026-11-22).
+  await expect(b.locator(".summary .btn.primary")).toHaveCount(1);
+  const friends = b.locator(".day-board");
+  await expect(friends.getByRole("heading", { name: "Класация" })).toBeVisible();
+  await expect(friends.getByRole("tab", { name: "Приятели" })).toHaveAttribute("aria-selected", "true");
+  await expect(friends.locator(".rank-row")).toHaveCount(2);
+  await expect(friends.locator(".rank-row .rank-place")).toHaveCount(2);
+  await expect(friends.locator(".rank-row .mini")).toHaveCount(2);
+  await expect(friends.locator(".rank-row.me .rank-you")).toHaveText(" ти");
+  await expect(friends.locator(".rank-row").filter({ hasText: ana }).locator(".rank-score")).toHaveText(
+    /^\d+\sот\s10$/,
+  );
+  // A face and a name, no seal on either (the owner, 2026-11-22).
+  const row = friends.locator(".rank-row").filter({ hasText: ana });
   await expect(row.locator(".avatar")).toHaveCount(1);
   await expect(row.locator(".seal")).toHaveCount(0);
+  // All България a tap away, on the same card, the two of them on it.
+  await friends.getByRole("tab", { name: "Всички" }).click();
+  await expect(friends.locator(".rank-row").filter({ hasText: ana })).toHaveCount(1);
+  await expect(friends.locator(".rank-row.me")).toHaveCount(1);
 
   // His questions gone over: under how Bulgaria did with each, how his friend did, as she played it: her face, her
   // sign and her name, in ink where she got it right; a „близо“ isn't right.
@@ -59,9 +70,9 @@ test("friends on the day: who has played it, and how each went", async ({ browse
     }
     // One friend: no line over her, her sign says it.
     await expect(on.locator(".crowd-says")).toHaveCount(0);
-    await expect(on.locator(".q-side")).toHaveCount(1);
-    await expect(on.locator(".q-side")).toContainText(ana);
-    await expect(on.locator(".q-side.right")).toHaveCount(mark === "right" ? 1 : 0);
+    await expect(on.locator(".duel-q-side")).toHaveCount(1);
+    await expect(on.locator(".duel-q-side")).toContainText(ana);
+    await expect(on.locator(".duel-q-side.right")).toHaveCount(mark === "right" ? 1 : 0);
   }
   await review.getByRole("button", { name: "Затвори" }).click();
 
@@ -72,7 +83,7 @@ test("friends on the day: who has played it, and how each went", async ({ browse
       json: {
         friends: ["Стоян Тодоров", "Огнян Ангелов", "Мария", "Niki", "Йордан", "Елена99"].map((name, i) => ({
           name,
-          face: i,
+          avatar: "fox",
           marks: (i < 2 ? "1" : i === 2 ? "2" : "0").repeat(10),
         })),
       },
@@ -97,10 +108,10 @@ test("friends on the day: who has played it, and how each went", async ({ browse
   await review.getByRole("button", { name: "Затвори" }).click();
   await b.unroute("**/api/runs/*/friends");
 
-  // Приятели is the people: the day's rivals aren't there.
+  // Приятели is the people and the duels: the day's board isn't there.
   await b.goto("/friends");
   await expect(b.locator(".friend")).toHaveCount(1);
-  await expect(b.locator(".rivals")).toHaveCount(0);
+  await expect(b.locator(".day-board")).toHaveCount(0);
 });
 
 test("friends by tag: a name and a tag of one's own, a request, a yes", async ({ browser }, info) => {
@@ -109,7 +120,8 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   const tag = `ana.p_${info.project.name.slice(0, 3)}${Date.now() % 100000}`;
 
   // Ana becomes a player, and takes a full name and a tag (hers alone, with a dot in it).
-  await aGuest(a);
+  await a.goto("/friends");
+  await a.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
   await a.goto("/settings");
   const ana = own("Ана Петрова");
   await a.getByLabel("Име", { exact: true }).fill(ana);
@@ -122,24 +134,17 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await a.getByRole("button", { name: "Запази" }).click();
   await expect(a.locator("form .bad")).toHaveText(/^Потребителското име трябва да е от 3 до 20 знака/);
   await a.getByLabel("Потребителско име", { exact: true }).fill(`@${tag}`);
-  await a.goto("/almanac");
-  await expect(a.locator(".tp-tag")).toHaveText(`@${tag}`);
-  // And in Приятели, once she has played, under the way to add one: the tag a friend adds her by, without a trip to
-  // the Алманах.
-  await playedBefore(a, 1);
+  await a.goto("/me");
+  await expect(a.locator(".me-tag")).toHaveText(`@${tag}`);
+  // And in Приятели, under the way to add one: the tag a friend adds her by, without a trip to Профил.
   await a.goto("/friends");
   await expect(a.locator(".own-tag")).toHaveText(`Твоето потребителско име е @${tag}.`);
 
-  // Bo asks her by that tag; an unknown tag is said to be unknown. A guest who hasn't finished a game is shown the
-  // day first, and no field: a request is a player's.
-  await aGuest(b);
+  // Bo asks her by that tag; an unknown tag is said to be unknown. A guest who hasn't finished a game is told to play
+  // one first: a request is a player's.
   await b.goto("/friends");
-  await expect(b.getByText("Първо изиграй днешните 10. После добави приятели по потребителско име.")).toBeVisible();
-  await expect(b.locator(".friends .day-first")).toHaveAttribute("href", "/");
-  await expect(b.getByLabel("Потребителско име или имейл на приятел")).toHaveCount(0);
-  await playedBefore(b, 1);
-  await b.reload();
-  await expect(b.getByText("Още нямаш приятели тук. Добави някого по потребителско име или имейл.")).toBeVisible();
+  await b.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
+  await expect(b.getByText(/^Още нямаш приятели тук\. С приятел можете да играете дуели/)).toBeVisible();
   // The field's hint is whole at every width: the button goes under the field before the hint is cut.
   const field = b.getByLabel("Потребителско име или имейл на приятел");
   for (const width of [320, 390, 430, 1366]) {
@@ -164,10 +169,10 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await b.getByRole("button", { name: "Добави", exact: true }).click();
   await expect(b.getByRole("alert")).toHaveText("Въведи потребителско име или имейл.");
   await expect(b.getByLabel("Потребителско име или имейл на приятел")).toBeFocused();
-  // A name where the username goes: said how one is found.
-  await b.getByLabel("Потребителско име или имейл на приятел").fill("Ана");
+  await b.getByLabel("Потребителско име или имейл на приятел").fill(`@${tag}`);
   await b.getByRole("button", { name: "Добави", exact: true }).click();
-  await expect(b.getByRole("alert")).toHaveText(/^Търси се по потребителско име/);
+  await expect(b.getByText("Първо изиграй една игра, после добавяй приятели.")).toBeVisible();
+  await playedBefore(b, 1);
   await b.getByLabel("Потребителско име или имейл на приятел").fill("@nosuch_player_here");
   await b.getByRole("button", { name: "Добави", exact: true }).click();
   await expect(b.getByText("Няма играч с такова потребителско име.")).toBeVisible();
@@ -194,8 +199,8 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
     .getByRole("button", { name: "Отмени" })
     .click();
   await expect(b.locator(".waiting")).not.toContainText("not-a-player@example.com");
-  // The groups, adding and the requests sent each a section, headed as every section of the page is.
-  await expect(b.locator(".section-h")).toHaveText(["Групи", "Добави приятел", "Изпратени покани"]);
+  // Adding and the requests sent each a section, headed as every section of the page is.
+  await expect(b.locator(".sect-head h2")).toContainText(["Добави приятел", "Изпратени покани (1)"]);
   // Its name a link as every player's name is: one rule for all of them, never underlined only in part.
   expect(await linkedNames(b)).toEqual([]);
 
@@ -208,20 +213,20 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   // Opened: the dot goes at once, though the request still waits for her answer.
   await expect(bar.getByRole("link", { name: /Приятели/ })).not.toHaveClass(/news/);
   // Who asks, as every row of players has them: the avatar, the name (a way to their profile), and the ask under it.
-  await expect(a.locator(".invitation a.row-who .avatar")).toHaveCount(1);
+  await expect(a.locator(".invitation a.who .avatar")).toHaveCount(1);
   await expect(a.locator(".invitation .invitation-line")).toHaveText("Иска да сте приятели.");
   // At the page's top while it waits; answered, it goes, and the friend is on the list.
   await a.locator(".invitation").getByRole("button", { name: "Приеми" }).click();
   await expect(a.locator(".friend")).toHaveCount(1);
   await expect(a.locator(".invitation")).toHaveCount(0);
   await b.reload();
-  // On the month's sheet, her full name (Днес says the first), the @username left to her profile.
-  await expect.poll(() => readText(b.locator(".friend .friend-name"))).toBe(ana);
+  // One friend of that name: the name alone, the @username left to her profile.
+  await expect.poll(() => readText(b.locator(".friend .friend-name"))).toMatch(new RegExp(`^${ana}`));
   await expect(b.locator(".friend .friend-tag")).toBeHidden();
   // The avatar level with the name, however tall the row: never centred on the row, below the name.
   const [face, name] = await Promise.all([
-    b.locator(".friend .avatar").boundingBox(),
-    b.locator(".friend .friend-name b").boundingBox(),
+    b.locator(".friend > .avatar").boundingBox(),
+    b.locator(".friend .friend-text").boundingBox(),
   ]);
   expect(Math.abs((face?.y ?? 0) - (name?.y ?? 99))).toBeLessThanOrEqual(6);
 
@@ -245,15 +250,18 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await b.goto("/friends");
   await b.locator(".friend a.friend-name").click();
   await expect(b).toHaveURL(new RegExp(`/players/${tag.replace(".", "\\.")}$`));
-  await expect(b.locator(".tp-tag")).toHaveText(`@${tag}`);
+  await expect(b.locator(".me-tag")).toHaveText(`@${tag}`);
   await b.reload();
-  await expect(b.locator(".tp-tag")).toHaveText(`@${tag}`);
+  await expect(b.locator(".me-tag")).toHaveText(`@${tag}`);
 });
 
 test("a request turned down, a friend removed", async ({ browser }) => {
   const a = await (await browser.newContext()).newPage();
   const b = await (await browser.newContext()).newPage();
-  for (const p of [a, b]) await aGuest(p);
+  for (const p of [a, b]) {
+    await p.goto("/friends");
+    await p.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
+  }
   await playedBefore(b, 1);
   const tag = await a.evaluate(async () => (await (await fetch("/api/me")).json()).user.tag as string);
   const ask = async () => {
@@ -289,10 +297,10 @@ test("a request turned down, a friend removed", async ({ browser }) => {
   await a.getByRole("dialog").getByRole("button", { name: "Премахни" }).click();
   await expect(a.locator(".friend")).toHaveCount(0);
   await b.reload();
-  await expect(b.getByText("Още нямаш приятели тук. Добави някого по потребителско име или имейл.")).toBeVisible();
+  await expect(b.getByText(/^Още нямаш приятели тук\. С приятел можете да играете дуели/)).toBeVisible();
 });
 
-test("a friend just accepted is among the day's rivals at once", async ({ browser }) => {
+test("a friend just accepted is on the day's board at once", async ({ browser }) => {
   test.setTimeout(240_000);
   const a = await (await browser.newContext()).newPage();
   const b = await (await browser.newContext()).newPage();
@@ -303,18 +311,19 @@ test("a friend just accepted is among the day's rivals at once", async ({ browse
     await playedFair(p);
   }
   const bo = await b.evaluate(async () => (await (await fetch("/api/me")).json()).user.name as string);
-  // Ana says yes in Приятели (befriend), and Bo is her rival on her result.
+  // Ana says yes in Приятели (befriend), and the day's board on her result is among the two of them, Bo on it.
   await befriend(a, b);
   await a.goto("/");
-  const rows = a.locator(".rivals .match-list > li");
-  await expect(rows).toHaveCount(1);
-  await expect(rows.locator(".m-name")).toContainText(bo.split(" ")[0] ?? bo);
+  const board = a.locator(".day-board");
+  await expect(board.getByRole("tab", { name: "Приятели" })).toHaveAttribute("aria-selected", "true");
+  await expect(board.locator(".rank-row").filter({ hasText: bo })).toHaveCount(1);
+  await expect(board.locator(".rank-row")).toHaveCount(2);
 });
 
-// On the narrowest phone, at the usual text and at twice it, the day played: a rival's row holds the names, the
-// scores and the ten side by side, nothing goes sideways, and Приятели holds the way to add a friend, still without
+// On the narrowest phone, at the usual text and at twice it, the day played: the day's board's rows hold their score
+// and small squares on both its tabs, nothing goes sideways, and Приятели holds the way to add a friend, still without
 // one.
-test("the day's rivals at 320 px: a row holds its scores and its ten, and a friend is a field away", async ({
+test("the day's board at 320 px, the day played: the rows hold their squares, and a friend is a field away", async ({
   browser,
 }) => {
   test.setTimeout(120_000);
@@ -322,16 +331,6 @@ test("the day's rivals at 320 px: a row holds its scores and its ten, and a frie
   await page.goto("/");
   await startDay(page);
   await playRun(page);
-  // A rival with a long name, as the server would give one who played the day.
-  await page.route("**/api/day", async (route) => {
-    const day = await (await route.fetch()).json();
-    const trail = Array.from({ length: 10 }, (_, i) => ({ right: i % 3 !== 0 }));
-    day.friends = [
-      { name: "Александрина Константинова", tag: "aleksandrina", rights: 7, of: 10, place: 1, face: 3, trail },
-      { ...day.board.mine, me: true, place: 2 },
-    ];
-    await route.fulfill({ json: day });
-  });
   for (const percent of [100, 200]) {
     // Twice the text from the page's start, as a phone set to large text gives it (CSP lets the test add a style).
     if (percent !== 100)
@@ -350,57 +349,76 @@ test("the day's rivals at 320 px: a row holds its scores and its ten, and a frie
     }
     await expect(page.locator(".add-friend").getByRole("textbox")).toBeVisible();
     await expect(page.getByRole("tab")).toHaveCount(0);
-    // Днес by its place, so that it asks for the day (a page loaded anew has it in its HTML).
-    await page.locator("nav.places-foot").getByRole("link", { name: "Днес" }).click();
-    await expect(page.locator(".rivals .lane")).toHaveCount(2);
-    const flaws = await page.evaluate(() => {
-      const out: string[] = [];
-      if (document.documentElement.scrollWidth > innerWidth)
-        out.push(`the page ${document.documentElement.scrollWidth}px`);
-      for (const row of document.querySelectorAll(".match-list > li")) {
-        const edge = row.getBoundingClientRect().right;
-        for (const el of row.querySelectorAll("*"))
-          if (el.getBoundingClientRect().right > edge + 1) out.push(`${el.className} past its row`);
-      }
-      return out;
-    });
-    expect(flaws, `at ${percent} %`).toEqual([]);
+    await page.goto("/");
+    for (const tab of ["Приятели", "Всички"]) {
+      await page.locator(".day-board").getByRole("tab", { name: tab }).click();
+      const rows = page.locator(".day-board .rank-row");
+      await expect(rows.first().locator(".mini")).toBeVisible();
+      const flaws = await page.evaluate(() => {
+        const out: string[] = [];
+        if (document.documentElement.scrollWidth > innerWidth)
+          out.push(`the page ${document.documentElement.scrollWidth}px`);
+        for (const row of document.querySelectorAll(".day-board .rank-row")) {
+          const edge = row.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(row).paddingRight);
+          for (const el of row.querySelectorAll("*"))
+            if (el.getBoundingClientRect().right > edge + 1) out.push(`${el.className} past its row`);
+        }
+        return out;
+      });
+      expect(flaws, `${tab} at ${percent} %`).toEqual([]);
+    }
   }
 });
 
-test("where the player stands in all България: one line under the rivals, from two players", async ({ page }) => {
+test("a day isn't rubbed in: a place on the board of all България only in its upper half, past a first day", async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   await page.goto("/");
   await startDay(page);
   await playRun(page);
-  // The day as the server says it, with 53 played it or the player alone, high or low, with none right or some;
-  // Днес opened again from another place, so that it asks for the day.
-  for (const [players, place, said] of [
-    [53, 20, /^В България: 20\S+ място от 53$/],
-    [53, 53, /^В България: 53\S+ място от 53$/],
-    [1, 1, null],
+  // The day as the server says it, its board as 53 played it, the player's own row with 3 right or none, high or
+  // low, on a first day or past it; Днес opened again from another place, so that it asks for the day. Only a place in
+  // the upper half, with some right, past a first day, is said: else how many played.
+  const row = (name: string, rights: number, me = false) => ({ name, rights, of: 10, me });
+  for (const [rights, place, firstDay] of [
+    [3, 20, false],
+    [0, 53, false],
+    [3, 20, true],
+    [3, 40, false],
   ] as const) {
     await page.route("**/api/day", async (route) => {
       const day = await (await route.fetch()).json();
-      day.board = { ...day.board, players, place };
+      day.friends = [];
+      day.befriended = false;
+      day.firstDay = firstDay;
+      day.board = {
+        ...day.board,
+        players: 53,
+        place,
+        top: [row("Ана", 9), row("Бо", 8)],
+        mine: row("Аз", rights, true),
+      };
       await route.fulfill({ json: day });
     });
     await page.locator("nav.places-foot").getByRole("link", { name: "Алманах" }).click();
     await page.locator("nav.places-foot").getByRole("link", { name: "Днес" }).click();
-    await expect(page.locator(".rivals")).toBeVisible();
-    if (said) await expect(page.locator(".place-line")).toHaveText(said);
-    else await expect(page.locator(".place-line")).toHaveCount(0);
+    // No friends: the board opens on all България.
+    const board = page.locator(".day-board");
+    await expect(board.getByRole("tab", { name: "Всички" })).toHaveAttribute("aria-selected", "true");
+    await expect(board.locator(".board-note")).toHaveText(
+      rights && place === 20 && !firstDay ? /^В България си на 20\S* място от 53\.$/ : "Днес играха 53 души.",
+    );
     await page.unroute("**/api/day");
   }
 });
 
 // The first open on a slow line (a notification's tap, cold): „…“ until the lists come, then the page whole, never the
-// friends' heading alone, pushed down as the requests come above it. A new visitor's page is there at once.
+// friends' heading alone, pushed down as the requests and duels come above it. A new visitor's page is there at once.
 test("Приятели's first open waits for its lists whole; a new visitor's page is there at once", async ({ page }) => {
   await page.goto("/friends");
-  await expect(page.locator(".friends .day-first")).toBeVisible();
+  await expect(page.locator(".friends").getByRole("button", { name: "Добави приятел" })).toBeVisible();
   await page.evaluate(() => fetch("/api/guest", { method: "POST", body: "{}" }));
-  await playedBefore(page, 1);
   let come = () => {};
   const held = new Promise<void>((done) => {
     come = done;
@@ -411,9 +429,9 @@ test("Приятели's first open waits for its lists whole; a new visitor's p
   });
   await page.reload();
   await expect(page.locator(".screen").getByText("…", { exact: true })).toBeVisible();
-  await expect(page.locator(".friends")).toHaveCount(0);
+  await expect(page.locator(".sect")).toHaveCount(0);
   come();
-  await expect(page.locator(".friends .month-sheet")).toBeVisible();
+  await expect(page.locator(".sect.friends h2")).toHaveText("Приятели");
   await expect(page.getByLabel("Потребителско име или имейл на приятел")).toBeVisible();
   await expect(page.locator(".screen").getByText("…", { exact: true })).toHaveCount(0);
 });
@@ -449,7 +467,8 @@ test.describe("on a 320 × 568 phone", () => {
       });
       await what.click();
     };
-    await aGuest(page);
+    await page.goto("/friends");
+    await page.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
     await playedBefore(page, 1);
     await page.reload();
     // „Добави“'s answer, under the field.

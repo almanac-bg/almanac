@@ -62,7 +62,7 @@ func TestABatchGoesThroughToTheDays(t *testing.T) {
 			t.Errorf("%s isn't in as a new question is: %+v", q.Base().ID, tail)
 		}
 		if !unproven(q, today) {
-			t.Errorf("%s isn't held for the days (unproven): the Арена could spend it first", q.Base().ID)
+			t.Errorf("%s isn't held for the days (unproven): a chapter's game could spend it first", q.Base().ID)
 		}
 	}
 	for _, place := range []string{"hard choice", "hard number", "easy truefalse", "medium order", "medium match"} {

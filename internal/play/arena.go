@@ -13,8 +13,8 @@ import (
 
 // The Арена (almanac.bg/arena) is a match of twenty: the people in its room and, in the seats nobody took, others the
 // server plays, three rounds from nought and a final of two, every question on a 15-second clock (ArenaClock). It
-// counts apart from the rest of the game: it writes nothing in the Алманах, and adds nothing to the day, its board, the
-// streak or the chapters. What it keeps is the player's опит (experience), their numbers, and the questions it served them
+// counts apart from the rest of the game: it writes nothing in the Алманах, and adds nothing to the day, its board, the streak, the chapters or the
+// duels. What it keeps is the player's опит (experience), their numbers, and the questions it served them
 // (arena_answers, answered or watched). Those are met, as a question played anywhere is: no game deals them to the
 // player again while the bank has others (seenBy; the days ahead prefer questions nobody met there: ahead.go), and
 // one met there and later right in a day's issue is grey, never ink (metBefore, arenaMetRule: ink.go). It never
@@ -67,6 +67,8 @@ const (
 	// arenaSlack is what a reveal allows for the clocks of the screen and the server: a question is still open for
 	// anyone this much before its last answer is due.
 	arenaSlack = 500 * time.Millisecond
+	// FaceCount is how many faces there are (the client's avatar.ts draws face n of them).
+	FaceCount = 62400
 
 	// A room (arena_play.go) starts ArenaAlone after it opens when its first person is alone and nobody else is about
 	// (looking at the front page in the last ArenaAbout, not in a match); with others about, ArenaGather, and ArenaJoined more
@@ -121,6 +123,8 @@ var (
 	ErrJoker        = errors.New("the joker can't be used now")
 	ErrNotAlone     = errors.New("others are in the room")
 	ErrBehind       = errors.New("the match went on without the player")
+	ErrFaceTaken    = errors.New("someone has that face")
+	ErrNoFace       = errors.New("no such face")
 )
 
 // arenaSeat is a seat of a match: a simulated player (its name, how much more or less than most they know, and how
@@ -133,7 +137,7 @@ type arenaSeat struct {
 	New   bool    `json:"new,omitempty"`
 	Match int64   `json:"match,omitempty"`
 	Sat   int64   `json:"sat"`
-	Theta float64 `json:"theta,omitempty"` // what it knows: its ability, on the game's scale (hardness.go)
+	Theta float64 `json:"theta,omitempty"` // what it knows: its ability, on the game's scale (mastery.go)
 	WPS   float64 `json:"wps,omitempty"`   // words read a second
 	Face  *int    `json:"face,omitempty"`  // its face: one no player had as it sat (a person's is theirs, never kept here)
 	// A person's: no longer in the match (left, closed, done watching); left it while in (Left: counted as left, or,
@@ -377,7 +381,7 @@ func arenaSlots() []bank.Difficulty {
 }
 
 // The simulated seats know and answer as people do (arenaPlanOf), on the game's own scale of what players know
-// (hardness.go: an ability against a question's hardness, nought for the average player): a seat's ability is drawn
+// (mastery.go: an ability against a question's hardness, nought for the average player): a seat's ability is drawn
 // round arenaMid, a little under the average person, arenaWide either way, and its опит says it (arenaOpponent).
 const (
 	// arenaClockKnown is the share of what one knows of a question that comes through against the Арена's clock: the

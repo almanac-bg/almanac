@@ -118,7 +118,7 @@ func heldOf(ctx context.Context, db *store.DB, id int64, email string) ([]string
 	if err := refs.Err(); err != nil {
 		return nil, err
 	}
-	what := map[string]string{"CASCADE": "deleted", "SET NULL": "kept for the others without them"}
+	what := map[string]string{"CASCADE": "deleted", "SET NULL": "kept for the others without them, but what play.Forget deletes (a duel not over)"}
 	for _, r := range rs {
 		var n int
 		if err := db.Read.QueryRowContext(ctx, `SELECT count(*) FROM "`+r.table+`" WHERE "`+r.column+`" = ?`, id).

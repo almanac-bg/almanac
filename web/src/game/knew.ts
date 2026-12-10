@@ -8,7 +8,7 @@ import { listWords } from "../lib/words.ts";
  * a share says it ('1' right, '2' близо, '0' wrong or not answered, '3' one that counts for nobody); their face. */
 export interface FriendDay {
   name: string;
-  face?: number;
+  avatar?: string;
   marks: string;
 }
 
@@ -21,16 +21,11 @@ export function markAt(f: FriendDay, n: number): "right" | "close" | "wrong" | "
  * didn't, each opened to its list. */
 export const fewFriends = 4;
 
-/** A name as a short line says it: its first word („Стоян“ of „Стоян Тодоров“), but with the next where that's a
- * number („Мила 85“: the word alone names nobody), and whole where the next word is in small letters (a name drawn,
- * „Тиха река“: the first word alone is no name). Never parted at a line's end. The server's play.FirstName is the same
- * (both answer internal/play/testdata/first_names.json). */
+/** A name as a short line says it: its first word („Стоян“ of „Стоян Тодоров“), but whole where the next word is a
+ * number („Лисица 936“: the animal alone names nobody). */
 export function shortName(name: string): string {
   const words = name.trim().split(/\s+/);
-  const next = words[1] ?? "";
-  if (/^\d+$/.test(next)) return `${words[0]} ${next}`;
-  if (/^\p{Ll}/u.test(next)) return words.join(" ");
-  return words[0] ?? "";
+  return words.length > 1 && /^\d+$/.test(words[1] ?? "") ? `${words[0]} ${words[1]}` : (words[0] ?? "");
 }
 
 /** The line over a question's friends (`knew`: the names of those who got it right, best first; `all`: how many
@@ -49,10 +44,4 @@ export function friendsLine(knew: string[], all: number): string | null {
 export function groupWords(names: string[]): string {
   const short = names.map(shortName);
   return short.length <= 3 ? listWords(short) : `${short[0]}, ${short[1]} и още\u00a0${short.length - 2}`;
-}
-
-/** Friends' names as Днес says them: the first name (shortName), unless two share one: then theirs are whole. */
-export function firstNames(names: string[]): string[] {
-  const firsts = names.map(shortName);
-  return names.map((n, i) => (firsts.filter((f) => f === firsts[i]).length > 1 ? n : (firsts[i] ?? n)));
 }

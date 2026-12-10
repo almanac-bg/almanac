@@ -21,7 +21,7 @@ test("a place come back to is drawn at once from what it showed last, on a slow 
   await expect(page.locator(".summary")).toBeVisible();
   const tab = (href: string) => page.locator(`nav.places-foot a[href='${href}']`).click();
   for (const [href, drawn] of [
-    ["/almanac", ".toc"],
+    ["/almanac", ".chapters"],
     ["/", ".summary"],
   ] as const) {
     await tab(href);
@@ -33,7 +33,7 @@ test("a place come back to is drawn at once from what it showed last, on a slow 
     await route.continue().catch(() => {});
   });
   for (const [href, drawn] of [
-    ["/almanac", ".toc"],
+    ["/almanac", ".chapters"],
     ["/", ".summary"],
   ] as const) {
     await tab(href);
@@ -53,7 +53,7 @@ test("Днес come back to the first time is drawn at once from the day its pag
     await page.goto("/");
     await expect(page.locator(".issue")).toBeVisible();
     await tab("/almanac");
-    await expect(page.locator(".toc")).toBeVisible();
+    await expect(page.locator(".chapters")).toBeVisible();
   };
   await page.goto("/");
   await page.evaluate(() => fetch("/api/guest", { method: "POST", body: "{}" })); // a player: the places at the foot

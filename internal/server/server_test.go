@@ -151,41 +151,6 @@ func TestCodeTries(t *testing.T) {
 	}
 }
 
-// The code of a mail before the latest says it was replaced, not that it's wrong (mails come in any order); the latest
-// signs in, and says when it made the profile (an email with none: a slip in it, maybe). Review 2026-12-10.
-func TestCodeReplacedAndNewProfile(t *testing.T) {
-	g := start(t)
-	p := g.player()
-	email := map[string]string{"email": "new@example.com"}
-	read := func() string {
-		g.outbox.Flush(t.Context())
-		code := regexp.MustCompile(`\d{6}`).FindString(g.inbox.got[len(g.inbox.got)-1].Text)
-		return code
-	}
-	p.call("POST", "/api/auth/code", email)
-	first := read()
-	if _, err := g.db.Write.Exec(`UPDATE sign_in_codes SET sent_at = 0`); err != nil { // past the wait between codes
-		t.Fatal(err)
-	}
-	p.call("POST", "/api/auth/code", email)
-	latest := read()
-	if first == latest {
-		t.Skip("the same code twice, by chance")
-	}
-	_, out := p.call("POST", "/api/auth/verify", map[string]string{"email": "new@example.com", "code": first})
-	if out["error"] != "bad_code" || out["message"] != "Този код е заменен с по-нов. Виж последното писмо." {
-		t.Fatalf("the first mail's code: %v", out)
-	}
-	if _, out := p.call("POST", "/api/auth/verify", map[string]string{"email": "new@example.com", "code": latest}); out["new"] != true || name(out) == "" {
-		t.Fatalf("the latest code, an email with no profile: %v", out)
-	}
-	q := g.player()
-	q.call("POST", "/api/auth/code", email)
-	if _, out := q.call("POST", "/api/auth/verify", map[string]string{"email": "new@example.com", "code": read()}); out["new"] != nil || name(out) == "" {
-		t.Fatalf("signed in again elsewhere: %v", out)
-	}
-}
-
 // A code works only in the browser that asked for it (its ask cookie), and what others ask for with a player's
 // address, from their own network, never uses up what the player may ask for (review 2026-11-17, S3).
 func TestCodeIsTheBrowsers(t *testing.T) {
@@ -343,15 +308,11 @@ func TestSignInFlow(t *testing.T) {
 	_, _ = other.call("POST", "/api/guest", map[string]any{})
 	g.inbox.got = nil
 	other.call("POST", "/api/auth/code", map[string]string{"email": "me@example.com"})
-	// Asked again at once (a page that lost its step): no second code, the step that takes the first, and the wait.
-	if status, out := other.call("POST", "/api/auth/code", map[string]string{"email": "me@example.com"}); status != 200 ||
-		out["digits"] != float64(account.CodeDigits) || out["again"].(float64) < 1 || out["again"].(float64) > 60 {
+	if status, out := other.call("POST", "/api/auth/code", map[string]string{"email": "me@example.com"}); status != 429 ||
+		!regexp.MustCompile(`след (1 секунда|[1-6]?[0-9] секунди)\.$`).MatchString(fmt.Sprint(out["message"])) {
 		t.Fatalf("a second code at once: %d %v", status, out)
 	}
 	g.outbox.Flush(t.Context())
-	if len(g.inbox.got) != 1 {
-		t.Fatalf("%d codes mailed", len(g.inbox.got))
-	}
 	code = regexp.MustCompile(`\d{6}`).FindString(g.inbox.got[0].Text)
 	if _, out := other.call("POST", "/api/auth/verify", map[string]string{"email": "me@example.com", "code": code}); name(out) != "Звездоброец" {
 		t.Fatalf("the other browser signed in as %v", out)
@@ -393,17 +354,14 @@ func TestRefusesOtherSites(t *testing.T) {
 func TestPages(t *testing.T) {
 	g := start(t)
 	for path, want := range map[string]int{
-		"/": 200, "/play": 404,
-		// Chapter games, duels and Профил went: an old link goes to the chapter in the book, a duel's to Приятели, Профил to
-		// the Алманах.
-		"/play/history": 200, "/duel/12": 200, "/duels": 200, "/me": 200, "/recall": 200, "/players/nobody": 404, "/nowhere": 404,
-		"/api/nowhere":                404,
+		"/": 200, "/play": 404, "/play/history": 200, "/me": 200, "/duel/new": 404, "/duel/12": 404, "/duel/other": 404, "/duel": 404,
+		"/play/mix": 404, "/play/bulgaria": 404, "/play/nosuch": 404, "/players/nobody": 404, "/nowhere": 404, "/api/nowhere": 404,
 		"/qimg/edf5f1c42d5e21e8.webp": 200, "/qimg/../../go.mod": 404, "/qimg/0000000000000000.webp": 404,
 		"/privacy": 200, "/.well-known/security.txt": 200,
 		// An app's page with a slash after it is that page; the slash after anything else isn't, but for the privacy
 		// notice, the one page apart from the app's a link may well end in a slash (its canonical stays /privacy).
 		"/almanac/": 200, "/almanac/history/": 200, "/almanac/nosuch/": 404, "/nowhere/": 404, "/privacy/": 200,
-		// Every chapter at once and Bulgaria's are no chapter of the book.
+		// Every chapter at once and Bulgaria's are no game and no chapter of the book.
 		"/almanac/mix": 404, "/almanac/bulgaria": 404,
 	} {
 		res, err := http.Get(g.url + path)
@@ -478,7 +436,7 @@ func TestSearchEngines(t *testing.T) {
 	if res, _ := get("/privacy"); res.Header.Get("X-Robots-Tag") != "" {
 		t.Errorf("/privacy: X-Robots-Tag %q", res.Header.Get("X-Robots-Tag"))
 	}
-	for _, path := range []string{"/settings", "/friends", "/almanac/history", "/players/someone", "/nowhere"} {
+	for _, path := range []string{"/me", "/friends", "/play/history", "/players/someone", "/nowhere"} {
 		res, body := get(path)
 		if res.Header.Get("X-Robots-Tag") != "noindex" || strings.Contains(body, "canonical") {
 			t.Errorf("%s: X-Robots-Tag %q", path, res.Header.Get("X-Robots-Tag"))
@@ -1165,12 +1123,14 @@ func TestReminderNamesAFriend(t *testing.T) {
 	befriend(ana, bo)
 	_, run = ana.call("POST", "/api/day", map[string]any{})
 	playRun(ana, run)
-	var rights int
-	if err := g.db.Read.QueryRow(`SELECT rights FROM runs WHERE id = ?`, int64(run["id"].(float64))).
-		Scan(&rights); err != nil {
-		t.Fatal(err)
+	_, board := ana.call("GET", "/api/day", nil)
+	rights := -1
+	for _, r := range board["board"].(map[string]any)["top"].([]any) {
+		if r := r.(map[string]any); r["name"] == anaName {
+			rights = int(r["rights"].(float64))
+		}
 	}
-	if want := fmt.Sprintf("%s позна %d от 10 днес. Серията ти е 1 ден.", play.FirstName(anaName), rights); s.reminder(ctx, today, boID).Body != want {
+	if want := fmt.Sprintf("%s позна %d от 10 днес. Серията ти е 1 ден.", anaName, rights); s.reminder(ctx, today, boID).Body != want {
 		t.Fatalf("with a friend: %q, want %q", s.reminder(ctx, today, boID).Body, want)
 	}
 	// Cy isn't Ana's friend, and has no streak.
@@ -1479,14 +1439,15 @@ func TestPeoplePushesCapped(t *testing.T) {
 	}
 }
 
-// Anyone may see a player's profile by their tag; a signed-in viewer also sees how they stand with them.
+// Anyone may see a player's profile by their tag; a signed-in viewer also sees how they stand with them, and only a
+// friend gets the id to call them to a duel.
 func TestProfilesOverHTTP(t *testing.T) {
 	g := start(t)
 	ana, bo := g.player(), g.player()
 	_, a := ana.call("POST", "/api/guest", map[string]any{})
 	bo.call("POST", "/api/guest", map[string]any{})
 	anaTag := a["user"].(map[string]any)["tag"].(string)
-	_, run := ana.call("POST", "/api/day", map[string]any{})
+	_, run := ana.call("POST", "/api/chapter", map[string]string{"chapter": "music"})
 	id := strconv.Itoa(int(run["id"].(float64)))
 	for n := range 10 {
 		ana.call("POST", "/api/runs/"+id+"/show", map[string]any{})
@@ -1495,7 +1456,7 @@ func TestProfilesOverHTTP(t *testing.T) {
 	}
 
 	status, p := g.player().call("GET", "/api/players/@"+strings.ToUpper(anaTag), nil)
-	if status != http.StatusOK || p["name"] != name(a) || p["tag"] != anaTag || p["best"] != nil || p["streak"] != float64(1) ||
+	if status != http.StatusOK || p["name"] != name(a) || p["tag"] != anaTag || p["best"] != nil || p["streak"] != nil ||
 		p["friend"] != nil || p["id"] != nil || p["me"] != nil {
 		t.Fatalf("Ana's profile, to someone not signed in: %d %v", status, p)
 	}
@@ -1522,7 +1483,7 @@ func TestProfilesOverHTTP(t *testing.T) {
 		t.Errorf("/api/me/progress: %d", status)
 	}
 
-	// Bo asks; Ana sees he asks, he sees he asked; once she accepts, they're friends.
+	// Bo asks; Ana sees he asks, he sees he asked; once she accepts, they're friends and he may call her to a duel.
 	played(bo)
 	bo.call("POST", "/api/friends/requests", map[string]string{"to": "@" + anaTag})
 	if _, p := bo.call("GET", "/api/players/"+anaTag, nil); p["friend"] != "asked" || p["request"] == nil {
@@ -1536,7 +1497,7 @@ func TestProfilesOverHTTP(t *testing.T) {
 	}
 	ana.call("POST", fmt.Sprintf("/api/friends/requests/%d/accept", int64(p["request"].(float64))), map[string]any{})
 	_, p = bo.call("GET", "/api/players/"+anaTag, nil)
-	if p["friend"] != "yes" || p["id"] != nil {
+	if p["friend"] != "yes" || p["id"] == nil || p["id"] != a["user"].(map[string]any)["id"] || p["record"] == nil {
 		t.Fatalf("Ana, to her friend Bo: %v", p)
 	}
 
@@ -1551,41 +1512,48 @@ func TestProfilesOverHTTP(t *testing.T) {
 	}
 }
 
-// A new player starts with a name and a tag drawn, and a face nobody else has: the lowest free, and
-// another free one for the asking (play.SetFace); one someone has, or none, isn't theirs. The Алманах's first page
-// has the notes in the book, none on a new player's.
-func TestGuestIsDrawnWithAFace(t *testing.T) {
+// A new player starts as one animal: its name, its tag and the avatar drawn for them.
+func TestGuestIsOneAnimal(t *testing.T) {
+	if len(account.Animals) != len(play.Starters) {
+		t.Fatalf("%d animals for %d starters", len(account.Animals), len(play.Starters))
+	}
+	for i, a := range account.Animals {
+		if a.Shape != play.Starters[i] {
+			t.Fatalf("animal %d is %q, the starter %q", i, a.Shape, play.Starters[i])
+		}
+	}
 	g := start(t)
-	var ps []*player
-	for i := range 4 {
+	for range 4 {
 		p := g.player()
 		_, out := p.call("POST", "/api/guest", map[string]any{})
 		u, _ := out["user"].(map[string]any)
 		id, _ := u["id"].(float64)
+		a := account.AnimalOf(int64(id))
 		name, _ := u["name"].(string)
 		tag, _ := u["tag"].(string)
-		if !(account.User{ID: int64(id), Name: name, Tag: tag}).Drawn() || !(account.User{Tag: tag}).TagDrawn() {
-			t.Fatalf("a guest %q @%s", name, tag)
-		}
-		if _, me := p.call("GET", "/api/me/stats", nil); me["face"] != float64(i) {
-			t.Fatalf("guest %d's face: %v", i, me["face"])
-		}
-		ps = append(ps, p)
-	}
-	if status, out := ps[1].call("PATCH", "/api/me/face", map[string]any{"face": 40}); status != 200 || out["face"] != float64(40) {
-		t.Fatalf("another face: %d %v", status, out)
-	}
-	for _, bad := range []any{2, -1, 62400, "lynx", nil} {
-		if status, out := ps[0].call("PATCH", "/api/me/face", map[string]any{"face": bad}); status != 400 && status != 409 {
-			t.Fatalf("%v: %d %v", bad, status, out)
+		if !strings.HasPrefix(name, a.Name+" ") || !strings.HasPrefix(tag, a.Tag) ||
+			play.DefaultAvatar(int64(id)) != a.Shape {
+			t.Fatalf("a guest %q @%s with the avatar %s", name, tag, play.DefaultAvatar(int64(id)))
 		}
 	}
+}
+
+// Any animal is a player's to choose, by its shape alone, from the first day; nothing else is. The Алманах's first
+// page has the notes in the book, none on a new player's.
+func TestAvatarChosen(t *testing.T) {
+	g := start(t)
 	p := g.player()
-	if _, out := p.call("POST", "/api/guest", map[string]any{}); out["user"] == nil {
-		t.Fatalf("a fifth: %v", out)
+	p.call("POST", "/api/guest", map[string]any{})
+	if status, out := p.call("PATCH", "/api/me/look", map[string]any{"avatar": "lynx"}); status != 200 ||
+		out["avatar"] != "lynx" {
+		t.Fatalf("a lynx: %d %v", status, out)
 	}
-	if _, me := p.call("GET", "/api/me/stats", nil); me["face"] != float64(1) {
-		t.Fatalf("the lowest free face: %v", me["face"])
+	// A chapter's art is never an avatar, whatever its rank (play/progress.go).
+	for _, bad := range []string{"crown", "fox-gold", "fox/ring", "", "history"} {
+		if status, out := p.call("PATCH", "/api/me/look", map[string]any{"avatar": bad}); status != 400 ||
+			out["error"] != "no_avatar" {
+			t.Fatalf("%q: %d %v", bad, status, out)
+		}
 	}
 	if _, a := p.call("GET", "/api/almanac", nil); a["notes"] != nil {
 		t.Fatalf("a new player's notes: %v", a["notes"])
@@ -1755,51 +1723,5 @@ func TestRenameIsWhole(t *testing.T) {
 	}
 	if status, out := p.call("PATCH", "/api/me", map[string]string{"tag": "@"}); status != 400 {
 		t.Fatalf("no tag at all: %d %v", status, out)
-	}
-}
-
-// A page that went goes where it was: a chapter's game to the chapter in the book, a duel to Приятели, Профил to the
-// Алманах.
-func TestGonePages(t *testing.T) {
-	for path, want := range map[string]string{"/play/history": "/almanac/history", "/play/history/": "/almanac/history",
-		"/duel/12": "/friends", "/duels": "/friends", "/duelist": "", "/play": "", "/almanac/history": "",
-		"/me": "/almanac", "/me/": "/almanac", "/meet": ""} {
-		if got := gone(path); got != want {
-			t.Errorf("%s goes to %q, want %q", path, got, want)
-		}
-	}
-}
-
-// A page open as a player whose session has ended elsewhere hears it on any answer, not only on one that needed the
-// player (review 2026-12-10: Днес drawn as a new guest's, without a word).
-func TestAnEndedSessionIsSaid(t *testing.T) {
-	g := start(t)
-	p := g.player()
-	p.call("POST", "/api/guest", map[string]any{})
-	ended := func(cookie *http.Cookie) string {
-		req, _ := http.NewRequest("GET", g.url+"/api/me", nil)
-		if cookie != nil {
-			req.AddCookie(cookie)
-		}
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		res.Body.Close()
-		return res.Header.Get("X-Almanac-Session")
-	}
-	u, _ := url.Parse(g.url)
-	cookies := p.client.Jar.Cookies(u)
-	if len(cookies) != 1 {
-		t.Fatalf("cookies: %v", cookies)
-	}
-	if got := ended(cookies[0]); got != "" {
-		t.Fatalf("a live session: %q", got)
-	}
-	if got := ended(nil); got != "" {
-		t.Fatalf("no cookie: %q", got)
-	}
-	if got := ended(&http.Cookie{Name: cookies[0].Name, Value: "ended-elsewhere"}); got != "ended" {
-		t.Fatalf("a session ended: %q", got)
 	}
 }

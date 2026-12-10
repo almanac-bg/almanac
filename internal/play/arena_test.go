@@ -946,14 +946,37 @@ func TestArenaBoard(t *testing.T) {
 	}
 }
 
-// Opened again, with nothing to write (no match left open), the front page waits on no write.
-func TestArenaFrontWritesNothingTwice(t *testing.T) {
+// Every player in the Арена has a face nobody else has: the lowest free as they come, another free one if they ask.
+func TestArenaFaces(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
-	a := w.user()
-	if _, err := w.g.ArenaFrontOf(ctx, a, false); err != nil {
-		t.Fatal(err)
+	face := func(u int64) int {
+		f, err := w.g.ArenaFrontOf(ctx, u, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f.Me.Face
 	}
+	a, b, c, d := w.user(), w.user(), w.user(), w.user()
+	if face(a) != 0 || face(b) != 1 || face(c) != 2 {
+		t.Fatal("the first faces")
+	}
+	if err := w.g.ArenaSetFace(ctx, b, 5); err != nil || face(b) != 5 {
+		t.Fatalf("another face: %v", err)
+	}
+	if face(d) != 1 {
+		t.Fatalf("the lowest free: %d", face(d))
+	}
+	if err := w.g.ArenaSetFace(ctx, a, 5); !errors.Is(err, ErrFaceTaken) {
+		t.Fatalf("a face someone has: %v", err)
+	}
+	if err := w.g.ArenaSetFace(ctx, a, FaceCount); !errors.Is(err, ErrNoFace) {
+		t.Fatalf("no such face: %v", err)
+	}
+	if err := w.g.ArenaSetFace(ctx, a, 0); err != nil {
+		t.Fatalf("one's own face again: %v", err)
+	}
+	// Opened again, with nothing to write (a face, no match left open), the front page waits on no write.
 	writer, err := w.db.Write.Conn(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -973,13 +996,13 @@ func TestArenaBotFaces(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	ana, bo := w.user(), w.user()
-	for u, face := range map[int64]int{ana: 0, bo: 7} {
+	for _, u := range []int64{ana, bo} { // faces 0 and 1, then Бо's 7
 		if _, err := w.g.ArenaFrontOf(ctx, u, false); err != nil {
 			t.Fatal(err)
 		}
-		if err := w.g.SetFace(ctx, u, face); err != nil {
-			t.Fatal(err)
-		}
+	}
+	if err := w.g.ArenaSetFace(ctx, bo, 7); err != nil {
+		t.Fatal(err)
 	}
 	held := map[int]bool{0: true, 7: true}
 	f, err := w.g.ArenaFrontOf(ctx, ana, false)
@@ -1196,17 +1219,12 @@ func TestLeftNote(t *testing.T) {
 	}
 }
 
-// A guest who signs in brings their Арена along: the row with more matches is kept, the account's face with it, the
-// guest's free again; every match comes along. A player who goes takes it all with them.
+// A guest who signs in brings their Арена along: the row with more matches is kept, with its face, the other's face
+// is free again; every match comes along. A player who goes takes it all with them.
 func TestArenaMergeAndDelete(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	guest, owner := w.user(), w.user()
-	for u, f := range map[int64]int{owner: 0, guest: 1} {
-		if err := w.g.SetFace(ctx, u, f); err != nil {
-			t.Fatal(err)
-		}
-	}
 	w.arenaSet(owner, 300, 1, 0)
 	w.arenaSet(guest, 700, 3, 0)
 	w.arenaWatch(guest, w.arenaStart(guest))
@@ -1226,14 +1244,14 @@ func TestArenaMergeAndDelete(t *testing.T) {
 		t.Fatalf("the account after the merge: %d опит, %d matches", exp, games)
 	}
 	var face, matches, faces int
-	w.db.Read.QueryRow(`SELECT face FROM users WHERE id = ?`, owner).Scan(&face)
+	w.db.Read.QueryRow(`SELECT face FROM arena_players WHERE user_id = ?`, owner).Scan(&face)
 	w.db.Read.QueryRow(`SELECT count(*) FROM arena_matches WHERE user_id = ?`, owner).Scan(&matches)
 	w.db.Read.QueryRow(`SELECT count(*) FROM arena_players`).Scan(&faces)
-	if face != 0 || matches != 2 || faces != 1 {
+	if face != 1 || matches != 2 || faces != 1 {
 		t.Fatalf("face %d, %d matches, %d rows", face, matches, faces)
 	}
-	if err := w.g.SetFace(ctx, w.user(), 1); err != nil {
-		t.Fatalf("the guest's face isn't free: %v", err)
+	if f, _ := w.g.ArenaFrontOf(ctx, w.user(), false); f.Me.Face != 0 {
+		t.Fatalf("the account's old face isn't free: %d", f.Me.Face)
 	}
 	// A guest with fewer matches: the account's stays.
 	g2 := w.user()
@@ -1252,6 +1270,9 @@ func TestArenaMergeAndDelete(t *testing.T) {
 	for _, table := range []string{"arena_players", "arena_log", "arena_matches", "arena_answers"} {
 		var n int
 		w.db.Read.QueryRow(`SELECT count(*) FROM ` + table).Scan(&n)
+		if table == "arena_players" {
+			n-- // the newcomer's
+		}
 		if n != 0 {
 			t.Errorf("%s: %d rows left", table, n)
 		}

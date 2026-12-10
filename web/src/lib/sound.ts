@@ -28,10 +28,12 @@ export type SoundName =
   | "wrong"
   | "time"
   | "end"
+  | "win"
+  | "lose"
   | "ping";
 
 /** The bigger sounds, which take turns rather than sound over each other. */
-const inTurn = new Set<SoundName>(["end", "perfect"]);
+const inTurn = new Set<SoundName>(["end", "perfect", "win", "lose"]);
 /** The longest a sound waits for its turn; later than that it's no longer news, and is left out. */
 const longestWait = 2.5;
 
@@ -132,7 +134,7 @@ export function play(name: SoundName, lift = 0): void {
 /** A sound (play's). */
 export function voice(name: SoundName, lift = 0): void {
   if (!soundOn.peek()) return;
-  // Before any touch nothing could sound: no audio is made for it (a page's news as it opens).
+  // Before any touch nothing could sound: no audio is made for it (a page's news as it opens, a friend's duel waiting).
   if (!audio && !touchedNow()) return;
   const c = context();
   if (!c) return;

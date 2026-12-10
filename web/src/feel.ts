@@ -1,4 +1,4 @@
-// The game's feel: the sounds' voices, the result's moment (a game's end as a short sequence). The screens
+// The game's feel: the sounds' voices, the result's moment (a game's end as a short sequence), a duel's. The screens
 // always draw the end state, and this only moves them there. It imports nothing of the app but types: what it needs
 // comes as arguments (Hands), so lib/sound.ts, which plays its voices, can import it. Its motion is in the Web
 // Animations API and its few styles through the CSSOM (the page's CSP allows no style element), so it needs no
@@ -11,7 +11,7 @@
 // that follow each other sound like one piece. Four voices: a bell (two-operator FM) for what's earned, a wooden pluck
 // for the player's own touches, a soft thud for a wrong answer or none (same meaning as a buzzer, no punishment), and a
 // plain short beep for the clock. The game's motif, D–A–F♯–D (four petals, the last one gold, as in the logo), is its
-// audio logo: the end of a game, a perfect day. The big ones get a little room (a reverb made of noise), and
+// audio logo: the end of a game, a perfect day, a win. The big ones get a little room (a reverb made of noise), and
 // everything goes through a compressor, so sounds that meet can't clip.
 
 import type { SoundName } from "./lib/sound.ts";
@@ -71,7 +71,16 @@ const cues: Record<SoundName, Cue> = {
   // The end of a game: the motif. A perfect day: with a harmony, in the room.
   end: { notes: motifNotes(0.55) },
   perfect: { notes: motifNotes(0.55, true), room: true },
-  // Something new: a friend's request.
+  // Won (a duel): the motif over a low D.
+  win: { notes: [...motifNotes(0.55, true), ["b", -10, 0, 1.3, 0.4]], room: true },
+  lose: {
+    notes: [
+      ["b", 2, 0, 0.3, 0.4],
+      ["b", 1, 0.13, 0.3, 0.35],
+      ["b", 0, 0.26, 0.55, 0.35],
+    ],
+  },
+  // Something new: an opponent found, a friend's request.
   ping: {
     notes: [
       ["b", 7, 0, 0.2, 0.35],
@@ -236,14 +245,17 @@ export function sound(c: BaseAudioContext, name: SoundName, lift: number, t0: nu
 
 // ---- Motion ----
 
-/** What the motion needs of the app: whether there's to be less of it, and the sounds. */
+/** What the motion needs of the app: whether there's to be less of it, the sounds, and numbers written the Bulgarian
+ * way. */
 export interface Hands {
   calm: boolean;
   play: (name: SoundName, lift?: number) => void;
+  format: (n: number) => string;
 }
 
 /** A spring that overshoots a little, for things that land. */
 const spring = "cubic-bezier(0.2, 1.4, 0.4, 1)";
+const settleIn = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
 /** A token's value from the stylesheet (the theme's own colour, for a keyframe). */
 const token = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim();
@@ -270,8 +282,7 @@ export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 
   const moving: Animation[] = [];
   const timers: number[] = [];
   const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
-  // A game's pips, or the signs round the day's dial from the top (game/dial.ts: ✕ is `missed` there).
-  const pips = [...hero.querySelectorAll<HTMLElement>(".trail li, .tiles .tile, .dial-sign")];
+  const pips = [...hero.querySelectorAll<HTMLElement>(".trail li, .tiles .tile")];
   // Each pluck a step up the scale for each right answer before it: a good game climbs as its score does, a
   // wrong one thuds where the climb stands. The score lands as the last pip fills.
   let rights = 0;
@@ -292,7 +303,7 @@ export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 
     );
     const lift = rights;
     if (li.classList.contains("right")) rights++;
-    at(i * gap, () => play(li.matches(".wrong, .missed") ? "dud" : "pip", lift));
+    at(i * gap, () => play(li.classList.contains("wrong") ? "dud" : "pip", lift));
   });
   const lands = Math.max(700, (pips.length - 1) * gap + 160);
   // The numeral alone lands: „от 10“ beside it is there from the start, the place it fills (the whole score hidden
@@ -324,6 +335,25 @@ export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 
           delay: lands + 200 + i * 40,
         }),
       );
+    const head = hero.querySelector(".perfect-words");
+    if (head)
+      moving.push(
+        head.animate([{ opacity: 0, transform: "translateY(6px)" }, {}], {
+          duration: 260,
+          delay: lands + 200,
+          fill: "backwards",
+        }),
+      );
+    for (const [k, petal] of [...hero.querySelectorAll(".perfect-mark path")].entries())
+      moving.push(
+        petal.animate(
+          [
+            { transform: "scale(0)", opacity: 0 },
+            { transform: "none", opacity: 1 },
+          ],
+          { duration: 240, delay: lands + 200 + k * 90, easing: spring, fill: "backwards" },
+        ),
+      );
   }
   return new Promise((resolve) => {
     const done = () => {
@@ -333,6 +363,106 @@ export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 
       removeEventListener("keydown", done, true);
 
       end();
+      resolve();
+    };
+    addEventListener("pointerdown", done, true);
+    addEventListener("keydown", done, true);
+    at(1600, done);
+  });
+}
+
+/** What a duel's moment needs besides its card (screens/duelcards.ts): each side's right answers question by question (the
+ * other's none while the duel waits for them), and the end's sound. */
+export interface DuelPlan {
+  mine: number[];
+  theirs: number[];
+  end: SoundName;
+}
+
+/**
+ * A duel's result as a moment on its card, once (at most 1.6 s; a tap anywhere jumps to the end). The verdict waits
+ * while the duel is gone through question by question, 75 ms apart, a pluck on the scale for each of the player's
+ * right ones and a muted thud for each that wasn't; the two scores count up with them, so the lead changes hands as it
+ * did, and the card's rows of marks fill pair by pair. Then the verdict (the chip, and the line under the marks) and
+ * the scores land, with the end's sound (the motif over a low D for a win, a soft fall for a loss). Resolves once
+ * it's over.
+ */
+export function duel(card: HTMLElement, plan: DuelPlan, hands: Hands): Promise<void> {
+  const { play, format } = hands;
+  let ended = false;
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    play(plan.end);
+  };
+  if (hands.calm) {
+    end();
+    return Promise.resolve();
+  }
+  const moving: Animation[] = [];
+  const timers: number[] = [];
+  const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
+  const rise = (el: Element | null, delay: number, from: Keyframe = { opacity: 0, transform: "translateY(6px)" }) => {
+    if (el) moving.push(el.animate([from, {}], { duration: 240, delay, easing: settleIn, fill: "backwards" }));
+  };
+  const n = Math.max(plan.mine.length, plan.theirs.length);
+  const rows = [...card.querySelectorAll(".duel-card-row .mini")].map((row) => [...row.children]);
+  const scores = [...card.querySelectorAll<HTMLElement>(".duel-score[data-n]")];
+  const finals = scores.map((p) => Number(p.dataset.n ?? 0));
+  const sums = [0, 0];
+  for (const p of scores) p.textContent = format(0);
+  const first = 100;
+  const step = 75;
+  for (let i = 0; i < n; i++) {
+    const t = first + i * step;
+    for (const row of rows) {
+      const pip = row[i];
+      if (pip)
+        moving.push(
+          pip.animate(
+            [
+              { transform: "scale(0.6)", opacity: 0 },
+              { transform: "none", opacity: 1 },
+            ],
+            { duration: 180, delay: t, easing: spring, fill: "backwards" },
+          ),
+        );
+    }
+    at(t, () => {
+      if (i < plan.mine.length) play(plan.mine[i] ? "pip" : "dud", i);
+      sums[0] = (sums[0] ?? 0) + (plan.mine[i] ?? 0);
+      sums[1] = (sums[1] ?? 0) + (plan.theirs[i] ?? 0);
+      scores.forEach((p, k) => {
+        p.textContent = format(sums[k] ?? 0);
+      });
+    });
+  }
+  const landAt = first + n * step + 50;
+  for (const el of card.querySelectorAll(".duel-chip, .duel-card-note")) rise(el, landAt);
+  for (const p of scores)
+    moving.push(
+      p.animate(
+        [
+          { transform: "scale(1.15)", opacity: 0.6 },
+          { transform: "none", opacity: 1 },
+        ],
+        { duration: 260, delay: landAt, easing: spring, fill: "backwards" },
+      ),
+    );
+  const settle = () => {
+    scores.forEach((p, k) => {
+      p.textContent = format(finals[k] ?? 0);
+    });
+    end();
+  };
+  at(landAt, settle);
+  return new Promise((resolve) => {
+    const done = () => {
+      for (const t of timers) clearTimeout(t);
+      for (const a of moving) a.finish();
+      removeEventListener("pointerdown", done, true);
+      removeEventListener("keydown", done, true);
+      settle();
       resolve();
     };
     addEventListener("pointerdown", done, true);

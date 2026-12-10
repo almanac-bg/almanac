@@ -48,7 +48,7 @@ func TestAskingWhoSharedTheDay(t *testing.T) {
 	who := me["user"].(map[string]any)
 	asks := map[string]string{"link": link}
 
-	// A guest who hasn't played the day (an old game of a chapter only) asks nobody by it; nor does a link that isn't.
+	// A guest who hasn't played the day (a game of a chapter only) asks nobody by it; nor does a link that isn't.
 	idle, _ := g.guest()
 	played(idle)
 	if status, out := idle.call("POST", "/api/friends/requests", asks); status != 403 || out["error"] != "play_shared" {

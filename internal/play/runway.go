@@ -23,7 +23,7 @@ import (
 // more as its questions last.
 //
 // The bank is written at Supply times the day's need, place by place (Cover): the day draws its share, and the rest
-// are what the Арена deals fresh, since a new question is held out of it until a day draws it or
+// are what the chapter games and duels deal fresh, since a new question is held out of them until a day draws it or
 // it is 120 days old (DECISIONS.md, the direction). So a place is measured by how long it holds at that pace, not by when the day would run
 // out of it: every place, the easy ones too, is written for once its Cover is short, not only the place the day spends
 // fastest. The warning (RunwayWarn) and the batch plan (`almanac bank plan`) go by Cover; Days and Out still say when

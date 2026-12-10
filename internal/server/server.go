@@ -161,6 +161,7 @@ func New(cfg Config, d Deps) (*Server, error) {
 	safe.Tell(s.problems.add)
 	s.game.CrowdMin = cfg.CrowdMin
 	s.push = cfg.Push
+	s.game.DuelNews = s.duelNews
 	d.Accounts.Merge = append(d.Accounts.Merge, s.game.Merge)
 	if len(d.Accounts.Forget) == 0 {
 		return nil, errors.New("server: accounts not made by NewAccounts: a player deleted would leave others' history of them")
@@ -214,7 +215,7 @@ func (s *Server) routes() http.Handler {
 	api("GET /api/me/stats", s.stats)
 	api("POST /api/me/news", s.news)
 	api("POST /api/me/streak-told", s.streakTold)
-	api("PATCH /api/me/face", s.setFace)
+	api("PATCH /api/me/look", s.setLook)
 	api("POST /api/push", s.subscribe)
 	api("DELETE /api/push", s.unsubscribe)
 	api("GET /api/push/prefs", s.pushPrefs)
@@ -232,7 +233,7 @@ func (s *Server) routes() http.Handler {
 	api("POST /api/auth/hand/look", s.lookHandoff)
 	api("GET /api/day", s.today)
 	api("POST /api/day", s.startDay)
-	api("POST /api/recall", s.startRecall)
+	api("POST /api/chapter", s.startChapter)
 	api("GET /api/runs/{id}", s.runState)
 	api("POST /api/runs/{id}/show", s.show)
 	api("POST /api/runs/{id}/start", s.start)
@@ -240,8 +241,12 @@ func (s *Server) routes() http.Handler {
 	api("GET /api/runs/{id}/review", s.review)
 	api("GET /api/runs/{id}/friends", s.reviewFriends)
 	api("POST /api/runs/{id}/share", s.share)
-	api("POST /api/runs/{id}/sent", s.sent)
 	api("POST /api/questions/{id}/report", s.report)
+	api("GET /api/duels", s.duels)
+	api("GET /api/duels/played", s.duelsPlayed)
+	api("POST /api/duels", s.newDuel)
+	api("GET /api/duels/{id}", s.duelOne)
+	api("POST /api/duels/{id}/play", s.playDuel)
 	api("GET /api/players/{tag}", s.profile)
 	api("GET /api/almanac", s.almanac)
 	api("GET /api/friends", s.friends)
@@ -252,15 +257,9 @@ func (s *Server) routes() http.Handler {
 	api("DELETE /api/friends/requests/{id}", s.answerRequest(false))
 	api("DELETE /api/friends/{id}", s.unfriend)
 	api("POST /api/friends/{id}/told", s.toldAccepted)
-	api("POST /api/groups", s.makeGroup)
-	api("GET /api/groups/{code}", s.group)
-	api("POST /api/groups/{code}/join", s.joinGroup)
-	api("POST /api/groups/{code}/leave", s.leaveGroup)
-	api("GET /api/evening", s.evening)
-	api("POST /api/evening/seat", s.eveningSit)
-	api("POST /api/evening/answer", s.eveningAnswer)
 	api("GET /api/arena", s.arenaFront)
 	api("GET /api/arena/board", s.arenaBoard)
+	api("POST /api/arena/face", s.arenaFace)
 	api("POST /api/arena/matches", s.arenaStart)
 	api("GET /api/arena/matches/{id}/room", s.arenaRoom)
 	api("POST /api/arena/matches/{id}/start", s.arenaStartNow)
@@ -344,14 +343,13 @@ func (s *Server) Run(ctx context.Context, grace time.Duration) error {
 	go func() { errs <- srv.Serve(ln) }() // a handler's panic is its request's alone (recovered)
 	// The work done in the background: each round on its own, a panic in one stopped and told (package safe).
 	go safe.Every(ctx, "settling", time.Minute, func() {
+		if err := s.game.SettleDue(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("duels", "err", err)
+		}
 		// The day's runs left on a question whose time has run out, by their own clocks: a day just closed counts
 		// as it closes, not when its player next looks (play.SettleLeft).
 		if err := s.game.SettleLeft(ctx, 0); err != nil && ctx.Err() == nil {
 			slog.Error("settling the day's runs", "err", err)
-		}
-		// The evenings due, settled though nobody looks: their places are the next day's cover's (play.EveningTidy).
-		if err := s.game.EveningTidy(ctx); err != nil && ctx.Err() == nil {
-			slog.Error("settling the evening", "err", err)
 		}
 		// The Арена's matches left open, counted on their own day, and its rooms done with (play.Game.ArenaTidy).
 		if err := s.game.ArenaTidy(ctx); err != nil && ctx.Err() == nil {

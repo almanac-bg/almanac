@@ -246,8 +246,7 @@ func (s *Server) lastReminder(ctx context.Context, userID int64) push.Message {
 }
 
 // reminder is the day's word to a player who hasn't played the day's questions: the best of their friends who have
-// played, by the first name as the game says a friend's (play.FirstName), and their streak; or, while none of their
-// friends has, just the streak.
+// played, and their streak; or, while none of their friends has, just the streak.
 func (s *Server) reminder(ctx context.Context, today string, userID int64) push.Message {
 	m := push.Message{Title: "Днешният брой те чака", URL: "/"}
 	streak, _ := s.game.Streak(ctx, userID)
@@ -261,9 +260,9 @@ func (s *Server) reminder(ctx context.Context, today string, userID int64) push.
 	}
 	switch {
 	case best != nil && streak > 0:
-		m.Body = fmt.Sprintf("%s позна %d от %d днес. Серията ти е %s.", play.FirstName(best.Name), best.Rights, play.Length, days(streak))
+		m.Body = fmt.Sprintf("%s позна %d от %d днес. Серията ти е %s.", best.Name, best.Rights, play.Length, days(streak))
 	case best != nil:
-		m.Body = fmt.Sprintf("%s позна %d от %d днес. А ти?", play.FirstName(best.Name), best.Rights, play.Length)
+		m.Body = fmt.Sprintf("%s позна %d от %d днес. А ти?", best.Name, best.Rights, play.Length)
 	case streak > 0:
 		m.Body = fmt.Sprintf("Серията ти е %s. Десет въпроса, до полунощ.", days(streak))
 	default:

@@ -2,7 +2,7 @@
 // (--t-label), a compact card's fine print (--t-fine), each one look wherever it is. A rule that draws such text in a
 // size and weight of its own, beside them, is how „a note“ came to be six looks at once: it fails here. What stays
 // literal: a control's words (800 and up), a number's unit beside its figure (line 1: „от 10“), a picture's tag
-// (0.75rem: a seal's ink, a ladder's names).
+// (0.75rem: a seal's ink, a ladder's names, the spread's average).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";

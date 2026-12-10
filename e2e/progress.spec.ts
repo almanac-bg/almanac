@@ -1,9 +1,36 @@
-import { playedBefore, playRun, startDay } from "./play.ts";
+import { openGame, playedBefore, playRun, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
-test("sounds stay off once turned off, and less motion is the device's", async ({ page }) => {
+test("a chapter's game never tells how well the chapter is known, and the avatar is anyone's to choose", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
   await page.goto("/");
   await playedBefore(page, 1);
+  await openGame(page, "/play/history");
+  await playRun(page);
+  // How well the chapter is known is the game's own (play/mastery.go): never told. Nothing about XP, levels or
+  // achievements: the game has none (DECISIONS.md, „The direction“).
+  await expect(page.locator(".summary")).toBeVisible();
+  await expect(page.locator(".summary")).not.toContainText(/XP|[Нн]иво \d|[Пп]остижени|оценка|Познавач|Новак/);
+
+  // The avatar, on its sheet over Профил: every animal, none locked, and nothing else (never a seal).
+  await page.goto("/me");
+  await page.getByRole("button", { name: "Смени аватара" }).click();
+  const sheet = page.getByRole("dialog", { name: "Аватар" });
+  await expect(sheet.locator(".pick")).toHaveCount(15);
+  await expect(sheet.locator(".pick:disabled")).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Рис", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  // Avatars are pictures (art/pictures.ts): the lynx is drawn on its tile.
+  await expect(page.locator(".me-head .avatar.sh-lynx .avatar-pic path").first()).toBeAttached();
+  // Kept: Профил shows it.
+  await page.goto("/me");
+  await expect(page.locator(".me-head .avatar.sh-lynx")).toBeVisible();
+  // The frame's way to Профил wears it too, everywhere but on Профил itself (its head shows it there).
+  await expect(page.locator(".bar-me")).toBeHidden();
+  await page.goto("/almanac");
+  await expect(page.locator(".bar-me .avatar.sh-lynx")).toBeVisible();
 
   // Sounds are on until turned off, and stay off on this device.
   await page.goto("/settings");
@@ -26,7 +53,6 @@ test("sounds stay off once turned off, and less motion is the device's", async (
             .some((d) => Number.parseFloat(d) > 0),
         ).length,
     );
-  await page.emulateMedia({ reducedMotion: "no-preference" });
   expect(await moving(), "the buttons' transitions").toBeGreaterThan(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await moving(), "a transition with less motion").toBe(0);
@@ -36,49 +62,10 @@ test("sounds stay off once turned off, and less motion is the device's", async (
   await page.emulateMedia({ reducedMotion: "no-preference" });
 });
 
-// What moves forever on the stage (its beams of light) costs every frame it moves: it moves only as a layer is moved
-// (its transform, its opacity), with no filter on it, and with less motion it doesn't move at all (motion.test.ts holds
-// the sheets to it; this, the page as the browser draws it).
-test("what moves forever on the stage moves only as a layer, and not at all with less motion", async ({ page }) => {
-  const endless = () =>
-    page.evaluate(() =>
-      document
-        .getAnimations()
-        .filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations === Infinity)
-        .map((a) => {
-          const effect = a.effect as KeyframeEffect;
-          const el = effect.target as Element;
-          const style = getComputedStyle(el, effect.pseudoElement);
-          const moves = new Set(
-            effect
-              .getKeyframes()
-              .flatMap((k) => Object.keys(k))
-              .filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p)),
-          );
-          const name = `${(a as CSSAnimation).animationName ?? "?"} on .${el.className}${effect.pseudoElement ?? ""}`;
-          const other = [...moves].filter((p) => !["transform", "translate", "rotate", "scale", "opacity"].includes(p));
-          return [
-            other.length ? `${name} moves ${other.join(", ")}` : "",
-            style.filter !== "none" ? `${name} has a filter` : "",
-            (style.backdropFilter ?? "none") !== "none" ? `${name} has a backdrop filter` : "",
-          ]
-            .filter(Boolean)
-            .join("; ");
-        }),
-    );
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
-  await expect(page.locator("html[data-heat] .lights")).toBeVisible();
-  const moving = await endless();
-  expect(moving.length, "the beams sweep").toBeGreaterThan(0);
-  expect(moving.filter(Boolean), "what moves forever").toEqual([]);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(await endless(), "what moves forever with less motion").toEqual([]);
-});
-
-// What the day wrote in the book is the line under the dial (the v7 mockup): no card of its ink, its chapters or the
-// facts met before; a grade risen, the one thing of it said apart, on paper right under the score.
-test("just played, the day's ink is the line under the dial, a grade risen on paper", async ({ page }) => {
+// What the day wrote, as the server would have it: the whole of its ink at a glance, its chapters each with its own,
+// in the order the issue asked them, and the facts met before; no single question picked out of the ten, and no
+// one chapter's bar beside the day's whole ink.
+test("just played, the day's ink is told whole, by its chapters", async ({ page }) => {
   test.setTimeout(120_000);
   await page.route("**/api/me/news", (route) =>
     route.fulfill({
@@ -89,19 +76,26 @@ test("just played, the day's ink is the line under the dial, a grade risen on pa
           { chapter: "geography", ink: 1, facts: ["geo-961"] },
         ],
         metBefore: 1,
-        rose: { ranks: [{ chapter: "history", name: "Среден 3", to: 1, ink: 5 }] },
       },
     }),
   );
   await page.goto("/");
   await startDay(page);
   await playRun(page);
-  await expect(page.locator(".summary .after-line")).toBeVisible();
-  const rankup = page.locator(".summary .result-main > .rankup.paper");
-  await expect(rankup.locator(".label")).toHaveText("Нова оценка");
-  await expect(rankup.locator(".rankup-name")).toHaveText("История · Среден 3");
-  await expect(page.locator(".summary :is(.inkline, .ink-row, .ink-chapters, .news-met, .news-rose)")).toHaveCount(0);
-  await expect(page.locator(".summary")).not.toContainText("Днес в Алманаха");
+  const news = page.locator(".summary .day-news");
+  await expect(news.locator("h2")).toHaveText("Днес в Алманаха");
+  await expect(news.locator(".ink-row")).toHaveText("+3 с\u00a0мастило");
+  await expect(news.locator(".ink-chapters a")).toHaveCount(2);
+  // Each chapter a tap from the facts the day wrote in it, named in the address.
+  await expect(news.getByRole("link", { name: "История: +2" })).toHaveAttribute(
+    "href",
+    "/almanac/history?fact=his-002&fact=his-960",
+  );
+  await expect(news.getByRole("link", { name: "География: +1" })).toHaveAttribute(
+    "href",
+    "/almanac/geography?fact=geo-961",
+  );
+  await expect(news.locator(".news-met")).toHaveText("Един от въпросите вече беше в твоя Алманах и остава в сиво.");
   await expect(page.locator(".summary .day-entry, .summary .entry-q, .summary .standing")).toHaveCount(0);
   await expect(page.locator(".summary .btn.primary")).toHaveCount(1);
 });
@@ -113,10 +107,10 @@ test("after the day: one gold thing to do next", async ({ page }) => {
   await page.reload();
   await startDay(page);
   await playRun(page);
-  // One action, a slab: sending the day.
-  const gold = page.locator(".result .slab");
+  // One gold action: sharing the day.
+  const gold = page.locator(".btn.primary");
   await expect(gold).toHaveCount(1);
-  await expect(gold).toHaveText("Изпрати");
+  await expect(gold).toHaveText("Сподели");
   await expect(page.locator(".open-goals, .goal")).toHaveCount(0);
 });
 
@@ -131,30 +125,24 @@ test("the result lands still: its action drawn once, under what the day wrote, a
   await page.reload();
   await page.route("**/api/me/news", async (route) => {
     await new Promise((done) => setTimeout(done, 1500));
-    await route.fulfill({
-      json: {
-        ink: 2,
-        chapters: [{ chapter: "history", ink: 2, facts: [] }],
-        rose: { ranks: [{ chapter: "history", name: "Среден 3", to: 1, ink: 5 }] },
-      },
-    });
+    await route.fulfill({ json: { ink: 2, chapters: [{ chapter: "history", ink: 2, facts: [] }] } });
   });
-  // Where the action is first drawn, and whether the grade the day raised was there over it then.
+  // Where the action is first drawn, and whether what the day wrote was there over it then.
   await page.evaluate(() => {
     new MutationObserver((_, seen) => {
-      const action = document.querySelector(".day-share");
+      const action = document.querySelector(".result-share");
       if (!action) return;
       seen.disconnect();
       const at = Math.round(action.getBoundingClientRect().top + scrollY);
-      document.body.dataset.action = JSON.stringify({ at, news: !!document.querySelector(".rankup") });
+      document.body.dataset.action = JSON.stringify({ at, news: !!document.querySelector(".day-news") });
     }).observe(document.body, { childList: true, subtree: true });
   });
   await startDay(page);
   await playRun(page);
   await expect(page.locator("h1.score")).toBeFocused();
-  const action = page.locator(".day-share");
-  await expect(action.getByRole("button", { name: "Изпрати" })).toBeEnabled();
-  await expect(page.locator(".rivals")).toBeVisible();
+  const action = page.locator(".result-share");
+  await expect(action.getByRole("button", { name: "Сподели" })).toBeEnabled();
+  await expect(page.locator(".day-board")).toBeVisible();
   const first = JSON.parse((await page.locator("body").getAttribute("data-action")) ?? "{}");
   expect(first.news).toBe(true);
   expect(await action.evaluate((a) => Math.round(a.getBoundingClientRect().top + scrollY))).toBe(first.at);
@@ -168,7 +156,7 @@ test("the result's action comes all the same when what the day wrote can't", asy
   await page.route("**/api/me/news", (route) => route.abort());
   await startDay(page);
   await playRun(page);
-  await expect(page.locator(".day-share").getByRole("button", { name: "Изпрати" })).toBeEnabled();
-  await expect(page.locator(".streak-line")).toBeVisible();
-  await expect(page.locator(".rankup")).toHaveCount(0);
+  await expect(page.locator(".result-share").getByRole("button", { name: "Сподели" })).toBeEnabled();
+  await expect(page.locator(".today-streak")).toBeVisible();
+  await expect(page.locator(".day-news")).toHaveCount(0);
 });

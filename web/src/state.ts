@@ -1,7 +1,7 @@
 // What the whole app shares: who's playing, and the chapters. The server puts both in the page (lib/boot.ts); who's
 // playing is kept true to the session's cookie by fresh.ts.
 
-import { ApiError, api, forget } from "./lib/api.ts";
+import { api, forget } from "./lib/api.ts";
 import { boot } from "./lib/boot.ts";
 import { effect, onCleanup, signal, untracked } from "./lib/dom.ts";
 import { path } from "./lib/router.ts";
@@ -14,10 +14,8 @@ export interface User {
   tag: string;
   email?: string;
   admin?: boolean;
-  /** Still the name drawn for them („Тиха река“: account/drawn.go): in Настройки they may give one of their own. */
+  /** Still the name drawn for them (an animal and three digits): asked for one of their own (screens/name.ts). */
   drawn?: boolean;
-  /** Their face (its number: art/face.ts), theirs alone. */
-  face: number;
 }
 
 export interface Chapter {
@@ -35,7 +33,7 @@ effect(() => {
   whose = id;
 });
 export const chapters: Chapter[] = boot.chapters ?? [];
-/** Every chapter at once: the name and glyph of a question whose chapter isn't told (a tile not yet dealt). */
+/** Every chapter at once (play.MixChapter): what a duel draws from, and a game of all of them kept from before. */
 const mix: Chapter = { id: "mix", name: "Всички теми" };
 /** Every chapter a game can be of, the bank's and every chapter at once: for naming a game's chapter. */
 export const chaptersAndMix: Chapter[] = [...chapters, mix];
@@ -45,50 +43,51 @@ export const pushKey = boot.push ?? "";
 /** A guest on its way: one, however many ask for the player meanwhile (a double tap on a first „Започни“). */
 let making: Promise<User> | null = null;
 
-/** Said where the browser keeps no cookies: the game can't know who plays there, nor sign anyone in. */
-export const noCookies =
-  "Браузърът ти не пази бисквитки, а без тях играта не помни кой играе. Разреши бисквитките за almanac.bg и опитай пак.";
-
-/** Whether this page found the browser keeping no cookies (player): no more guests made from it. */
-let cookieless = false;
-
-/** The player, made a guest first if they have no account yet (the first time they play). Where the browser keeps no
- * cookies (a private mode in some apps, strict settings), none: the browser says so, or the guest just made isn't
- * known to the next answer (review 2026-12-10: every tap made a guest that no one would see again, and said „Първо влез
- * в профила си.“). Then the page says why, and makes none again. */
+/** The player, made a guest first if they have no account yet (the first time they play). */
 export function player(): Promise<User> {
   const u = user.peek();
   if (u) return Promise.resolve(u);
-  if (cookieless || globalThis.navigator?.cookieEnabled === false)
-    return Promise.reject(new ApiError("no_cookies", noCookies));
-  making ??= (async () => {
-    const r = await api<{ user: User }>("POST", "/api/guest", {});
-    const kept = await api<{ user: User | null }>("GET", "/api/me");
-    if (kept.user?.id !== r.user.id) {
-      cookieless = true;
-      throw new ApiError("no_cookies", noCookies);
-    }
-    user.set(r.user);
-    return r.user;
-  })().finally(() => {
-    making = null;
-  });
+  making ??= api<{ user: User }>("POST", "/api/guest", {})
+    .then((r) => {
+      user.set(r.user);
+      return r.user;
+    })
+    .finally(() => {
+      making = null;
+    });
   return making;
 }
 
-/** The player's face, as the corner of every page shows it: the one the server says they have, with the player. */
-export const myFace = (): number | undefined => user()?.face;
+/** The animals a new player is given one of, by their id (play.Starters): their avatar until they choose one; and
+ * the one shown for someone without one of their own, by their name (ui.ts, avatar). */
+export const starters = ["fox", "bear", "cat", "hare", "hedgehog", "dog", "deer", "stork", "frog"];
+
+/** The player's avatar as the server last said it (the page's, a sign-in's, a choice made since: screens/avatar.ts),
+ * or "", and whose it is: a sign-in, a sign-out, a game brought here make the player another, whose it isn't. */
+const avatarSaid = signal({ id: boot.user?.id ?? 0, avatar: boot.avatar ?? "" });
+
+/** The player's avatar, as the corner of every page shows it: as the server said for this player, or the one a new
+ * player is given; never the player's before. */
+export const look = (): string => {
+  const said = avatarSaid();
+  const u = user();
+  if (!u) return "";
+  return (said.id === u.id && said.avatar) || starters[u.id % starters.length] || "";
+};
+
+/** The player's avatar, chosen just now, or said by the server as they signed in (`id`: whose). */
+export const setLook = (avatar: string, id = user.peek()?.id ?? 0) => avatarSaid.set({ id, avatar });
 
 /** Днес is a new visitor's cover (the day alone, before any game begun: screens/today.ts): the frame's places step
  * aside. */
 export const cover = signal(false);
 
-/** What became of the profile just now, said once where the player lands, on Днес or their Алманах: deleted (Настройки), a
+/** What became of the profile just now, said once where the player lands, on Днес or Профил: deleted (Настройки), a
  * game brought from another browser (screens/keep.ts), a profile signed in to (screens/signin.ts, signInPage). */
 export const notice = signal("");
 
 /** Whether something has come to Приятели since the player last looked there, on any device (play.FriendsNews): a
- * friend request. The dot on Приятели: news, not what waits there. */
+ * friend request, a duel sent to them, a result of one of their duels. The dot on Приятели: news, not what waits there. */
 export const friendsNews = signal(false);
 
 /** How many looks at Приятели have gone to the server (sawFriends), and the last on its way: a look for news begun

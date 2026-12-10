@@ -14,11 +14,9 @@ import (
 	"github.com/almanac-bg/almanac/internal/play"
 )
 
-// today is the day screen's state: the day and its issue (play.Issue), on a national day or a name day its name (bank.DayName),
-// the viewer's streak and run (if any), once it's played how many facts in pencil come back (recall; before it, how
-// many will after it: pencil), whether they've finished a game yet, how many have played the day (and how well on
-// average), and their friends' day (before it's played, a friend's answer to the player's shared question: answered;
-// after, the friends who haven't played: notPlayed).
+// today is the day screen's state: the day and its issue (play.Issue), on a national day its name (bank.NationalName),
+// the viewer's streak and run (if any), whether they've finished a game yet, how many have played the day (and how
+// well on average), and their friends' day.
 func (s *Server) today(w http.ResponseWriter, r *http.Request) error {
 	u, err := s.user(r)
 	if err != nil {
@@ -41,7 +39,7 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 		return nil, err
 	}
 	out["chapters"] = chapters
-	if name := bank.DayName(day); name != "" {
+	if name := bank.NationalName(day); name != "" {
 		out["national"] = name
 	}
 	var viewer int64
@@ -107,7 +105,7 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 			midnight, _ := time.ParseInLocation(time.DateOnly, day, play.Bulgaria)
 			y := map[string]any{"day": open.Day, "issue": play.Issue(open.Day), "chapters": chapters, "run": open,
 				"until": midnight.Add(play.DayGrace).UnixMilli()}
-			if name := bank.DayName(open.Day); name != "" {
+			if name := bank.NationalName(open.Day); name != "" {
 				y["national"] = name
 			}
 			out["yesterday"] = y
@@ -122,65 +120,27 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 			}
 			out["run"] = st
 			done = st.Done
-			// Dealt by someone's shared link: its day, its sharer and the ask, kept (play.ViaOf).
-			if v, err := s.game.ViaOf(ctx, u.ID, day); err != nil {
-				return nil, err
-			} else if v != nil {
-				out["via"] = v
-			}
-			// Once the ten are played, how many facts in pencil come back today (play.RecallDue: none once begun).
-			if done {
-				if out["recall"], err = s.game.RecallDue(ctx, u.ID); err != nil {
-					return nil, err
-				}
-				// And once it's played, how it went: the result says it under its dial.
-				if r, err := s.game.RecalledOn(ctx, u.ID, day); err != nil {
-					return nil, err
-				} else if r != nil {
-					out["recalled"] = r
-				}
-			}
 		case !errors.Is(err, sql.ErrNoRows): // a failure to read is no "not started"
 			return nil, err
-		}
-		if !done {
-			// Before the ten: how many facts in pencil come back after them (the cover says so), and a friend's answer to
-			// the question the player's shared link carries.
-			if out["pencil"], err = s.game.RecallAhead(ctx, u.ID); err != nil {
-				return nil, err
-			}
-			if a, err := s.game.Answered(ctx, day, u.ID); err != nil {
-				return nil, err
-			} else if a != nil {
-				out["answered"] = a
-			}
 		}
 	}
 	board, err := s.game.BoardOf(ctx, day, viewer)
 	if err != nil {
 		return nil, err
 	}
-	// The player's place is told once they've played the day. How many played, and how well on average, is anyone's.
+	// The day's board names its players only to one who has played the day: never to a visitor, nor on a new
+	// player's cover, nor where a shared day's link lands (share.go), where a score shared beside the names would say
+	// whose it is. How many played, and how well on average, is anyone's.
 	if !done {
-		board.Place = 0
+		board.Top, board.Mine, board.Place = []play.Score{}, nil, 0
 	}
 	out["board"] = board
-	// Вечерта, as Днес says it: on the result, when tonight's is; on the cover, the player's place last night.
-	if out["evening"], err = s.game.EveningLineOf(ctx, viewer, day); err != nil {
-		return nil, err
-	}
 	if u != nil {
 		friends, err := s.game.FriendsBoard(ctx, day, u.ID)
 		if err != nil {
 			return nil, err
 		}
 		out["friends"] = friends
-		// Once the player has played: the friends who haven't yet, whom the result names under the rivals.
-		if done {
-			if out["notPlayed"], err = s.game.NotPlayed(ctx, day, u.ID); err != nil {
-				return nil, err
-			}
-		}
 		// No friend has played yet: whether there's any, for the boards to ask a player with none to add one.
 		if friends == nil {
 			var has bool
@@ -189,6 +149,15 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 				return nil, err
 			}
 			out["befriended"] = has
+		}
+		// A friend's duel waiting for the player: on the cover under the streak, and the result's action once the day
+		// is played (DECISIONS.md, owner 2026-11-23).
+		waiting, err := s.game.DuelsWaiting(ctx, u.ID)
+		if err != nil {
+			return nil, err
+		}
+		if waiting != nil {
+			out["duel"] = waiting
 		}
 	}
 	return out, nil
@@ -204,16 +173,6 @@ func (s *Server) startDay(w http.ResponseWriter, r *http.Request) error {
 		// This browser started today's issue already, as someone else: a run begun now writes grey (handoff.go).
 		ctx = play.SecondPlay(ctx, u.ID)
 	}
-	// Via is the shared link the page was opened at („13-k4f2m7qa“), if any: a new run deals its question first
-	// (play.StartDay). A start that sends none (no body) is any other.
-	var in struct {
-		Via string `json:"via"`
-	}
-	_ = readJSON(r, &in)
-	if m := linkOf.FindStringSubmatch(in.Via); m != nil {
-		issue, _ := strconv.Atoi(m[1])
-		ctx = play.ByLink(ctx, issue, m[2])
-	}
 	st, err := s.game.StartDay(ctx, u.ID)
 	if err != nil {
 		return err
@@ -222,17 +181,21 @@ func (s *Server) startDay(w http.ResponseWriter, r *http.Request) error {
 	return ok(w, st)
 }
 
-// startRecall is the player's recall today (play.StartRecall): the facts in pencil back a week after they last met
-// them, once the day's ten are played.
-func (s *Server) startRecall(w http.ResponseWriter, r *http.Request) error {
+func (s *Server) startChapter(w http.ResponseWriter, r *http.Request) error {
 	u, err := s.mustUser(r)
 	if err != nil {
 		return err
 	}
-	if !s.limits.allow("recall:"+strconv.FormatInt(u.ID, 10), 120, time.Hour) {
+	var in struct {
+		Chapter string `json:"chapter"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	if !s.limits.allow("chapter:"+strconv.FormatInt(u.ID, 10), 120, time.Hour) {
 		return errTooMany
 	}
-	st, err := s.game.StartRecall(r.Context(), u.ID)
+	st, err := s.game.StartChapter(r.Context(), u.ID, in.Chapter)
 	if err != nil {
 		return err
 	}
@@ -322,12 +285,6 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	// The day's ten played: the facts in pencil back today are the last question's way on (Повторение).
-	if res.State.Done && res.State.Kind == "day" {
-		if res.Recall, err = s.game.RecallDue(ctx, user); err != nil {
-			return err
-		}
-	}
 	return ok(w, res)
 }
 
@@ -367,21 +324,4 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return ok(w, st)
-}
-
-// almanac is a page of the player's book: of a chapter (?chapter=, or all), from where the page before ended (?from=,
-// its next) or by its number (?page=, from 0), its facts found by words (?q=).
-func (s *Server) almanac(w http.ResponseWriter, r *http.Request) error {
-	u, err := s.mustUser(r)
-	if err != nil {
-		return err
-	}
-	q := r.URL.Query()
-	page, _ := strconv.Atoi(q.Get("page"))
-	a, err := s.game.AlmanacOf(r.Context(), u.ID, play.AlmanacQuery{Chapter: q.Get("chapter"), From: q.Get("from"),
-		Search: q.Get("q"), Fact: q.Get("fact"), Page: min(max(page, 0), 10_000), Limit: play.AlmanacPage})
-	if err != nil {
-		return err
-	}
-	return ok(w, a)
 }

@@ -84,8 +84,8 @@ beforeEach(() => {
   if (FakeAudio.last) FakeAudio.last.currentTime += 60;
 });
 
-// Making the audio takes a phone a long moment: nothing is made for a sound asked for before any touch (news as the
-// page opens), when it couldn't sound anyway.
+// Making the audio takes a phone a long moment: nothing is made for a sound asked for before any touch (a friend's duel
+// waiting, as the page opens), when it couldn't sound anyway.
 test("no audio is made before the page is touched", () => {
   play("ping");
   playCount(3);
@@ -111,7 +111,7 @@ test("every right answer sounds the same, D5: nothing counts a row of them", () 
 
 test("every sound is in the one key (but the thud and the bells' inner wobble)", () => {
   const names = ["tap", "key", "count", "go", "tick", "hurry", "right", "exact", "partial", "end"] as const;
-  for (const name of [...names, "perfect", "ping", "pip"] as const)
+  for (const name of [...names, "perfect", "win", "lose", "ping", "pip"] as const)
     for (let lift = 0; lift < 6; lift++) {
       tones.length = 0;
       FakeAudio.last.currentTime += 60;
@@ -121,24 +121,24 @@ test("every sound is in the one key (but the thud and the bells' inner wobble)",
     }
 });
 
-test("the bigger sounds take turns: a perfect day waits for the end to finish", () => {
+test("the bigger sounds take turns: a win waits for the end to finish", () => {
   play("end");
   const end = Math.max(...tones.map((t) => t.end));
   const n = tones.length;
-  play("perfect");
-  const perfect = tones.slice(n);
-  assert.ok(perfect.length > 0);
-  assert.ok(Math.min(...perfect.map((t) => t.at)) >= end, "the perfect starts after the end");
+  play("win");
+  const win = tones.slice(n);
+  assert.ok(win.length > 0);
+  assert.ok(Math.min(...win.map((t) => t.at)) >= end, "the win starts after the end");
 });
 
 test("a big sound that would wait too long is left out, never a backlog", () => {
-  play("perfect");
+  play("win");
   const each = tones.length;
   tones.length = 0;
   FakeAudio.last.currentTime += 60;
-  for (let i = 0; i < 10; i++) play("perfect");
-  const played = tones.length / each;
-  assert.ok(played > 1 && played < 10, `${played} of the 10 played`);
+  for (let i = 0; i < 10; i++) play("win");
+  const wins = tones.length / each;
+  assert.ok(wins > 1 && wins < 10, `${wins} of the 10 wins played`);
   const now = FakeAudio.last.currentTime;
   assert.ok(Math.max(...tones.map((t) => t.at)) - now < 3, "none is played much later");
 });
@@ -151,7 +151,7 @@ test("the count before a game sounds only for its last three seconds", () => {
 test("the answers' sounds are short, the moments' longer but under a second and a half", () => {
   for (const name of ["tap", "key", "tick", "hurry", "right", "exact", "partial", "wrong", "time", "pip"] as const)
     assert.ok(length(name) < 0.5, `${name}: ${length(name)} s`);
-  for (const name of ["end", "perfect"] as const) assert.ok(length(name) <= 1.4, `${name}: ${length(name)} s`);
+  for (const name of ["end", "perfect", "win"] as const) assert.ok(length(name) <= 1.4, `${name}: ${length(name)} s`);
 });
 
 test("nothing plays with sounds off, or before the page is touched", () => {
