@@ -32,6 +32,7 @@ import {
   verdictSays,
 } from "../ui.ts";
 import { answering, countdown, liveRegion, type Say, spokenVerdict } from "./answering.ts";
+import { bigLine, dareWords, goWords, type LinkDare, scoreWords, sharer } from "./link.ts";
 import {
   answered,
   answerWords,
@@ -77,8 +78,16 @@ function showing(run: number): void {
 
 /** Plays a run from where it stands; `done` draws what comes after its last answer, and `ending` hears that answer is
  * in (while it shows: what comes after can be asked for meanwhile). Played on a page opened at a shared day's link, its answers say it (`via`, „13-k4f2m7qa“): a new
- * player's first game, ended, counts as one who came by a link, and nothing else is kept of it (server/game.go). */
-export function playRun(initial: State, done: (s: State) => Child, ending: () => void = () => {}, via = ""): Child {
+ * player's first game, ended, counts as one who came by a link, and nothing else is kept of it (server/game.go). A day's
+ * run the link dealt its question first (`link`, State.first) has the dare over that question, and once it's answered
+ * the link's result (link.ts) before the other nine. */
+export function playRun(
+  initial: State,
+  done: (s: State) => Child,
+  ending: () => void = () => {},
+  via = "",
+  link?: LinkDare & { guest: boolean },
+): Child {
   const screen = slot();
   hold();
 
@@ -155,6 +164,16 @@ export function playRun(initial: State, done: (s: State) => Child, ending: () =>
     } else if (s.question) {
       const q = s.question;
       showing(s.id);
+      // The link's question, dealt first: the dare over it, and, answered, the link's result in its place.
+      const linked = link && s.first === link.n && q.n === 0 ? link : undefined;
+      const onLink = linked
+        ? (res: Result) => {
+            if (gone) return;
+            const rest = s.total - (s.void ?? 0) - 1;
+            screen.show(() => linkResult(linked, q, res, rest, linked.guest, () => at(last)));
+            scrollTo(0, 0);
+          }
+        : undefined;
       screen.show(() =>
         question(
           s,
@@ -167,6 +186,8 @@ export function playRun(initial: State, done: (s: State) => Child, ending: () =>
             if (now.done) ending();
           },
           via,
+          linked ? dare(linked) : null,
+          onLink,
         ),
       );
       scrollTo(0, 0);
@@ -584,7 +605,9 @@ function stayOn(panel: HTMLElement): void {
   if (label) label.textContent = "Продължаваш с „Напред“.";
 }
 
-/** A question of a run, asked and answered; `taken` hears where the run stands once its answer is in. */
+/** A question of a run, asked and answered; `taken` hears where the run stands once its answer is in. A shared link's
+ * question has its `dare` over it, and, answered, goes on to the link's result (`linked`) once the answer has shown a
+ * moment, without the rest of the reveal (the crowd, the fact: the link's result says them). */
 function question(
   s: State,
   q: Shown,
@@ -593,6 +616,8 @@ function question(
   say: Say,
   taken: (now: State) => void,
   via: string,
+  dareLine: Child = null,
+  linked?: (res: Result) => void,
 ): Child {
   onStage(runHeat(s, q.n));
   const problem = slot();
@@ -706,6 +731,14 @@ function question(
     progress.replaceWith(now);
     progress = now;
     playAnswer(kind);
+    if (linked) {
+      at(beats.right, () => {
+        for (const step of marks) step();
+      });
+      say(spokenVerdict(kind, q.view, res.reveal));
+      at(beats.fact + linkPause, () => linked(res));
+      return;
+    }
     // The fact behind the answer (and on its date, what happened that day), at the moment the player most wants it:
     // time to read it, or a tap to move on. The verdict comes with all that follows it in place, still hidden, so
     // the panel opens once at its height and the answers settle once above it.
@@ -854,6 +887,9 @@ function question(
     leaf(
       q.chapter,
       [
+        // A shared link's dare heads its question, on its sheet (so wherever the sheet goes: beside the answers on
+        // a laptop).
+        dareLine,
         h(
           "div",
           { class: "q-tags" },
@@ -881,6 +917,46 @@ function question(
   onCleanup(() => headSized.disconnect());
   return page;
 }
+/** How long a shared link's question shows its answer marked before the link's result takes its place. */
+const linkPause = 900;
+
+/** The dare over a shared link's question, the first of the day: „Мария го знаеше. Само 41 % го знаят. А ти?“ */
+function dare(l: LinkDare): Child {
+  return h("p", { class: "dare" }, h("b", null, sharer(l)), dareWords(l));
+}
+
+/** The link's result, on the stage once its question is answered (`res`; `q` as it was shown): the line big; its
+ * answer and fact as the book has them now, in ink („Знаеш го · История“) or in pencil („Запомни го“); how whoever
+ * shared it did, and what's left (`rest`, the questions that count after this one); and the way on (`go`), with
+ * „Без регистрация.“ under it for a guest. */
+function linkResult(l: LinkDare, q: Shown, res: Result, rest: number, guest: boolean, go: () => void): Child {
+  onStage("h3");
+  const hit = res.right;
+  const word = answerWords(q.view, res.reveal);
+  const said = [res.reveal.day, res.reveal.fact].filter(Boolean).join(" ");
+  const button = h("button", { class: "btn primary big link-go", type: "button", onclick: go }, goWords(l, rest));
+  requestAnimationFrame(() => {
+    if (button.isConnected) button.focus({ preventScroll: true });
+  });
+  return h(
+    "section",
+    { class: `screen link-result ch-${q.chapter}`, role: "status" },
+    h("h1", { class: "big-line" }, bigLine(l, hit)),
+    word || said
+      ? h(
+          "article",
+          { class: hit ? "link-fact ink" : "link-fact pencil" },
+          h("p", { class: "label" }, hit ? `Знаеш го · ${chapterName(q.chapter)}` : "Запомни го"),
+          word ? h("p", { class: "link-word" }, word) : null,
+          said ? h("p", { class: "link-said" }, said) : null,
+        )
+      : null,
+    h("p", { class: "names" }, h("b", null, sharer(l)), scoreWords(l, hit, rest)),
+    button,
+    guest ? h("p", { class: "names quiet" }, "Без регистрация.") : null,
+  );
+}
+
 /** Where an element is laid out in the page (from its top), whatever it's drawn at while it moves (a transform). */
 function laidTop(el: HTMLElement): number {
   let y = 0;

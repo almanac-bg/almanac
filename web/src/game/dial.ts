@@ -27,7 +27,7 @@ function segment(i: number, of: number): string {
  * вярно“). */
 export function dial(
   chapters: string[],
-  marks: Mark[],
+  marks: (Mark | undefined)[],
   middle: Child,
   cls = "",
   open?: (n: number) => void,

@@ -2,7 +2,8 @@
 // the link that brings whoever opens it to the same ten: „АЛМАНАХ · Брой 42 · 8/10 · серия 23 дни“, the tiles as squares (■ right,
 // ◩ близо, □ not), the link. The link is made as the day is first shared (the server's), and kept for the page's life,
 // so a second tap shares at once; where there's no sheet, the text is copied. The card is the server's, the picture
-// the link's preview shows (internal/card, /card/<issue>-<shape>.png), fetched as the sheet opens; it goes on its own,
+// the link's preview shows (internal/card: the question the link carries, or /card/<issue>-<shape>.png for a link that
+// carries none), the one the server names with the link, fetched as the sheet opens; it goes on its own,
 // where the device's share sheet takes a picture: never with the text, which an app given both may drop, link and all.
 // What it looks like is the screen's: this is only what it does, for any screen to use.
 
@@ -44,13 +45,22 @@ export function shareWords(d: SharedDay, url: string): string {
   return `АЛМАНАХ · Брой ${d.issue}${national} · ${d.rights}/${d.of}${streak}\n${squares(d.marks)}\n${url}`;
 }
 
-const links = new Map<number, Promise<string>>();
+/** A day's link as the server makes it (server/share.go): its address, where its card is, and what it says of its
+ * sharer: their first name ("" for none of their own: „Някой“) and whether it carries a question they got right. */
+export interface DayLink {
+  url: string;
+  card?: string;
+  name?: string;
+  asked?: boolean;
+}
+
+const links = new Map<number, Promise<DayLink>>();
 
 /** The link of a finished day of the player's (`run`), made the first time it's asked for. */
-export function shareLink(run: number): Promise<string> {
+export function shareLink(run: number): Promise<DayLink> {
   let link = links.get(run);
   if (!link) {
-    link = api<{ url: string }>("POST", `/api/runs/${run}/share`).then((r) => r.url);
+    link = api<DayLink>("POST", `/api/runs/${run}/share`);
     links.set(run, link);
     link.catch(() => links.delete(run)); // asked again next time
   }
@@ -59,7 +69,13 @@ export function shareLink(run: number): Promise<string> {
 
 /** The text a finished day is shared with, its link made the first time. */
 export async function shareText(run: number, d: SharedDay): Promise<string> {
-  return shareWords(d, await shareLink(run));
+  return shareWords(d, (await shareLink(run)).url);
+}
+
+/** Where a finished day's card is: the one the server named with its link, made the first time (its question's), or
+ * else its shape's (cardPath). */
+export async function linkCard(run: number, issue: number, marks: Mark[]): Promise<string> {
+  return (await shareLink(run)).card ?? cardPath(issue, marks);
 }
 
 /** Shares a finished day (`run`): its text with the link, with the device's share sheet where there is one, else by
@@ -98,10 +114,10 @@ export function cardPath(issue: number, marks: Mark[], release = version): strin
   return `/card/${issue}-${shape}.png${release ? `?v=${encodeURIComponent(release)}` : ""}`;
 }
 
-/** The day's card (cardPath) as a file to share; null where the server didn't give it, or gave the site's picture in
- * its place (past its budget, marked X-Stand-In), which isn't the day's. */
-export async function cardFile(issue: number, marks: Mark[]): Promise<File | null> {
-  const r = await fetch(cardPath(issue, marks));
+/** The day's card (at `path`: linkCard, cardPath) as a file to share; null where the server didn't give it, or gave
+ * the site's picture in its place (past its budget, marked X-Stand-In), which isn't the day's. */
+export async function cardFile(issue: number, path: string): Promise<File | null> {
+  const r = await fetch(path);
   if (!r.ok || r.headers.get("Content-Type") !== "image/png" || r.headers.has("X-Stand-In")) return null;
   return new File([await r.blob()], `almanah-${issue}.png`, { type: "image/png" });
 }

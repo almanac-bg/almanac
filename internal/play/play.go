@@ -158,10 +158,47 @@ type run struct {
 	finished     bool
 	shadow       int  // why it counts for its player alone (fair.go: ShadowScript…), 0 if it doesn't
 	pencil       bool // a day's issue played a second time in one browser: writes pencil only (ink.go)
+	// first is the place in the issue of the question a day's run begun by a shared link deals first (share.go), the
+	// other nine after it in the issue's order; -1: the issue's order. The run's picks, and its answers' places
+	// (answers.n), stay the issue's: at counts the questions dealt, and pos says which of the picks a step is.
+	first int
 }
 
 const runColumns = `id, user_id, kind, coalesce(day, ''), coalesce(chapter, ''), questions,
-	at, shown_at, rights, closeness, finished_at IS NOT NULL, shadow, pencil <> 0`
+	at, shown_at, rights, closeness, finished_at IS NOT NULL, shadow, pencil <> 0, coalesce(first, -1)`
+
+// pos is the place among the run's picks (in the issue's order) of the question it deals at step s: the link's first
+// (run.first), then the others in order.
+func (r *run) pos(s int) int { return dealtAt(s, r.first) }
+
+// step is when the run deals the question at place p among its picks (pos, the other way).
+func (r *run) step(p int) int { return stepOf(p, r.first) }
+
+// now is the place among the run's picks of the question where it stands (at).
+func (r *run) now() int { return r.pos(r.at) }
+
+// dealtAt is the place in the issue of the question dealt at step s, by a run that deals the question at place first
+// first (-1: none).
+func dealtAt(s, first int) int {
+	switch {
+	case first < 0 || s > first:
+		return s
+	case s == 0:
+		return first
+	}
+	return s - 1
+}
+
+// stepOf is when a run that deals the question at place first first (-1: none) deals the question at place p.
+func stepOf(p, first int) int {
+	switch {
+	case first < 0 || p > first:
+		return p
+	case p == first:
+		return 0
+	}
+	return p + 1
+}
 
 type scanner interface{ Scan(...any) error }
 
@@ -169,7 +206,7 @@ func scanRun(row scanner) (*run, error) {
 	var r run
 	var picks string
 	err := row.Scan(&r.id, &r.userID, &r.kind, &r.day, &r.chapter, &picks,
-		&r.at, &r.shownAt, &r.rights, &r.tie.closeness, &r.finished, &r.shadow, &r.pencil)
+		&r.at, &r.shownAt, &r.rights, &r.tie.closeness, &r.finished, &r.shadow, &r.pencil, &r.first)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoRun
 	}
@@ -281,8 +318,11 @@ type State struct {
 	Void   int `json:"void,omitempty"`
 	At     int `json:"at"`
 	Rights int `json:"rights"`
-	// Trail is how each answered question went, in order.
+	// Trail is how each answered question went, in the order dealt: the issue's, unless First.
 	Trail []Mark `json:"trail"`
+	// First is, of a day's run begun by a shared link (share.go), the place in the issue of the question it dealt
+	// first, before the other nine in the issue's order (IssueTrail puts its trail back in the issue's order).
+	First *int `json:"first,omitempty"`
 	// Question is the one shown now, if one is.
 	Question *Shown `json:"question,omitempty"`
 	Done     bool   `json:"done"`
@@ -362,9 +402,12 @@ func (g *Game) state(tx *sql.Tx, r *run) (State, error) {
 	if err := rows.Err(); err != nil {
 		return s, err
 	}
-	s.Trail = trailOf(r.picks, r.at, marks)
+	s.Trail = trailOf(r.picks, r.first, r.at, marks)
+	if r.first >= 0 {
+		s.First = &r.first
+	}
 	if r.shownAt.Valid && !r.finished && !r.voidNow() {
-		d, ok := g.deal(tx, r.picks[r.at])
+		d, ok := g.deal(tx, r.picks[r.now()])
 		if ok {
 			limit := Limit(d.Question())
 			since := g.Now().Sub(time.UnixMilli(r.shownAt.Int64))
@@ -393,7 +436,7 @@ func (g *Game) settle(tx *sql.Tx, r *run) (bool, error) {
 		err := g.passVoid(tx, r)
 		return err == nil && r.finished, err
 	}
-	d, ok := g.deal(tx, r.picks[r.at])
+	d, ok := g.deal(tx, r.picks[r.now()])
 	ms, at := int64(0), g.Now()
 	if ok {
 		limit := Limit(d.Question())
@@ -427,7 +470,7 @@ func (g *Game) settles(tx *sql.Tx, r *run) (bool, error) {
 	if !r.shownAt.Valid {
 		return false, nil
 	}
-	d, ok := g.deal(tx, r.picks[r.at])
+	d, ok := g.deal(tx, r.picks[r.now()])
 	if !ok {
 		return open, nil
 	}
@@ -455,9 +498,9 @@ func (g *Game) record(tx *sql.Tx, r *run, gr bank.Graded, number bool, ms int64,
 		given, shown = string(gr.Given), string(gr.Shown)
 	}
 	now := store.Ms(at)
-	p := r.picks[r.at]
+	p := r.picks[r.now()]
 	if _, err := tx.Exec(`INSERT INTO answers (run_id, n, question_id, given, shown, score, is_right, ms, at, version)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, r.id, r.at, p.ID, given, shown, gr.Score, gr.Right, ms, now,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, r.id, r.now(), p.ID, given, shown, gr.Score, gr.Right, ms, now,
 		g.versionOf(p)); err != nil {
 		return false, err
 	}
@@ -471,10 +514,16 @@ func (g *Game) record(tx *sql.Tx, r *run, gr bank.Graded, number bool, ms int64,
 	if err != nil {
 		return false, err
 	}
-	r.tie.add(gr.Score, number)
 	r.at++
-	if gr.Right {
-		r.rights++
+	if r.first < 0 {
+		r.tie.add(gr.Score, number)
+		if gr.Right {
+			r.rights++
+		}
+	} else if err := g.recount(tx, r); err != nil {
+		// Dealt out of the issue's order (a shared link's question first), it's counted from its answers in the
+		// issue's: what breaks a tie is the issue's last number, whenever it was answered.
+		return false, err
 	}
 	r.shownAt = sql.NullInt64{}
 	r.skipVoid()
@@ -560,7 +609,7 @@ func (g *Game) Show(ctx context.Context, userID, runID int64) (State, error) {
 		ended = ended || settled
 		if !r.finished && !r.shownAt.Valid {
 			start := g.Now()
-			d, ok := g.deal(tx, r.picks[r.at])
+			d, ok := g.deal(tx, r.picks[r.now()])
 			if ok && bank.HasPictures(d.Question()) {
 				start = start.Add(PictureWait)
 			}
@@ -609,14 +658,14 @@ func (r *run) showAt(tx *sql.Tx, t time.Time, d bank.Dealt) error {
 	if d == nil {
 		return r.startAt(tx, t)
 	}
-	p := &r.picks[r.at]
+	p := &r.picks[r.now()]
 	v := bank.Version(d.Question())
 	if v == p.V {
 		return r.startAt(tx, t)
 	}
 	at := store.Ms(t)
 	if _, err := tx.Exec(`UPDATE runs SET shown_at = ?, questions = json_set(questions, ?, ?) WHERE id = ?`,
-		at, "$["+strconv.Itoa(r.at)+"].v", v, r.id); err != nil {
+		at, "$["+strconv.Itoa(r.now())+"].v", v, r.id); err != nil {
 		return err
 	}
 	p.V = v
@@ -669,7 +718,7 @@ func (g *Game) answer(ctx context.Context, userID, runID int64, n int, answer js
 		}
 		defer func() { finished = r.finished }()
 		var ok bool
-		if d, ok = g.deal(tx, r.picks[r.at]); !ok || !r.shownAt.Valid {
+		if d, ok = g.deal(tx, r.picks[r.now()]); !ok || !r.shownAt.Valid {
 			return ErrOutOfStep
 		}
 		shownAt := time.UnixMilli(r.shownAt.Int64)
@@ -698,7 +747,7 @@ func (g *Game) answer(ctx context.Context, userID, runID int64, n int, answer js
 		if res.TimedOut && due.Before(kept) {
 			kept = due // its time ran out: kept then, as settle keeps it, not when the screen said so
 		}
-		p := r.picks[r.at]
+		p := r.picks[r.now()]
 		if res.Ink, err = g.record(tx, r, gr, number, min(took, limit).Milliseconds(), kept); err != nil {
 			return err
 		}
@@ -748,6 +797,7 @@ func inPencil(tx *sql.Tx, r *run, id string) (bool, error) {
 // that: no answer, and timed out if its time ran out.
 func (g *Game) again(tx *sql.Tx, r *run, n int) (Result, bank.Dealt, error) {
 	var res Result
+	n = r.pos(n) // the step the screen asked at, as its place in the issue (answers.n)
 	d, ok := g.deal(tx, r.picks[n])
 	if !ok {
 		return res, nil, ErrOutOfStep

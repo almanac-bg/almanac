@@ -9,7 +9,10 @@
 //     without its title, a thumbnail), almanac.bg, and the ten tiles two rows of five, each its chapter's colour with
 //     its glyph, filled right (the glyph on a white tile), the upper left half filled близо (◩), dashed and hollow
 //     wrong (so that they part in grey too), dashed and empty one that counts for nobody. Never an answer, never a
-//     name. The score follows from the shape, so it adds no card to draw;
+//     name. The score follows from the shape, so it adds no card to draw. It's a link's that carries no question
+//     (one made before they did, or of a day with nothing right);
+//   - a shared question's card (DrawQuestion, question.go), the picture of a link that carries one of the day's ten:
+//     the question, how many know it, and whose first name knew it, on the stage by night;
 //   - the site's own picture (Site, /og.png): the mark and the name, „Десет въпроса на ден, едни и същи за цяла
 //     България.“, a day's ten tiles and almanac.bg.
 //

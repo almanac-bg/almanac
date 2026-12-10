@@ -1,4 +1,4 @@
-import { dayAs, daysPlayed, mailedCode, playRun, startDay } from "./play.ts";
+import { answer, dayAs, daysPlayed, mailedCode, playRun, startDay } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 /** What the page sent to the share sheet and to the clipboard, each stood in for (`sheet`: whether there is a share
@@ -39,7 +39,7 @@ test("the day shared: its score and shape and a link, which brings another to th
   await page.getByRole("button", { name: "Сподели", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Сподели резултата" });
   const card = sheet.locator(".share-card");
-  await expect(card).toHaveAttribute("src", /^\/card\/\d+-[0-3]{10}\.png\?v=[^&]+$/);
+  await expect(card).toHaveAttribute("src", /^\/card\/\d+-[a-z2-9]{8}-(?:\d{1,3}|x)-[0-9a-f]{6}\.png\?v=[^&]+$/);
   await expect.poll(() => card.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1200);
   await expect(sheet.locator(".share-text")).toContainText("/10");
   await sheet.getByRole("button", { name: "Сподели", exact: true }).click();
@@ -52,18 +52,19 @@ test("the day shared: its score and shape and a link, which brings another to th
   // The day's result says the same score.
   await expect(page.locator(".score-n")).toHaveText(rights);
 
-  // Whoever opens the link: Днес, the score shared and its shape over the same ten, and no name.
+  // Whoever opens the link: straight onto the question it carries (one the sharer got right: a day played has one),
+  // the first of the ten, under „Някой“ (a drawn name says none); then the link's result, and the other nine
+  // (link-question.spec.ts goes over it).
   const other = await browser.newContext({ ...test.info().project.use, baseURL: test.info().project.use.baseURL });
   const visitor = await other.newPage();
   await visitor.goto(link);
   await expect(visitor).toHaveURL(/\/$/);
-  await expect(visitor.getByRole("heading", { name: `Някой позна ${rights} от 10. А ти?` })).toBeVisible();
-  await expect(visitor.locator(".issue-dial .seg")).toHaveCount(10);
-  await expect(visitor.locator(".issue-dial .seg.right")).toHaveCount(Number(rights));
-  await startDay(visitor);
+  await expect(visitor.locator(".dare")).toHaveText("Някой го знаеше. А ти?");
   await expect(visitor.locator(".question-head")).toContainText("1 от 10");
+  await answer(visitor);
+  await visitor.getByRole("button", { name: "Играй останалите 9" }).click();
   // Played: the score shared stays on the result, beside the visitor's own.
-  await playRun(visitor);
+  await playRun(visitor, 1);
   await expect(visitor.locator(".result-head")).toContainText(`По връзката: ${rights} от 10`);
   // With no friends yet, the rivals ask whoever sent the link, and name nobody.
   const board = visitor.locator(".rivals");

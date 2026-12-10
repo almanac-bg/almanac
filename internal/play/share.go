@@ -4,24 +4,35 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
+	"github.com/almanac-bg/almanac/internal/account"
+	"github.com/almanac-bg/almanac/internal/bank"
 	"github.com/almanac-bg/almanac/internal/store"
 )
 
 // Sharing the day's result (DECISIONS.md, „The direction“): the score and its shape, never the answers, with a way
 // into the game. A player's finished day gets a link of its own the first time they share it (Share): /d/<issue>-
-// <code>, the code eight random letters and digits (shares), so that nobody finds another's by counting, and nothing
-// in it says whose it is. Whose it is stays with the run, and goes with it: a player who deletes their profile takes
-// their links with them, and a guest's day that a sign-in drops (merge.go) its link. Opened (Shared), a link tells
-// the day, its issue and the shape (how each of the ten went), never an answer, nor whose it was. Whoever played the day
-// by it may ask its owner to be friends, still without learning who it is unless they say yes (AskSharer); and a new
-// player whose first game began by one is marked so, and nothing of whose (markByLink), for /admin's count.
+// <code>, the code eight random letters and digits (shares), so that nobody finds another's by counting. Whose it is
+// stays with the run, and goes with it: a player who deletes their profile takes their links with them, and a guest's
+// day that a sign-in drops (merge.go) its link. Opened (Shared), a link tells the day, its issue and the shape (how
+// each of the ten went), never an answer. Whoever played the day by it may ask its owner to be friends (AskSharer);
+// and a new player whose first game began by one is marked so, and nothing of whose (markByLink), for /admin's count.
 //
-// The text shared is Share.Text; the picture a link shows where it's sent, internal/card.
+// A shared link is a question (the owner, 2026-12-09, v7): as it's made, it takes one of the ten its sharer got right,
+// the one the fewest have got right in the issue so far, the earlier of two alike (linkPick), and keeps it (its place
+// in the issue: shares.question). Opened, it says that question (its chapter, its words for the card), how many in a
+// hundred of the day's players know it now (Asked.Known, from KnownFrom of them), and the sharer's first name, the one
+// they play under (FirstName; none for a name drawn for them: the link says „Някой“). Never the answer, nor anything
+// else of whose it is. A day's run begun on its page, the same day, deals that question first (linkFirst), the other
+// nine after it in the issue's order.
+//
+// The text shared is the client's (game/share.ts); the picture a link shows where it's sent, internal/card.
 
 // ErrNotShared is a game that can't be shared: only a finished day is.
 var ErrNotShared = errors.New("only a finished day is shared")
@@ -29,7 +40,8 @@ var ErrNotShared = errors.New("only a finished day is shared")
 // Share is a day's result as it's shared.
 type Share struct {
 	Code string `json:"-"`
-	// Owner is whose day it is: never said (the link is unsigned), only asked by a request to them (AskSharer).
+	// Owner is whose day it is: never said (the link says a first name at most: Name), only asked by a request to
+	// them (AskSharer).
 	Owner int64  `json:"-"`
 	Day   string `json:"day"`
 	Issue int    `json:"issue"`
@@ -37,7 +49,30 @@ type Share struct {
 	// '1' right, '2' close („близо“: not right, half a tile), '0' wrong or not answered, '3' a question that counts for
 	// nobody (Mark.Void), which has no place in the score.
 	Shape string `json:"shape"`
+	// Name is the sharer's first name as the link says it (FirstName): "" for a name drawn for them, never chosen,
+	// whom the link calls „Някой“.
+	Name string `json:"name,omitempty"`
+	// Asked is the question the link carries: nil for a link made before links did, a day with nothing right, or a
+	// question that has come to count for nobody since (day.go).
+	Asked *Asked `json:"asked,omitempty"`
 }
+
+// Asked is the question a shared link carries, as it stands.
+type Asked struct {
+	// N is its place in the issue (from 0).
+	N       int    `json:"n"`
+	Chapter string `json:"chapter"`
+	// Text is what it asks, for the link's card and preview: the page that opens it deals it as any question, its
+	// words with its time.
+	Text string `json:"-"`
+	// Known is how many in a hundred of the day's players who answered it got it right, rounded; -1 while fewer than
+	// KnownFrom have.
+	Known int `json:"known"`
+}
+
+// KnownFrom is how many of the day's players need to have answered a link's question before the link says how many
+// in a hundred know it: fewer, and one player's luck would be a statistic said big on a card.
+const KnownFrom = 100
 
 // Rights is how many of the questions that count were right.
 func (s Share) Rights() int { return strings.Count(s.Shape, "1") }
@@ -106,17 +141,29 @@ func (g *Game) Share(ctx context.Context, userID, runID int64) (Share, error) {
 	if st.Kind != "day" || !st.Done {
 		return Share{}, ErrNotShared
 	}
-	sh := Share{Day: st.Day, Issue: Issue(st.Day), Shape: shapeOf(st.Trail)}
+	sh := Share{Owner: userID, Day: st.Day, Issue: Issue(st.Day), Shape: shapeOf(IssueTrail(st))}
+	picks, err := runPicks(ctx, g.DB.Read, runID)
+	if err != nil {
+		return Share{}, err
+	}
+	pick, err := g.linkPick(ctx, st.Day, picks, sh.Shape)
+	if err != nil {
+		return Share{}, err
+	}
+	var asked sql.NullInt64
 	err = g.DB.Tx(ctx, func(tx *sql.Tx) error {
-		err := tx.QueryRow(`SELECT code FROM shares WHERE run_id = ?`, runID).Scan(&sh.Code)
+		err := tx.QueryRow(`SELECT code, question FROM shares WHERE run_id = ?`, runID).Scan(&sh.Code, &asked)
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
+		}
+		if pick >= 0 {
+			asked = sql.NullInt64{Int64: int64(pick), Valid: true}
 		}
 		// A code taken already (one in a trillion): another.
 		for range 3 {
 			sh.Code = newCode()
-			res, err := tx.Exec(`INSERT INTO shares (code, run_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`,
-				sh.Code, runID, g.Now().UnixMilli())
+			res, err := tx.Exec(`INSERT INTO shares (code, run_id, created_at, question) VALUES (?, ?, ?, ?)
+				ON CONFLICT DO NOTHING`, sh.Code, runID, g.Now().UnixMilli(), asked)
 			if err != nil {
 				return err
 			}
@@ -126,7 +173,10 @@ func (g *Game) Share(ctx context.Context, userID, runID int64) (Share, error) {
 		}
 		return errors.New("share: no free code")
 	})
-	return sh, err
+	if err != nil {
+		return Share{}, err
+	}
+	return sh, g.linkOf(ctx, &sh, picks, asked)
 }
 
 // Shared is the day a link shares (its issue and code: the link's path, /d/<issue>-<code>), as it stands: ErrNoRun
@@ -136,8 +186,10 @@ func (g *Game) Shared(ctx context.Context, issue int, code string) (Share, error
 		return Share{}, ErrNoRun
 	}
 	var runID, userID int64
-	err := g.DB.Read.QueryRowContext(ctx, `SELECT r.id, r.user_id FROM shares s JOIN runs r ON r.id = s.run_id
-		WHERE s.code = ?`, code).Scan(&runID, &userID)
+	var asked sql.NullInt64
+	var stored string
+	err := g.DB.Read.QueryRowContext(ctx, `SELECT r.id, r.user_id, s.question, r.questions FROM shares s
+		JOIN runs r ON r.id = s.run_id WHERE s.code = ?`, code).Scan(&runID, &userID, &asked, &stored)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Share{}, ErrNoRun
 	}
@@ -151,7 +203,141 @@ func (g *Game) Shared(ctx context.Context, issue int, code string) (Share, error
 	if Issue(st.Day) != issue {
 		return Share{}, ErrNoRun
 	}
-	return Share{Code: code, Owner: userID, Day: st.Day, Issue: issue, Shape: shapeOf(st.Trail)}, nil
+	var picks []Pick
+	if err := json.Unmarshal([]byte(stored), &picks); err != nil {
+		return Share{}, err
+	}
+	sh := Share{Code: code, Owner: userID, Day: st.Day, Issue: issue, Shape: shapeOf(IssueTrail(st))}
+	return sh, g.linkOf(ctx, &sh, picks, asked)
+}
+
+// runPicks are a run's picks (its questions, in the issue's order for a day's).
+func runPicks(ctx context.Context, db querier, runID int64) ([]Pick, error) {
+	var stored string
+	if err := db.QueryRowContext(ctx, `SELECT questions FROM runs WHERE id = ?`, runID).Scan(&stored); err != nil {
+		return nil, err
+	}
+	var picks []Pick
+	return picks, json.Unmarshal([]byte(stored), &picks)
+}
+
+// linkPick is the question a link to a finished day (its picks, its shape) carries: of those its sharer got right, the
+// one the fewest have got right in the issue so far (dayKnown: the smallest share of its answers right), the earlier
+// in the issue of two alike; -1 for none right. One that counts for nobody is never it, and one that needs its
+// picture („Чие е това знаме?“: the card and the preview have only its words) only if every one right does.
+func (g *Game) linkPick(ctx context.Context, day string, picks []Pick, shape string) (int, error) {
+	best, bestN, bestRight, bestSeen := -1, 0, 0, false
+	for p, c := range []byte(shape) {
+		if c != '1' || p >= len(picks) || picks[p].Void {
+			continue
+		}
+		q, ok := g.Bank().Get(picks[p].ID)
+		if !ok {
+			continue
+		}
+		seen := pictured(q)
+		if best >= 0 && seen && !bestSeen {
+			continue
+		}
+		n, right, err := dayKnown(ctx, g.DB.Read, day, picks[p].ID)
+		if err != nil {
+			return -1, err
+		}
+		n = max(n, 1) // never none: the sharer's own answer is among them
+		// Words alone over a picture; then right/n < bestRight/bestN, without a division.
+		if best < 0 || (bestSeen && !seen) || right*bestN < bestRight*n {
+			best, bestN, bestRight, bestSeen = p, n, right, seen
+		}
+	}
+	return best, nil
+}
+
+// pictured is whether a question is asked by a picture as well as its words: one over it, or pictures as its options.
+func pictured(q bank.Question) bool {
+	if q.Extra().Image != nil {
+		return true
+	}
+	c, ok := q.(*bank.Choice)
+	return ok && len(c.Pictures) > 0
+}
+
+// dayKnown is how many of the people who played a day's issue have answered one of its questions in it, and how many
+// of them right: the day's runs as the others see them (othersSee), the question's answers since the day began
+// (answers_question), each run looked up by its key, as countDayCrowd reads them.
+func dayKnown(ctx context.Context, db querier, day, questionID string) (n, right int, err error) {
+	start, _ := dayBounds(day)
+	err = db.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(a.is_right), 0) FROM answers a
+		CROSS JOIN runs r ON r.id = a.run_id
+		WHERE a.question_id = ? AND a.at >= ? AND r.kind = 'day' AND r.day = ? AND `+othersSee("r"),
+		questionID, start, day).Scan(&n, &right)
+	return n, right, err
+}
+
+// linkOf fills in what a link says besides its day: whose (Share.Name) and the question it carries (Share.Asked), the
+// one at place `asked` among the day's picks, as it stands now.
+func (g *Game) linkOf(ctx context.Context, sh *Share, picks []Pick, asked sql.NullInt64) error {
+	var name string
+	if err := g.DB.Read.QueryRowContext(ctx, `SELECT name FROM users WHERE id = ?`, sh.Owner).Scan(&name); err != nil {
+		return err
+	}
+	if !(account.User{ID: sh.Owner, Name: name}).Drawn() {
+		sh.Name = FirstName(name)
+	}
+	p := int(asked.Int64)
+	if !asked.Valid || p < 0 || p >= len(picks) || picks[p].Void {
+		return nil
+	}
+	q, ok := g.Bank().Get(picks[p].ID)
+	if !ok {
+		return nil
+	}
+	n, right, err := dayKnown(ctx, g.DB.Read, sh.Day, picks[p].ID)
+	if err != nil {
+		return err
+	}
+	sh.Asked = &Asked{N: p, Chapter: q.Base().Category, Text: q.Base().Text, Known: KnownShare(n, right)}
+	return nil
+}
+
+// KnownShare is how many in a hundred of n answers right were: rounded, -1 under KnownFrom answers.
+func KnownShare(n, right int) int {
+	if n < KnownFrom {
+		return -1
+	}
+	return int(math.Round(100 * float64(right) / float64(n)))
+}
+
+// FirstName is a player's name as a link and Днес say it: its first word („Мария“ of „Мария Петрова“), but with the
+// next where that's a number („Лисица 936“: the word alone names nobody); web/src/game/knew.ts, shortName, the same.
+func FirstName(name string) string {
+	words := strings.Fields(name)
+	switch {
+	case len(words) == 0:
+		return ""
+	case len(words) > 1 && strings.Trim(words[1], "0123456789") == "":
+		return words[0] + " " + words[1]
+	}
+	return words[0]
+}
+
+// linkFirst is the place in today's issue (its picks) of the question that a new day's run begun on a page opened at
+// a shared link (ByLink) deals first: the link's, if it's a link to today's issue that carries one, and of someone
+// else's day; -1 for none (the issue's order).
+func linkFirst(ctx context.Context, tx *sql.Tx, userID int64, today string, picks []Pick) (int, error) {
+	l, ok := ctx.Value(linkKey{}).(link)
+	if !ok || len(l.code) != CodeLength || IssueDay(l.issue) != today {
+		return -1, nil
+	}
+	var p int
+	err := tx.QueryRow(`SELECT s.question FROM shares s JOIN runs o ON o.id = s.run_id
+		WHERE s.code = ? AND o.day = ? AND o.user_id <> ? AND s.question IS NOT NULL`, l.code, today, userID).Scan(&p)
+	if errors.Is(err, sql.ErrNoRows) {
+		return -1, nil
+	}
+	if err != nil || p < 0 || p >= len(picks) || picks[p].Void {
+		return -1, err
+	}
+	return p, nil
 }
 
 // SharerAsks is how many people one shared link may bring its owner friend requests from (AskSharer): enough for the

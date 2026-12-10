@@ -16,12 +16,22 @@
 import { picture } from "../art/picture.ts";
 import { dial } from "../game/dial.ts";
 import { type FriendDay, firstNames } from "../game/knew.ts";
+import { issueMarks, type LinkDare } from "../game/link.ts";
 import { news } from "../game/news.ts";
 import { closeLine, percent, withOwn } from "../game/numbers.ts";
 import { answerWords } from "../game/questions.ts";
 import { land, opensReview, perfectHead, reviewSheet } from "../game/results.ts";
 import { getReady, leftLine, playRun, shownHere, starting } from "../game/run.ts";
-import { cardFile, cardPath, type SharedDay, shareCard, shareDay, shareText } from "../game/share.ts";
+import {
+  cardFile,
+  type DayLink,
+  shareLink as dayLink,
+  linkCard,
+  type SharedDay,
+  shareCard,
+  shareDay,
+  shareText,
+} from "../game/share.ts";
 import type { Board, Mark, Reviewed, Score, State } from "../game/types.ts";
 import { api, errorText, keepAnswer, lastOf, serverNow, setIfNew } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
@@ -97,14 +107,30 @@ let inPage = boot.day as Today | undefined;
 
 /** A day shared (server/share.go): its day, its issue, and its shape (play.Share: each of the ten, '1' right, '2'
  * близо, '0' wrong, '3' one that counts for nobody); its link as the answers and a request send it („13-k4f2m7qa“),
- * and whether it's the player's own: never whose it is. */
+ * and whether it's the player's own; the sharer's first name ("" for „Някой“) and the question it carries, if it does
+ * (play.Asked: its place in the issue, its chapter, how many in a hundred know it, −1 for too few to say). */
 interface Shared {
   day: string;
   issue: number;
   shape: string;
   link: string;
   mine?: boolean;
+  name?: string;
+  asked?: { n: number; chapter: string; known: number };
 }
+
+/** The dare a shared day's link carries (link.ts), if it carries a question and isn't the player's own. */
+function dareOf(shared: Shared | null): LinkDare | undefined {
+  if (!shared?.asked || shared.mine) return undefined;
+  const { n, known } = shared.asked;
+  const marks = [...shared.shape];
+  const rights = marks.filter((c) => c === "1").length;
+  return { n, known, name: shared.name ?? "", rights, of: marks.filter((c) => c !== "3").length };
+}
+
+/** A finished run as the issue has it (its trail in the issue's order: link.ts, issueMarks). */
+const inIssue = (run: State): State =>
+  run.first === undefined ? run : { ...run, trail: issueMarks(run.trail, run.first) as Mark[] };
 
 /** A shared day's score in words, from its shape: „2 от 10“, never parted at a line's end. */
 const sharedWords = (shape: string) =>
@@ -144,6 +170,9 @@ export function today() {
   sharedIn = null;
   // Its games played here say the link they came by (playRun): a new player's first counts as one who came by a link.
   const via = shared?.link ?? "";
+  // The question it carries, if it does: the run it deals first has the dare over it (playRun, link.ts).
+  const dare = dareOf(shared);
+  const linked = () => (dare ? { ...dare, guest: !user.peek()?.email } : undefined);
   // Whoever shared it asked to be friends from here (askSharer): for the page's life, over every redraw of the result.
   const sharerAsked = signal(false);
   // A profile just deleted, or a game just brought here, is said once, over the day.
@@ -201,13 +230,16 @@ export function today() {
       drawn = true;
       if (was && (JSON.stringify(t) === JSON.stringify(was) || counting || playing.peek())) return;
       day = t.day;
+      // Come by a link that carries a question, that day, its ten not begun (and the link not the player's own):
+      // straight onto the question, the first of the day; no cover, no count.
+      if (dare && shared?.day === t.day && !t.run) return straight(t);
       // Yesterday's issue left half-way just before midnight, while the game lets it be finished: offered first.
       const view = lateView(t) ?? t;
       const run = view.run;
       // A question this tab was showing has its time running (a reload): straight back into it. Otherwise (another
       // device, or tab) the day left half-way waits on Днес for „Продължи“: no question's time starts without a tap.
       if (run && !run.done && run.question && shownHere(run.id))
-        screen.show(() => playRun(run, (s) => home(view, s, true), undefined, via));
+        screen.show(() => playRun(run, (s) => home(view, s, true), undefined, via, linked()));
       else screen.show(() => home(view, view.run, false));
     } catch (err) {
       // Drawn from what it showed last, it stays so: the line's trouble is said only over nothing.
@@ -276,7 +308,7 @@ export function today() {
         const now = await api<State>("GET", `/api/runs/${left.id}`);
         if (life.aborted) return;
         if (!now.done && now.question) {
-          screen.show(() => playRun(now, (s) => home(t, s, true), undefined, via));
+          screen.show(() => playRun(now, (s) => home(t, s, true), undefined, via, linked()));
           scrollTo(0, 0);
           return;
         }
@@ -299,7 +331,7 @@ export function today() {
             const s =
               t.late && left
                 ? await api<State>("GET", `/api/runs/${left.id}`)
-                : await api<State>("POST", "/api/day", {});
+                : await api<State>("POST", "/api/day", { via });
             if (life.aborted) return;
             counting = false;
             // Midnight passed since Днес was drawn: the day dealt is the new day's (the server's day decides). Днес drawn
@@ -312,7 +344,7 @@ export function today() {
               load();
               return;
             }
-            screen.show(() => playRun(s, (end) => home(t, end, true), undefined, via));
+            screen.show(() => playRun(s, (end) => home(t, end, true), undefined, via, linked()));
           } catch (err) {
             if (life.aborted) return;
             failed = errorText(err);
@@ -326,6 +358,29 @@ export function today() {
       ),
     );
     scrollTo(0, 0);
+  };
+  // Straight onto a shared link's question (load): the day's run, made by the link, played at once, a guest made
+  // first if need be. Should it fail, the cover, with what went wrong.
+  const straight = async (t: Today) => {
+    hold(true);
+    screen.show(starting);
+    try {
+      await player();
+      const s = await api<State>("POST", "/api/day", { via });
+      if (life.aborted) return;
+      // Midnight passed meanwhile: the day dealt is the new one's, which the link isn't for: Днес drawn for it.
+      if (s.day && s.day !== t.day) {
+        release();
+        load();
+        return;
+      }
+      screen.show(() => playRun(s, (end) => home(t, end, true), undefined, via, linked()));
+      scrollTo(0, 0);
+    } catch (err) {
+      if (life.aborted) return;
+      failed = errorText(err);
+      back(t);
+    }
   };
   // A new day while the screen stays open (a phone left on Днес overnight): the new day's ten, not yesterday's
   // result with a countdown to a day that has come. Never in the middle of a game, nor of its count. The day is the
@@ -376,7 +431,8 @@ export function today() {
     const streakSaid = !run?.done && t.streak >= streakFrom && endsTonight(t) ? null : streakNotice(t);
     // Come by that day's shared link, the score shared stays on the result, beside the player's own (played just now,
     // or before the link was opened), for the page's life: nothing is kept of it.
-    if (run?.done) return result(t, run, just, notices, load, shared?.day === t.day ? shared : null, sharerAsked);
+    if (run?.done)
+      return result(t, inIssue(run), just, notices, load, shared?.day === t.day ? shared : null, sharerAsked);
     // The player's numbers (Профил's): the streak's week, the facts in the book.
     const stats = signal<Stats | null>(lastOf<Stats>("/api/me/stats") ?? null);
     if (user.peek())
@@ -442,8 +498,10 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, go: Child): Child
       { class: "issue-date" },
       h("time", { datetime: t.day }, `${date}\u00a0${dateWords(t.day).split(" ")[1] ?? ""}`),
     ),
-    lead ? h("h2", { class: "issue-lead" }, `Някой позна ${sharedWords(lead.shape)}. А\u00a0ти?`) : null,
-    dial(order, at ? marks : sharedMarks, go, "issue-dial"),
+    lead
+      ? h("h2", { class: "issue-lead" }, `${lead.name || "Някой"} позна ${sharedWords(lead.shape)}. А\u00a0ти?`)
+      : null,
+    dial(order, at ? issueMarks(marks, t.run?.first) : sharedMarks, go, "issue-dial"),
     h(
       "p",
       { class: "issue-deck" },
@@ -1085,12 +1143,19 @@ function shareSheet(run: State, t: Today, streak: number): void {
   const day: SharedDay = { issue, rights: run.rights, of: outOf(run), streak, marks: run.trail, national };
   const text = signal("");
   const said = signal("");
-  const card = signal<File | null>(null);
+  const card = signal<{ file: File; path: string } | null>(null);
+  const link = signal<DayLink | null>(null);
   const close = () => box.close();
   shareText(run.id, day).then(text.set, (err) => said.set(errorText(err)));
-  // Fetched as the sheet opens, so a tap on „Сподели картинката“ shares at once; shown once it's here (from the
-  // browser's cache), the tiles until then or without it.
-  cardFile(issue, run.trail).then(card.set, () => {});
+  dayLink(run.id).then(link.set, () => {});
+  // Fetched as the sheet opens (its link's: the question it carries, or its shape's), so a tap on „Сподели
+  // картинката“ shares at once; shown once it's here (from the browser's cache), the tiles until then or without it.
+  linkCard(run.id, issue, run.trail)
+    .then(async (path) => {
+      const file = await cardFile(issue, path);
+      if (file) card.set({ file, path });
+    })
+    .catch(() => {});
   const send = async () => {
     said.set("");
     try {
@@ -1106,11 +1171,11 @@ function shareSheet(run: State, t: Today, streak: number): void {
   // (an app that takes both keeps only the picture: WhatsApp on an iPhone).
   const sendCard = async () => {
     said.set("");
-    const file = card.peek();
+    const file = card.peek()?.file;
     if (file && (await shareCard(file)) === "shared") close();
   };
   const canShareCard = () => {
-    const file = card();
+    const file = card()?.file;
     return !!file && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
   };
   const copy = async () => {
@@ -1127,8 +1192,10 @@ function shareSheet(run: State, t: Today, streak: number): void {
       card()
         ? h("img", {
             class: "share-card",
-            src: cardPath(issue, run.trail),
-            alt: `АЛМАНАХ, Брой ${issue}, ${dateWords(t.day)}: как мина всеки от десетте въпроса`,
+            src: card()?.path,
+            alt: link()?.asked
+              ? `АЛМАНАХ, ${dateWords(t.day)}: въпрос, който позна`
+              : `АЛМАНАХ, Брой ${issue}, ${dateWords(t.day)}: как мина всеки от десетте въпроса`,
             width: 1200,
             height: 630,
           })
@@ -1146,7 +1213,13 @@ function shareSheet(run: State, t: Today, streak: number): void {
           : null,
     ),
     () => (said() ? h("p", { class: "share-said", role: "status" }, said()) : null),
-    h("p", { class: "small share-note" }, "Отговорите не се виждат. Който отвори връзката днес, играе същия брой."),
+    // What the link shows of the player: their first name, if they have one of their own, and the question it
+    // carries (play/share.go: privacy.go says so).
+    h("p", { class: "small share-note" }, () => {
+      const l = link();
+      const shows = l?.asked ? `Връзката показва ${l.name ? "името ти и " : ""}въпрос, който позна, без отговора.` : "";
+      return `${shows || "Отговорите не се виждат."} Който отвори връзката днес, играе същия брой.`;
+    }),
   ]);
 }
 

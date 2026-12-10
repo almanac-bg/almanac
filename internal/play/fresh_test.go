@@ -160,7 +160,7 @@ func newFresh(t *testing.T) *fresh {
 	}
 	var runID int64
 	f.must(w.g.DB.Tx(f.ctx(), func(tx *sql.Tx) error {
-		r, err := w.g.insertRun(f.ctx(), tx, f.ana, "chapter", nil, nil, picks) // an old chapter's game
+		r, err := w.g.insertRun(f.ctx(), tx, f.ana, "chapter", nil, nil, picks, -1) // an old chapter's game
 		if err != nil {
 			return err
 		}

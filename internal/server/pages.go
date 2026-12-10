@@ -22,6 +22,7 @@ import (
 	"github.com/almanac-bg/almanac/internal/account"
 	"github.com/almanac-bg/almanac/internal/assets"
 	"github.com/almanac-bg/almanac/internal/bank"
+	"github.com/almanac-bg/almanac/internal/card"
 	"github.com/almanac-bg/almanac/internal/play"
 )
 
@@ -212,7 +213,8 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	}
 	if isShared {
 		// With its link (to ask whoever shared it to be friends, and to count a new player who came by it: share.go),
-		// and whether it's the player's own: never whose it is.
+		// and whether it's the player's own; the question it carries (its place, its chapter, how many know it: its
+		// words come with the run, as any question's) and the sharer's first name (play.Share).
 		start["shared"] = struct {
 			play.Share
 			Link string `json:"link"`
@@ -281,7 +283,7 @@ func (s *Server) there(r *http.Request) bool {
 
 // preview is what a link to this page shows when it's sent (Viber, Messenger, WhatsApp), and its picture: a player's
 // page, whose it is, and nothing it would have to claim of them (never a rank's word beside a name: DECISIONS.md, the
-// seal); a shared day, its score and its card (share.go), never whose it was.
+// seal); a shared day, its score and its card (share.go), and the question a link carries, never its answer.
 func (s *Server) preview(r *http.Request, shared play.Share) linkPreview {
 	p := linkPreview{title: homeTitle, description: siteDescription, image: "/og.png",
 		alt: "АЛМАНАХ: десет въпроса на ден, едни и същи за цяла България"}
@@ -291,6 +293,15 @@ func (s *Server) preview(r *http.Request, shared play.Share) linkPreview {
 		p.description = "Десет въпроса на ден, едни и същи за цяла България. Колко ще познаеш ти?"
 		p.image = cardOf(shared, s.cfg.Version)
 		p.alt = fmt.Sprintf("АЛМАНАХ, Брой %d: %d от %d", shared.Issue, shared.Rights(), shared.Counted())
+		// A link that carries a question: the question under the title, and the card says it (never its answer).
+		if a := shared.Asked; a != nil {
+			p.description = a.Text
+			words := []string{a.Text, card.DareWords(shared.Name)}
+			if k := card.KnownWords(a.Known); k != "" {
+				words = []string{a.Text, k + ".", card.DareWords(shared.Name)}
+			}
+			p.alt = fmt.Sprintf("АЛМАНАХ, Брой %d: %s", shared.Issue, strings.Join(words, " "))
+		}
 	case strings.HasPrefix(path, "/players/"):
 		if tag, err := account.NormalTag(strings.TrimPrefix(path, "/players/")); err == nil {
 			pr, err := s.profileOf(r, tag, 0)

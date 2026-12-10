@@ -84,13 +84,20 @@ func SecondPlay(ctx context.Context, userID int64) context.Context {
 	return context.WithValue(ctx, secondKey{}, second)
 }
 
-// insertRun starts a game for a player, and, of a day's issue, whether it's a second play in this browser (SecondPlay).
-func (g *Game) insertRun(ctx context.Context, tx *sql.Tx, userID int64, kind string, day, chapter any, picks []Pick) (*run, error) {
+// insertRun starts a game for a player, and, of a day's issue, whether it's a second play in this browser (SecondPlay),
+// and the place in it of the question it deals first (first: a shared link's, linkFirst; -1, none).
+func (g *Game) insertRun(ctx context.Context, tx *sql.Tx, userID int64, kind string, day, chapter any, picks []Pick,
+	first int,
+) (*run, error) {
 	data, _ := json.Marshal(picks)
 	second, _ := ctx.Value(secondKey{}).(map[int64]bool)
-	res, err := tx.Exec(`INSERT INTO runs (user_id, kind, day, chapter, questions, started_at, pencil)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`, userID, kind, day, chapter, string(data), store.Ms(g.Now()),
-		kind == "day" && second[userID])
+	var dealt any
+	if first >= 0 {
+		dealt = first
+	}
+	res, err := tx.Exec(`INSERT INTO runs (user_id, kind, day, chapter, questions, started_at, pencil, first)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, userID, kind, day, chapter, string(data), store.Ms(g.Now()),
+		kind == "day" && second[userID], dealt)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +105,8 @@ func (g *Game) insertRun(ctx context.Context, tx *sql.Tx, userID int64, kind str
 	return load(tx, userID, id)
 }
 
-// StartDay is the player's run of today's questions: the one they have, or a new one. One a day.
+// StartDay is the player's run of today's questions: the one they have, or a new one. One a day. A new one begun on a
+// page opened at a shared link to today's issue (ByLink) deals the link's question first (linkFirst).
 func (g *Game) StartDay(ctx context.Context, userID int64) (State, error) {
 	var s State
 	var runID int64
@@ -111,7 +119,11 @@ func (g *Game) StartDay(ctx context.Context, userID int64) (State, error) {
 			if derr != nil {
 				return derr
 			}
-			r, err = g.insertRun(ctx, tx, userID, "day", today, nil, picks)
+			first, ferr := linkFirst(ctx, tx, userID, today, picks)
+			if ferr != nil {
+				return ferr
+			}
+			r, err = g.insertRun(ctx, tx, userID, "day", today, nil, picks, first)
 		}
 		if err != nil {
 			return err

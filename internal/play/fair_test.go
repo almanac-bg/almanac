@@ -50,7 +50,7 @@ func (w *world) oldGame(user int64, right func(n int) bool) int64 {
 	var id int64
 	now := store.Ms(w.clock.now())
 	err = w.db.Tx(ctx, func(tx *sql.Tx) error {
-		r, err := w.g.insertRun(ctx, tx, user, "chapter", nil, nil, picks)
+		r, err := w.g.insertRun(ctx, tx, user, "chapter", nil, nil, picks, -1)
 		if err != nil {
 			return err
 		}

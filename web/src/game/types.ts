@@ -171,7 +171,11 @@ export interface State {
   void?: number;
   at: number;
   rights: number;
+  /** How each answered question went, in the order dealt: the issue's, unless `first`. */
   trail: Mark[];
+  /** Of a day's run begun by a shared link, the place in the issue of the question it dealt first (play.State.First):
+   * the other nine came after it in the issue's order (link.ts, issueMarks). */
+  first?: number;
   question?: Shown;
   done: boolean;
 }

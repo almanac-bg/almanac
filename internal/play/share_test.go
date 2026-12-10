@@ -1,6 +1,286 @@
 package play
 
-import "testing"
+import (
+	"database/sql"
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/almanac-bg/almanac/internal/account"
+)
+
+// playLink plays a day's run to its end, answering each question as answers says (by its place in the issue, so that
+// a run dealt from a link's question answers the same as one dealt in order), and gives its state.
+func (w *world) playLink(user, runID int64, answers func(runID int64, p int) json.RawMessage) State {
+	w.t.Helper()
+	var s State
+	for step := range Length {
+		shown := w.show(user, runID)
+		p := step
+		if shown.First != nil {
+			p = dealtAt(step, *shown.First)
+		}
+		w.wait(3 * time.Second)
+		res, err := w.answer(user, runID, step, answers(runID, p))
+		if err != nil {
+			w.t.Fatalf("answer %d (%d in the issue): %v", step, p, err)
+		}
+		s = res.State
+	}
+	return s
+}
+
+// rightAt answers right the questions at the given places in the issue, the rest wrong.
+func (w *world) rightAt(places ...int) func(int64, int) json.RawMessage {
+	return func(runID int64, p int) json.RawMessage {
+		for _, r := range places {
+			if r == p {
+				return w.right(runID, p)
+			}
+		}
+		return w.wrong(runID, p)
+	}
+}
+
+// A shared link carries, of the questions its sharer got right, the one the fewest have got right in the issue so far,
+// the earlier of two alike; none for a day with nothing right; the sharer's first name, none for a name drawn for them.
+func TestLinkPick(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bo, cvet, dimo := w.user(), w.user(), w.user(), w.user()
+	for user, right := range map[int64][]int{
+		ana:  {0, 1, 2, 3, 4, 5, 6, 7, 8, 9},
+		bo:   {0, 1, 2, 3, 4},
+		cvet: {0, 1, 2, 7},
+		dimo: nil,
+	} {
+		s, err := w.g.StartDay(ctx, user)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.playLink(user, s.ID, w.rightAt(right...))
+	}
+	if _, err := w.db.Write.Exec(`UPDATE users SET name = 'Ана Петрова' WHERE id = ?`, ana); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.db.Write.Exec(`UPDATE users SET name = ? WHERE id = ?`, account.AnimalOf(bo).Name+" 841", bo); err != nil {
+		t.Fatal(err)
+	}
+	share := func(user int64) Share {
+		t.Helper()
+		var id int64
+		if err := w.db.Read.QueryRow(`SELECT id FROM runs WHERE user_id = ?`, user).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		sh, err := w.g.Share(ctx, user, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		opened, err := w.g.Shared(ctx, sh.Issue, sh.Code)
+		if err != nil || (opened.Asked == nil) != (sh.Asked == nil) || opened.Name != sh.Name {
+			t.Fatalf("opened: %v %+v, made %+v", err, opened, sh)
+		}
+		return opened
+	}
+	// Ana's right are all ten: of them 5, 6, 8 and 9 the fewest got (one of three), and 5 is the first.
+	sh := share(ana)
+	if sh.Asked == nil || sh.Asked.N != 5 || sh.Asked.Known != -1 || sh.Name != "Ана" {
+		t.Fatalf("Ana's link: %+v %+v", sh, sh.Asked)
+	}
+	// Bo's: 3 and 4 two of three, 3 first; a name drawn for them is nobody's.
+	if sh := share(bo); sh.Asked == nil || sh.Asked.N != 3 || sh.Name != "" {
+		t.Fatalf("Bo's link: %+v", sh)
+	}
+	// Dimo got none: the link is the day's score alone.
+	if sh := share(dimo); sh.Asked != nil {
+		t.Fatalf("a day with none right carries %+v", sh.Asked)
+	}
+}
+
+// A question asked by its picture („Чие е това знаме?“) reads as nothing on a card or a preview, which have only its
+// words: a link carries it only when every one its sharer got right is such.
+func TestLinkPickReadsWithoutAPicture(t *testing.T) {
+	w := setup(t)
+	var seen, plain string
+	for _, q := range w.b.InCategory("geography") {
+		if pictured(q) && seen == "" {
+			seen = q.Base().ID
+		} else if !pictured(q) && plain == "" {
+			plain = q.Base().ID
+		}
+	}
+	if seen == "" || plain == "" {
+		t.Fatal("the sample bank has no geography question with a picture and one without")
+	}
+	day := dayOf(time.Now())
+	for _, c := range []struct {
+		picks []Pick
+		shape string
+		want  int
+	}{
+		{[]Pick{{ID: seen}, {ID: plain}}, "11", 1}, // alike, the earlier with a picture: the one without
+		{[]Pick{{ID: plain}, {ID: seen}}, "11", 0},
+		{[]Pick{{ID: seen}, {ID: plain}}, "10", 0}, // the only one right, picture and all
+		{[]Pick{{ID: seen}, {ID: seen}}, "01", 1},
+	} {
+		if got, err := w.g.linkPick(t.Context(), day, c.picks, c.shape); err != nil || got != c.want {
+			t.Errorf("%v %s: %d %v, want %d", c.picks, c.shape, got, err, c.want)
+		}
+	}
+}
+
+// Opened the same day by someone who hasn't started the day's ten, a link deals its question first, then the other
+// nine in the issue's order; the answers keep their places in the issue, and the run's trail, score, review and share
+// are the issue's. A day begun before, the link's sharer's own, or another day's link: as dealt.
+func TestLinkDealsFirst(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, eva, fil := w.user(), w.user(), w.user()
+	s, _ := w.g.StartDay(ctx, ana)
+	w.playLink(ana, s.ID, w.rightAt(2)) // the one right: the link's, picture or none
+	sh, err := w.g.Share(ctx, ana, s.ID)
+	if err != nil || sh.Asked == nil || sh.Asked.N != 2 {
+		t.Fatalf("the link: %v %+v", err, sh)
+	}
+	picks := w.picks(s.ID)
+	chapter := func(p int) string { q, _ := w.b.Get(picks[p].ID); return q.Base().Category }
+
+	byLink := ByLink(ctx, sh.Issue, sh.Code)
+	e, err := w.g.StartDay(byLink, eva)
+	if err != nil || e.First == nil || *e.First != 2 {
+		t.Fatalf("Eva's run: %v %+v", err, e)
+	}
+	// Dealt: 2, then 0, 1, 3, 4…: the rail counts it the first.
+	for step, want := range []int{2, 0, 1, 3} {
+		shown := w.show(eva, e.ID)
+		if shown.Question == nil || shown.Question.N != step || shown.Question.Chapter != chapter(want) {
+			t.Fatalf("step %d: %+v, want the issue's %d (%s)", step, shown.Question, want, chapter(want))
+		}
+		w.wait(3 * time.Second)
+		answer := w.wrong(e.ID, want)
+		if want == 2 || want == 3 {
+			answer = w.right(e.ID, want)
+		}
+		res, err := w.answer(eva, e.ID, step, answer)
+		if err != nil || res.Right != (want == 2 || want == 3) {
+			t.Fatalf("step %d: %v %+v", step, err, res)
+		}
+		// Sent again (its reply lost), the same answer.
+		if again, err := w.answer(eva, e.ID, step, answer); err != nil || again.Right != res.Right {
+			t.Fatalf("step %d again: %v %+v", step, err, again)
+		}
+	}
+	// Played on to its end, the rest wrong but 7.
+	var end State
+	for step := 4; step < Length; step++ {
+		w.show(eva, e.ID)
+		w.wait(3 * time.Second)
+		p := dealtAt(step, 2)
+		answer := w.wrong(e.ID, p)
+		if p == 7 {
+			answer = w.right(e.ID, p)
+		}
+		res, err := w.answer(eva, e.ID, step, answer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		end = res.State
+	}
+	if !end.Done || end.Rights != 3 || len(end.Trail) != Length {
+		t.Fatalf("Eva's end: %+v", end)
+	}
+	// As dealt, the first three marks right, wrong, wrong; in the issue's order, right at 2, 3 and 7.
+	if !end.Trail[0].Right || end.Trail[1].Right || !end.Trail[3].Right {
+		t.Fatalf("the trail as dealt: %+v", end.Trail)
+	}
+	if got := shapeOf(IssueTrail(end)); got != "0011000100" {
+		t.Fatalf("the trail in the issue's order: %s", got)
+	}
+	rows, err := w.db.Read.Query(`SELECT n, question_id FROM answers WHERE run_id = ?`, e.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var n int
+		var id string
+		if err := rows.Scan(&n, &id); err != nil {
+			t.Fatal(err)
+		}
+		if picks[n].ID != id {
+			t.Errorf("the answer at %d is to %s, the issue's %s", n, id, picks[n].ID)
+		}
+	}
+	rows.Close()
+	if mine, err := w.g.Share(ctx, eva, e.ID); err != nil || mine.Shape != "0011000100" {
+		t.Fatalf("Eva's share: %v %+v", err, mine)
+	}
+	review, err := w.g.Review(ctx, eva, e.ID)
+	if err != nil || len(review) != Length || review[2].N != 2 || !review[2].Right || review[0].Right {
+		t.Fatalf("the review: %v %+v", err, review)
+	}
+	marks, err := trailsOf(ctx, w.db.Read, s.Day, []int64{e.ID})
+	if err != nil || shapeOf(marks[e.ID]) != "0011000100" {
+		t.Fatalf("the friends' trail: %v %+v", err, marks)
+	}
+
+	// Fil began the day before he opened the link: as it was dealt. Ana's own link: her day as it is.
+	f, _ := w.g.StartDay(ctx, fil)
+	if again, _ := w.g.StartDay(byLink, fil); again.ID != f.ID || again.First != nil {
+		t.Fatalf("a day begun, by a link: %+v", again)
+	}
+	if own, _ := w.g.StartDay(byLink, ana); own.ID != s.ID || own.First != nil {
+		t.Fatalf("the sharer's own link: %+v", own)
+	}
+	// The next day, yesterday's link deals today's in its order.
+	w.wait(24 * time.Hour)
+	g := w.user()
+	if next, err := w.g.StartDay(byLink, g); err != nil || next.First != nil {
+		t.Fatalf("yesterday's link: %v %+v", err, next)
+	}
+}
+
+// A question that comes to count for nobody (day.go) on a run dealt from a link: answered first, the run is counted
+// again without it; and the link carries it no more.
+func TestLinkQuestionVoided(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, eva := w.user(), w.user()
+	s, _ := w.g.StartDay(ctx, ana)
+	w.playLink(ana, s.ID, w.rightAt(4))
+	sh, _ := w.g.Share(ctx, ana, s.ID)
+	e, _ := w.g.StartDay(ByLink(ctx, sh.Issue, sh.Code), eva)
+	w.show(eva, e.ID)
+	w.wait(3 * time.Second)
+	if res, err := w.answer(eva, e.ID, 0, w.right(e.ID, 4)); err != nil || !res.Right || res.State.Rights != 1 {
+		t.Fatalf("the link's question: %v %+v", err, res)
+	}
+	if err := w.db.Tx(ctx, func(tx *sql.Tx) error { return w.g.voidQuestion(tx, s.Day, 4) }); err != nil {
+		t.Fatal(err)
+	}
+	st, err := w.g.State(ctx, eva, e.ID)
+	if err != nil || st.Rights != 0 || st.At != 1 || len(st.Trail) != 1 || !st.Trail[0].Void {
+		t.Fatalf("voided: %v %+v", err, st)
+	}
+	if opened, err := w.g.Shared(ctx, sh.Issue, sh.Code); err != nil || opened.Asked != nil {
+		t.Fatalf("a link whose question counts for nobody: %v %+v", err, opened.Asked)
+	}
+}
+
+// A link says how many in a hundred know its question from KnownFrom answers, rounded; a name by its first word.
+func TestKnownAndFirstName(t *testing.T) {
+	for _, c := range []struct{ n, right, want int }{{99, 50, -1}, {100, 41, 41}, {200, 81, 41}, {300, 0, 0},
+		{120, 120, 100}} {
+		if got := KnownShare(c.n, c.right); got != c.want {
+			t.Errorf("%d of %d: %d", c.right, c.n, got)
+		}
+	}
+	for name, want := range map[string]string{"Мария Петрова": "Мария", " Иво ": "Иво", "Лисица 936": "Лисица 936",
+		"": ""} {
+		if got := FirstName(name); got != want {
+			t.Errorf("%q: %q", name, got)
+		}
+	}
+}
 
 // A shared day is its score and its shape: each of the ten in its place, a question that counts for nobody kept apart
 // (it has no place in the score), a close answer apart from a right one and from a wrong one.

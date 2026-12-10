@@ -113,7 +113,7 @@ func (g *Game) StartRecall(ctx context.Context, userID int64) (State, error) {
 			for i, id := range due {
 				picks[i] = Pick{ID: id, Seed: newSeed()}
 			}
-			if r, err = g.insertRun(ctx, tx, userID, "recall", today, nil, picks); err != nil {
+			if r, err = g.insertRun(ctx, tx, userID, "recall", today, nil, picks, -1); err != nil {
 				return err
 			}
 		case err != nil:

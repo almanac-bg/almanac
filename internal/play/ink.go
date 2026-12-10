@@ -96,7 +96,7 @@ const arenaMetRule = `UPDATE facts SET ink = 0 WHERE user_id = ?1 AND ink AND EX
 // if the book has it already (written once), the run is a script's (shadowWrites), or the question counts for nobody.
 // It says whether it wrote the fact in ink (Result.Ink: the run says so).
 func (g *Game) writeFact(tx *sql.Tx, r *run, at int64, right bool) (bool, error) {
-	p := r.picks[r.at]
+	p := r.picks[r.now()]
 	if r.shadow == ShadowScript || p.Void {
 		return false, nil
 	}
