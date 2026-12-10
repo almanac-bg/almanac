@@ -67,10 +67,10 @@ packages' doc comments; this file holds only what must not drift.
     card too. Nothing else changes for a name day.
   - **Повторение** (the owner, 2026-12-09, v7): what a player has in pencil comes back a week after they last met it,
     after the day's ten, three a day at most, the longest waiting first, on pencil's quiet grey. Answered right, it's
-    written in ink („Записано с мастило“) and counts toward its grade as the issue's ink does; missed, it stays in
-    pencil and comes back a week after („Остава в молив · ще се върне след седмица“). One a day, the day's result's
+    written in ink („Сега го знаеш!“, „Вече е с мастило“) and counts toward its grade as the issue's ink does; missed, it stays in
+    pencil and comes back a week after („Остава в молив още седмица“). One a day, the day's result's
     action while it waits; no score of its own, nothing for the streak or the rivals. A fact missed in the issue says
-    so as it's missed („В молив · ще се върне след седмица“): the week, never a date it might miss.
+    so as it's missed („В молив“, „Повторение след седмица“): the week, never a date it might miss.
   - **Each chapter's seal (печат) is its grade** (the owner, 2026-12-09, the v7 redesign, replacing the book-named
     ranks Бележка to Летопис): a teacher's mark from its ink, never falling, Среден 3 at 5 facts, Добър 4 at 20,
     Много добър 5 at 50, Отличен 6 at 150, the highest; under 5, none (an empty ring). The seal is wax in the chapter's

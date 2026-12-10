@@ -30,7 +30,7 @@ export async function answer(page: Page): Promise<void> {
   if (await q.locator(".keypad").count()) {
     for (const k of "1900") await q.locator(".keypad").getByRole("button", { name: k, exact: true }).click();
     await expect(q.locator(".typed")).toHaveText("1900");
-    await q.getByRole("button", { name: "Отговори" }).click();
+    await q.getByRole("button", { name: "Готово" }).click();
   } else if (await q.locator(".sortable-list").count()) {
     await uncover(page);
     const rows = q.locator(".sortable-list .option");
@@ -154,19 +154,15 @@ export async function playRun(page: Page, from = 0): Promise<void> {
   await expect(page.locator(".summary, .screen h1").first()).toBeVisible({ timeout: 10_000 });
 }
 
-/** After an answer: its verdict shows; with a fact to read, a tap moves on (as a quick reader would), else the game
- * moves on by itself. */
+/** After an answer: its verdict shows, then the paper „Напред“ (on the last question „Виж деня си“) in the page's flow
+ * under the answers; the game waits for it (no question moves on by itself). */
 export async function moveOn(page: Page): Promise<void> {
-  await expect(page.locator(".verdict")).toBeVisible();
+  await expect(page.locator(".q-word")).toBeVisible();
   // The answer shows in steps: the way on comes with the fact, a moment after the verdict.
-  await expect(page.locator(".after .up-next").or(page.locator(".summary"))).toBeVisible();
-  // This answer's own button, and only it: the game moves on by itself a few seconds after it shows, and a tap that
-  // comes later (a busy machine) must not wait for the next question's button and press that one, which would skip
-  // the next question unanswered.
-  const go = page.locator(".after").getByRole("button", { name: /^(Напред|Към резултата)$/ });
-  const button = (await go.count()) ? await go.elementHandle({ timeout: 1000 }).catch(() => null) : null;
-  await button?.click({ timeout: 5000 }).catch(() => {}); // gone already: the game moved on
-  await button?.dispose();
+  const go = page.locator("article.question.revealed .q-next");
+  await expect(go).toBeVisible();
+  await expect(go).toHaveText(/^(Напред|Виж деня си)$/);
+  await go.click();
 }
 
 /** Makes the player (a guest, made now if there's none) one who finished a game on each of the `days` days before

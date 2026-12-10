@@ -23,7 +23,7 @@ test("a page loaded before a deploy opens its next screen by loading anew, and n
   await mark(page);
   // The answer's reply says another version: the game goes on in place, the page as it is.
   await answer(page);
-  await expect(page.locator(".verdict")).toBeVisible();
+  await expect(page.locator(".q-word")).toBeVisible();
   expect(await marked(page)).toBe(true);
 
   // Out of the game, to another screen: it comes with the page loaded anew.

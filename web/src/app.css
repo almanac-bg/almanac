@@ -9319,6 +9319,11 @@
   display: none;
 }
 
+/* The places step aside while a question is asked: no room kept under it for their bar. */
+.playing #app:has(.qrun) {
+  padding-bottom: 0;
+}
+
 .playing #main:has(.qrun) {
   max-width: none;
   padding: 0 max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left));
@@ -9334,6 +9339,7 @@
   --q-ease: cubic-bezier(0.2, 0.9, 0.3, 1.2);
   display: flex;
   flex-direction: column;
+  gap: 0;
   min-height: 100svh;
   max-width: 1080px;
   margin-inline: auto;
@@ -9390,6 +9396,11 @@
 
 .qrun .q-text:focus-visible {
   outline: none;
+}
+
+/* Hidden is hidden here too, whatever a part's own display (:not(#_) weighs as an id: it beats them all). */
+.qrun [hidden]:not(#_) {
+  display: none;
 }
 
 /* The head: the way out, the pips, the count (or the clock's chip). */
@@ -9502,7 +9513,7 @@
 
 .qrun .q-n .count-of {
   font-size: 0.55em;
-  opacity: 0.8;
+  opacity: 1;
 }
 
 .qrun .q-secs {
@@ -9731,17 +9742,18 @@
   --i: var(--i-cross);
 }
 
-.qrun .option.wrong :is(.option-words, .row-words, .tf-word) {
+.qrun .option.wrong :is(.option-words, .row-words, .tf-word),
+.qrun .option.wrong :is(.option-words, .row-words, .tf-word) .word {
   text-decoration: line-through 2px var(--graphite);
 }
 
 .qrun .option.dim {
-  color: rgb(23 20 31 / 0.45);
+  color: rgb(23 20 31 / 0.58);
   box-shadow: 0 6px 0 color-mix(in srgb, var(--deep) 55%, transparent);
 }
 
 .qrun .option.dim .letter {
-  color: rgb(23 20 31 / 0.45);
+  color: rgb(23 20 31 / 0.58);
 }
 
 /* A list's rows as they are, given up or out of time: on plain paper, nothing marked. */
@@ -9756,7 +9768,7 @@
 .qrun :is(.belongs, .match-gave) {
   margin-left: auto;
   color: var(--graphite);
-  font: 600 0.9375rem / 1.2 var(--font-sans);
+  font: var(--t-note);
   white-space: nowrap;
 }
 
@@ -9796,6 +9808,7 @@
 
 .qrun .number-out {
   display: flex;
+  width: 100%;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -9925,6 +9938,9 @@
 .qrun .number-big .sign::before {
   width: 26px;
   height: 26px;
+  content: "";
+  background: currentColor;
+  mask: var(--i) center / contain no-repeat;
 }
 
 .qrun .number-big .sign::after {
@@ -9959,40 +9975,75 @@
   gap: 10px;
 }
 
-/* A list's „Готово“ and the like: a slab of paper. */
-.qrun .answering .btn.primary {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  min-height: 60px;
-  padding: 10px 20px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 6px 0 var(--deep);
-  color: #17141f;
-  font: italic 900 1.875rem / 1 var(--display);
-  text-transform: uppercase;
+/* Pairs: their cells paper, each one's letter within it at the edge its line joins (a left one's at its right end, a
+   right one's, once joined, at its left), the lines between them white; their words whole, never broken. */
+.qrun .match {
+  column-gap: 24px;
 }
 
-.qrun .answering .btn.primary:disabled {
-  color: rgb(23 20 31 / 0.45);
-}
-
-/* Pairs and groups: their cells paper, their badges within them, their words whole. */
 .qrun .option.match-item {
+  gap: 8px;
   min-height: 52px;
   padding: 8px 10px;
   font-size: 1.0625rem;
+  line-height: 1.25;
+}
+
+.qrun .match-col:first-of-type > .option.match-item {
+  flex-direction: row-reverse;
+  padding-right: 8px;
+}
+
+.qrun .match-col:last-of-type > .option.match-item {
+  padding-left: 8px;
+}
+
+.qrun .option.match-item > span:not(.letter) {
+  flex: 1;
+}
+
+.qrun .match .word {
   hyphens: manual;
-  overflow-wrap: normal;
+}
+
+.qrun .option.match-item .letter {
+  position: static;
+  width: 28px;
+  height: 28px;
+  box-shadow: none;
+  font-size: 1.0625rem;
+  translate: none;
+}
+
+.qrun .option.match-item .letter:empty {
+  display: none;
+}
+
+.qrun .option.match-item.chosen {
+  background: #fff;
+  box-shadow:
+    0 6px 0 var(--deep),
+    inset 0 0 0 3px #17141f;
+}
+
+.qrun .option.match-item.joined .letter {
+  background: #17141f;
+  color: #fff;
+}
+
+.qrun .match-lines line {
+  stroke: #fff;
 }
 
 .qrun :is(.match-pair, .split-pair) {
-  display: grid;
   flex: 1;
-  gap: 2px;
   min-width: 0;
+}
+
+.qrun .match-gave {
+  display: block;
+  margin: 2px 0 0;
+  text-align: left;
 }
 
 .qrun .split-card {
@@ -10003,7 +10054,7 @@
   color: #17141f;
 }
 
-.qrun .split-side {
+.qrun .option.split-side {
   justify-content: center;
   font: italic 900 1.375rem / 1.05 var(--display);
   text-align: center;
@@ -10037,6 +10088,7 @@
 
 .qrun .option.pic-option .letter {
   position: absolute;
+  background: var(--paper);
 }
 
 .qrun .option.pic-option .pic-frame > .sign {
@@ -10048,23 +10100,9 @@
   background: var(--lime);
 }
 
-/* The way on, once answered: a slab of paper under the answers. */
+/* The way on, once answered: a slab of paper under the answers (`.paper.slab`), the mockup's a little lower. */
 .qrun .q-next {
-  display: grid;
-  place-items: center;
-  width: 100%;
   min-height: 60px;
-  padding: 10px 20px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 6px 0 var(--deep);
-  color: #17141f;
-  font: italic 900 1.875rem / 1 var(--display);
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-  cursor: pointer;
-  animation: q-press 0.35s var(--q-ease) backwards;
 }
 
 .qrun .q-next:active {
@@ -10240,7 +10278,7 @@
   background: var(--lime);
 }
 
-.qrun .guess-cols i.you {
+.qrun .guess-cols i.you:not(.true) {
   background: var(--you);
 }
 
@@ -10318,109 +10356,6 @@
   font-weight: 700;
 }
 
-.qrun .failure .btn {
-  display: grid;
-  place-items: center;
-  min-height: 52px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.85);
-  color: #fff;
-  font: italic 900 1.3125rem / 1 var(--display);
-  text-decoration: none;
-  text-transform: uppercase;
-}
-
-.qrun .failure .btn.primary {
-  min-height: 60px;
-  background: var(--paper);
-  box-shadow: 0 6px 0 var(--deep);
-  color: #17141f;
-  font-size: 1.875rem;
-}
-
-/* Leaving mid-question asks first, over the game, on the stage: „Остани“ a slab of paper, „Излез“ outlined. */
-.q-leave-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  align-items: end;
-  justify-items: center;
-  padding: 18px max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom))
-    max(18px, env(safe-area-inset-left));
-  background: rgb(0 0 0 / 0.5);
-}
-
-.q-leave {
-  display: grid;
-  gap: 16px;
-  width: min(100%, 460px);
-  padding: 20px 18px 18px;
-  border-radius: 6px;
-  background: var(--stage);
-  box-shadow: 0 6px 0 var(--deep);
-  color: #fff;
-  animation: q-up 0.3s var(--q-ease, ease) backwards;
-}
-
-@keyframes q-up {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-}
-
-.q-leave-text {
-  margin: 0;
-  font: italic 900 1.625rem / 1.05 var(--display);
-  text-transform: uppercase;
-}
-
-.q-leave-actions {
-  display: grid;
-  gap: 12px;
-}
-
-.q-leave :is(.q-slab, .q-ghost) {
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 6px;
-  font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
-  line-height: 1;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.q-leave .q-slab {
-  min-height: 60px;
-  background: var(--paper);
-  box-shadow: 0 6px 0 var(--deep);
-  color: #17141f;
-  font-size: 1.875rem;
-}
-
-.q-leave .q-ghost {
-  min-height: 52px;
-  background: none;
-  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.85);
-  color: #fff;
-  font-size: 1.3125rem;
-}
-
-.q-leave :focus {
-  outline: none;
-}
-
-.q-leave :focus-visible {
-  outline: 3px solid #fff;
-  outline-offset: 3px;
-}
-
 /* A laptop: the head across the screen, under it two columns in the middle of its height, the question and its
    verdict on the left, what answers it and the way on on the right. */
 @media (min-width: 900px) {
@@ -10434,10 +10369,13 @@
     grid-template-areas:
       "q a"
       "v a";
-    align-content: center;
+    grid-template-rows: auto 1fr;
+    flex: none;
     gap: 22px 40px;
-    min-height: calc(100vh - 160px);
-    margin-top: 0;
+    /* As tall as what's in it, in the middle of the screen's height under the head; the room the answers take beyond
+       the question goes under the verdict, never between it and the question. */
+    margin-block: auto;
+    padding-block: 18px;
   }
 
   .qrun .q-head {
@@ -10461,8 +10399,13 @@
   .qrun .option {
     font-size: 1.25rem;
   }
+}
 
-  .q-leave-layer {
-    align-items: center;
+/* Asked for less motion: the question's pieces come in place at once (the clock still drains: it is the time). */
+@media (prefers-reduced-motion: reduce) {
+  .qrun *:not(.q-drain),
+  .qrun *::before,
+  .qrun *::after {
+    animation: none;
   }
 }

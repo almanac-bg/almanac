@@ -630,14 +630,16 @@ function scale(
   );
 }
 
-/** How far the player's number was from the answer, after it: „ · на 2 години“ (a year's, its unit none), „ · на 12
- * км“; nothing when it was the answer. */
+/** How far the player's number was from the answer, after it: „ · на 2 години“ (a year asked for, its unit none), „ · на
+ * 12 км“; a count without a unit, „ · с 2 повече“ or „ · с 2 по-малко“; nothing when it was the answer. */
 function farWords(mine: number, answer: number, view: NumberView): string {
   const d = Math.abs(mine - answer);
   if (!d) return "";
+  const n = formatNumber(d, view.step);
   const one = d === 1;
-  const unit = !view.unit ? (one ? "година" : "години") : one ? (singular[view.unit] ?? view.unit) : view.unit;
-  return ` · на ${formatNumber(d, view.step)} ${unit}`;
+  if (view.unit) return ` · на ${n} ${one ? (singular[view.unit] ?? view.unit) : view.unit}`;
+  if (/годин|кога/i.test(view.text)) return ` · на ${n} ${one ? "година" : "години"}`;
+  return ` · ${withWord(n)} ${mine > answer ? "повече" : "по-малко"}`;
 }
 
 /** A unit counted in the plural, as one of it. */
@@ -693,7 +695,9 @@ function guessBars(s: Spread, answer: number, mine: number | null, view: NumberV
     return s.hi;
   };
   const truth = bin(answer);
-  const yours = mine === null ? -1 : bin(mine);
+  // The player's own bar only where their number is within the range: beyond it, an end's bar would say they said it
+  // („Ти: 1950“ under the answer says it).
+  const yours = mine === null || mine < s.lo || mine > s.hi ? -1 : bin(mine);
   const bars = h(
     "div",
     { class: "guess-cols", "aria-hidden": "true" },

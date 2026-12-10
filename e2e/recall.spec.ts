@@ -63,21 +63,20 @@ test("the facts in pencil come back after the day's ten: one known now in ink, o
     const say = (q === right) === (q.answer === true) ? "Вярно" : "Невярно";
     await page.locator("article.question").getByRole("button", { name: say, exact: true }).click();
     if (q === right) {
-      await expect(page.locator(".after .filed")).toHaveText(/^Записано с мастило · тема „/);
-      await expect(page.locator(".after .filed.pencilled")).toHaveCount(0);
+      await expect(page.locator(".q-said .q-word")).toHaveText("Сега го знаеш!");
+      await expect(page.locator(".q-said .q-known")).toHaveText("Вече е с мастило");
+      await expect(page.locator(".q-fact.pencil")).toHaveCount(0);
+      await expect(page.locator("article.question.revealed .q-next")).toHaveText("Напред");
     } else {
-      await expect(page.locator(".after .filed.pencilled")).toHaveText("Остава в молив · ще се върне след седмица");
+      await expect(page.locator(".q-said .q-word")).toHaveText("Пак не е това");
+      await expect(page.locator(".q-said .q-known")).toHaveText("Остава в молив още седмица");
+      // The last: no page of its own after it, the way back to the day.
+      await expect(page.locator("article.question.revealed .q-next")).toHaveText("Виж деня си");
     }
     await moveOn(page);
   }
 
-  // Its end: what it wrote, and the way back to the day.
-  const end = page.locator(".recall-end");
-  await expect(end.locator(".score-n")).toHaveText("1");
-  await expect(end.locator(".recall-end-said")).toHaveText(
-    "Един факт вече е с мастило. Един остава в молив и ще се върне след седмица.",
-  );
-  await end.getByRole("link", { name: "Виж деня си" }).click();
+  // Its end is the day's result again.
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator(".result-share-go")).toBeVisible();
   await expect(page.locator(".recall-go")).toHaveCount(0);

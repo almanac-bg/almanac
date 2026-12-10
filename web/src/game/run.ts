@@ -244,7 +244,7 @@ function givenUp(g: GivenUp, s: State, on: () => void): Child {
   onStage(runHeat(s, g.n));
   const asked = ask(g.view, () => {}, signal(true));
   asked.reveal(g.reveal, null, undefined, "time");
-  const go = h("button", { class: "q-next", type: "button", onclick: on }, "Напред");
+  const go = h("button", { class: "paper slab q-next", type: "button", onclick: on }, "Напред");
   requestAnimationFrame(() => {
     if (go.isConnected) go.focus({ preventScroll: true });
   });
@@ -447,7 +447,7 @@ export function trail(marks: Mark[], total: number, now = -1, fill: Child = null
   const words: Record<string, string> = { right: "вярно", partial: "близо", wrong: "грешно", void: "не се брои" };
   return h(
     "ol",
-    { class: pen ? "trail q-rail pen" : "trail q-rail", "aria-label": `${marks.length} от ${total} въпроса` },
+    { class: pen ? "q-rail pen" : "q-rail", "aria-label": `${marks.length} от ${total} въпроса` },
     Array.from({ length: total }, (_, i) => {
       const m = marks[i];
       const how = !m ? (i === now ? "now" : "") : m.void ? "void" : m.right ? "right" : m.close ? "partial" : "wrong";
@@ -462,9 +462,9 @@ export function trail(marks: Mark[], total: number, now = -1, fill: Child = null
 }
 
 /** While leaving would cost the player something (`costs`: a question with its time running), every way out (a
- * link, back, the game's ×) first asks, over the game, on the stage: what it costs (`text`), „Остани“ (paper: playing
- * on is the one right answer) and „Излез“, which does `leave` (given the way on) and goes. Esc stays too. The clock
- * runs on meanwhile. */
+ * link, back, the game's ×) first asks, in a sheet of paper over the game (DESIGN.md, „Sheets over the page“): what it
+ * costs (`text`), „Остани“ (the slab: playing on is the one right answer) and „Излез“, which does `leave` (given the
+ * way on) and goes. Esc stays too. The clock runs on meanwhile. */
 export function guardLeaving(
   text: string,
   costs: () => boolean,
@@ -474,7 +474,7 @@ export function guardLeaving(
   const going = signal(false);
   const now = computed(costs);
   let proceed: (() => void) | null = null;
-  const stay = h("button", { class: "q-slab", type: "button", onclick: () => keep() }, "Остани");
+  const stay = h("button", { class: "btn primary", type: "button", onclick: () => keep() }, "Остани");
   onCleanup(
     beforeLeaving((on) => {
       if (!now()) return false;
@@ -497,16 +497,16 @@ export function guardLeaving(
   const shown = () => asking() && (now() || going());
   const layer = h(
     "div",
-    { class: "q-leave-layer", hidden: () => !shown() },
+    { class: "leave-layer", hidden: () => !shown() },
     h(
       "div",
-      { class: "q-leave", role: "alertdialog", "aria-modal": "true", "aria-label": "Излизане от играта" },
-      h("p", { class: "q-leave-text" }, text),
+      { class: "card leave-ask", role: "alertdialog", "aria-modal": "true", "aria-label": "Излизане от играта" },
+      h("p", { class: "leave-text" }, text),
       h(
         "div",
-        { class: "q-leave-actions" },
+        { class: "leave-actions" },
         stay,
-        h("button", { class: "q-ghost", type: "button", disabled: going, onclick: go }, "Излез"),
+        h("button", { class: "btn", type: "button", disabled: going, onclick: go }, "Излез"),
       ),
     ),
   );
@@ -646,11 +646,12 @@ function factCard(
   reveal: Reveal,
   how: { right: boolean; ink?: boolean; pencil?: boolean },
 ): Child {
-  if (!reveal.fact && !reveal.day) return null;
   const recall = s.kind === "recall";
   const inked = !!how.ink || (how.right && !how.pencil);
   const name = chapterName(chapter);
   const words = view.type === "number" ? "" : answerWords(view, reveal);
+  // Without a fact or a day's line, the card is the answer in words alone, where it says it (ink, Повторение).
+  if (!reveal.fact && !reveal.day && !(words && (inked || recall))) return null;
   const said = [
     words && (inked || recall) ? h("p", { class: "q-w" }, words) : null,
     reveal.day ? h("p", { class: "q-day" }, h("b", null, "На този ден. "), textWords(reveal.day)) : null,
@@ -659,16 +660,21 @@ function factCard(
   if (inked)
     return h(
       "article",
-      { class: "q-fact ink", "aria-label": "Знаеше ли?" },
-      h("p", { class: "q-label" }, `Знаеш го · ${name}`, how.ink ? h("span", { class: "q-tab" }, "+1") : null),
+      { class: "paper q-fact ink", "aria-label": "Знаеше ли?" },
+      h("p", { class: "label q-label" }, `Знаеш го · ${name}`, how.ink ? h("span", { class: "q-tab" }, "+1") : null),
       said,
     );
   return h(
     "article",
     { class: "q-fact pencil", "aria-label": "Знаеше ли?" },
     recall
-      ? h("p", { class: "q-label" }, "В молив · Повторение след седмица")
-      : h("p", { class: "q-label" }, `В молив · ${name}`, h("span", { class: "q-back" }, "Повторение след седмица")),
+      ? h("p", { class: "label q-label" }, "В молив · Повторение след седмица")
+      : h(
+          "p",
+          { class: "label q-label" },
+          `В молив · ${name}`,
+          h("span", { class: "q-back" }, "Повторение след седмица"),
+        ),
     said,
   );
 }
@@ -706,7 +712,11 @@ function question(
     if (calm.peek()) step();
     else shown.push(window.setTimeout(step, ms));
   };
-  const onward = h("button", { class: "q-next", type: "button", hidden: true, onclick: () => moveOn() }, "Напред");
+  const onward = h(
+    "button",
+    { class: "paper slab q-next", type: "button", hidden: true, onclick: () => moveOn() },
+    "Напред",
+  );
   const moveOn = () => {
     if (!due) return;
     const go = due;
@@ -825,8 +835,9 @@ function question(
       const focus = document.activeElement;
       if (!focus || focus === document.body || !focus.isConnected || (focus as HTMLElement).offsetParent === null)
         onward.focus({ preventScroll: true });
-      // The verdict in sight, if the page was scrolled past it (to a long list's „Готово“).
-      if (verdict.getBoundingClientRect().top < 0)
+      // The verdict in sight, if the page was scrolled past it (to a long list's „Готово“) or it came below the screen.
+      const at = verdict.getBoundingClientRect().top;
+      if (at < 0 || at > innerHeight - 48)
         verdict.scrollIntoView({ block: "start", behavior: calm.peek() ? "auto" : "smooth" });
     });
   };

@@ -2,7 +2,7 @@
 // a pointer, and every word in a sheet over it, holds 3:1 against what is under it. White words once vanished on cream
 // under the pointer („Прегледай въпросите“ turned paper under its white words) and a question's text in the questions'
 // sheet stayed the stage's white on paper: a word's colour that comes from the stage, set on paper, is invisible.
-import { playRun, startDay } from "./play.ts";
+import { answer, moveOn, playRun, startDay } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 // A pointer that hovers: a laptop (a phone's :hover is off: app.css keeps it to `(hover: hover)`).
@@ -158,4 +158,43 @@ test("on the stage every word reads, at rest, under the pointer and in its sheet
   await expect(ask).toBeVisible();
   expect(await illegible(page, "dialog.sheet"), "the new group's sheet").toEqual([]);
   expect(await illegibleHovered(page, "dialog.sheet"), "the new group's sheet, under the pointer").toEqual([]);
+});
+
+test("a question's every word reads: asked, under the pointer, answered, the leave ask, and given up", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await startDay(page);
+  for (let n = 0; n < 10; n++) {
+    await expect(page.locator(".question-head")).toContainText(`${n + 1} от 10`, { timeout: 10_000 });
+    await expect(page.locator("article.question .answering")).toBeVisible();
+    // Every kind the day has, asked and under the pointer (a choice's rows, a pad's keys, a list's rows, a deck's sides).
+    expect(await illegible(page, "article.question"), `question ${n + 1}, asked`).toEqual([]);
+    expect(await illegibleHovered(page, "article.question .answering"), `question ${n + 1}, hovered`).toEqual([]);
+    if (n === 1) {
+      // The leave ask, while the question's time runs: a paper sheet over it.
+      await page.getByRole("link", { name: "Към Днес" }).click();
+      await expect(page.locator(".leave-ask")).toBeVisible();
+      expect(await illegible(page, ".leave-ask"), "the leave ask").toEqual([]);
+      expect(await illegibleHovered(page, ".leave-ask"), "the leave ask, under the pointer").toEqual([]);
+      await page.getByRole("button", { name: "Остани" }).click();
+    }
+    await answer(page);
+    // Answered: the verdict on the stage, the fact on paper (or hatched pencil), the lime row, „Напред“ on paper.
+    await expect(page.locator("article.question.revealed .q-next")).toBeVisible();
+    expect(await illegible(page, "article.question"), `question ${n + 1}, answered`).toEqual([]);
+    expect(await illegibleHovered(page, "article.question .a-col"), `question ${n + 1}, answered, hovered`).toEqual([]);
+    if (n === 7) break;
+    await moveOn(page);
+  }
+  // Left while the ninth is asked, and back: the question given up, in the run's frame.
+  await moveOn(page);
+  await expect(page.locator(".question-head")).toContainText("9 от 10", { timeout: 10_000 });
+  await page.getByRole("link", { name: "Към Днес" }).click();
+  await page.getByRole("button", { name: "Излез" }).click();
+  await startDay(page, "Продължи");
+  await expect(page.locator("article.question.revealed .q-word")).toHaveText("Без отговор");
+  expect(await illegible(page, "article.question"), "the question given up").toEqual([]);
 });
