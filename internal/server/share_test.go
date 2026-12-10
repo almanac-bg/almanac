@@ -87,19 +87,40 @@ func TestSharingTheDay(t *testing.T) {
 			shape += "0"
 		}
 	}
+	// The link carries the question right the fewest got right (here, of one player: the first right), its chapter,
+	// no number (fewer than play.KnownFrom), and its card; a guest's drawn name is nobody's.
+	sh, err := g.srv.game.Shared(t.Context(), issue, path[len(path)-8:])
+	if err != nil || sh.Asked == nil || sh.Asked.N != strings.Index(shape, "1") || sh.Asked.Known != -1 ||
+		sh.Name != "" {
+		t.Fatalf("the link's question: %v %+v", err, sh)
+	}
 	status, _, body := other.get(path, browserUA)
-	if status != 200 || !strings.Contains(body, fmt.Sprintf(`property="og:image" content="%s/card/%d-%s.png`, g.url, issue, shape)) ||
+	if status != 200 || !strings.Contains(body, fmt.Sprintf(`property="og:image" content="%s%s`, g.url, cardOf(sh, "test"))) ||
 		!strings.Contains(body, fmt.Sprintf(`content="%d от 10 · АЛМАНАХ, Брой %d"`, rights, issue)) ||
-		!strings.Contains(body, fmt.Sprintf(`"shared":{"day":"%s","issue":%d,"shape":"%s","link":"%d-%s"}`, day, issue, shape, issue, path[len(path)-8:])) {
+		!strings.Contains(body, fmt.Sprintf(`"shared":{"day":"%s","issue":%d,"shape":"%s","asked":{"n":%d,"chapter":"%s","known":-1},"link":"%d-%s"}`,
+			day, issue, shape, sh.Asked.N, sh.Asked.Chapter, issue, path[len(path)-8:])) {
 		t.Fatalf("the shared day's page: %d\n%s", status, body)
 	}
-	// What the page says of the link (its preview, the day shared) names nobody; the day's board under it is
-	// everyone's, as on Днес.
+	// What the page says of the link (its preview, the day shared) names nobody whose name was drawn for them, nor
+	// anyone's username; the day's board under it is everyone's, as on Днес.
 	head, _, _ := strings.Cut(body, `<script type="application/json" id="boot">`)
 	shared := regexp.MustCompile(`"shared":\{[^}]*\}`).FindString(body)
 	for _, secret := range []string{u["name"].(string), u["tag"].(string)} {
 		if strings.Contains(head+shared, secret) {
 			t.Fatalf("the shared day's page names the player (%q)", secret)
+		}
+	}
+	// Its card: the link's own, cached by anyone; asked for under a number or a name it doesn't say now, drawn as it
+	// is now and cached nowhere; another link's, or one that isn't, none.
+	for name, want := range map[string]string{
+		cardFile(sh): "public",
+		fmt.Sprintf("%d-%s-41-%s", issue, sh.Code, cardFile(sh)[len(cardFile(sh))-10:]): "no-store",
+		fmt.Sprintf("%d-abcdefgh-x-000000.png", issue):                                  "",
+		fmt.Sprintf("%d-%s-x-000000.png", issue+1, sh.Code):                             "",
+	} {
+		status, hdr, _ := other.get("/card/"+name, browserUA)
+		if want == "" && status != 404 || want != "" && (status != 200 || !strings.HasPrefix(hdr.Get("Cache-Control"), want)) {
+			t.Errorf("card %s: %d %v", name, status, hdr)
 		}
 	}
 

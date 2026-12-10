@@ -556,8 +556,24 @@ the same forever (`face.test.ts`).
 
 - **The text:** „АЛМАНАХ · Брой 42 · 8/10 · серия 23 дни“, the name first (seen without its preview, it says what it is; the streak from three days; on a national day its date and name after
   the issue, „АЛМАНАХ · Брой 112 · 3 март · Освобождението · 8/10“), the squares ■ right, ◩ близо (U+25E9, the upper left half, as the tiles), □ not, and the
-  link whole, „https://almanac.bg/d/…“, so that every messenger links it (`game/share.ts`). Unsigned.
-- **The card** (`internal/card`, `/card/<issue>-<shape>.png`), drawn once, by the server, one look in every theme: the
+  link whole, „https://almanac.bg/d/…“, so that every messenger links it (`game/share.ts`). The text says no name.
+- **The link is a question** (DECISIONS.md): one the sharer got right, the hardest of theirs that reads without its picture. Its card
+  (`internal/card/question.go`, `/card/<issue>-<link>-<known>-<name>.png`, drawn anew when the day's percentage moves):
+  the stage's night with a gold glow, the dial left (its ten segments, as many lit in the chapter's tone as tens in a
+  hundred know it, grey with no number; the chapter's glyph on a paper disc in the middle, almanac.bg under it); right,
+  the mark with „АЛМАНАХ · 6 декември“, „Само 41 % знаят“ big in gold (no line under 100 answers), the question on a
+  paper slab (its text shrinks to fit five lines), and a lime tick with „Мария го знаеше. А ти?“. Never the answer.
+  Its preview's text is the question.
+- **The link's question, opened** (`game/link.ts`, `game/run.ts`): the run's first question, with the dare over it
+  on the stage, „**Мария** го знаеше. Само 41 % го знаят. А ти?“ (the name bold). Answered, the answer marks and its
+  sound plays, then the link's result on the fire: the line big in the display face („Позна го. Знаят го само 41 %.“ /
+  „Мария го знаеше. Ти още не.“), the fact as the answer left it in the book: in ink, on paper with its chapter's
+  edge and the hard shadow, or in pencil, flat graphite on grey, or on plain paper where the book had it already;
+  labelled „Знаеш го · История“ when right, „Запомни го“ when not (the answer in the display face, then the fact), the
+  sharer's score and what's left („Мария изкара 7 от 10 днес. Ще стигнеш ли 7 в другите 9?“), and the slab „Играй
+  срещу Мария“ („Играй останалите 9“ with no name), „Без регистрация.“ under it for a guest. The run goes on with the
+  rest at the second question, the rail counting from it.
+- **The day's card** (`internal/card`, `/card/<issue>-<shape>.png`), for a link that carries no question, drawn once, by the server, one look in every theme: the
   picture a shared link's preview shows, and the one the sheet shows and shares. The mark and the name, „Брой 9 · 20
   ноември“ small (on a national day „3 март · Освобождението“ after it), the score big as the result's hero („6 от
   9“: a thumbnail says it at a glance), „Десет въпроса на ден, едни и същи за цяла България.“ under it (the card
@@ -565,7 +581,7 @@ the same forever (`face.test.ts`).
   upper left half, dashed and hollow: they part in grey too), and almanac.bg. No streak, no name, no answer. In the
   same look the site's own picture (`/og.png`): the mark and the name,
   „Десет въпроса на ден, едни и същи за цяла България.“, a day's ten tiles and almanac.bg.
-- **The sheet** („Сподели резултата“): the card, the text, „Сподели“ (the text with its link, through the device's
+- **The sheet** („Сподели резултата“): the link's card (its question's, else the day's), the text, „Сподели“ (the text with its link, through the device's
   share sheet), „Копирай текста“, and „Сподели картинката“ where the device shares a picture. Never the text and the
   card together: an app given both may keep only the picture (WhatsApp on an iPhone), and the link is the share's
   point.

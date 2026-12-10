@@ -142,7 +142,7 @@ func (s *Server) requestFriend(w http.ResponseWriter, r *http.Request) error {
 // askSharer asks whoever shared the day by the link the player played it by (play.AskSharer), within the limits of
 // any request (requestFriend's) and the link's own (play.SharerAsks). Its answer is the same whoever it went to, and
 // whether a request was made or one stood already; and none of its failures depends on whose the link is: it names
-// nobody (DECISIONS.md, Sharing: unsigned).
+// nobody (DECISIONS.md, Sharing: the link says a first name at most, which is no one's id).
 func (s *Server) askSharer(w http.ResponseWriter, r *http.Request, u *account.User, link string) error {
 	m := linkOf.FindStringSubmatch(link)
 	if m == nil {

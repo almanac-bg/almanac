@@ -142,9 +142,10 @@ export async function startDay(page: Page, button = "Играй"): Promise<void>
 }
 
 /** Plays a run's ten questions, solo: answer, see the answer (and its fact), and move on. Each question opens at the
- * top of the page, wherever the answer before it was scrolled to. */
-export async function playRun(page: Page): Promise<void> {
-  for (let n = 0; n < 10; n++) {
+ * top of the page, wherever the answer before it was scrolled to. From the `from`th on (a link's question answered
+ * first: the rest). */
+export async function playRun(page: Page, from = 0): Promise<void> {
+  for (let n = from; n < 10; n++) {
     await expect(page.locator(".question-head")).toContainText(`${n + 1} от 10`, { timeout: 10_000 });
     expect(await page.evaluate(() => scrollY)).toBe(0);
     await answer(page);

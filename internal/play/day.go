@@ -155,9 +155,9 @@ func (g *Game) voidQuestion(tx *sql.Tx, day string, n int) error {
 			continue
 		}
 		switch {
-		case r.at > n:
+		case r.at > r.step(n):
 			err = g.recount(tx, r)
-		case r.at == n && !r.finished:
+		case r.at == r.step(n) && !r.finished:
 			err = g.passVoid(tx, r)
 		}
 		if err != nil {
@@ -236,7 +236,7 @@ func (r *run) justBefore(n int) bool {
 		return false
 	}
 	for i := n + 1; i < r.at; i++ {
-		if !r.picks[i].Void {
+		if !r.picks[r.pos(i)].Void {
 			return false
 		}
 	}
@@ -244,11 +244,11 @@ func (r *run) justBefore(n int) bool {
 }
 
 // voidNow is whether the question a run stands at counts for nobody.
-func (r *run) voidNow() bool { return !r.finished && r.at < len(r.picks) && r.picks[r.at].Void }
+func (r *run) voidNow() bool { return !r.finished && r.at < len(r.picks) && r.picks[r.now()].Void }
 
 // skipVoid moves a run on past the questions where it stands that count for nobody.
 func (r *run) skipVoid() {
-	for r.at < len(r.picks) && r.picks[r.at].Void {
+	for r.at < len(r.picks) && r.picks[r.now()].Void {
 		r.at++
 	}
 }
@@ -314,32 +314,42 @@ func trailsOf(ctx context.Context, q interface {
 		return nil, err
 	}
 	for _, r := range runs {
-		out[r] = trailOf(picks, len(picks), of[r])
+		out[r] = trailOf(picks, -1, len(picks), of[r])
 	}
 	return out, nil
 }
 
-// trailOf is a run's trail from its answers' marks (in order): each answer's, and, in its place, a question that
-// counts for nobody, answered or passed over before at.
-func trailOf(picks []Pick, at int, marks []markAt) []Mark {
-	out := []Mark{}
-	next := 0 // the first question not in the trail yet
-	voids := func(upto int) {
-		for ; next < upto && next < len(picks); next++ {
-			if picks[next].Void {
-				out = append(out, Mark{Void: true})
-			}
-		}
-	}
+// trailOf is a run's trail from its answers' marks (by their places in the issue: markAt.n), in the order a run that
+// deals the question at place first first (-1: none, the issue's order) dealt them: each answer's, and, in its place, a
+// question that counts for nobody, answered or passed over before step at.
+func trailOf(picks []Pick, first, at int, marks []markAt) []Mark {
+	by := make(map[int]Mark, len(marks))
+	end := at
 	for _, a := range marks {
-		voids(a.n)
-		m := a.m
-		if a.n < len(picks) && picks[a.n].Void {
-			m = Mark{Void: true}
-		}
-		out = append(out, m)
-		next = a.n + 1
+		by[a.n] = a.m
+		end = max(end, stepOf(a.n, first)+1)
 	}
-	voids(at)
+	out := []Mark{}
+	for s := 0; s < end && s < len(picks); s++ {
+		p := dealtAt(s, first)
+		if picks[p].Void {
+			out = append(out, Mark{Void: true})
+		} else if m, ok := by[p]; ok {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// IssueTrail is a finished run's trail in the issue's order: as dealt, unless it dealt a shared link's question first
+// (State.First).
+func IssueTrail(s State) []Mark {
+	if s.First == nil || len(s.Trail) != s.Total {
+		return s.Trail
+	}
+	out := make([]Mark, len(s.Trail))
+	for i, m := range s.Trail {
+		out[dealtAt(i, *s.First)] = m
+	}
 	return out
 }

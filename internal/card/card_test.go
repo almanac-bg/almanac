@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -225,6 +226,104 @@ func TestFacesHaveTheLetters(t *testing.T) {
 		for _, r := range strings.ReplaceAll(text, " ", "") {
 			if _, ok := f.GlyphAdvance(r); !ok {
 				t.Errorf("%s has no %q", name, r)
+			}
+		}
+	}
+}
+
+// A shared question's card is a PNG of the size link previews take, drawn the same each time; it says how many know
+// it only from play.KnownFrom (Known −1: no number, no segment lit), and fits a long question; CARD_OUT keeps them to
+// look at.
+func TestDrawQuestion(t *testing.T) {
+	long := strings.Repeat("Кой от тези автори е написал най-дългия роман, издаден на български език през XX век? ", 4)
+	for name, q := range map[string]Question{
+		"q-few": {Date: "6 декември", Chapter: "movies", Text: "Кой режисира филма „Козият рог“ (1972)?", Known: 41,
+			Name: "Мария"},
+		"q-many": {Date: "6 декември", Chapter: "geography", Text: "Кой е най-високият връх в България?", Known: 81,
+			Name: "Ралица"},
+		"q-none": {Date: "6 декември", Chapter: "history", Text: "В коя година е Съединението на България?", Known: -1},
+		"q-long": {Date: "24 май", National: "Денят на българската азбука и култура", Chapter: "literature", Known: 7,
+			Name: "Лисица 936", Text: long},
+		"q-signs": {Date: "1 януари", Chapter: "science", Text: "Колко е 2² × π при 100 °C… и „’“ – № 5?", Known: 100,
+			Name: "Éva"},
+	} {
+		b, err := DrawQuestion(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		img, err := png.Decode(bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := img.Bounds().Size(); s.X != Width || s.Y != Height {
+			t.Errorf("%s: %v", name, s)
+		}
+		if again, _ := DrawQuestion(q); !bytes.Equal(b, again) {
+			t.Errorf("%s: drawn differently the second time", name)
+		}
+		// The dial's segments, half-way between its radii: as many in the chapter's colour as in ten know it.
+		lit := 0
+		for i := range 10 {
+			a, r := (float64(i)+0.5)/10*2*math.Pi, (dialOut+dialIn)/2
+			c := color.RGBAModel.Convert(img.At(int(dialX+r*math.Sin(a)), int(dialY-r*math.Cos(a)))).(color.RGBA)
+			if c == vivid[q.Chapter] {
+				lit++
+			}
+		}
+		if want := max(0, int(math.Round(float64(q.Known)/10))); lit != want {
+			t.Errorf("%s: %d segments lit, want %d", name, lit, want)
+		}
+		if dir := os.Getenv("CARD_OUT"); dir != "" {
+			if err := os.WriteFile(filepath.Join(dir, name+".png"), b, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if KnownWords(-1) != "" || KnownWords(49) != "Само 49 % знаят" || KnownWords(50) != "50 % знаят" {
+		t.Error(KnownWords(49), KnownWords(50))
+	}
+	if DareWords("") != "Някой го знаеше. А ти?" {
+		t.Error(DareWords(""))
+	}
+}
+
+// Every letter of the sample bank's questions is in the face a shared question's card sets them in
+// (web/src/fonts/subset.sh, card=).
+// A question's words on the card's paper are five lines at most, however long: the fifth cut short with „…“.
+func TestQuestionLinesFive(t *testing.T) {
+	p, err := newPicture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, words := range []int{3, 30, 60, 200} {
+		text := strings.TrimSpace(strings.Repeat("Кой написа романа „Под игото“? ", words/4+1))
+		qs, lines := questionLines(p, text, bodyEnd-body-52)
+		if len(lines) > 5 || qs < 24 || qs > 44 {
+			t.Errorf("%d words: %d lines at %v", words, len(lines), qs)
+		}
+		if words == 200 && !strings.HasSuffix(lines[len(lines)-1], "…") {
+			t.Errorf("cut without „…“: %q", lines[len(lines)-1])
+		}
+	}
+}
+
+func TestFacesHaveTheQuestions(t *testing.T) {
+	b, problems := bank.Load("../../bank/sample")
+	if len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	all, err := fonts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := opentype.NewFace(all["sofia-sans-800"], &opentype.FaceOptions{Size: 20, DPI: 72, Hinting: font.HintingNone})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range b.Questions {
+		for _, r := range q.Base().Text {
+			if _, ok := f.GlyphAdvance(r); !ok {
+				t.Errorf("%s: sofia-sans-800 has no %q", q.Base().ID, r)
 			}
 		}
 	}

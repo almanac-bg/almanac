@@ -168,6 +168,16 @@ func (s *Server) startDay(w http.ResponseWriter, r *http.Request) error {
 		// This browser started today's issue already, as someone else: a run begun now writes grey (handoff.go).
 		ctx = play.SecondPlay(ctx, u.ID)
 	}
+	// Via is the shared link the page was opened at („13-k4f2m7qa“), if any: a new run deals its question first
+	// (play.StartDay). A start that sends none (no body) is any other.
+	var in struct {
+		Via string `json:"via"`
+	}
+	_ = readJSON(r, &in)
+	if m := linkOf.FindStringSubmatch(in.Via); m != nil {
+		issue, _ := strconv.Atoi(m[1])
+		ctx = play.ByLink(ctx, issue, m[2])
+	}
 	st, err := s.game.StartDay(ctx, u.ID)
 	if err != nil {
 		return err

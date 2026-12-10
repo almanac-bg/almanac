@@ -22,7 +22,8 @@ export function markAt(f: FriendDay, n: number): "right" | "close" | "wrong" | "
 export const fewFriends = 4;
 
 /** A name as a short line says it: its first word („Стоян“ of „Стоян Тодоров“), but whole where the next word is a
- * number („Лисица 936“: the animal alone names nobody). */
+ * number („Лисица 936“: the animal alone names nobody). The server's play.FirstName is the same (both answer
+ * internal/play/testdata/first_names.json). */
 export function shortName(name: string): string {
   const words = name.trim().split(/\s+/);
   return words.length > 1 && /^\d+$/.test(words[1] ?? "") ? `${words[0]} ${words[1]}` : (words[0] ?? "");

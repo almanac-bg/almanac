@@ -84,7 +84,7 @@ func (g *Game) judgeAnswer(tx *sql.Tx, r *run, gr bank.Graded, ms int64) error {
 		return nil
 	}
 	b := g.Bank()
-	if q, ok := b.Get(r.picks[r.at].ID); !ok || time.Duration(ms)*time.Millisecond >= Floor(q) {
+	if q, ok := b.Get(r.picks[r.now()].ID); !ok || time.Duration(ms)*time.Millisecond >= Floor(q) {
 		return nil
 	}
 	is, err := judge(context.Background(), tx, b, r.id, r.picks, g.Now())
