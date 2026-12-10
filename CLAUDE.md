@@ -29,7 +29,8 @@ twenty where speed counts, for players with a profile, an exception the owner ma
 The day's ten questions are the heart of the game: the habit a player comes back for. Everything
 else serves it or stays out of its way. The game already has many systems; a new one must replace something or prove
 it's needed, and quiet beats loud (a new player sees the day and the chapters first, a game's news is three cards at
-most). A change is judged by whether players come back: the retention numbers in `/admin`.
+most). A change is judged first by whether we, playing it ourselves, love it, never by guessing what others would
+like (DECISIONS.md, „Made for ourselves“); the retention numbers in `/admin` then say what happened.
 
 ## Where things are
 
