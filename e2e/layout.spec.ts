@@ -77,7 +77,9 @@ const textNow = (page: Page, percent: number) =>
 
 /** Until what the screen shows has come and holds still: the fonts, the question's pictures, and every short
  * movement (an answer's beats, a panel sliding in) run to its end; the clock and the line to the next question
- * (seconds long) go on. */
+ * (seconds long) go on. And then a frame drawn: what the page lays out in the browser's own turn before it draws (a
+ * question's picture fitted to its room: questions.ts) is done. The check above can pass at once, before any frame:
+ * on CI, at ten frames a second, the page was read as no player sees it, its picture not yet fitted. */
 async function settled(page: Page): Promise<void> {
   await page.waitForFunction(
     () =>
@@ -90,6 +92,7 @@ async function settled(page: Page): Promise<void> {
     undefined,
     { polling: "raf", timeout: 10_000 },
   );
+  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
 }
 
 /** What `check` finds by day and by night, each line with its scheme (the look's colours change, never its room). */

@@ -228,38 +228,45 @@ export function picture(view: View, fit = false): Child {
     // The picture is in the question's head, the answers at the screen's foot (or beside it, on a laptop): it takes
     // the room between them less a little (fitSlack), and gives back what the page runs past the screen. Answered, it
     // stays as it was.
-    let watching = false;
-    const size = () => {
+    // What the room depends on: the picture, and once it's in the page, the head, the answers and the column.
+    const watched: Element[] = [img];
+    /** Sizes the picture to the room it has; says whether that changed it. */
+    const size = (): boolean => {
       const head = img.closest(".q-head");
       const grid = head?.parentElement;
       const col = grid?.querySelector(":scope > .a-col");
-      if (!img.isConnected || img.closest(".revealed") || !head || !grid || !col) return;
-      if (!watching) {
-        // In the page now: what the room depends on, watched from here on (the picture itself already is).
-        watching = true;
-        for (const el of [head, grid, col]) watch.observe(el);
-      }
+      if (!img.isConnected || img.closest(".revealed") || !head || !grid || !col) return false;
+      if (watched.length === 1) watched.push(head, grid, col);
       const box = img.getBoundingClientRect();
+      let fit: number;
       if (col.getBoundingClientRect().left >= box.right - 1) {
         // Beside the answers (a laptop's spread): the head's column to the screen's foot.
         const room = innerHeight - 16 - head.getBoundingClientRect().bottom;
-        img.style.setProperty("--fit", `${Math.max(pictureFloor, Math.floor(box.height + room))}px`);
-        return;
+        fit = Math.max(pictureFloor, Math.floor(box.height + room));
+      } else {
+        const gap = Number.parseFloat(getComputedStyle(grid).rowGap) || 0;
+        const spare = Math.max(0, col.getBoundingClientRect().top - head.getBoundingClientRect().bottom - gap);
+        const over = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+        fit = Math.max(pictureFloor, Math.floor(box.height + spare - over - fitSlack));
       }
-      const gap = Number.parseFloat(getComputedStyle(grid).rowGap) || 0;
-      const spare = Math.max(0, col.getBoundingClientRect().top - head.getBoundingClientRect().bottom - gap);
-      const over = Math.max(0, document.documentElement.scrollHeight - innerHeight);
-      const fits = Math.floor(box.height + spare - over - fitSlack);
-      img.style.setProperty("--fit", `${Math.max(pictureFloor, fits)}px`);
+      if (img.style.getPropertyValue("--fit") === `${fit}px`) return false;
+      img.style.setProperty("--fit", `${fit}px`);
+      return true;
     };
-    // Sized once the picture is laid out in the page (not at the next frame, which may come before the question is
-    // put in: then it was never sized, and the page scrolled), and again whenever the head, the answers or the
-    // column change size: the screen, a font come in. A frame later, never in the observer's own turn: the change it
-    // makes would come back to it in that turn (the browser's „ResizeObserver loop“).
+    // Sized as soon as the picture is laid out in the page, and again whenever the head, the answers or the column
+    // change size (the screen, a font come in): in the observer's own turn, after the layout and before the page is
+    // drawn, so that it's never drawn unfitted. A frame later was too late on a slow machine: the question was drawn
+    // and read scrolling by 5px first (CI, December 2026). A change it makes would come back to the observer in that
+    // same turn (the browser's „ResizeObserver loop“ error), so it lets go of what it watches for the turn, and takes
+    // it up again at the next frame: a new watch reports at once, and sizes again (if nothing changed, nothing more).
     let frame = 0;
     const watch = new ResizeObserver(() => {
+      if (!size()) return;
+      watch.disconnect();
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(size);
+      frame = requestAnimationFrame(() => {
+        for (const el of watched) watch.observe(el);
+      });
     });
     watch.observe(img);
     onCleanup(() => {

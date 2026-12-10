@@ -52,7 +52,11 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure", locale: "bg-BG" },
   projects: [
     { name: "chromium", use: { ...devices["Pixel 7"], launchOptions: { ...quiet, executablePath: chromiumPath } } },
-    { name: "webkit", use: { ...devices["iPhone 15"] } },
+    // WebKit plays with the device's less motion, as a player may: without a graphics card (CI has none) it draws the
+    // stage's endless sweep of light anew in every frame, which a phone's graphics card only moves, and every page on
+    // the stage went to a frame a second; the specs took five times as long and „Веднага“ ran out before its tap
+    // (December 2026). The motion itself is played in Chromium and Firefox, and in WebKit where a spec asks for it.
+    { name: "webkit", use: { ...devices["iPhone 15"], reducedMotion: "reduce" } },
     {
       name: "firefox",
       use: {
