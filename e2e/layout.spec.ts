@@ -14,6 +14,9 @@
 //   sight, the answer beside it.
 // - A kept player's places (seals, a friend of a long name, /admin) and a new player's: nothing sideways, no
 //   name cut, nothing over another.
+// - A phone held either way (375 × 812, 320 × 568, 812 × 375) at the usual text, half as big again and twice it:
+//   every kind asked on one screen, or where the page scrolls the question cut (its picture shrunk first); answered,
+//   „Напред“ in sight, the right answer and the player's with it.
 //
 // And what plays along with them: the sounds start with a tap (and come back from the background), and a question
 // that's over isn't kept in memory. FIT_SHOTS=<folder> keeps a picture of each question before and after its answer.
@@ -183,8 +186,20 @@ async function askedFits(page: Page, scrolls: boolean): Promise<string[]> {
     const out: string[] = [];
     const over = document.documentElement.scrollHeight - innerHeight;
     if (!scrolls && over > 0) out.push(`the page scrolls by ${over}px`);
-    if (scrolls && document.querySelector("article.question .ask[data-cut]"))
-      out.push("the question cut, the page scrolling");
+    // Where it doesn't fit, the question gave up its room (DESIGN.md, Play): cut, its picture first down to its floor.
+    // Beside the answers (a phone on its side, a laptop), only where its own column runs past the screen.
+    const heading = document.querySelector<HTMLElement>("article.qrun .q-text");
+    const pic = document.querySelector("article.qrun .q-head .picture")?.getBoundingClientRect();
+    const head = document.querySelector("article.qrun .q-head")?.getBoundingClientRect();
+    const answers = document.querySelector("article.qrun .answering")?.getBoundingClientRect();
+    const beside = !!head && !!answers && answers.left >= head.right - 1;
+    const line = Number.parseFloat(heading ? getComputedStyle(heading).lineHeight : "") || 20;
+    const runs = beside ? (head?.bottom ?? 0) + scrollY > innerHeight : over > 1;
+    if (scrolls && runs && heading && !heading.hasAttribute("data-cut") && heading.offsetHeight > 2.5 * line)
+      out.push(`the page scrolls by ${over}px, the question whole`);
+    // (A cut takes whole lines: what it frees beyond the need, under a line, the picture takes back.)
+    if (heading?.hasAttribute("data-cut") && pic && pic.height > 120 + line + 1)
+      out.push(`the question cut, its picture ${Math.round(pic.height)}px`);
     return out;
   }, scrolls);
 }
@@ -586,6 +601,8 @@ for (const size of sizes)
             await expect(page.locator("article.question.revealed .q-next")).toBeVisible({ timeout: 40_000 });
             await settled(page);
             await shot(`${name}-after-${how}`);
+            // Where the page came to rest for the answer, before anything here scrolls it to look.
+            if (!laptop) expect.soft(await answerInSight(page), `${where}, answered ${how}: in sight`).toEqual([]);
             const said = await byDayAndNight(page, async () => [
               ...(await flaws(page)),
               ...(await brokenWords(page, cells)),
@@ -769,7 +786,7 @@ for (const size of sizes)
  * under the answers, never a sheet stuck at the screen's foot over what scrolls under it (DESIGN.md, Play); each a
  * scroll away (outOfReach). */
 async function landed(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+  const out = await page.evaluate(() => {
     const out: string[] = [];
     if (!document.querySelector(".q-said .q-word")) out.push("no verdict");
     const go = document.querySelector<HTMLElement>("article.qrun.revealed .q-next");
@@ -778,15 +795,52 @@ async function landed(page: Page): Promise<string[]> {
     if (at !== "static") out.push(`„Напред“ ${at}, not in the page's flow`);
     return out;
   });
+  return out;
 }
 
-/** Where an answer ended, at the usual text (DESIGN.md, Play): the verdict in sight on the screen; „Напред“ in the
- * page's flow under the answers, never a sheet over them; the right row (or rows) lime edge to edge. */
+/** Once answered, on a phone: „Напред“ whole on the screen, and the right row and the player's own over it (DESIGN.md,
+ * Play: the page moves as far as „Напред“ needs, the player never scrolls to find them). */
+async function answerInSight(page: Page): Promise<string[]> {
+  // As the page comes to rest after its move (smooth, and again as the fact comes in): up to three seconds.
+  let out: string[] = [];
+  for (let i = 0; i < 20; i++) {
+    out = await answerSeen(page);
+    if (!out.length) break;
+    await page.waitForTimeout(150);
+  }
+  return out;
+}
+
+const answerSeen = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    const seen = (r: DOMRect) => r.top >= -1 && r.bottom <= innerHeight + 1;
+    const go = document.querySelector("article.qrun.revealed .q-next")?.getBoundingClientRect();
+    if (!go || !seen(go)) return [`„Напред“ out of sight [${Math.round(go?.top ?? 0)}–${Math.round(go?.bottom ?? 0)}]`];
+    // A choice's right row and the player's, where the screen holds them with „Напред“ (at a large text on a phone on
+    // its side it can't: „Напред“ first, they a scroll up).
+    const rows = [
+      ...document.querySelectorAll(
+        "article.qrun :is(.choices, .pic-options) > :is(.right, .wrong), article.qrun .tf-options > :is(.right, .wrong)",
+      ),
+    ];
+    const top = Math.min(...rows.map((r) => r.getBoundingClientRect().top));
+    if (go.bottom - top <= innerHeight)
+      for (const row of rows)
+        if (!seen(row.getBoundingClientRect())) out.push(`${row.className} out of sight: ${row.textContent}`);
+    return out;
+  });
+
+/** Where an answer ended, at the usual text (DESIGN.md, Play): on a laptop the verdict in sight on the screen, on a
+ * phone „Напред“ and the answers (answerInSight); „Напред“ in the page's flow under the answers, never a sheet over them;
+ * the right row (or rows) lime edge to edge. */
 async function answerInPlace(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
     const word = document.querySelector(".q-said .q-word")?.getBoundingClientRect();
-    if (!word || word.bottom < 0 || word.top > innerHeight) out.push("the verdict out of sight");
+    if (!word) out.push("no verdict");
+    // Beside the answers (a laptop), the verdict in sight; on a phone, under them, „Напред“ is (answerInSight).
+    else if (innerWidth > 1000 && (word.bottom < 0 || word.top > innerHeight)) out.push("the verdict out of sight");
     const go = document.querySelector<HTMLElement>("article.qrun.revealed .q-next");
     if (!go) return [...out, "no „Напред“"];
     if (getComputedStyle(go).position !== "static") out.push("„Напред“ out of the page's flow");
@@ -1246,4 +1300,46 @@ for (const width of [390, 1366])
       const lefts = await firsts.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left));
       expect(Math.max(...lefts) - Math.min(...lefts), `the squares start at ${lefts}`).toBeLessThanOrEqual(1);
     });
+  });
+
+// A phone held either way, its text at its usual size, half as big again and twice it (DESIGN.md, Play): while the
+// clock runs, the question and what answers it on one screen at the usual text, a question too long for that cut with
+// „…“ at any size (its picture shrunk first); once answered, „Напред“, the right answer and the player's in sight
+// without the player scrolling.
+for (const size of [
+  { width: 375, height: 812 },
+  { width: 320, height: 568 },
+  { width: 812, height: 375 },
+])
+  test.describe(`a phone at ${size.width} × ${size.height}`, () => {
+    test.use({ viewport: size, bypassCSP: true, hasTouch: true });
+
+    for (const text of [100, 150, 200])
+      test(`at ${text} % text: every kind asked on one screen or cut, answered with „Напред“ in sight`, async ({
+        page,
+      }) => {
+        test.setTimeout(150_000);
+        if (text !== 100) await textAt(page, text);
+        const all = kinds();
+        await page.goto("/");
+        await textIs(page, text);
+        await dealt(
+          page,
+          all.map((k) => k.q.id),
+        );
+        await playDealt(page);
+        for (const [n, { name, q }] of all.entries()) {
+          const where = `${name} (${q.id})`;
+          await expect(page.locator(".question-head")).toContainText(`${n + 1} от ${all.length}`, { timeout: 10_000 });
+          await expect(page.locator("article.question .answering")).toBeVisible();
+          await settled(page);
+          // At the usual text, all on one screen (the smallest phone, a scroll away: the real bank's longest pairs).
+          expect.soft(await askedFits(page, text !== 100 || size.width < 375), `${where}, asked`).toEqual([]);
+          await answerAs(page, q, "wrong");
+          await expect(page.locator("article.question.revealed .q-next")).toBeVisible({ timeout: 40_000 });
+          await settled(page);
+          expect.soft(await answerInSight(page), `${where}, answered`).toEqual([]);
+          await next(page);
+        }
+      });
   });

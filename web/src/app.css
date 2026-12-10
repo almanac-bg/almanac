@@ -10279,6 +10279,16 @@
     transform 0.12s ease;
 }
 
+/* While it's asked, a question too long for what answers it to fit the screen under (or beside) it is cut, at a
+   whole word with „…“ (answering.ts, clamp: it measures; a picture gives up its room first); a tap reads it all. */
+.qrun:not(.revealed) .q-text {
+  --clamp: on;
+}
+
+.qrun:not(.revealed) .q-text[data-cut] {
+  cursor: pointer;
+}
+
 /* Answered, the rows settle to 52px and their letters to 24px: the letter as far from the row's top as from its side. */
 .qrun.revealed .option {
   min-height: 52px;
@@ -10940,6 +10950,11 @@
   background: var(--lime);
 }
 
+/* Those beyond the range a guess scores in, at its ends („под 40“, „над 60“): hatched, as where in it isn't known. */
+.qrun .guess-cols i.beyond {
+  background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.4) 0 3px, rgb(255 255 255 / 0.12) 3px 6px);
+}
+
 .qrun .guess-cols i.you:not(.true) {
   background: var(--you);
 }
@@ -11018,9 +11033,11 @@
   font-weight: 700;
 }
 
-/* A laptop: the head across the screen, under it two columns in the middle of its height, the question and its
-   verdict on the left, what answers it and the way on on the right. */
-@media (min-width: 900px) {
+/* A laptop, and a phone on its side: the head across the screen, under it two columns in the middle of its height,
+   the question and its verdict on the left, what answers it and the way on on the right. Answered, the columns stay
+   where they were (`--q-top`, the room over them as the answer came: run.ts), and so do the answers' rows: the verdict
+   and the fact come under the question, „Напред“ under the rows, and nothing under the pointer moves. */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 30rem) and (min-width: 35rem) {
   .playing #main:has(.qrun) {
     padding-inline: 40px;
   }
@@ -11036,8 +11053,12 @@
     gap: 22px 40px;
     /* As tall as what's in it, in the middle of the screen's height under the head; the room the answers take beyond
        the question goes under the verdict, never between it and the question. */
-    margin-block: auto;
+    margin-block: var(--q-top, auto) auto;
     padding-block: 18px;
+  }
+
+  .qrun.revealed .option {
+    min-height: 60px;
   }
 
   .qrun .q-head {
@@ -11060,6 +11081,87 @@
 
   .qrun .option {
     font-size: 1.25rem;
+  }
+}
+
+/* A phone on its side: the question and its rows smaller, so that they and „Готово“ fit its height. */
+@media (orientation: landscape) and (max-height: 30rem) and (min-width: 35rem) and (max-width: 899px) {
+  .playing #main:has(.qrun) {
+    padding-inline: max(24px, env(safe-area-inset-left)) max(24px, env(safe-area-inset-right));
+  }
+
+  .qrun .q-grid {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: 10px 24px;
+    margin-top: 2px;
+    padding-block: 0;
+  }
+
+  .qrun .q-head {
+    gap: 6px;
+  }
+
+  .qrun .q-text {
+    font-size: 1.375rem;
+  }
+
+  .qrun .option,
+  .qrun.revealed .option {
+    min-height: 44px;
+    padding-block: 4px;
+    font-size: 1rem;
+  }
+
+  .qrun .answering .btn.big,
+  .qrun .q-next {
+    min-height: 2.75rem;
+  }
+
+  .qrun .match-col > .option.match-item {
+    min-height: 40px;
+    padding-block: 4px;
+  }
+
+  .qrun .answering .match-col {
+    gap: 6px;
+  }
+
+  .qrun .split-deck {
+    height: 7.5rem;
+  }
+
+  .qrun .split-card {
+    min-height: 6rem;
+    padding-block: var(--space-3);
+  }
+
+  /* How to answer an order, pairs or a split is read, not shown (as with `tighter`): the rows take its room. */
+  .qrun:not(.revealed) .answering .hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .qrun .option.tf,
+  .qrun.revealed .option.tf {
+    min-height: 64px;
+  }
+
+  .qrun .a-col,
+  .qrun .answering,
+  .qrun .answering .options {
+    gap: 8px;
+  }
+
+  .qrun .keypad .key {
+    min-height: 40px;
+  }
+
+  .qrun .number-out {
+    min-height: 48px;
   }
 }
 
@@ -11127,7 +11229,7 @@
   white-space: nowrap;
 }
 
-/* A short laptop (650–760px high): the answered rows closer, so the verdict and „Напред“ show together. */
+/* A short laptop (650–760px high): the rows closer, so the verdict and „Напред“ show together. */
 @media (min-width: 900px) and (max-height: 760px) {
   .qrun .q-grid {
     padding-block: 8px;
@@ -11136,11 +11238,6 @@
   .qrun .a-col,
   .qrun .answering .options {
     gap: 8px;
-  }
-
-  .qrun.revealed .option:not(.pic-option, .tf, :has(> .letter)) {
-    min-height: 44px;
-    padding-block: 6px;
   }
 }
 

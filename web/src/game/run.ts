@@ -727,8 +727,11 @@ function question(
   // The way on, once the answer shows: „Напред“, or Enter.
   let due: (() => void) | null = null;
   const shown: number[] = [];
+  // „Напред“ kept in sight for a moment after the answer (below), let go of as the page goes.
+  let unwatch = () => {};
   onCleanup(() => {
     for (const t of shown) clearTimeout(t);
+    unwatch();
   });
   // A step of the answer's showing, `ms` after its first; with less motion, at once.
   const at: Stage = (ms, step) => {
@@ -816,6 +819,12 @@ function question(
   // time that didn't reach the server in time (`lost`) shows as none, and says so: the time didn't run out on the
   // player.
   const reveal = (res: Result, answer: Answer | null, lost = false) => {
+    // Beside the answers (a laptop, a phone on its side), the columns stay where they stood as the answer came, before
+    // anything in them changes: the verdict comes under the question, and nothing under the pointer moves (app.css,
+    // `--q-top`).
+    const grid = verdict.parentElement;
+    if (grid && getComputedStyle(grid).display === "grid")
+      grid.style.setProperty("--q-top", `${grid.getBoundingClientRect().top - head.getBoundingClientRect().bottom}px`);
     const kind = kindOf(res, answer);
     asked.reveal(res.reveal, answer, at, kind);
     const now = trail(res.state.trail, s.total, -1, null, recall);
@@ -872,10 +881,35 @@ function question(
       const focus = document.activeElement;
       if (!focus || focus === document.body || !focus.isConnected || (focus as HTMLElement).offsetParent === null)
         onward.focus({ preventScroll: true });
-      // The verdict in sight, if the page was scrolled past it (to a long list's „Готово“) or it came below the screen.
-      const at = verdict.getBoundingClientRect().top;
-      if (at < 0 || at > innerHeight - 48)
-        verdict.scrollIntoView({ block: "start", behavior: calm.peek() ? "auto" : "smooth" });
+      // „Напред“ and the answers in sight, the player never scrolling to find the way on or which answer was right: the
+      // page moves up as far as „Напред“ needs (under the verdict on a phone, the verdict may go up past the screen's
+      // top for it), else the verdict in sight if the page was scrolled past it. A laptop has room: nothing moves. What
+      // comes in after (the fact's lines, a chart) moves it again, for a moment, until the player scrolls themselves.
+      const behavior = calm.peek() ? "auto" : "smooth";
+      const pad = Number.parseFloat(getComputedStyle(page).paddingBottom) || 0;
+      const inSight = (first: boolean) => {
+        const need = onward.getBoundingClientRect().bottom + pad - innerHeight;
+        const said = verdict.getBoundingClientRect().top;
+        if (need > 0.5) scrollBy({ top: need, behavior });
+        else if (first && said < 0) scrollBy({ top: Math.max(said, need), behavior });
+      };
+      inSight(true);
+      // Looked at again each frame the page is still (not on its way there), as the rows settle and the fact comes in.
+      let last = -1;
+      let frame = 0;
+      const look = () => {
+        if (scrollY === last) inSight(false);
+        last = scrollY;
+        frame = requestAnimationFrame(look);
+      };
+      frame = requestAnimationFrame(look);
+      const stop = () => {
+        cancelAnimationFrame(frame);
+        for (const e of ["wheel", "touchstart", "keydown"]) removeEventListener(e, stop);
+      };
+      for (const e of ["wheel", "touchstart", "keydown"]) addEventListener(e, stop, { passive: true, once: true });
+      unwatch = stop;
+      shown.push(window.setTimeout(stop, beats.fact + 1500));
     });
   };
 

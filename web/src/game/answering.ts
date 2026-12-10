@@ -20,7 +20,7 @@
 import { ApiError, errorText, tries } from "../lib/api.ts";
 import { append, effect, h, lifetime, listen, onCleanup, type Signal, signal, untracked } from "../lib/dom.ts";
 import { type VerdictKind, verdictSays } from "../ui.ts";
-import { type Asked, ask, spokenAnswer, wholeWords } from "./questions.ts";
+import { type Asked, ask, pictureFloor, spokenAnswer, wholeWords } from "./questions.ts";
 import type { Answer, Reveal, View } from "./types.ts";
 
 /** Says something to a screen reader, in a game's live region. */
@@ -242,10 +242,12 @@ export function answering<R>(spec: AnswerSpec<R>): Answering<R> {
   };
 }
 
-/** The question on a short screen while an order or pairs are asked (app.css, `--clamp`): whole where every row and
- * „Готово“ fit the screen under it, else cut to as many lines as leave them room (two at the least), at a whole word,
- * with „…“, as the screen opens and as its size changes. Cut, it's marked `data-cut`, and a tap on it reads it all
- * (`whole`), another cuts it again. A screen reader has it all either way (its label). */
+/** The question while it's asked (app.css, `--clamp`): whole where what answers it (its rows, its pad, „Готово“) fits
+ * the screen under it (or, beside it, the question's own column fits), else cut to as many lines as leave it room (two
+ * at the least), at a whole word, with „…“, as the screen opens and as its size changes. A picture over it gives up its
+ * room first (questions.ts, picture: down to its floor), so a question is cut only where that isn't enough. Cut, it's
+ * marked `data-cut`, and a tap on it reads it all (`whole`), another cuts it again. A screen reader has it all either
+ * way (its label). Answered, it's whole again. */
 function clamp(heading: HTMLElement, text: string): void {
   const show = (s: string) => {
     heading.replaceChildren();
@@ -261,11 +263,18 @@ function clamp(heading: HTMLElement, text: string): void {
       heading.toggleAttribute("data-cut", whole);
       return;
     }
-    // Whole, how far „Готово“ under the rows goes past the screen's foot (the page at its top, as a question opens),
-    // and the lines that takes off.
-    const action = heading.closest("article")?.querySelector(".answering .btn.primary.big");
-    const foot = Number.parseFloat(getComputedStyle(document.getElementById("main") ?? heading).paddingBottom) || 0;
-    const under = (action ? action.getBoundingClientRect().bottom + scrollY : 0) + foot - innerHeight;
+    // Whole, how far what answers it goes past the screen's foot (the page at its top, as a question opens), or where
+    // it's beside the question, the question's own column; and the lines that takes off.
+    const page = heading.closest("article");
+    const head = heading.closest(".q-head")?.getBoundingClientRect();
+    const answers = page?.querySelector(".answering")?.getBoundingClientRect();
+    if (!page || !head || !answers) return;
+    const beside = answers.left >= head.right - 1;
+    const foot = Number.parseFloat(getComputedStyle(page).paddingBottom) || 0;
+    // A picture over it gives up its room first, down to its floor (questions.ts, picture): only what that leaves is cut.
+    const pic = page.querySelector(".q-head .picture")?.getBoundingClientRect().height ?? 0;
+    const give = Math.max(0, pic - pictureFloor);
+    const under = (beside ? head.bottom : answers.bottom) + scrollY + foot - innerHeight - give;
     if (under <= 0) {
       heading.removeAttribute("data-cut");
       return;
