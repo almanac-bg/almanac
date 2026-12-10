@@ -138,7 +138,7 @@
     --space-5: 24px;
     --space-6: 32px;
     --space-7: 48px;
-    --gutter: 16px;
+    --gutter: clamp(16px, 4.5vw, 40px);
     --page: 1260px;
     --r-1: 10px;
     --r-2: 16px;
@@ -166,9 +166,6 @@
     --i-nib: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5c2.6 3 5 6.2 5 9.3 0 2-1.1 3.4-2.6 4.1V18H9.6v-2.1C8.1 15.2 7 13.8 7 11.8c0-3.1 2.4-6.3 5-9.3zm0 6.3a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM8.6 19.4h6.8v2.1H8.6z'/%3E%3C/svg%3E");
     --i-gear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M9.75 4.74L9.97 2h4.06l.22 2.74 1.3.54 2.09-1.78 2.86 2.86-1.78 2.09.54 1.3 2.74.22v4.06l-2.74.22-.54 1.3 1.78 2.09-2.86 2.86-2.09-1.78-1.3.54-.22 2.74H9.97l-.22-2.74-1.3-.54-2.09 1.78-2.86-2.86 1.78-2.09-.54-1.3L2 14.03V9.97l2.74-.22.54-1.3-1.78-2.09 2.86-2.86 2.09 1.78z'/%3E%3Ccircle cx='12' cy='12' r='3.2'/%3E%3C/svg%3E");
     --i-again: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.6h-4.6'/%3E%3C/svg%3E");
-    --i-today: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3'/%3E%3Cpath d='M8 3v4M16 3v4M3.5 10h17'/%3E%3Ccircle cx='12' cy='15.25' r='1.75' fill='%23000' stroke='none'/%3E%3C/svg%3E");
-    --i-book: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 18.5V5.5A2.5 2.5 0 0 1 7.5 3H19v14H7.5A2.5 2.5 0 0 0 5 19.5 1.5 1.5 0 0 0 6.5 21H19'/%3E%3Cpath d='M9 7.5h6'/%3E%3C/svg%3E");
-    --i-friends: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.25'/%3E%3Cpath d='M3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5'/%3E%3Cpath d='M15.5 4.9a3.25 3.25 0 0 1 0 6.2M17.5 14.3c2 .6 3.5 2.4 3.5 5.2'/%3E%3C/svg%3E");
   }
 
   @media (prefers-color-scheme: dark) {
@@ -490,57 +487,65 @@
     --i: var(--i-again);
   }
 
-  .i-today {
-    --i: var(--i-today);
-  }
+  /* ---- The frame (the v7 mockup, web/DESIGN.md „The frame“): the bar at the top, the places, the stage's lights.
+     The places are three words in the stage's face, the one here underlined in the player's yellow: on a phone a flat
+     bar across the foot in the stage's dark, on a big screen in the middle of the bar at the top. ---- */
 
-  .i-book {
-    --i: var(--i-book);
+  :root {
+    /* The places' words: 19px, growing at half the rate the text does, never wider than a third of a phone. */
+    --places-size: min(calc(9.5px + 0.59375rem), 6.4vw);
+    /* The bar at a phone's foot: its words and their room (18px over, 20px under). The page ends clear of it. */
+    --foot-h: calc(var(--places-size) + 38px);
+    /* The bar's colours off the stage too (a page not yet redrawn): the frame is the same on every page. */
+    --bar: #0f1f8a;
+    --bar-you: #ffe500;
   }
-
-  .i-friends {
-    --i: var(--i-friends);
-  }
-
-  /* ---- The frame: the bar, the places ---- */
 
   #app {
-    padding-bottom: calc(var(--space-7) + 5.5rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--foot-h) + 64px + env(safe-area-inset-bottom));
   }
 
   .frame {
-    max-width: calc(var(--page) + 2 * var(--gutter));
-    margin: 0 auto;
+    position: relative;
+    z-index: 2;
     padding: env(safe-area-inset-top) max(var(--gutter), env(safe-area-inset-right)) 0
       max(var(--gutter), env(safe-area-inset-left));
+    pointer-events: none;
   }
 
   .bar {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    min-height: 60px;
+    justify-content: space-between;
+    gap: 16px;
+    padding-block: 10px;
+    /* Its empty room takes no tap: one just over a page's way back („Назад“, pulled up into the page's top) reaches it
+       (e2e/layout.spec.ts, „a finger's room“). */
+    pointer-events: none;
+  }
+
+  .bar > * {
+    pointer-events: auto;
   }
 
   /* The mark and the name, a way back to Днес. */
   .brand {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-height: 44px;
     padding: 0 0.1em 0 0;
     color: var(--ink);
-    /* At large text, no wider than leaves „Вход“ or the avatar their room on a phone. */
-    font: 900 min(calc(7.5px + 0.46875rem), 5vw) / 1 var(--font-sans);
-    letter-spacing: 0.2em;
+    font: italic 900 min(calc(12.5px + 0.78125rem), 32px) / 1 var(--display);
+    letter-spacing: 0.04em;
     text-decoration: none;
   }
 
   .rosette {
     display: block;
     flex: none;
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
   }
 
   .rosette .petal {
@@ -556,18 +561,13 @@
     display: none;
   }
 
-  .bar-me,
-  .bar-in {
-    margin-left: auto;
-  }
-
-  /* The player's avatar (ui.ts, avatar). */
+  /* The player's face (ui.ts, avatar), or „Вход“. */
   .bar-me {
     display: grid;
     place-items: center;
     min-width: 44px;
     min-height: 44px;
-    margin-right: -2px;
+    margin-right: -4px;
   }
 
   .bar-in {
@@ -576,92 +576,81 @@
     min-height: 44px;
     padding: 0 4px;
     color: var(--ink);
-    font: 800 0.9375rem / 1 var(--font-sans);
+    font: italic 900 calc(10px + 0.625rem) / 1 var(--display);
+    text-transform: uppercase;
     text-decoration: none;
   }
 
-  /* The places on a phone: a pill that floats over the page, clear of every edge, the home bar under it. */
-  /* Never wider than the page's column (a tablet, large text on a laptop): in the middle, under it. */
+  /* The places on a phone: a flat bar across the foot, in the stage's dark, the three words spread over it (in the
+     middle 40rem of a wider screen, a tablet's). */
   .places-foot {
     position: fixed;
-    right: max(12px, env(safe-area-inset-right));
-    bottom: max(12px, calc(env(safe-area-inset-bottom) - 8px));
-    left: max(12px, env(safe-area-inset-left));
-    max-width: calc(40rem - 24px);
-    margin-inline: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
     z-index: 10;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
-    padding: 5px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-full);
-    background: var(--surface);
-    box-shadow:
-      0 10px 28px rgb(20 15 38 / 0.14),
-      0 2px 6px rgb(20 15 38 / 0.08);
+    display: flex;
+    justify-content: space-around;
+    padding: 0 max(8px, env(safe-area-inset-right), calc(50% - 20rem)) env(safe-area-inset-bottom)
+      max(8px, env(safe-area-inset-left), calc(50% - 20rem));
+    background: var(--bar);
   }
 
-  .places-foot a {
+  /* A place: its word in the stage's face, heavy, slanted, in capitals; the one here in full white, underlined. */
+  :is(.places-foot, .places) a {
     position: relative;
-    display: grid;
-    place-items: center;
-    align-content: center;
-    gap: 2px;
-    /* At most a quarter taller with large text: the bar stays a bar, the page over it. */
-    min-height: min(3rem, 60px);
-    padding: 4px var(--space-1);
-    border-radius: var(--radius-full);
-    color: var(--ink-3);
-    /* Never wider than its third of a phone, nor over a quarter larger: a name holds whole however large the phone
-       sets its text. */
-    font: 800 min(0.9375rem, 18.75px, 5.25vw) / 1.1 var(--font-sans);
-    text-align: center;
+    display: block;
+    padding: 18px 6px 20px;
+    color: rgb(255 255 255 / 0.72);
+    font: italic 900 var(--places-size) / 1 var(--display);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
     text-decoration: none;
+    white-space: nowrap;
   }
 
-  /* Each place's icon over its name: the bar reads at a glance, its name says it. */
-  .places-foot a > .i {
-    font-size: min(1.375rem, 27px);
+  :is(.places-foot, .places) a[aria-current="page"] {
+    color: #fff;
   }
 
-  /* The place here: on a well, in full ink, never a heavier weight (a wider name would shift its neighbours). */
-  .places-foot a[aria-current="page"] {
-    background: var(--surface-2);
-    color: var(--ink);
-  }
-
-  /* Someone asks to be friends: a dot on Приятели. */
-  :is(.places-foot, .places) a.news::after {
+  :is(.places-foot, .places) a[aria-current="page"]::after {
     content: "";
     position: absolute;
-    top: 50%;
-    right: max(2px, calc(50% - 3.4em));
-    width: 7px;
-    height: 7px;
-    margin-top: -3.5px;
-    border-radius: var(--radius-full);
-    background: var(--ink);
+    right: 6px;
+    bottom: 10px;
+    left: 6px;
+    height: 4px;
+    background: var(--bar-you);
   }
 
-  /* On a phone the dot sits on the icon's shoulder. */
-  .places-foot a.news::after {
-    top: 7px;
-    right: calc(50% - 19px);
-    margin-top: 0;
+  /* Someone asks to be friends: a dot on Приятели, at its word's shoulder. */
+  :is(.places-foot, .places) a.news::before {
+    content: "";
+    position: absolute;
+    top: 12px;
+    right: -2px;
+    width: 7px;
+    height: 7px;
+    border-radius: var(--radius-full);
+    background: var(--bar-you);
   }
 
   @media (hover: hover) and (pointer: fine) {
-    :is(.places-foot, .places) a:hover,
+    :is(.places-foot, .places) a:hover {
+      color: #fff;
+    }
+
     .bar-in:hover {
-      color: var(--ink);
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 4px;
     }
   }
 
-  /* What a tap brings up, scrolled into sight (ui.ts, inSight): its foot clear of the places over the page's foot
-     (their 3rem, 17px of padding and line, and the phone's own inset), with room to spare. */
+  /* What a tap brings up, scrolled into sight (ui.ts, inSight): its foot clear of the places over the page's foot,
+     with room to spare. */
   .in-sight {
-    scroll-margin: var(--space-4) 0 calc(3rem + 17px + var(--space-4) + env(safe-area-inset-bottom));
+    scroll-margin: var(--space-4) 0 calc(var(--foot-h) + var(--space-4) + env(safe-area-inset-bottom));
   }
 
   /* A game has the whole screen; a new visitor's cover and the sign-in page have the frame bare: the mark where it
@@ -684,69 +673,47 @@
       max(var(--gutter), env(safe-area-inset-left));
   }
 
-  /* A big screen: the places in the bar, the avatar in the corner. Up to here (a tablet, a laptop with its text at
-     twice its size) the page is a phone's column, 40rem in the middle, never stretched from edge to edge; from here a
-     page that isn't a spread has a little more. */
+  /* A big screen: up to here (a tablet, a laptop with its text at twice its size) the page is a phone's column, 40rem
+     in the middle, never stretched from edge to edge; from here a page that isn't a spread has a little more. */
   @media (min-width: 56.25rem) {
-    :root {
-      --gutter: 40px;
-    }
-
     #main {
       max-width: 48rem;
     }
   }
 
-  /* The places in the bar at the top: on a big screen, and on any short wide one (a phone on its side, a laptop at
-     200 % zoom), where a bar at the foot took a fifth of the height and covered Днес's action. Not narrower than the smallest
-     phone on its side (568 px): the name, the three places and the face don't fit side by side below that. */
+  /* The places in the bar at the top, in its middle: on a big screen, and on any short wide one (a phone on its side, a
+     laptop at 200 % zoom), where a bar at the foot took a fifth of the height and covered Днес's action. Not narrower
+     than the smallest phone on its side (568 px): the name, the three places and the face don't fit side by side
+     below that. */
   @media (min-width: 56.25rem), (orientation: landscape) and (max-height: 30rem) and (min-width: 35rem) {
     .bar {
-      gap: var(--space-3);
-      min-height: 72px;
-    }
-
-    .brand {
-      font-size: calc(8.5px + 0.53125rem);
-    }
-
-    .rosette {
-      width: 28px;
-      height: 28px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     }
 
     .bar .places {
       display: flex;
-      gap: 6px;
-      margin-left: 28px;
+      gap: 26px;
+      grid-column: 2;
     }
 
+    .bar-me,
+    .bar-in {
+      grid-column: 3;
+      justify-self: end;
+    }
+
+    /* 44px tall, the line 6px under the word as at the foot. */
     .places a {
-      position: relative;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-height: 44px;
-      padding: 0 18px;
-      border-radius: 14px;
-      color: var(--ink-3);
-      font: 800 1rem / 1 var(--font-sans);
-      text-decoration: none;
+      padding: 12px 6px 13px;
     }
 
-    .places a > .i {
-      font-size: 1.25rem;
+    .places a[aria-current="page"]::after {
+      bottom: 3px;
     }
 
-    .places a[aria-current="page"] {
-      background: var(--surface);
-      color: var(--ink);
-    }
-
-    .places a.news::after {
-      right: 6px;
-      top: 12px;
-      margin: 0;
+    .places a.news::before {
+      top: 6px;
     }
 
     .places-foot {
@@ -765,12 +732,81 @@
   /* A phone on its side, narrower than a big screen: the places closer together, so that they fit beside the name. */
   @media (orientation: landscape) and (max-height: 30rem) and (min-width: 35rem) and (max-width: 56.24rem) {
     .bar .places {
-      gap: 2px;
-      margin-left: auto;
+      gap: 8px;
+    }
+  }
+
+  /* Off the stage (a page not yet redrawn), the places in the bar at the top are on the page's own light: in its ink. */
+  :root:not([data-heat]) .places a {
+    color: color-mix(in srgb, var(--ink) 72%, transparent);
+  }
+
+  :root:not([data-heat]) .places a[aria-current="page"] {
+    color: var(--ink);
+  }
+
+  :root:not([data-heat]) .places a[aria-current="page"]::after,
+  :root:not([data-heat]) .places a.news::before {
+    background: var(--gold);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :root:not([data-heat]) .places a:hover {
+      color: var(--ink);
+    }
+  }
+
+  /* The stage's light: three beams from above, sweeping slowly (still with less motion), white on every heat; on the
+     night red, its middle one out; none in the book. Behind everything, the page's glow under them. */
+  .lights {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .lights i {
+    position: absolute;
+    top: -20%;
+    left: 50%;
+    width: 34vmax;
+    height: 140vh;
+    margin-left: -17vmax;
+    transform-origin: 50% 0;
+    background: linear-gradient(to bottom, rgb(255 255 255 / 0.2), transparent 75%);
+    clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+    filter: blur(18px);
+    opacity: 0.55;
+    animation: sweep 12s ease-in-out infinite alternate;
+  }
+
+  .lights i:nth-child(1) {
+    left: 18%;
+  }
+
+  .lights i:nth-child(3) {
+    left: 82%;
+    animation-direction: alternate-reverse;
+  }
+
+  :root:not([data-heat]) .lights,
+  :root[data-heat="book"] .lights,
+  :root[data-heat="night"] .lights i:nth-child(2) {
+    display: none;
+  }
+
+  :root[data-heat="night"] .lights i {
+    background: linear-gradient(to bottom, rgb(255 43 74 / 0.28), transparent 75%);
+  }
+
+  @keyframes sweep {
+    from {
+      transform: rotate(-22deg);
     }
 
-    .places a {
-      padding: 0 10px;
+    to {
+      transform: rotate(22deg);
     }
   }
 
@@ -6882,21 +6918,6 @@
     gap: var(--space-2);
   }
 
-  /* The places at a phone's foot: a name no bigger than its third of the screen holds whole (a phone that enlarges
-     the text itself), and where even that doesn't fit, it breaks onto a second line, never cut or run into the next. */
-  .tighter .places-foot a {
-    font-size: min(0.8125rem, 5.25vw);
-    overflow-wrap: anywhere;
-    hyphens: auto;
-  }
-
-  /* Its dot in the corner of its place, clear of the name that fills it. */
-  .tighter .places-foot a.news::after {
-    top: 6px;
-    right: 6px;
-    margin-top: 0;
-  }
-
   /* A title's long word breaks where it must, wherever the title sits. */
   .tight h1,
   .tight h2 {
@@ -7162,6 +7183,8 @@
   --lift: 0 6px 0 var(--deep);
   --scrim: rgb(0 0 0 / 0.5);
   --danger: #ffd2cc;
+  --bar: var(--deep);
+  --bar-you: var(--you);
 }
 
 :root[data-heat="h2"] {
@@ -7197,6 +7220,7 @@
   --stage: #0b0712;
   --deep: #3a0a14;
   --you: var(--gold);
+  --bar: #000;
 }
 
 /* Paper: set in ink, whatever stage it's on. */
@@ -7222,7 +7246,8 @@
     .invitation,
     .rows.waiting,
     .month-sheet,
-    .group-card
+    .group-card,
+    .paper
   ) {
   --ink: #17141f;
   --ink-2: #3d3946;
@@ -7277,7 +7302,8 @@
       .invitation,
       .rows.waiting,
       .month-sheet,
-      .group-card
+      .group-card,
+      .paper
     ) {
     color: var(--ink);
   }
@@ -7299,11 +7325,6 @@
      still between a page on the stage and one off it); white on the stage. */
   :root {
     --display: "Sofia Sans Extra Condensed", "Arial Narrow", "Sofia Sans", sans-serif;
-  }
-
-  .brand {
-    font: italic 900 min(1.5rem, 24px, 6.5vw) / 1 var(--display);
-    letter-spacing: 0.02em;
   }
 
   :where(:root[data-heat]) .brand {
@@ -7334,26 +7355,6 @@
     justify-items: center;
     gap: var(--space-2);
     width: 100%;
-  }
-
-  :is(.issue, .result-head) .masthead {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0 12px;
-    width: 100%;
-    margin: 0;
-    padding: 8px 0;
-    border-top: 2px solid rgb(255 255 255 / 0.85);
-    border-bottom: 1px solid rgb(255 255 255 / 0.5);
-    font: italic 800 min(0.9375rem, 17px) / 1.2 var(--display);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-
-  :is(.issue, .result-head) .masthead > span + span::before {
-    content: "·";
-    margin-right: 12px;
   }
 
   .issue-date {
@@ -7500,43 +7501,6 @@
     :where(:root[data-heat]) .issue .dial {
       width: min(340px, 42dvh);
     }
-  }
-
-  /* The places on the stage: words in the stage's own light, the one here underlined in the player's yellow; on a phone
-     a bar at the foot in the stage's deep colour, dark enough that its words read over a paper leaf scrolled under it. */
-  :where(:root[data-heat]) .places-foot {
-    border-color: rgb(255 255 255 / 0.14);
-    background: color-mix(in srgb, var(--deep) 86%, transparent);
-    backdrop-filter: blur(12px);
-    box-shadow: none;
-  }
-
-  /* The places' words are the stage's on every page, so that they stand still between a page on the stage and one
-     off it. */
-  :is(.places-foot, .places) a {
-    font-family: var(--display);
-    font-style: italic;
-    font-weight: 900;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-  }
-
-  :where(:root[data-heat]) :is(.places-foot, .places) a {
-    color: rgb(255 255 255 / 0.78);
-  }
-
-  :where(:root[data-heat]) :is(.places-foot, .places) a[aria-current="page"] {
-    background: none;
-    color: #fff;
-    box-shadow: inset 0 -3px 0 var(--you);
-  }
-
-  :where(:root[data-heat]) :is(.places-foot, .places) a.news::after {
-    background: var(--you);
-  }
-
-  :where(:root[data-heat]) .places a[aria-current="page"] {
-    border-radius: 0;
   }
 
   /* Under the dial, on the stage itself, nothing boxed: the streak (its number in the player's yellow), a line
@@ -8092,7 +8056,7 @@
 
   :where(:root[data-heat]) .ask {
     padding: 0;
-    color: #fff;
+    color: var(--ink);
     font-weight: 800;
     text-wrap: balance;
   }
@@ -8201,19 +8165,9 @@
     box-shadow: 0 4px 0 var(--deep);
   }
 
-  /* Buttons on the stage: the primary a slab of paper, the others a white outline, both in the display face. */
-  :where(:root[data-heat]) .btn {
-    border-radius: 6px;
-    font: italic 900 calc(10.5px + 0.65625rem) / 1 var(--display);
-    text-transform: uppercase;
-  }
-
+  /* Buttons on the stage (their shape: the stage's pieces, at the end): a slab disabled is greyed paper. */
   :where(:root[data-heat]) .btn.primary:disabled {
     color: #5f5a68;
-  }
-
-  :where(:root[data-heat]) .btn.primary {
-    font-size: calc(14px + 0.875rem);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -8707,31 +8661,6 @@
     text-align: center;
   }
 
-  .eve-page .masthead {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0 12px;
-    width: 100%;
-    margin: 0;
-    padding: 8px 0;
-    border-top: 2px solid rgb(255 255 255 / 0.85);
-    border-bottom: 1px solid rgb(255 255 255 / 0.5);
-    font: italic 800 min(0.9375rem, 17px) / 1.2 var(--display);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-
-  .eve-page .masthead > span {
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .eve-page .masthead > span + span::before {
-    content: "·";
-    margin-right: 12px;
-  }
-
   .eve-h {
     margin: 8px 0 0;
     font: italic 900 clamp(64px, 22vw, 150px) / 0.85 var(--display);
@@ -9087,6 +9016,293 @@
 
     .hall.few .seat .avatar {
       --size: 64px;
+    }
+  }
+
+  /* ---- The stage's pieces (the v7 mockup; web/DESIGN.md, „The pieces on the stage“): the type, paper, the buttons
+     and the sheets every page on the stage builds with. Display type grows at half the rate the text does. ---- */
+
+  /* A page's heading: big, heavy, slanted capitals on a hard shadow of the stage's dark („ПРИЯТЕЛИ“). */
+  .page-h {
+    margin: 8px 0 6px;
+    font: italic 900 clamp(calc(22px + 1.375rem), 13vw, calc(42px + 2.625rem)) / 0.9 var(--display);
+    text-transform: uppercase;
+    text-shadow: 0 4px 0 var(--deep);
+    text-wrap: balance;
+  }
+
+  /* A section's heading („ГРУПИ“). */
+  .section-h {
+    margin: 0 0 12px;
+    font: italic 900 calc(13px + 0.8125rem) / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  /* The masthead: a line of capitals between two rules („НЕДЕЛЯ · ДНЕС Е НИКУЛДЕН“), its parts as spans. */
+  .masthead {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 12px;
+    width: 100%;
+    margin: 0;
+    padding: 8px 0;
+    border-top: 2px solid rgb(255 255 255 / 0.85);
+    border-bottom: 1px solid rgb(255 255 255 / 0.5);
+    font: italic 800 calc(7.5px + 0.46875rem) / 1.2 var(--display);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .masthead > span {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .masthead > span + span::before {
+    content: "·";
+    margin-right: 12px;
+  }
+
+  /* A kicker: a short label over a thing, in the display face („АЛМАНАХЪТ НА“, „ДЕКЕМВРИ“). */
+  .label {
+    margin: 0;
+    font: italic 800 calc(7px + 0.4375rem) / 1.2 var(--display);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* Body text on the stage, and a quieter line under a thing. */
+  .body-text {
+    margin: 0;
+    font: 500 1.0625rem / 1.4 var(--font-sans);
+  }
+
+  .body-text.quiet {
+    font-size: 0.9375rem;
+    opacity: 0.78;
+  }
+
+  /* Paper: cream, set in ink, on a hard shadow of the stage's dark. */
+  .paper {
+    display: block;
+    border-radius: 6px;
+    background: var(--paper, #fbf7ee);
+    color: #17141f;
+    box-shadow: 0 6px 0 var(--deep, #0f1f8a);
+    text-decoration: none;
+  }
+
+  /* The one action: a slab, on the stage a slab of paper (`.paper.slab`), on paper a slab of the stage. */
+  .slab {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-height: 64px;
+    padding: 10px 20px;
+    border: 0;
+    border-radius: 6px;
+    font: italic 900 calc(15px + 0.9375rem) / 1 var(--display);
+    letter-spacing: 0.01em;
+    text-align: center;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    animation: press 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  /* A section's heading as the pages had it (`.sect-head`), on the stage: the same. */
+  :where(:root[data-heat]) .sect-head > h2 {
+    font: italic 900 calc(13px + 0.8125rem) / 1 var(--display);
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+
+  /* Any other: the outline of its own words' colour (white on the stage, ink on paper). */
+  .ghost {
+    display: grid;
+    place-items: center;
+    min-height: 52px;
+    padding: 8px 18px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, currentcolor 85%, transparent);
+    color: inherit;
+    font: italic 900 calc(10.5px + 0.65625rem) / 1 var(--display);
+    text-align: center;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .ghost.wide {
+    width: 100%;
+  }
+
+  .ghost.sm {
+    min-height: 44px;
+    font-size: calc(8.5px + 0.53125rem);
+  }
+
+  /* A quiet way (back, „Отказ“, „Затвори“): its words alone, in the display face. */
+  .quiet-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: italic 900 calc(10px + 0.625rem) / 1 var(--display);
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  /* The buttons the pages already have, on the stage: the one action (`.btn.primary`) the slab, the rest the ghost. */
+  :where(:root[data-heat]) .btn {
+    min-height: 52px;
+    border: 0;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, currentcolor 85%, transparent);
+    font: italic 900 calc(10.5px + 0.65625rem) / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) .btn.primary {
+    min-height: 64px;
+    box-shadow: var(--lift);
+    font-size: calc(15px + 0.9375rem);
+  }
+
+  /* On paper (a sheet, the ask to leave, a sheet of paper on the page) the slab is the stage's own colour, white
+     words on it, its shadow the stage's dark; never ink. */
+  :where(:root[data-heat]) :is(.sheet-panel, .leave-ask, .paper) :is(.btn.primary, .slab) {
+    background: var(--stage);
+    box-shadow: 0 6px 0 var(--deep);
+    color: #fff;
+  }
+
+  :where(:root[data-heat]) :is(.sheet-panel, .leave-ask, .paper) .btn.primary:disabled {
+    background: var(--stage);
+    color: rgb(255 255 255 / 0.6);
+  }
+
+  /* A sheet over the page: paper from the foot on a phone, in the middle on a big screen, over the stage's dark; its
+     heading heavy and slanted, its quiet ways out in the display face. Its words are the paper's ink, never the
+     stage's white, whatever is in it. */
+  :where(:root[data-heat]) .sheet {
+    background: color-mix(in srgb, var(--deep) 72%, transparent);
+  }
+
+  :where(:root[data-heat]) :is(.sheet-panel, .leave-ask) {
+    border-radius: 6px 6px 0 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 1.0625rem;
+  }
+
+  :where(:root[data-heat]) .leave-layer {
+    background: color-mix(in srgb, var(--deep) 72%, transparent);
+  }
+
+  :where(:root[data-heat]) :is(.sheet-panel > h2, .sheet-head > h2, .leave-text) {
+    font: italic 900 calc(15px + 0.9375rem) / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) :is(.sheet-head > .link, .sheet-skip) {
+    min-height: 44px;
+    color: var(--ink);
+    font: italic 900 calc(10px + 0.625rem) / 1 var(--display);
+    text-decoration: none;
+    text-transform: uppercase;
+  }
+
+  .link.tap.sheet-skip {
+    justify-self: center;
+  }
+
+  :where(:root[data-heat]) :is(.sheet-panel, .leave-ask) input {
+    border-radius: 6px;
+  }
+
+  @media (min-width: 56.25rem) {
+    :where(:root[data-heat]) :is(.sheet-panel, .leave-ask) {
+      border-radius: 6px;
+      box-shadow: 0 8px 0 rgb(0 0 0 / 0.55);
+    }
+  }
+
+  /* The way in, in the bar: a quiet link, underlined (the mockup's „ВЛЕЗ“). */
+  :where(:root[data-heat]) .bar-in {
+    color: #fff;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+
+  /* The questions reviewed, in their sheet: each a leaf of the paper's, its chapter a kicker beside its number (no
+     white chip on paper), how it went on one line. */
+  :where(:root[data-heat]) .reviewed {
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--paper) 90%, var(--ink));
+  }
+
+  :where(:root[data-heat]) .reviewed-n {
+    font: italic 900 calc(11px + 0.6875rem) / 1 var(--display);
+  }
+
+  :where(:root[data-heat]) .reviewed .chip {
+    min-height: 0;
+    padding: 0;
+    background: none;
+    color: var(--ink);
+    font: italic 800 calc(7px + 0.4375rem) / 1.2 var(--display);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) .reviewed-says {
+    font: italic 900 calc(8px + 0.5rem) / 1.2 var(--display);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* A word said once on a page (signed in, the profile gone, an issue past): a slip of paper under the masthead, never
+     over it. */
+  :where(:root[data-heat]) .notice {
+    border-radius: 6px;
+    background: var(--paper);
+    box-shadow: 0 6px 0 var(--deep);
+    color: #17141f;
+    font: 600 1rem / 1.4 var(--font-sans);
+  }
+
+  /* Under a pointer: a word underlined, an outline filled with a tint of its own words, a slab lifted a little; the
+     words always stay their colour on what's under them (e2e/stage.spec.ts). */
+  @media (hover: hover) and (pointer: fine) {
+    :is(.quiet-link, .sheet-skip):hover,
+    :where(:root[data-heat]) .sheet-head > .link:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 4px;
+    }
+
+    .ghost:hover,
+    :where(:root[data-heat]) .btn:hover:not(:disabled, .primary) {
+      background: color-mix(in srgb, currentcolor 12%, transparent);
+    }
+
+    .slab:hover,
+    :where(:root[data-heat]) .btn.primary:hover:not(:disabled) {
+      opacity: 1;
+      filter: brightness(1.06);
+    }
+
+    :where(:root[data-heat]) :is(.sheet-panel, .leave-ask, .paper) .btn.primary:hover:not(:disabled) {
+      background: var(--stage);
     }
   }
 }

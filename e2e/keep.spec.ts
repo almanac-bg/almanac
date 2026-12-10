@@ -369,8 +369,8 @@ test("come from the streak's mail, signed out: the way in comes first", async ({
   await expect(page.getByRole("heading", { name: "Влез в профила си" })).toBeVisible();
   await expect(page.getByLabel("Имейл")).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
-  // Without the mail, the way in is the cover's „Вход“ only.
+  // Without the mail, the way in is the cover's „Влез“ only.
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Влез в профила си" })).toHaveCount(0);
-  await expect(page.locator(".bar-in")).toHaveText("Вход");
+  await expect(page.locator(".bar-in")).toHaveText("Влез");
 });

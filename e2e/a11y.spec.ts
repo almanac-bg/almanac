@@ -63,9 +63,16 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.locator(".after .verdict")).not.toHaveAttribute("role");
       if (n === 0) {
         await expect(page.locator(".after .up-next-go")).toBeVisible();
-        // Once what fades in has (a colour mid-fade isn't one to judge).
+        // Once what fades in has (a colour mid-fade isn't one to judge); the stage's light sweeps for good.
         await page.waitForFunction(() =>
-          document.getAnimations().every((a) => !(a instanceof CSSAnimation) || a.playState !== "running"),
+          document
+            .getAnimations()
+            .every(
+              (a) =>
+                !(a instanceof CSSAnimation) ||
+                a.playState !== "running" ||
+                a.effect?.getComputedTiming().endTime === Number.POSITIVE_INFINITY,
+            ),
         );
         const { violations } = await new AxeBuilder({ page }).analyze();
         expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
@@ -87,7 +94,11 @@ for (const scheme of ["light", "dark"] as const) {
     // The rivals in (none yet: why), and the result's moment over (feel.ts: the dial's signs, the score), every part
     // as it stays.
     await expect(page.locator(".rivals")).toContainText("Още нямаш приятели.");
-    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Number.POSITIVE_INFINITY),
+    );
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     // The score's sheet in the sheet's ink.

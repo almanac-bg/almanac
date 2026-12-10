@@ -277,7 +277,7 @@ test("„Вход“ is a page of its own: the form alone, back where it was com
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator(".issue")).toBeVisible();
   // From the cover: back to it, then in, and on the cover again, signed in.
-  await page.getByRole("link", { name: "Вход", exact: true }).click();
+  await page.getByRole("link", { name: "Влез", exact: true }).click();
   await expect(page).toHaveURL(/\/signin$/);
   await bare();
   await expect(page.getByRole("heading", { name: "Влез в профила си", level: 1 })).toBeVisible();
@@ -295,7 +295,7 @@ test("„Вход“ is a page of its own: the form alone, back where it was com
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator(".issue")).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { flashed: boolean }).flashed)).toBe(false);
-  await page.getByRole("link", { name: "Вход", exact: true }).click();
+  await page.getByRole("link", { name: "Влез", exact: true }).click();
   await page.getByLabel("Имейл").fill(email);
   await page.getByRole("button", { name: "Прати ми код" }).click();
   await expect(page.getByText(`Пратихме код на ${email}`)).toBeVisible();
@@ -312,7 +312,7 @@ test("„Вход“ is a page of its own: the form alone, back where it was com
   const other = `signin-2-${info.project.name}-${Date.now()}@example.com`;
   await page.context().clearCookies();
   await page.goto("/almanac");
-  await page.getByRole("link", { name: "Вход", exact: true }).click();
+  await page.getByRole("link", { name: "Влез", exact: true }).click();
   await page.getByLabel("Имейл").fill(other);
   await page.getByRole("button", { name: "Прати ми код" }).click();
   await expect.poll(() => mailedCode(other)).not.toBe("");

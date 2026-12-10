@@ -8,9 +8,10 @@ import (
 	"testing"
 )
 
-// The browser's own bar (a phone's, over the page) and an installed app's first frame are the page's colour, by day
-// and by night: app.css's --bg, in the shell's theme-color, the client's (lib/prefs.ts, for a look chosen in
-// Настройки) and the manifest's. They were once a cream of an older look, on a cool grey page.
+// The browser's own bar (a phone's, over the page) is the page's colour, by day and by night: app.css's --bg, in the
+// shell's theme-color and the client's (lib/prefs.ts, for a look chosen in Настройки), until a screen on the stage
+// gives it the stage's (lib/heat.ts). An installed app's first frame is the stage Днес opens on (heat.ts, h1), never a
+// lavender before the blue. They were once a cream of an older look, on a cool grey page.
 func TestBrowserBarIsThePage(t *testing.T) {
 	read := func(path string) string {
 		b, err := os.ReadFile(path)
@@ -38,10 +39,14 @@ func TestBrowserBarIsThePage(t *testing.T) {
 	if want := `{ night: "` + night + `", day: "` + day + `" }`; !strings.Contains(read("../../web/src/lib/prefs.ts"), want) {
 		t.Errorf("lib/prefs.ts's barColour isn't %s", want)
 	}
+	stage := regexp.MustCompile(`h1: "(#[0-9a-f]{6})"`).FindStringSubmatch(read("../../web/src/lib/heat.ts"))
+	if stage == nil {
+		t.Fatal("lib/heat.ts has no h1 in stageColour")
+	}
 	manifest := read("../../web/public/manifest.webmanifest")
 	for _, key := range []string{"background_color", "theme_color"} {
-		if want := `"` + key + `": "` + day + `"`; !strings.Contains(manifest, want) {
-			t.Errorf("the manifest's %s isn't %s", key, day)
+		if want := `"` + key + `": "` + stage[1] + `"`; !strings.Contains(manifest, want) {
+			t.Errorf("the manifest's %s isn't Днес's stage, %s", key, stage[1])
 		}
 	}
 }

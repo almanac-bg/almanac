@@ -67,10 +67,10 @@ test("Профил: a tap on the face gives another, nobody else's, kept, and th
   await expect(face).not.toHaveAttribute("data-face", was ?? "");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const now = await face.getAttribute("data-face");
-  // Kept: Профил shows it again, and the bar's way to Профил wears it everywhere but on Профил itself.
+  // Kept: Профил shows it again, and the bar's face (the way to the Алманах) wears it on every page, Профил too.
   await page.reload();
   await expect(face).toHaveAttribute("data-face", now ?? "");
-  await expect(page.locator(".bar-me")).toBeHidden();
+  await expect(page.locator(".bar-me .avatar")).toHaveAttribute("data-face", now ?? "");
   await page.goto("/almanac");
   await expect(page.locator(".bar-me .avatar")).toHaveAttribute("data-face", now ?? "");
 });
@@ -160,10 +160,12 @@ test("a link to oneself goes to Профил, wherever one's name is: never to o
   await playRun(page);
   const me = await page.evaluate(async () => (await (await fetch("/api/me")).json()).user as { tag: string });
   // The result, with its rivals: nowhere a link to the player's own page by its tag; their face in the corner is the
-  // way to Профил.
+  // way to their Алманах, and Профил is at its foot.
   await expect(page.locator(".rivals")).toBeVisible();
   await expect(page.locator(`a[href="/players/${me.tag}"]`)).toHaveCount(0);
   await page.locator(".bar-me").click();
+  await expect(page).toHaveURL(/\/almanac$/);
+  await page.getByRole("link", { name: "Профил и настройки" }).click();
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.getByRole("button", { name: "Друго лице" })).toBeVisible();
 });

@@ -1,6 +1,6 @@
-// АЛМАНАХ's web client: its frame — the bar (the rosette and the name, the three places on a big screen, the
-// player's avatar in the corner: Профил and Настройки), the double rule under it, the three places as words at the
-// foot of a phone's screen — and the screen the router puts under it. A game has the whole screen: the frame steps
+// АЛМАНАХ's web client: its frame — the stage's lights, the bar (the rosette and the name, the three places in its
+// middle on a big screen, the player's avatar in the corner: Профил and Настройки), the three places as words in a bar
+// across the foot of a phone's screen — and the screen the router puts under it. A game has the whole screen: the frame steps
 // aside while one is under way. A new visitor's cover (the day alone: screens/today.ts) and the sign-in page
 // (`/signin`) have the frame bare: the mark where it always is, no places (and on the sign-in page no „Вход“).
 
@@ -28,20 +28,20 @@ import { avatar, rosette } from "./ui.ts";
 /** The three places (DECISIONS.md, „The direction“): where each goes, its name, and which paths are part of it. A game
  * of the day is played on Днес, and its board is on its result; Повторение too, after it, and Вечерта, the day's hall
  * at 21:00. */
-const places: [href: string, label: string, icon: string, here: (p: string) => boolean][] = [
-  ["/", "Днес", "today", (p) => p === "/" || p === "/recall" || p === "/evening"],
-  ["/almanac", "Алманах", "book", (p) => /^\/almanac(\/|$)/.test(p)],
-  ["/friends", "Приятели", "friends", (p) => /^\/(friends|players|groups)(\/|$)/.test(p)],
+const places: [href: string, label: string, here: (p: string) => boolean][] = [
+  ["/", "Днес", (p) => p === "/" || p === "/recall" || p === "/evening"],
+  ["/almanac", "Алманах", (p) => /^\/almanac(\/|$)/.test(p)],
+  ["/friends", "Приятели", (p) => /^\/(friends|players|groups)(\/|$)/.test(p)],
 ];
 
 reportErrors();
 applyPrefs();
 keepFresh();
 
-/** The places as links (the bar's on a big screen, the foot's on a phone): the one here marked; a dot on Приятели
- * while something has come there since the player last looked (friendsNews). */
+/** The places as links (the bar's on a big screen, the foot's on a phone), words alone: the one here underlined in the
+ * player's yellow; a dot on Приятели while something has come there since the player last looked (friendsNews). */
 const placeLinks = () =>
-  places.map(([href, label, icon, here]) =>
+  places.map(([href, label, here]) =>
     h(
       "a",
       {
@@ -50,7 +50,6 @@ const placeLinks = () =>
         // News in Приятели since the player last looked: a dot on it.
         class: () => (href === "/friends" && friendsNews() ? "news" : ""),
       },
-      h("span", { class: `i i-${icon}`, "aria-hidden": "true" }),
       label,
       () => (href === "/friends" && friendsNews() ? h("span", { class: "sr" }, " (има ново)") : null),
     ),
@@ -62,18 +61,20 @@ if (root) draw(root);
 /** The frame and the screen under it, started. */
 function draw(root: HTMLElement): void {
   const main = h("main", { id: "main" });
-  // The bar's corner: the player's avatar, Профил (and Настройки in it; not on Профил itself, whose page has it).
-  // Without a profile yet (or on the cover, not signed in), the way in; on the way in itself, nothing. Drawn again only
+  // The bar's corner: the player's face, the way to their Алманах (the v7 mockup's), on every page; Профил and
+  // Настройки are at the Алманах's foot (screens/almanac.ts). Without a profile yet (or on the cover, not signed in), the way in; on the way in itself, nothing. Drawn again only
   // when which of these it is changes, or the face: a link drawn anew on every change to the player went from under a
   // press when a name, saved as the press left Настройки, came back before the release, and the click went nowhere.
   const corner = computed(() => {
     if (path() === "/signin") return null;
     const u = user();
     if (!u || (cover() && !u.email)) return "in";
-    return path() === "/me" ? null : "me";
+    return "me";
   });
   const face = computed(myFace);
   mount(root, () => [
+    // The stage's light: three beams from above, tinted by the heat (app.css, .lights); a game keeps them.
+    h("div", { class: "lights", "aria-hidden": "true" }, h("i"), h("i"), h("i")),
     h(
       "header",
       { class: "frame" },
@@ -84,8 +85,9 @@ function draw(root: HTMLElement): void {
         h("nav", { class: "places", "aria-label": "Основна навигация" }, placeLinks()),
         () => {
           const c = corner();
-          if (c === "in") return h("a", { class: "bar-in", href: "/signin" }, "Вход");
-          if (c === "me") return h("a", { class: "bar-me", href: "/me", "aria-label": "Профил" }, () => avatar(face()));
+          if (c === "in") return h("a", { class: "bar-in", href: "/signin" }, "Влез");
+          if (c === "me")
+            return h("a", { class: "bar-me", href: "/almanac", "aria-label": "Твоят Алманах" }, () => avatar(face()));
           return null;
         },
       ),

@@ -170,7 +170,7 @@ function page(): Child {
         "div",
         { class: "card sheet-panel stack" },
         h("h2", { id: "sheet-title" }, `Премахваш ли ${f.name} от приятелите си?`),
-        h("button", { class: "btn danger big", type: "button", onclick: yes }, "Премахни"),
+        h("button", { class: "btn primary big", type: "button", onclick: yes }, "Премахни"),
         h("button", { class: "link tap sheet-skip", type: "button", onclick: close }, "Отказ"),
       );
     });

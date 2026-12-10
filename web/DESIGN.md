@@ -26,8 +26,41 @@ redrawn keeps the rules after this section until its turn. On the stage:
   asked, each its heat with its chapter's glyph; answered, a right one keeps its heat with a ✓, a missed one turns to
   pencil with a ✕. Its middle holds what it frames: „Играй“ (`.issue-go`) on Днес.
 - **The mark leans** (`rosette()`, the icons, `favicon.svg`): four petals at 45°, pushed apart, the upper right gold.
-- **Buttons:** the one action a slab of paper; the others a white outline; the places words in the display face, the
-  one here underlined in the player's yellow.
+- **The light** (`.lights`, in the frame, app.ts): three beams from above sweeping slowly (still with less motion),
+  white on every heat, red on the night with its middle one out, none in the book; under them the glow from above
+  (`--glow`, 14 % at most: white text holds 4.5:1 under it, `contrast.test.ts`). The stage's colour is the page's,
+  however long it is.
+- **Ден and Нощ** don't touch the stage: a page on it is the one look the mockup has, whatever the player picked
+  (`:root[data-heat]` sets its own tokens and `color-scheme: dark`, outside the layer). The choice applies only to a
+  page not yet redrawn.
+- **Every word reads on what's under it** (`e2e/stage.spec.ts`): at rest, under a pointer, in a sheet, 3:1 at the
+  least. A word's colour on the stage is a token (`--ink`: white on the stage, ink on paper), never a literal white
+  that would follow it onto paper.
+
+### The pieces on the stage
+
+The classes every page on the stage builds with (app.css, „The stage's pieces“, at its end); the mockup's
+(`site-arena/src/v5.css`) by the same names, display type growing at half the rate the text does.
+
+| Class                            | What                                                                                                                                                           |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.page-h`                        | A page's heading: display italic 900, 44–84px (13vw), capitals, a 4px hard shadow of `--deep` („ПРИЯТЕЛИ“)                                                     |
+| `.section-h`                     | A section's heading: display italic 900 26px, capitals („ГРУПИ“); `.sect-head > h2` on the stage is the same                                                   |
+| `.masthead`                      | A line of capitals between two rules (2px over, 1px under), its parts as spans joined by „·“                                                                   |
+| `.label`                         | A kicker: display italic 800 14px, capitals, 0.08em                                                                                                            |
+| `.body-text`, `.body-text.quiet` | Body text, 17px / 1.4; a quieter line, 15px at 78 %                                                                                                            |
+| `.paper`                         | Paper: `--paper`, set in ink, radius 6px, a 6px hard shadow of `--deep`                                                                                        |
+| `.slab`                          | The one action: 64px, display italic 900 30px, capitals; `.paper.slab` on the stage, a slab of the stage (its colour, white words, `--deep` under it) on paper |
+| `.ghost` (`.wide`, `.sm`)        | Any other button: a 2px outline of its own words' colour (white on the stage, ink on paper), 52px, display 21px                                                |
+| `.quiet-link`                    | A quiet way (back, „Отказ“): display italic 900 20px, capitals, no line until a pointer is on it                                                               |
+
+The pages' own buttons take these looks on the stage: `.btn.primary` the slab, `.btn` the ghost, a sheet's „Отказ“
+(`.sheet-skip`) and „Затвори“ the quiet link.
+
+- **Sheets over the page** (`sheet()`, the ask to leave a game) on the stage are paper: from the foot on a phone, in the
+  middle on a big screen on a hard black shadow, over the stage's dark; the heading display italic 900 30px in
+  capitals; the action a slab of the stage, never ink; the rest ghosts and quiet links. Everything in one is in the
+  paper's ink.
 
 ## Principles
 
@@ -52,8 +85,8 @@ redrawn keeps the rules after this section until its turn. On the stage:
   (`guardLeaving()`).
 - **Phone first, a spread on a big screen.** Every screen fits a 320px phone with no sideways scroll, at the usual
   text size and at twice it. From 56.25rem a place is two pages side by side (`.spread`, `.page-1`, `.page-2`); short of
-  that (a tablet, a laptop with its text at twice its size) the phone's column, 40rem in the middle, the places' bar as
-  wide, never a phone's page stretched from edge to edge.
+  that (a tablet, a laptop with its text at twice its size) the phone's column, 40rem in the middle, the places' words
+  as wide in the bar at the foot, never a phone's page stretched from edge to edge.
 
 ## Places and their budgets
 
@@ -61,19 +94,21 @@ Three places: **Днес** (`/`, the day's board on its result), **Алмана�
 Профил and Настройки open from the avatar in the bar (`/me`, `/settings`). Each screen holds its budget, in this order **in the HTML** (a big screen
 places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/layout.spec.ts` holds Днес's).
 
-- **The frame** (`app.ts`): the bar holds the rosette and „АЛМАНАХ“ in the display face (a way to Днес); on a big
-  screen the three places as an icon and a word (`.places`; Днес a calendar, Алманах a book, Приятели two people),
-  their words in the display face on every page, on the stage or off it, so that they never move between them; the player's avatar
-  (`.bar-me`), or „Вход“ (the sign-in page, `/signin`); in the bar too on any short wide screen (a phone on its side, a
-  laptop at 200 % zoom: one at the foot covered Днес's action). On a phone upright the places float at the foot (`.places-foot`): a
-  pill clear of every edge, its icon over its name, the current one on a well, a dot on Приятели while something has come there since the player last looked (a request),
-  gone as it opens. One frame, the same everywhere: the mark is always at the left. It
+- **The frame** (`app.ts`, the v7 mockup's): the bar across the top, the page's whole width, holds the rosette (28px)
+  and „АЛМАНАХ“ in the display face, italic 900 25px (a way to Днес), at the left; the player's face (36px, `.bar-me`: the way to their Алманах, „Твоят Алманах“, on every page; Профил and Настройки at the Алманах's foot, `.book-me`)
+  or „Влез“ (display italic 900 20px, capitals, underlined: the sign-in page, `/signin`) at the right. The three places are words alone, no icons: display italic 900
+  19px in capitals, white at 72 %, the one here white and underlined 4px in the player's yellow (`--bar-you`), a yellow
+  dot on Приятели while something has come there since the player last looked (a request), gone as it opens. From
+  56.25rem (and on any short wide screen: a phone on its side, a laptop at 200 % zoom) they are in the middle of the
+  bar (`.places`), 26px apart; on a phone upright in a flat bar across the foot (`.places-foot`), in the stage's dark
+  (`--bar`: `--deep`, black on the night; off the stage the blue stage's), spread over it (in the middle 40rem of a
+  tablet), and the page ends clear of it (`--foot-h`). The same on every page, on the stage or off it. It
   steps aside in a game (`html.playing`); on a new visitor's cover and on the sign-in page it is bare (`html.bare`):
-  the mark where it always is and no places, „Вход“ at the right on the cover, nothing at the right on the sign-in page.
+  the mark where it always is and no places, „Влез“ at the right on the cover, nothing at the right on the sign-in page.
 - **Вход** (`/signin`, `signInPage` in `screens/signin.ts`): under the bare frame, „Назад“ (to the page it was come
   from, else Днес), „Влез в профила си“, and the form, nothing else but „Какво пазим и защо“ under it, a quiet link (the email is asked for here; its way back is to Вход): the email and „Прати ми код“, then the code
   (`signIn`, the same steps and words as everywhere a code is asked for). Signed in, back to that page (Днес or Профил
-  says what came of it). Every way in by name points here: the bar's and the cover's „Вход“, Профил's „Имаш профил?
+  says what came of it). Every way in by name points here: the bar's and the cover's „Влез“, Профил's „Имаш профил?
   Влез“, a player's page's „Влез“. A player signed in already who opens it lands on Профил; Профил with nobody on the
   device is this page. The forms that keep a guest's game with an email stay where they are asked.
 - **Днес** (`screens/today.ts`), on the stage (`h1`): the issue, its action in its dial, the streak.
@@ -191,7 +226,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   counting down („4:12 / до началото“), and who is in („Мария и Калин са в залата“, or „В залата сте 37.“). A question:
   the bar (the cross, „● Вечерта · Кръг 2 от 5“, the seconds; a watcher's „● Гледаш“), the faces still in (24 at
   most), „19 продължават · половината минават в кръг 3“, the question and its answers as the day's run draws them,
-  marked as it marks them once settled, the verdict under them („Вярно.“). The cut: „Продължаваш. Отпаднаха 18.
+  marked as it marks them once settled, the verdict under them („Вярно.“). The cut, under the frame again (a question alone has the screen to itself): „Продължаваш. Отпаднаха 18.
   Следва кръг 2.“ or „Отпадна в кръг 2. 12‑о място от 37.“, the hall again with those out greyed; before the final,
   „Финал“ and the two faces large. The end: the place big („4‑то“, „място от 37“), the winner's face, who won, „Утре
   в 21:00“. Too few at 21:00: „Тази вечер в залата си само ти. Утре в 21:00 — доведи приятел.“ and „Сподели залата“.

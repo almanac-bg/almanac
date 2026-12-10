@@ -187,6 +187,8 @@ function book(p: Page): Child {
       h("div", { class: "book-leaf left" }, title, h("h2", { class: "book-h" }, "Съдържание"), contents),
       latest ? lastWritten(latest, p, rankOf(latest)) : null,
     ),
+    // The way to Профил and Настройки: the bar's face leads here, to the book (app.ts).
+    user() ? h("a", { class: "quiet-link book-me", href: "/me" }, "Профил и настройки") : null,
   );
 }
 

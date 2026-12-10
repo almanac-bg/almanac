@@ -481,7 +481,7 @@ export function avatar(face: number | undefined, opts: { size?: "s" | "l"; name?
   const n = face ?? faceFromName(opts.name ?? "");
   const f = drawFace(faceSpec(n));
   disc.innerHTML = f.svg; // drawn here from numbers, never from text
-  return h("span", { class: cls, style: `--d1:${f.d1};--d2:${f.d2}`, "data-face": String(n) }, disc);
+  return h("span", { class: cls, style: { "--d1": f.d1, "--d2": f.d2 }, "data-face": String(n) }, disc);
 }
 
 /** The mark's four petals, leaning as the wordmark's letters do: each petal the same shape, grown a little and moved

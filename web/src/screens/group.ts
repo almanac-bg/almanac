@@ -187,7 +187,7 @@ export function group([code = ""]: string[]): Child {
         h(
           "button",
           {
-            class: "btn danger big",
+            class: "btn primary big",
             type: "button",
             onclick: async () => {
               close();

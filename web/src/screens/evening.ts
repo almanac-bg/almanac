@@ -164,8 +164,10 @@ export function evening(): Child {
         const e = st.peek();
         if (!e || !m) return problem() ? failure(problem(), look) : h("p", { class: "muted eve-wait" }, "…");
         if (!("k" in m)) return lobby(e, m, now, st);
+        // A question has the screen to itself; the cut between them is the hall's page again, under the frame.
+        if (m.is === "cut") return cut(e, m.k);
         playingWhile();
-        return m.is === "cut" ? cut(e, m.k) : step(e, m.k, moment, st, now);
+        return step(e, m.k, moment, st, now);
       });
     },
   );
