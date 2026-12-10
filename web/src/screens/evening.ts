@@ -539,7 +539,7 @@ function cut(e: Evening, k: number): Child {
   if (!q || q.out === undefined) return h("p", { class: "muted" }, "…");
   const on = q.left - q.out;
   const next = on <= 2 ? "Следва финалът." : `Следва кръг ${k + 2}.`;
-  const out = `Отпаднаха ${q.out}.`;
+  const out = `${q.out === 1 ? "Отпадна" : "Отпаднаха"} ${q.out}.`;
   const me = e.me;
   const said =
     me?.seat && !me.late && me.out === k + 1
