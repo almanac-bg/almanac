@@ -9,9 +9,9 @@ import { errorText, passing } from "./lib/api.ts";
 import { hourInBulgaria } from "./lib/day.ts";
 import { append, type Child, h, listen, onCleanup, scope, signal } from "./lib/dom.ts";
 import { calm, type Scheme, scheme, setScheme } from "./lib/prefs.ts";
-import { count, formatNumber, formatValue, found, hyphenate, keepNumbers, keepShort, stakeWords } from "./lib/words.ts";
+import { formatNumber, formatValue, found, hyphenate, keepNumbers, keepShort, stakeWords } from "./lib/words.ts";
 import { empty, gradeOf, press, rankName, rankNames, wax } from "./seal.ts";
-import { chapters, chaptersAndMix, user } from "./state.ts";
+import { chaptersAndMix, user } from "./state.ts";
 
 export { formatNumber, formatValue };
 
@@ -236,9 +236,9 @@ export function seal(chapter: string, rank: number, size = 32, cls = ""): SVGSVG
   return svg;
 }
 
-/** Where a chapter stands between two ranks (play.ChapterRank; play.Step): its rank (0 before any), its ink, the ink
- * its rank starts at and the ink the next one does. */
-export interface Standing {
+/** A chapter's rank as a player's page has it (play.ChapterRank): its grade (0 before any), its ink, the ink its grade
+ * starts at and the ink the next one does. */
+export interface ChapterRank {
   chapter: string;
   level: number;
   ink: number;
@@ -246,196 +246,9 @@ export interface Standing {
   nextAt: number;
 }
 
-/** The ink still to come to the next rank: never 0 (the next rank, held for a day's count: play.StepOf). */
-const leftOf = (s: Standing) => Math.max(1, s.nextAt - s.ink);
-
-/** The steps of a chapter's way to its next rank, in ink, as its bar shows them: its way halved, and halved again at
- * its right end, until five or fewer are left, and those one ink each (5: 1, 1, 1, 1, 1; 15: 8, 4, 1, 1, 1; 250: 125, 63,
- * 31, 16, 8, 4, 1, 1, 1). So the bar is never more steps than an eye counts at a glance, and the last ones before a
- * rank are each a fact. */
-export function stepsOf(way: number): number[] {
-  const steps: number[] = [];
-  let left = Math.max(1, way);
-  while (left > 5) {
-    const half = Math.ceil(left / 2);
-    steps.push(half);
-    left -= half;
-  }
-  for (; left > 0; left--) steps.push(1);
-  return steps;
-}
-
-/** A chapter's bar as steps (stepsOf), each with how full it is, 0 to 1, and its share of the bar: the way is its ink
- * out of the next grade's (1 of 5, 40 of 50: never empty just past a grade). Each step takes half the bar the one
- * before it does, the last two alike (1/2, 1/4, 1/8, 1/8): the big ones far from the grade, the small ones near it.
- * Never the whole while the next grade isn't held; whole at Отличен, the highest. */
-export function barOf(s: Standing): { fill: number; share: number }[] {
-  // Отличен, the highest: the whole bar.
-  if (!s.nextAt) return [{ fill: 1, share: 1 }];
-  const start = 0;
-  const steps = stepsOf(s.nextAt - start);
-  let done = Math.max(0, s.nextAt - leftOf(s) - start);
-  return steps.map((n, i) => {
-    const fill = Math.min(1, done / n);
-    done = Math.max(0, done - n);
-    return { fill, share: 2 ** -Math.min(i + 1, steps.length - 1) };
-  });
-}
-
-/** Where a chapter stands, in words: the grade it holds („Добър 4“; before a first, „Още без оценка“), and what's left
- * to the next („още 8 до „Много добър 5““; nothing at Отличен). */
-export function standingWords(s: Standing): [now: string, next: string] {
-  const next = rankName(s.level + 1);
-  // Where it must break, between its halves: „още 8“, „до „Добър 4““. Отличен has nothing past it.
-  return [s.level > 0 ? rankName(s.level) : "Още без оценка", next ? `още ${leftOf(s)} до „${next}“` : ""];
-}
-
-/** Where a chapter stands, one way everywhere (Профил's seals, a chapter's head and card, the result's line): a bar in
- * the chapter's colour (in ink on its sheet) of steps filled for its ink out of the next rank's (barOf), so how many
- * are left shows without reading a number, and under it its two
- * ends named: the rank held at the left, in ink, and what's left to the next at the right. Where both don't fit on a
- * line, the right goes under the left, never cut; `named` false (a narrow card, its rank said over the bar), the right
- * one alone. The bar is for the eye: the words say it. */
-export function standing(s: Standing, named = true): HTMLElement {
-  const [now, next] = standingWords(s);
-  return h(
-    "span",
-    { class: `standing ch-${s.chapter}` },
-    h(
-      "span",
-      { class: "standing-bar", "aria-hidden": "true" },
-      barOf(s).map(({ fill, share }) =>
-        h(
-          "span",
-          { style: { "flex-grow": String(share) } },
-          h("i", { style: { width: `${Math.round(fill * 1000) / 10}%` } }),
-        ),
-      ),
-    ),
-    h(
-      "span",
-      { class: "standing-words" },
-      named ? h("b", { class: s.level > 0 ? "standing-now" : "standing-now none" }, now) : null,
-      h("span", { class: "standing-next" }, next),
-    ),
-  );
-}
-
-/** A chapter's rank as Профил and a player's page have it (play.ChapterRank). */
-export type ChapterRank = Standing;
-
-/** A player's head, one look on Профил and on a player's page: the avatar (`face`: on Профил a button with „Смени“
- * under it), the name, the @username, the streak as it is now under them (`streak`: its days, „Играе от 11 дни без
- * прекъсване“ on another's page, „Играеш от …“ on one's own, `own`; nothing while there's none, never an ended one's,
- * DECISIONS.md). `why`, Профил's only: what the week forgives, said when the pointer rests on the streak (a phone has
- * it where a day missed is forgiven). */
-export function profileHead(
-  face: Child,
-  name: Child,
-  tag: string | (() => string | undefined),
-  streak: () => number | undefined,
-  why?: () => string | undefined,
-  own = false,
-): HTMLElement {
-  const at = (t: string | undefined) => (t ? h("span", { class: "me-tag" }, `@${t}`) : null);
-  return h(
-    "div",
-    { class: "me-head" },
-    face,
-    h(
-      "div",
-      { class: "me-who" },
-      h("h1", null, name),
-      h("p", { class: "me-ids" }, typeof tag === "function" ? () => at(tag()) : at(tag)),
-      () => streakLine(streak(), why?.(), own),
-    ),
-  );
-}
-
-/** The streak in a player's head, a quiet line under the @username: „Играеш от 58 дни без прекъсване“ (one's own) or
- * „Играе от …“ (another's), its number heavy. Nothing while there's none. */
-function streakLine(days: number | undefined, why: string | undefined, own: boolean): Child {
-  if (!days) return null;
-  return h(
-    "p",
-    { class: "me-line me-streak", title: why },
-    own ? "Играеш от " : "Играе от ",
-    h("b", { class: "num" }, formatNumber(days)),
-    days === 1 ? " ден без прекъсване" : " дни без прекъсване",
-  );
-}
-
-/** „Оценки“, one section on Профил and on a player's page: the seals' list (sealList), or `none` before a first grade;
- * beside the heading the book's whole ink, the rows' summed („47 факта с мастило“; nothing at none). */
-export function sealsSection(ranks: ChapterRank[], none: Child): HTMLElement {
-  const had = sealsHad(ranks);
-  // The book's whole ink, every chapter's, graded or not yet.
-  const ink = ranks.reduce((n, r) => n + r.ink, 0);
-  return h(
-    "section",
-    { class: "sect me-seals" },
-    h(
-      "div",
-      { class: "sect-head" },
-      h("h2", null, "Оценки"),
-      ink > 0 ? h("span", { class: "sect-note seals-ink" }, `${count(ink, "факт", "факта")} с мастило`) : null,
-    ),
-    sealList(had) ?? none,
-  );
-}
-
-/** The chapters with a rank, the most ink first (then in the bank's order: a stable sort keeps it). */
-function sealsHad(ranks: ChapterRank[]): ChapterRank[] {
-  return chapters
-    .map((c) => ranks.find((r) => r.chapter === c.id))
-    .filter((r): r is ChapterRank => !!r && r.level > 0)
-    .sort((a, b) => b.ink - a.ink);
-}
-
-/** A player's seals, one list, a row a chapter with a rank, the most ink first (sealsHad): the seal (its glyph in
- * it); the chapter's name with its ink at the row's end; under them where it stands (standing: its bar, „Добър 4“
- * under its left end and „още 8 до „Много добър 5““ under its right). A view, never a choice. Nothing before a first seal:
- * the page says what brings one. */
-function sealList(had: ChapterRank[]): Child {
-  if (!had.length) return null;
-  return h(
-    "ul",
-    { class: "seal-list" },
-    had.map((r) => {
-      // The seal for the eye: the words beside it say it.
-      const s = seal(r.chapter, r.level, 40);
-      s.removeAttribute("role");
-      s.removeAttribute("aria-label");
-      s.setAttribute("aria-hidden", "true");
-      return h(
-        "li",
-        { class: `seal-row ch-${r.chapter}` },
-        s,
-        h(
-          "span",
-          { class: "seal-row-body" },
-          // The name and the ink on a line while they fit; the ink under the name where they don't (large text).
-          h(
-            "span",
-            { class: "seal-row-head" },
-            h("b", { class: "seal-row-name" }, chapterName(r.chapter)),
-            h(
-              "span",
-              { class: "seal-row-ink" },
-              h("b", { class: "num" }, formatNumber(r.ink)),
-              h("span", null, " с мастило"),
-            ),
-          ),
-          standing(r),
-        ),
-      );
-    }),
-  );
-}
-
 /** The ladder of a chapter's grades, Среден 3 to Отличен 6, each its seal and its name: the one reached (`rank`)
  * ringed in ink and its name heavy, those below as they are, those to come faded.
- * On a rank-up and Профил. A narrow ladder names only the reached one, by its own width (app.css, a container
+ * On a grade risen. A narrow ladder names only the reached one, by its own width (app.css, a container
  * query); every seal stays. */
 export function ladder(chapter: string, rank: number, size = 24): HTMLElement {
   const at = Math.min(rank, rankNames.length);
@@ -513,8 +326,8 @@ export function rosette(): SVGSVGElement {
 /** Whether a tag is the player's own (tags are lower case on the server: account.NormalTag). */
 export const isOwnTag = (tag: string) => !!tag && tag.toLowerCase() === user.peek()?.tag?.toLowerCase();
 
-/** Where a player's profile is: by their tag; one's own is Профил, wherever it's named (a board, friends). */
-export const profileHref = (tag: string) => (isOwnTag(tag) ? "/me" : `/players/${tag}`);
+/** Where a player's page is: by their tag; one's own is their Алманах, wherever it's named (a board, friends). */
+export const profileHref = (tag: string) => (isOwnTag(tag) ? "/almanac" : `/players/${tag}`);
 
 const latinVowel = /[aeiouyàáâãäåæèéêëìíîïòóôõöøùúûüý]/i;
 
@@ -747,7 +560,7 @@ export function sheet(
   return box;
 }
 
-/** The way back to where a screen is reached from (a way to play, from Днес; Настройки, from Профил): back in the
+/** The way back to where a screen is reached from (a chapter, from the Алманах; Настройки, from it too): back in the
  * history when that's the page before, else that page in place of this one (router.ts, leave), never a new entry. */
 export function back(href: string, label: string): Child {
   return h(

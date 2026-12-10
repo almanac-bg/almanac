@@ -228,9 +228,9 @@ func (s *Server) mailOffURL(userID int64, kind mailKind) string {
 
 var mailOffPage = template.Must(template.New("off").Parse(`{{if .Done}}
 <p role="status">Готово. {{if .Day}}Няма да ти пишем, когато броят на деня те чака.{{else}}Няма да ти пращаме писма, когато серията ти прекъсне.{{end}}</p>
-<p class="muted">Ако размислиш, включи писмата пак от <a href="/settings">Профил → Настройки → Известия</a>.</p>
+<p class="muted">Ако размислиш, включи писмата пак от <a href="/settings">Алманах → Настройки → Известия</a>.</p>
 {{else if .Bad}}
-<p>Тази връзка не работи. Можеш да спреш писмата от <a href="/settings">Профил → Настройки → Известия</a>.</p>
+<p>Тази връзка не работи. Можеш да спреш писмата от <a href="/settings">Алманах → Настройки → Известия</a>.</p>
 {{else if .Day}}
 <p>Пишем ти веднъж на ден, около часа, в който играеш, ако броят на деня още те чака.</p>
 <form method="post"><button class="btn" type="submit">Спри писмата</button></form>

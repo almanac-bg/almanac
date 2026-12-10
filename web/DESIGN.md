@@ -91,11 +91,12 @@ The pages' own buttons take these looks on the stage: `.btn.primary` the slab, `
 ## Places and their budgets
 
 Three places: **Днес** (`/`, the day's board on its result), **Алманах** (`/almanac`), **Приятели** (`/friends`).
-Профил and Настройки open from the avatar in the bar (`/me`, `/settings`). Each screen holds its budget, in this order **in the HTML** (a big screen
+The player's own things (the face, the @username, Настройки) are on the Алманах's title page, which the face in the bar
+opens (`/almanac`; `/me` goes there: 2026-12-10, v7). Each screen holds its budget, in this order **in the HTML** (a big screen
 places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/layout.spec.ts` holds Днес's).
 
 - **The frame** (`app.ts`, the v7 mockup's): the bar across the top, the page's whole width, holds the rosette (28px)
-  and „АЛМАНАХ“ in the display face, italic 900 25px (a way to Днес), at the left; the player's face (36px, `.bar-me`: the way to their Алманах, „Твоят Алманах“, on every page; Профил and Настройки at the Алманах's foot, `.book-me`)
+  and „АЛМАНАХ“ in the display face, italic 900 25px (a way to Днес), at the left; the player's face (36px, `.bar-me`: the way to their Алманах, „Твоят Алманах“, on every page; Настройки on its title page)
   or „Влез“ (display italic 900 20px, capitals, underlined: the sign-in page, `/signin`) at the right. The three places are words alone, no icons: display italic 900
   19px in capitals, white at 72 %, the one here white and underlined 4px in the player's yellow (`--bar-you`), a yellow
   dot on Приятели while something has come there since the player last looked (a request), gone as it opens. From
@@ -105,12 +106,14 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   tablet), and the page ends clear of it (`--foot-h`). The same on every page, on the stage or off it. It
   steps aside in a game (`html.playing`); on a new visitor's cover and on the sign-in page it is bare (`html.bare`):
   the mark where it always is and no places, „Влез“ at the right on the cover, nothing at the right on the sign-in page.
-- **Вход** (`/signin`, `signInPage` in `screens/signin.ts`): under the bare frame, „Назад“ (to the page it was come
-  from, else Днес), „Влез в профила си“, and the form, nothing else but „Какво пазим и защо“ under it, a quiet link (the email is asked for here; its way back is to Вход): the email and „Прати ми код“, then the code
-  (`signIn`, the same steps and words as everywhere a code is asked for). Signed in, back to that page (Днес or Профил
-  says what came of it). Every way in by name points here: the bar's and the cover's „Влез“, Профил's „Имаш профил?
-  Влез“, a player's page's „Влез“. A player signed in already who opens it lands on Профил; Профил with nobody on the
-  device is this page. The forms that keep a guest's game with an email stay where they are asked.
+- **Вход** (`/signin`, `signInPage` in `screens/signin.ts`), on the stage (`h1`): under the bare frame, „‹ Назад“ (to
+  the page it was come from, else Днес), „Вход“ big in the display face, the form on one sheet of paper, nothing else
+  but „Какво пазим и защо“ under it, a quiet link (the email is asked for here; its way back is to Вход): the email and
+  „Прати ми код“, then the code (`signIn`, the same steps and words as everywhere a code is asked for). Signed in,
+  back to that page (Днес or the Алманах says what came of it). Every way in by name points here: the bar's and the
+  cover's „Влез“, the guest's slip on the title page („Имаш профил? Влез“), a player's page's „Влез“. A player signed
+  in already who opens it lands on the Алманах. The forms that keep a guest's game with an email stay where they are
+  asked.
 - **Днес** (`screens/today.ts`), on the stage (`h1`): the issue, its action in its dial, the streak.
   - The issue (`.issue`): its masthead between two rules (`.masthead`: „Брой N · сряда“, a national day's name after
     them), the date set large in the display face („9 декември“, `.issue-date`), the issue's dial with „Играй“ in its
@@ -126,8 +129,8 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
     a name day (the best-known saints' days, fixed or moving with Easter: `bank.DayName`, „Никулден“, „Цветница“) its
     name is there the same way, a national day's first; its draw doesn't change for it (the v7 redesign, 2026-12-09).
   - The streak (`.streak-chip`): the flame (unlit while the day waits: its outline alone, hollow), the
-    number (two digits wide, so the words stay put) and „дни без прекъсване“ (one: „ден“), from its first day (owner,
-    2026-11-23: a player's second day showed nothing of the first; now „1 ден без прекъсване · С днешния брой серията
+    number (two digits wide, so the words stay put) and „дни поред“ (one: „ден“), from its first day (owner,
+    2026-11-23: a player's second day showed nothing of the first; now „1 ден поред · С днешния брой серията
     ти става 2.“); under it one line: what came of the days just missed (told once), a day the week forgave, or while
     the day waits what it makes of the streak (`stakeLine`). With no streak running, what came of the days just missed
     is that line on its own, in the streak's place (`.streak-notice`).
@@ -166,7 +169,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   4. The action, past the first results: while facts in pencil are back (Повторение), they come first (`recallGo`:
      „Повторение“, „Три факта в молив се връщат. Познаеш ли ги, влизат с мастило.“, „Повтори трите
      факта“), sharing then the quiet link under the dial; else „Сподели“. Over it, the streak as the cover has
-     it, lit, with today's in it („30 дни без прекъсване“; owner, 2026-11-23: it grew out of sight).
+     it, lit, with today's in it („30 дни поред“; owner, 2026-11-23: it grew out of sight).
   5. Nothing of tomorrow (no „Утре“ card: the result is the day's). Past the first results, a guest's ask to keep the
      game and the reminder's ask while reminders are off, a player with a profile's too (a plain button, never a second
      action; three times at most, once a day), in a card of their own with no heading, none when neither is asked.
@@ -201,12 +204,17 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   the facts from its address once (`?fact=<id>`, one for each), opens on the page that holds them, the first of them
   in sight, and the address becomes the chapter's own: a reload or the way back marks nothing.
 - **Алманах:** a book on the stage's night blue (`onStage("book")`), its leaves paper (`.book-leaf`, ink on
-  `--paper`, a hard shadow of `--deep`). The left leaf is its title page (the avatar, „Алманахът на“, the name in the
-  display face, and three numbers: знам, в молив in grey, дни без прекъсване; a visitor's says how ink is written)
-  and „Съдържание“, a line a chapter: its seal (40px), its name in the display face, dots to the right, its grade in
-  words („Добър 4“, none before a first) and its ink, big. The right leaf is the chapter last written in, its head
-  and four latest entries, „Цялата глава ›“, and the book's fore-edge down its side, a band a chapter, as thick as
-  its ink. On a phone the two leaves are one under the other; from 56.25rem a spread, a shadow at the spine.
+  `--paper`, a hard shadow of `--deep`). The left leaf is its title page: the face (a button: a tap gives another
+  nobody has, at once, fading in, as many times as the player likes, ↻ on its corner, on a phone always, on a big
+  screen as the pointer comes over it; never a seal on it), „Алманахът на“, the name in the display face, the
+  @username, and three numbers: знам, в молив in grey, дни поред (what the week forgives is the streak's `title`);
+  under them a guest's slip („Играта ти е само на това устройство. Запази я с имейл · Имаш профил? Влез“) and
+  „Настройки“, quiet; a visitor's says how ink is written. Then „Съдържание“, a line a chapter: its seal, its name in
+  the display face, dots to the right, its grade in words („Добър 4“, its column empty before a first) and its ink,
+  big, always at the line's right end. The right leaf is the chapter last written in, its head and four latest
+  entries, „Цялата глава ›“, and the book's fore-edge down its side, a band a chapter, as thick as its ink; a book
+  with nothing in it, its first page and „Изиграй днешния брой“. On a phone the two leaves are one under the other;
+  from 56.25rem a spread, a shadow at the spine. No bars, no list of past games, no statistics of one's answers.
   The chapters in their numbers' order (Глава 1, 2, …), always: a book's contents, never resorted.
 - **Повторение** (`/recall`, `recall()` in screens/play.ts): the facts in pencil back a week or more after they were
   last met, three at most, the longest waiting first, on
@@ -214,7 +222,9 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   молив · ще се върне след седмица“ (`.filed.pencilled`, dashed), a right answer „Записано с мастило“. Its end, on the
   grey too: „Повторение“, the number known now big („2 от 3“), what it wrote in words („Два факта вече са с мастило.
   Един остава в молив и ще се върне след седмица.“), the news of a grade risen, „Виж деня си“, and „Прегледай
-  въпросите“ quiet. A miss in the issue says it too, „В молив · ще се върне след седмица“.
+  въпросите“ quiet. A miss in the issue says it too, „В молив · ще се върне след седмица“. Opened with nothing due,
+  its start says why, with no „Започни“: before the day's ten, „Първо изиграй днешните 10. Повторението идва след
+  тях.“ and „Играй днешните 10“; after them, „Днес няма какво да повториш.“ and „Към Днес“.
 - **Вечерта** (`/evening`, screens/evening.ts), the live hall at 21:00, on the night's stage (`onStage("night")`: near
   black, its hard shadows dark red, lit red from the middle), red only for what's live (`.live`, a dot that pulses
   on the hall's page alone).
@@ -277,33 +287,24 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   field („Твоето потребителско име е @ivo.“), and the requests sent. Friends are added in one field under „Добави приятел“, „име или
   имейл“; a request by email says no letter goes („Писмо не пращаме.“) and offers „Сподели“: today's issue and the player's username, for one who doesn't play yet; requests sent wait under „Изпратени покани (2)“, each section headed alike (`.sect-head`); one by a shared link names nobody, „Който ти прати връзката към Брой 13“. A request to the
   player is a card as every card is, no frame of its own, „Приеми“ and „Откажи“ under the name, on its edge; one by the player's shared link says so under the name, „Иска да сте приятели. По връзката ти от Брой 13.“ Only two friends of one name show their @username.
-- **Профил:** one column, on a big screen too: the player's face with ↻ on its corner (a phone: always; a big screen: as
-  the pointer comes over it, with the tooltip „Друго лице“), the
-  name, the @username and under it the streak as it is now, a quiet line, its number heavy, no flame („Играеш от 58
-  дни без прекъсване“, „Играе от …“ on another's page; never an ended one's, nothing while none runs; no card of its
-  own). No day they started: the streak says how long they've kept at it. What the week
-  forgives is no line of the page: the streak's `title`, for a pointer resting on it (that it's used up, only while a
-  streak runs); a phone is told it where it matters, when a day missed is forgiven. A guest's ways in one quiet line
-  under it („Играта ти е само на това устройство. Запази я с имейл · Имаш профил? Влез“: the first opens its form in
-  the line's place, the second is the sign-in page); „Оценки“, and beside it at the right the book's whole ink, the
-  rows' summed („47 факта с мастило“, „1 факт с мастило“; nothing at none: ink only, so no second score), one list on
-  a card (`sealList()`), a row a chapter with a grade (only those earned), the most ink first, then the bank's order:
-  its seal; its name with its
-  ink at the line's end („27 с мастило“, the book's count; under the name where they don't fit); under them where it
-  stands (`standing()`); a view of the grades: nothing to tap, none ringed, no single chapter's ladder; Настройки
-  last. No way to the page as others see it: it is this one
-  without what's one's own. No list of past games (a
-  game isn't gone over after its day). No duplicate face in the bar's corner on this page. The face is the button: a tap gives
-  another nobody has, at once, fading in, as many times as the player likes; no sheet, no list to choose from (62 400
-  faces). Never a seal on it. Another player's page (`/players/<tag>`) is
-  laid out the same, one column (`profileHead`, `sealsSection`): the same head without a way to change it, their streak under the @username as Профил has it, said of them („Играе
-  от 58 дни без прекъсване“; only as it is now: never the
-  longest nor an ended one's, nothing while none runs, and not what the week forgives: that's theirs), right under
-  the head a card of how you stand: its kicker („Приятели“, „Покана за приятелство“, „Не сте приятели“); as
-  friends a line („Виждате резултатите си всеки ден.“); else a line and its buttons (ask to be friends, answer their asking, call it off); the same seals; nothing of one's own
-  (Смени, Настройки). A link to oneself, wherever one's name is (a board, the friends), goes to Профил
-  (`profileHref`), and one's own page opened by its @username is Профил too (`/me`). Where no email may be asked for (an app's browser that reads what's typed: `noEmail`), Профил and
-  Настройки offer none, only the line that says so.
+- **Another player's page** (`/players/<tag>`, `screens/player.ts`), on the book's night blue: „‹ Приятели“, their
+  book's title page (their face, „Алманахът на“, their name, the @username, знам and дни поред, the streak only as it
+  is now: never the longest nor an ended one's, nothing while none runs, and not what the week forgives: that's
+  theirs), how you stand on a strip of paper (its kicker „Приятели“, „Покана за приятелство“, „Не сте приятели“; as
+  friends a line, „Виждате резултатите си всеки ден.“; else a line and its buttons: ask to be friends, answer their
+  asking, call it off), and their contents, read only (`contentsLine` with no link). From 56.25rem the title page and
+  the strip at the left, the contents at the right. Nobody by that @username: „Няма такъв профил“ said big on the
+  stage, a line, „Към Приятели“; a page that couldn't load: why, on a slip of paper, „Опитай пак“. A link to
+  oneself, wherever one's name is (a board, the friends), goes to the Алманах (`profileHref`), and one's own page
+  opened by its @username is the Алманах too. No way to the page as others see it: it is one's own without what's
+  one's own.
+- **Настройки** (`/settings`), on the book's night blue: „‹ Алманах“, „Настройки“ big, then a sheet of paper a part,
+  its name in the display face: the name and the @username (ruled fields, a refusal said at its field), „Известия“
+  (the game's own switches, ink on paper, gold when on), „Изглед“ (the three words in the display face, the chosen in
+  ink over the player's gold), the email, sign-out, the profile's deletion. Where no email may be asked for (an app's
+  browser that reads what's typed: `noEmail`), the title page and Настройки offer none, only the line that says so.
+- **Pages with little on them** (a page that isn't there, the server's own: privacy, a mail's „no more of these“):
+  the way back and the page's name big on the stage, the words on one sheet of paper.
 
 ## Colour
 
@@ -437,12 +438,8 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
   | Отличен 6     | 4     | 150      |
 
   A grade is written with its number held to its word by a no-break space („Много добър 5“). How far towards the next
-  grade: on a chapter's leaf a line („Още 15 факта с мастило до Добър 4.“); on Профил one component, `standing()`, a
-  bar of steps filled for the chapter's ink out of the next grade's (the way halved, and its right end halved again,
-  until five or fewer are left, those one ink each: `barOf`), whole at Отличен; under it at the left the grade held,
-  bold („Добър 4“; before a first „Още без оценка“), at the right what's left („още 8 до „Много добър 5““), nothing at
-  Отличен. With large text the right goes under the left, never cut (`standing.test.ts` holds its colours 3:1). A
-  player's grades are on their profile („Оценки“) and in their Алманах, never beside their name nor on their avatar
+  grade: on a chapter's leaf a line („Още 15 факта с мастило до Добър 4.“), in words only: no bar anywhere (v7,
+  2026-12-10). A player's grades are in their Алманах's contents (and so on their page), never beside their name nor on their avatar
   (the owner, 2026-11-22: a face, nothing over it). A seal's reward is the seal itself: it unlocks nothing.
 - **The ladder** (`ladder()`, `.ladder`): a chapter's four grades in a row, each its seal and its words; the one reached
   ringed in ink, its words heavy; those to come faded. On a grade risen. Sized by the ladder's own width (a container

@@ -99,10 +99,10 @@ test("the facts in pencil come back after the day's ten: one known now in ink, o
     })[id.slice(0, 3)];
   await page.goto(`/almanac/${chapter(right.id)}`);
   const entry = page.locator(".entry").filter({ hasText: plain(right.text).slice(0, 30) });
-  await expect(entry.locator(".entry-when")).toHaveText(/^Знам го ·\s.*Повторение$/);
+  await expect(entry.locator(".entry-when")).toHaveText(/^Научих го · от Повторението,\s/);
   await page.goto(`/almanac/${chapter(wrong.id)}`);
   const missed = page.locator(".entry").filter({ hasText: plain(wrong.text).slice(0, 30) });
-  await expect(missed.locator(".entry-when")).toHaveText(/^В молив ·\s/);
+  await expect(missed.locator(".entry-when")).toHaveText(/^В молив от\s.*\s·\sще\sсе\sвърне\sв\sПовторение$/);
 });
 
 test("nothing comes back before the day's ten are played", async ({ page }) => {
@@ -114,4 +114,10 @@ test("nothing comes back before the day's ten are played", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Играй", exact: true })).toBeVisible();
   await expect(page.locator(".recall-go")).toHaveCount(0);
+  // Opened by its address, it says why, with no way to start: the day's ten first.
+  await page.goto("/recall");
+  await expect(page.getByText("Първо изиграй днешните 10. Повторението идва след тях.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Започни" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Играй днешните 10" }).click();
+  await expect(page).toHaveURL(/\/$/);
 });

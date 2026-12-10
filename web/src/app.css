@@ -1565,75 +1565,6 @@
     vector-effect: non-scaling-stroke;
   }
 
-  /* Where a chapter stands (ui.ts, standing): a bar of steps filled for the chapter's ink out of the next rank's, and under it
-     its two ends named, the rank held at the left in ink, what's left to the next at the right. On the page, the
-     chapter's deep colour (4.5:1 on it, by day and night) over a track of it; on a chapter's sheet, where its colour
-     is the paper, the sheet's ink. Where the two don't fit on a line (large text), the right goes under the left, at
-     the left; never cut. */
-  .standing {
-    display: grid;
-    gap: 5px;
-    min-width: 0;
-  }
-
-  .standing-words {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0 12px;
-    color: var(--ink-3);
-    font: var(--t-fine);
-  }
-
-  .standing-words > * {
-    min-width: 0;
-    overflow-wrap: break-word;
-  }
-
-  .standing-now {
-    color: var(--ink);
-    font-weight: 900;
-  }
-
-  .standing-now.none {
-    color: inherit;
-    font-weight: inherit;
-  }
-
-  /* The bar's steps (ui.ts, barOf): each takes its share, the last ones never narrower than round. */
-  .standing-bar {
-    display: flex;
-    gap: 3px;
-    height: 8px;
-  }
-
-  .standing-bar > span {
-    flex: 0 1 0;
-    min-width: 8px;
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--td) 20%, transparent);
-    overflow: hidden;
-  }
-
-  .standing-bar > span > i {
-    display: block;
-    height: 100%;
-    background: var(--td);
-  }
-
-  .leaf :is(.standing-words, .standing-now) {
-    color: inherit;
-  }
-
-  .leaf .standing-bar > span {
-    background: color-mix(in srgb, #16132b 18%, transparent);
-  }
-
-  .leaf .standing-bar > span > i {
-    background: #16132b;
-  }
-
   /* Art drawn on white (a glyph's tile, a tile's, the seal's core) keeps the day's inks by night too. */
   :is(.seal, .glyph, .tile-pic, .chip) .pic {
     --k4: color-mix(in srgb, var(--tone) 72%, #fff);
@@ -4387,301 +4318,6 @@
     --size: 72px;
   }
 
-  /* ---- Профил: the face (a tap for another), the name, the tag and the streak now; the seals; Настройки. A player's page is laid out the same (.screen.me): the head, how you stand with them,
-     the seals ---- */
-
-  .me-intro,
-  .me-side {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
-    align-content: start;
-  }
-
-  .me-head {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-  }
-
-  /* The face; on one's own Профил a button, the whole of it a tap for another face. */
-  .me-avatar {
-    display: flex;
-    flex: none;
-  }
-
-  button.me-avatar {
-    position: relative;
-    flex-direction: column;
-    align-items: center;
-    padding: 0;
-    border: 0;
-    border-radius: var(--r-3);
-    background: none;
-    color: var(--ink);
-    font: 800 0.9375rem / 1.2 var(--font-sans);
-    cursor: pointer;
-  }
-
-  /* The ↻ on the face's corner: on a phone always, on a big screen as the pointer comes over the face or the keyboard
-     reaches it. */
-  .me-avatar-edit {
-    position: absolute;
-    top: -6px;
-    right: -6px;
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border: 2px solid var(--bg);
-    border-radius: var(--radius-full);
-    background: var(--ink);
-    color: var(--bg);
-    font-size: 16px;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .me-avatar-edit {
-      opacity: 0;
-      transition: opacity 120ms ease;
-    }
-
-    button.me-avatar:is(:hover, :focus-visible) .me-avatar-edit {
-      opacity: 1;
-    }
-
-    button.me-avatar:hover .avatar {
-      box-shadow: 0 0 0 2px var(--line-2);
-    }
-  }
-
-  .me-avatar .avatar.l {
-    --size: 96px;
-  }
-
-  /* Another face, as it comes. */
-  .me-avatar .avatar.fresh {
-    animation: face-in 0.35s ease-out;
-  }
-
-  @keyframes face-in {
-    from {
-      opacity: 0;
-      scale: 0.9;
-    }
-  }
-
-  .me-who {
-    display: grid;
-    gap: 4px;
-    min-width: 0;
-  }
-
-  /* A long name breaks rather than push the page sideways; on a narrow phone, a size down, the avatar too. */
-  .me-who h1 {
-    font-size: calc(16px + 1rem);
-    overflow-wrap: anywhere;
-  }
-
-  @media (max-width: 23.75rem) {
-    .me-who h1 {
-      font-size: calc(10px + 1rem);
-    }
-
-    .me-avatar .avatar.l {
-      --size: 80px;
-    }
-  }
-
-  .me-tag {
-    color: var(--ink-3);
-    font: 700 1rem / 1.2 var(--font-sans);
-  }
-
-  .me-ids {
-    margin: 0;
-  }
-
-  /* The head's quiet line under the tag: the streak as it is now (Профил and a player's page alike, its number
-     heavy). */
-  .me-line {
-    color: var(--ink-3);
-    font: var(--t-note);
-  }
-
-  .me-streak .num {
-    color: var(--ink-2);
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* How you stand with a player, on their page under the head, on a card: its kicker („Приятели“, or the request), then a
-     line; the buttons last, the row's width on a phone, their own on a big screen. */
-  .player-actions {
-    display: grid;
-    gap: var(--space-3);
-    padding: 16px 18px 18px;
-    border-radius: var(--r-3);
-    background: var(--surface);
-  }
-
-  .player-actions > p,
-  .player-actions > h2 {
-    margin: 0;
-  }
-
-  .player-relation {
-    color: var(--ink);
-    font: 700 1.0625rem / 1.35 var(--font-sans);
-  }
-
-  .player-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-3);
-    margin-top: var(--space-1);
-  }
-
-  .player-buttons > .btn {
-    flex: 1 1 auto;
-    width: auto;
-  }
-
-  @media (min-width: 48rem) {
-    .player-buttons > .btn {
-      flex: 0 0 auto;
-      width: auto;
-      min-width: 10rem;
-    }
-  }
-
-  /* The seals (ui.ts, sealList): one list on a card, a row a chapter between hairlines: the seal; the chapter's name,
-     its ink at the row's end; under them where it stands (.standing), its bar with the rank and what's left under it,
-     as wide as the row beside the seal. */
-  .seal-list {
-    margin: 0;
-    padding: 4px 16px;
-    border-radius: var(--r-3);
-    background: var(--surface);
-    list-style: none;
-  }
-
-  .seal-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 0;
-  }
-
-  .seal-row + .seal-row {
-    border-top: 1px solid var(--line);
-  }
-
-  .seal-row > .seal {
-    flex: none;
-  }
-
-  .seal-row-body {
-    display: grid;
-    flex: 1;
-    gap: 6px;
-    min-width: 0;
-  }
-
-  /* The name and the ink on a line, the name taking what the ink leaves it down to 5.5rem; with less room (large text),
-     the ink goes under the name. */
-  .seal-row-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 2px 10px;
-  }
-
-  .seal-row-head > .seal-row-name {
-    flex: 1 1 5.5rem;
-    min-width: 0;
-  }
-
-  .seals-none {
-    margin-bottom: 10px;
-    color: var(--ink-2);
-    font: var(--t-note);
-  }
-
-  /* A long name („Изкуство и литература“) wraps, and a word wider than its room breaks where Bulgarian breaks it. */
-  .seal-row-name {
-    font: 900 0.9375rem / 1.2 var(--font-sans);
-    text-wrap: balance;
-    overflow-wrap: break-word;
-    hyphens: auto;
-  }
-
-  /* The ink, its numeral and its words on the name's line, at the row's end. */
-  .seal-row-ink {
-    color: var(--ink-3);
-    font: 700 0.75rem / 1.2 var(--font-sans);
-    white-space: nowrap;
-  }
-
-  .seal-row-ink > .num {
-    color: var(--ink);
-    font-size: 1.125rem;
-  }
-
-  /* Настройки, last: a row to its page. */
-  .me-settings {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    min-height: 64px;
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--r-2);
-    background: var(--surface);
-    color: var(--ink);
-    text-decoration: none;
-  }
-
-  .me-settings > .i {
-    width: 22px;
-    height: 22px;
-  }
-
-  .me-settings-text {
-    display: grid;
-    gap: 2px;
-    flex: 1;
-    min-width: 0;
-  }
-
-  .me-settings-text strong {
-    font: 900 1.0625rem / 1.2 var(--font-sans);
-  }
-
-  .me-settings-text .muted {
-    font: var(--t-fine);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .me-settings:hover strong {
-      text-decoration: underline;
-    }
-  }
-
-  /* On a big screen, one column read top to bottom, as on a phone: a page of its own (no spread: a second page would
-     hold only Настройки). Настройки and Вход the same width (.narrow): a field or a switch no further from its words. */
-  @media (min-width: 56.25rem) {
-    .screen:is(.me, .narrow) {
-      width: 100%;
-      max-width: 40rem;
-      margin-inline: auto;
-    }
-
-    .me-avatar .avatar.l {
-      --size: 132px;
-    }
-  }
-
   /* A game's news in lines (news.ts), each in one quiet style: the facts it put in the Алманах, a tap from them; a
      seal it raised. */
 
@@ -4987,7 +4623,7 @@
     margin-top: calc(-1 * var(--space-2));
   }
 
-  /* The streak: the flame, the number, „дни без прекъсване“ and a quiet line under them; unlit while the day's ten wait. */
+  /* The streak: the flame, the number, „дни поред“ and a quiet line under them; unlit while the day's ten wait. */
   .streak-chip {
     display: flex;
     align-items: center;
@@ -5684,13 +5320,6 @@
     display: inline;
   }
 
-  .me-tag {
-    overflow: hidden;
-    color: var(--ink-3);
-    font-weight: 600;
-    text-overflow: ellipsis;
-  }
-
   .friend-day {
     display: flex;
     flex-wrap: wrap;
@@ -5927,6 +5556,7 @@
   .switch-text {
     display: grid;
     gap: 2px;
+    min-width: 0;
   }
 
   .switch {
@@ -6331,7 +5961,7 @@
     }
   }
 
-  /* A laptop and up: the page takes the width. Днес one column on the stage; Профил and a player's page one column of 40rem (.screen.me); every other page a
+  /* A laptop and up: the page takes the width. Днес one column on the stage; every other page a
      centred column of 48rem, so no line of text runs too long. */
   @media (min-width: 64rem) {
     #main {
@@ -6969,15 +6599,6 @@
     border-radius: 6px;
   }
 
-  /* Профил's head: what's beside the name goes under it („Настройки“ a row of its own). */
-  .tight .me-head {
-    flex-wrap: wrap;
-  }
-
-  .tight .me-settings {
-    flex: 1 1 100%;
-  }
-
   /* An answer gone over: its words on the first line beside its letter, how it went (✓, ✕, the share who gave it,
      the place it had, an order's values) on a line under them, at the end. */
   .tight .option:is(.right, .wrong, .dim, .amiss, .crowd, :has(> .value, > .row-end)):has(> .letter) {
@@ -7247,7 +6868,9 @@
     .rows.waiting,
     .month-sheet,
     .group-card,
-    .paper
+    .paper,
+    .settings > section,
+    .settings > form
   ) {
   --ink: #17141f;
   --ink-2: #3d3946;
@@ -7303,7 +6926,9 @@
       .rows.waiting,
       .month-sheet,
       .group-card,
-      .paper
+      .paper,
+      .settings > section,
+      .settings > form
     ) {
     color: var(--ink);
   }
@@ -8231,6 +7856,8 @@
     padding-right: 34px;
   }
 
+  /* The title page: the face (one's own a button for another, ↻ on its corner), „Алманахът на“, the name, the
+     @username, its numbers; a guest's slip to keep the game, and Настройки, quiet, at its foot. */
   .title-page {
     display: grid;
     justify-items: center;
@@ -8241,20 +7868,82 @@
     text-align: center;
   }
 
-  .title-page .kicker {
+  .title-page .avatar.l {
+    --size: 64px;
+  }
+
+  .title-page .label,
+  .book-leaf .label,
+  .paper .label {
     margin: 0;
+    font: italic 800 0.875rem / 1.2 var(--display);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   .title-page h1 {
-    margin: 0 0 8px;
+    margin: 0;
     font: italic 900 clamp(2.4rem, 11vw, 3.5rem) / 0.95 var(--display);
     text-transform: uppercase;
+    overflow-wrap: break-word;
+    hyphens: manual;
+  }
+
+  .tp-tag {
+    margin: -2px 0 6px;
+    color: var(--ink-3);
+    font: var(--t-note);
     overflow-wrap: anywhere;
   }
 
-  .title-page .deck {
-    margin: 0;
-    color: var(--ink-3);
+  .tp-face {
+    position: relative;
+    display: grid;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+  }
+
+  /* ↻ on the face's corner: on a phone always, on a big screen as the pointer comes over it or the keyboard reaches
+     it. */
+  .tp-face-again {
+    position: absolute;
+    top: -4px;
+    right: -8px;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 2px solid var(--paper);
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--paper);
+    font: 800 15px / 1 var(--font-sans);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .tp-face-again {
+      opacity: 0;
+      transition: opacity 120ms ease;
+    }
+
+    .tp-face:is(:hover, :focus-visible) .tp-face-again {
+      opacity: 1;
+    }
+  }
+
+  /* Another face, as it comes. */
+  .tp-face .avatar.fresh {
+    animation: face-in 0.35s ease-out;
+  }
+
+  @keyframes face-in {
+    from {
+      opacity: 0;
+      scale: 0.9;
+    }
   }
 
   .tp-nums {
@@ -8263,6 +7952,7 @@
     grid-auto-flow: column;
     gap: 8px;
     width: 100%;
+    margin-top: 4px;
   }
 
   .tp-nums p {
@@ -8288,10 +7978,66 @@
     color: var(--grey);
   }
 
+  .tp-own {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  /* A guest's game, kept only here: a slip of pencil grey on the page, its ways in as links. */
+  .keep-slip {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 4px;
+    background: var(--pencil);
+    color: var(--ink-2);
+    font: var(--t-note);
+    text-align: left;
+  }
+
+  .keep-slip .keep-line {
+    margin: 0;
+    color: inherit;
+  }
+
+  .keep-slip .keep-card {
+    padding: 4px 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .keep-slip .card-title {
+    font: italic 900 1.5rem / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  .tp-settings {
+    color: var(--ink-3);
+    font: italic 900 1.125rem / 1 var(--display);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+
+  /* What became of the player just now (a game kept, a profile signed in to), once, at the leaf's head. */
+  .tp-said {
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    background: var(--pencil);
+    font: var(--t-note);
+    text-align: center;
+  }
+
   .book-h {
     margin: 0 0 10px;
     font: italic 900 1.9rem / 1 var(--display);
     text-transform: uppercase;
+    overflow-wrap: break-word;
+    hyphens: manual;
   }
 
   .toc {
@@ -8304,15 +8050,18 @@
     border-top: 1px solid var(--line);
   }
 
-  /* A line of the contents: the seal, the name with its dots, the grade and the ink, on one line; where the leaf is
-     narrow (a phone, large text), the grade under the name. */
+  /* A line of the contents: the seal, the name with its dots, the grade and the ink, all on one line, the ink always
+     at the line's right end (the grade's column there, empty, where there's none); the dots end on the name's last
+     line. Where the leaf is too narrow for the grade beside the name (a 320 px phone, large text), the grade goes
+     under the name and the dots run on to the ink. */
   .toc {
     container: toc / inline-size;
   }
 
-  .toc a {
+  .toc-row {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(2ch, auto);
+    grid-template-areas: "seal line grade n";
     align-items: center;
     column-gap: 12px;
     min-height: 58px;
@@ -8321,30 +8070,40 @@
     text-decoration: none;
   }
 
+  .toc-row > .seal,
+  .toc-row > .seal-blank {
+    grid-area: seal;
+  }
+
   .toc-line {
+    grid-area: line;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 8px;
     min-width: 0;
   }
 
-  @container toc (width < 26rem) {
-    .toc a {
-      grid-template-columns: auto minmax(0, 1fr) auto;
+  .toc-grade {
+    grid-area: grade;
+    color: var(--ink-3);
+    font: var(--t-note);
+    white-space: nowrap;
+  }
+
+  .toc-n {
+    grid-area: n;
+    font: italic 900 1.6rem / 1 var(--display);
+    text-align: right;
+  }
+
+  @container toc (width < 18.5rem) {
+    .toc-row {
+      grid-template-columns: auto minmax(0, 1fr) minmax(2ch, auto);
+      grid-template-areas: "seal line n" "seal grade grade";
     }
 
-    .toc a > .seal {
-      grid-row: span 2;
-    }
-
-    .toc-grade {
-      grid-row: 2;
-      grid-column: 2;
-    }
-
-    .toc-n {
-      grid-row: 1 / span 2;
-      grid-column: 3;
+    .toc-grade:empty {
+      display: none;
     }
   }
 
@@ -8352,12 +8111,14 @@
     min-width: 0;
     font: italic 900 1.3rem / 1.05 var(--display);
     text-transform: uppercase;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    hyphens: manual;
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .toc a:hover .toc-name,
-    .book-more:hover {
+    a.toc-row:hover .toc-name,
+    .book-more:hover,
+    .tp-settings:hover {
       text-decoration: underline;
       text-decoration-thickness: 3px;
     }
@@ -8366,21 +8127,32 @@
   .toc-dots {
     flex: 1;
     min-width: 12px;
-    align-self: center;
-    margin-top: 0.6em;
+    margin-bottom: 0.3em;
     border-bottom: 2px dotted var(--line-2);
   }
 
-  .toc-grade {
-    color: var(--ink-3);
-    font: var(--t-note);
-    white-space: nowrap;
+  /* A seal not known yet: its room, nothing in it (never the empty ring, which says no grade). */
+  .seal-blank {
+    display: inline-block;
+    flex: none;
+    width: var(--size);
+    height: var(--size);
   }
 
-  .toc-n {
-    min-width: 2ch;
-    font: italic 900 1.6rem / 1 var(--display);
-    text-align: right;
+  /* A book with nothing in it yet: its first page, how it's written, and the way to the day's ten. */
+  .first-page {
+    align-content: center;
+    justify-items: center;
+    gap: 18px;
+    min-height: 14rem;
+    padding-right: 20px;
+    text-align: center;
+  }
+
+  .first-page .deck {
+    max-width: 22rem;
+    margin: 0;
+    color: var(--ink-2);
   }
 
   .ch-head {
@@ -8401,7 +8173,8 @@
     margin: 0;
     font: italic 900 clamp(2.1rem, 11vw, 2.75rem) / 0.95 var(--display);
     text-transform: uppercase;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    hyphens: manual;
   }
 
   .ch-sub {
@@ -8499,7 +8272,7 @@
     .book-spread {
       grid-template-columns: 1fr 1fr;
       gap: 0;
-      max-width: 70rem;
+      max-width: 67.5rem;
     }
 
     .book-leaf.left:not(:only-child) {
@@ -8512,6 +8285,504 @@
       border-radius: 0 6px 6px 0;
       background: linear-gradient(to right, rgb(0 0 0 / 0.11), transparent 30px), var(--paper);
     }
+  }
+
+  /* A book alone on its spread (its numbers on their way): one leaf in the middle, never half a spread. */
+  .book-spread > .book-leaf:only-child {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: 100%;
+    max-width: 40rem;
+    border-radius: 6px;
+  }
+
+  /* A chapter's facts under its head: the search a ruled line, what it found beside it; nothing yet, how it's
+     written and the way to the day's ten. */
+  .chapter-facts {
+    display: grid;
+    gap: 10px;
+    margin-top: 6px;
+  }
+
+  .book-leaf .search {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-top: 6px;
+  }
+
+  .book-leaf .search input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .search-found {
+    flex: none;
+    color: var(--ink-3);
+    font: italic 800 0.875rem / 1 var(--display);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .book-leaf .entries-none {
+    margin: 10px 0 2px;
+    color: var(--ink-2);
+    font: 600 1.0625rem / 1.45 var(--font-sans);
+    text-wrap: pretty;
+  }
+
+  .book-leaf .chapter-facts > .btn.primary {
+    justify-self: start;
+    width: auto;
+  }
+
+  .book-leaf .pages {
+    margin-top: 14px;
+  }
+
+  .book-leaf .pages-at {
+    font: italic 800 0.9375rem / 1.1 var(--display);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  /* ---- The stage's pages of words and forms (2026-12-10, v7): another player's book, Настройки, Вход, a page
+     that isn't there, the server's own (privacy, a mail's „no more of these“). The way back and the page's name on
+     the stage in the display face; what's read or filled in on paper, a sheet a part: its heading in the display
+     face, its fields ruled lines, its buttons the frame's (the one action a slab, the rest ghosts); a switch
+     ink on paper, gold when on; a choice of a few, words with the player's gold under the one chosen. ---- */
+
+  /* A page's name (the frame's `.page-h`) breaks only at a syllable it marks, never mid-word without a hyphen. */
+  .page-h {
+    overflow-wrap: break-word;
+    hyphens: manual;
+  }
+
+  :where(:root[data-heat]) .back {
+    gap: 4px;
+    margin: 0;
+    color: #fff;
+    font: italic 900 1.25rem / 1 var(--display);
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) .back-i {
+    display: none;
+  }
+
+  :where(:root[data-heat]) .back::before {
+    content: "‹";
+    font-size: 1.1em;
+  }
+
+  /* A page that couldn't load, on a slip of paper: why, „Опитай пак“, the way on. */
+  .paper.slip {
+    width: 100%;
+    max-width: 40rem;
+    margin-inline: auto;
+    padding: 20px;
+  }
+
+  .paper.slip .failure {
+    justify-items: stretch;
+  }
+
+  .paper.slip .failure > p {
+    margin: 0;
+    font: 600 1.0625rem / 1.45 var(--font-sans);
+  }
+
+  /* Paper's buttons, as the frame has them on a sheet (`.paper`): the one action a slab of the stage's own colour,
+     the rest the ghost in ink; a book's leaf and Настройки's sheets the same. */
+  :where(:root[data-heat]) :is(.book-leaf, .settings > section, .settings > form) :is(.btn.primary, .slab) {
+    background: var(--stage);
+    box-shadow: 0 6px 0 var(--deep);
+    color: #fff;
+  }
+
+  :where(:root[data-heat]) :is(.paper, .book-leaf, .settings > section, .settings > form) .btn.danger {
+    color: var(--danger);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :where(:root[data-heat]) :is(.book-leaf, .settings > section, .settings > form) .btn.primary:hover:not(:disabled) {
+      background: var(--stage);
+    }
+  }
+
+  /* A link on its own line on paper (Излез, Какво пазим и защо): the display face, underlined. */
+  :where(:root[data-heat]) :is(.paper, .book-leaf, .settings > section) .link.tap {
+    font: italic 900 1.25rem / 1 var(--display);
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+
+  .link:disabled {
+    text-decoration: none;
+  }
+
+  /* A field on paper: a ruled line, its name over it in the display face; refused, the line in the danger's red. */
+  :where(:root[data-heat]) :is(.paper, .book-leaf, .settings > form) input:not([type="checkbox"], [type="radio"]) {
+    min-height: 3rem;
+    padding: 0 2px;
+    border: 0;
+    border-bottom: 2px solid var(--ink);
+    border-radius: 0;
+    background: transparent;
+    font: 600 1.1875rem / 1.3 var(--font-sans);
+  }
+
+  :where(:root[data-heat]) :is(.paper, .book-leaf, .settings > form) input:focus {
+    box-shadow: 0 2px 0 var(--ink);
+  }
+
+  :where(:root[data-heat]) :is(.paper, .book-leaf, .settings > form) input[aria-invalid="true"] {
+    border-color: var(--danger);
+    box-shadow: 0 2px 0 var(--danger);
+  }
+
+  :where(:root[data-heat]) :is(.paper, .settings > form) .field > span {
+    color: var(--ink);
+    font: italic 800 0.875rem / 1.2 var(--display);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) :is(.paper, .settings > form) .field .bad {
+    margin: 0;
+    font: var(--t-label);
+  }
+
+  :where(:root[data-heat]) :is(.paper, .settings > form) .tag-input > span {
+    left: 2px;
+  }
+
+  :where(:root[data-heat]) :is(.paper, .settings > form) .tag-input input {
+    padding-left: 1.25rem;
+  }
+
+  /* The code: big digits in the display face on the ruled line. */
+  :where(:root[data-heat]) :is(.paper, .settings > section) input.code {
+    min-height: 4.25rem;
+    font: italic 900 clamp(2.5rem, 12vw, 3.25rem) / 1 var(--display);
+    letter-spacing: 0.24em;
+    text-align: center;
+  }
+
+  :where(:root[data-heat]) :is(.paper, .settings > section) input.code.long {
+    font-size: clamp(1.5rem, 7.5vw, 2.25rem);
+    letter-spacing: 0.06em;
+  }
+
+  /* A switch: ink on paper, square as the paper's corners; on, gold, its knob gone to the right. */
+  :where(:root[data-heat]) .switch {
+    width: 56px;
+    height: 32px;
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+
+  :where(:root[data-heat]) .switch-knob {
+    top: 5px;
+    left: 5px;
+    width: 22px;
+    height: 22px;
+    border-radius: 3px;
+    background: var(--ink);
+    box-shadow: none;
+  }
+
+  :where(:root[data-heat]) .switch[aria-checked="true"] {
+    background: var(--gold);
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+
+  :where(:root[data-heat]) .switch[aria-checked="true"] .switch-knob {
+    background: var(--ink);
+    transform: translateX(24px);
+  }
+
+  :where(:root[data-heat]) .switch-text b {
+    font-weight: 800;
+  }
+
+  /* A choice of a few (Изглед): its words in the display face, the chosen one in ink with the player's gold under
+     it, as the places are; no box round them. */
+  :where(:root[data-heat]) .settings .segmented {
+    display: flex;
+    flex-wrap: wrap;
+    justify-self: start;
+    gap: 4px 22px;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  :where(:root[data-heat]) .settings .segmented button {
+    min-height: 2.75rem;
+    padding: 0 0 4px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--ink-3);
+    font: italic 900 1.375rem / 1 var(--display);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  :where(:root[data-heat]) .settings .segmented button:is([aria-selected="true"], [aria-checked="true"]) {
+    background: none;
+    box-shadow: inset 0 -4px 0 var(--gold);
+    color: var(--ink);
+  }
+
+  /* Настройки: the way back and its name on the stage, a sheet a part, its name in the display face. */
+  .settings-page {
+    display: grid;
+    gap: 16px;
+    width: 100%;
+    max-width: 40rem;
+    margin-inline: auto;
+  }
+
+  :where(:root[data-heat]) .settings {
+    gap: 22px;
+  }
+
+  :where(:root[data-heat]) .settings > :is(section, form) {
+    gap: 14px;
+    padding: 22px 20px;
+    border-radius: 6px;
+    background: var(--paper);
+    box-shadow: 0 6px 0 var(--deep);
+  }
+
+  :where(:root[data-heat]) .settings h2 {
+    margin: 0;
+    color: var(--ink);
+    font: italic 900 1.75rem / 1 var(--display);
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) .settings-page .lead {
+    margin: 0;
+    color: var(--ink-2);
+  }
+
+  /* Вход: „Вход“ big on the cover's blue, the form one sheet of paper, what's kept and why under it. */
+  .stage-form {
+    display: grid;
+    gap: 16px;
+    width: 100%;
+    max-width: 30rem;
+    margin-inline: auto;
+  }
+
+  .form-sheet {
+    padding: 22px 20px;
+  }
+
+  .form-sheet > .stack > p {
+    margin: 0;
+  }
+
+  .stage-quiet {
+    margin: 4px 0 0;
+    text-align: center;
+  }
+
+  :where(:root[data-heat]) .stage-quiet .link {
+    color: #fff;
+    font-weight: 700;
+  }
+
+  /* A page that isn't there (and a player nobody is): said big on the stage, a line, the way on a slab of paper. */
+  .stage-says {
+    display: grid;
+    justify-items: center;
+    gap: 18px;
+    width: 100%;
+    max-width: 36rem;
+    margin: 6vh auto 0;
+    text-align: center;
+  }
+
+  .stage-says .lead {
+    max-width: 28rem;
+    margin: 0;
+    color: #fff;
+  }
+
+  .stage-says > .btn.primary {
+    width: min(100%, 22rem);
+  }
+
+  /* Another player's book: „‹ Приятели“, their title page, how you stand on a strip of paper, their contents read
+     only; on a big screen the title page and the strip at the left, the contents at the right. */
+  .player-book {
+    display: grid;
+    gap: 14px;
+    width: 100%;
+    max-width: 40rem;
+    margin-inline: auto;
+  }
+
+  .player-spread {
+    display: grid;
+    gap: 18px;
+  }
+
+  .player-title .title-page {
+    padding-bottom: 0;
+    margin-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .player-toc .toc-row {
+    min-height: 54px;
+  }
+
+  .paper.strip {
+    display: grid;
+    gap: 8px;
+    padding: 16px 18px;
+  }
+
+  .player-actions > * {
+    margin: 0;
+  }
+
+  .player-relation {
+    font: 600 1.0625rem / 1.4 var(--font-sans);
+  }
+
+  .player-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  .player-buttons > .btn {
+    flex: 1 1 10rem;
+    width: auto;
+  }
+
+  @media (min-width: 56.25rem) {
+    .player-book {
+      max-width: 67.5rem;
+    }
+
+    .player-spread {
+      grid-template-columns: 1fr 1fr;
+      grid-template-areas: "title toc" "strip toc";
+      grid-template-rows: auto 1fr;
+      align-items: start;
+      gap: 22px 28px;
+    }
+
+    .player-title {
+      grid-area: title;
+    }
+
+    .player-actions {
+      grid-area: strip;
+    }
+
+    .player-toc {
+      grid-area: toc;
+    }
+  }
+
+  /* The server's own pages (privacy, a mail's „no more of these“): the way back and the name on the stage, the
+     words one sheet of paper, its headings in the display face. */
+  .plain-page {
+    display: grid;
+    grid-template-columns: minmax(0, 47rem);
+    justify-content: center;
+    gap: 16px;
+  }
+
+  .paper.prose {
+    display: grid;
+    gap: var(--space-4);
+    padding: 24px 22px;
+    overflow-wrap: break-word;
+  }
+
+  .paper.prose > * {
+    margin-block: 0;
+  }
+
+  .paper.prose h2 {
+    margin-top: var(--space-3);
+    font: italic 900 1.75rem / 1 var(--display);
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+
+  .paper.prose form {
+    display: grid;
+  }
+
+  /* What the day wrote, on the stage (the day's result): „Днес в Алманаха“ a strip of paper; a best grade risen a
+     sheet of paper, its seal large in wax, „Нова оценка“ a kicker and the grade in the display face, its ladder printed
+     on the same paper, the grades' names in the display face (2026-12-10, v7). */
+  :where(:root[data-heat]) .inkline {
+    border-radius: 6px;
+    background: var(--paper);
+    box-shadow: 0 6px 0 var(--deep);
+  }
+
+  :where(:root[data-heat]) .rankup {
+    border-radius: 6px;
+    background: var(--paper);
+    box-shadow: 0 6px 0 var(--deep);
+    color: var(--ink);
+  }
+
+  :where(:root[data-heat]) .rankup .kicker {
+    color: var(--ink);
+    font: italic 800 calc(7px + 0.4375rem) / 1.2 var(--display);
+    letter-spacing: 0.08em;
+  }
+
+  :where(:root[data-heat]) .rankup-name {
+    font: italic 900 calc(20px + 1.25rem) / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) :is(.rankup, .news-rose) .ladder {
+    padding: 4px 0 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  :where(:root[data-heat]) .ladder-name {
+    font: italic 800 0.8125rem / 1.1 var(--display);
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+
+  :where(:root[data-heat]) :is(.rankup, .inkline) .ladder-name,
+  :where(:root[data-heat]) :is(.rankup, .inkline) .ladder > .now .ladder-name {
+    color: var(--ink);
+  }
+
+  :where(:root[data-heat]) :is(.rankup, .inkline) .ladder > .later .ladder-name {
+    color: var(--ink-3);
+  }
+
+  :where(:root[data-heat]) .rankup .ladder > .now .seal {
+    outline-color: var(--ink);
+  }
+
+  /* Large text: a choice's words wrap in it, never past the sheet (at 320 px, 200 %). */
+  .tight .settings .segmented button {
+    white-space: normal;
   }
 
   /* A shared link's question (game/link.ts): the dare over it, on the stage, whose name in bold. */

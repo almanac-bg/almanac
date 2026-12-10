@@ -7,7 +7,7 @@ import type { Reviewed, State } from "../game/types.ts";
 import { ApiError, api, errorText } from "../lib/api.ts";
 import { type Child, h, lifetime, slot } from "../lib/dom.ts";
 import { type Heat, onStage } from "../lib/heat.ts";
-import { backOut, byTap, entry, hold, mark, title } from "../lib/router.ts";
+import { backOut, byTap, entry, go, hold, mark, title } from "../lib/router.ts";
 import { player } from "../state.ts";
 
 /** Повторение (/recall): the facts in pencil back a week after they were last met, after the day's ten, a few at a
@@ -15,6 +15,8 @@ import { player } from "../state.ts";
  * day's own result („Виж деня си“). */
 export function recall() {
   title("Повторение");
+  // On pencil's grey from its first moment: its start too, opened directly.
+  onStage("pen");
   return run({
     kind: "recall",
     heat: "pen",
@@ -23,6 +25,12 @@ export function recall() {
     home: "/",
     lead: "Фактите в молив, срещнати преди седмица или повече, се връщат. Познаеш ли ги, влизат с мастило.",
     begin: () => api<State>("POST", "/api/recall"),
+    // Its facts come after the day's ten, and only those due today (play.RecallDue, in Днес's day).
+    due: async () => {
+      const t = await api<{ run: { done: boolean } | null; recall?: number }>("GET", "/api/day");
+      if (!t.run?.done) return ["Първо изиграй днешните 10. Повторението идва след тях.", "Играй днешните 10"];
+      return t.recall ? null : ["Днес няма какво да повториш.", "Към Днес"];
+    },
     finished: recalled,
   });
 }
@@ -84,6 +92,8 @@ interface Run {
   /** Where „Отказ“ on the count goes back to, if not where the game was opened from. */
   home: string;
   begin: () => Promise<State>;
+  /** Why there's nothing to start, and the way on's words (null: there is): asked before „Започни“ is offered. */
+  due?: () => Promise<[why: string, way: string] | null>;
   finished: (s: State, again: () => void, just: boolean) => Child;
 }
 
@@ -157,11 +167,17 @@ function run(r: Run): Child {
       else if (now) play(now);
       else start();
     };
+    // Nothing to start (the day's ten not played yet, or nothing due): said so at once, with the way to Днес, never
+    // „Започни“ that leads to a count and then to „nothing“ (r.due).
+    const nothing = left ? null : await r.due?.().catch(() => null);
+    if (life.aborted) return;
     startHere = async () => {
       screen.show(() =>
-        startScreen(r.name, r.lead, left ? { at: left.at, total: left.total, marks: left.trail } : null, () =>
-          left ? ready(goOn) : ready(),
-        ),
+        nothing
+          ? startScreen(r.name, nothing[0], null, () => go("/"), nothing[1])
+          : startScreen(r.name, r.lead, left ? { at: left.at, total: left.total, marks: left.trail } : null, () =>
+              left ? ready(goOn) : ready(),
+            ),
       );
     };
     if (tap) return ready();

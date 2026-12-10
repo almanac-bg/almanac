@@ -33,26 +33,32 @@ import (
 var appPaths = []*regexp.Regexp{
 	regexp.MustCompile(`^/$`),
 	regexp.MustCompile(`^/almanac/[a-z]+$`),
-	regexp.MustCompile(`^/(me|friends|settings|almanac|recall|evening)$`),
+	regexp.MustCompile(`^/(friends|settings|almanac|recall|evening)$`),
 	regexp.MustCompile(`^/groups/[a-z2-9]{8}$`),
 	regexp.MustCompile(`^/signin$`),
 	regexp.MustCompile(`^/players/[A-Za-z0-9_.]{3,20}$`),
 	sharePath, // a shared day (share.go)
 }
 
-// gonePlay and goneDuel are the pages of chapter games and duels, gone with them.
+// gonePlay and goneDuel are the pages of chapter games and duels, gone with them; goneMe, Профил, the player's own
+// page, which their Алманах is now (2026-12-10, v7).
 var (
 	gonePlay = regexp.MustCompile(`^/play/([a-z]+)/?$`)
 	goneDuel = regexp.MustCompile(`^/duels?(/|$)`)
+	goneMe   = regexp.MustCompile(`^/me/?$`)
 )
 
-// gone is where a page that went is now: a chapter's game, its chapter in the book; a duel, Приятели. "" for any other.
+// gone is where a page that went is now: a chapter's game, its chapter in the book; a duel, Приятели; Профил, the
+// Алманах. "" for any other.
 func gone(path string) string {
 	if m := gonePlay.FindStringSubmatch(path); m != nil {
 		return "/almanac/" + m[1]
 	}
 	if goneDuel.MatchString(path) {
 		return "/friends"
+	}
+	if goneMe.MatchString(path) {
+		return "/almanac"
 	}
 	return ""
 }
@@ -307,7 +313,7 @@ func (s *Server) preview(r *http.Request, shared play.Share) linkPreview {
 			pr, err := s.profileOf(r, tag, 0)
 			if err == nil {
 				p.title = pr.Name + " (@" + pr.Tag + ") в АЛМАНАХ"
-				p.description = "Профил в АЛМАНАХ. Десет въпроса на ден, едни и същи за цяла България."
+				p.description = "Алманахът на " + pr.Name + " в АЛМАНАХ. Десет въпроса на ден, едни и същи за цяла България."
 			}
 			p.missing = errors.Is(err, play.ErrNoPlayer)
 		}

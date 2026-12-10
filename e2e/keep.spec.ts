@@ -1,7 +1,7 @@
 // Keeping a guest's game: asked under the day's result from the second day, at once in an app's own browser (with
 // the way out to the phone's browser, the game with it); where no notification can come (as in these tests: the
 // test server has no keys for them), by the reminder by mail, which asks for the email from the first day; on
-// Профил from the first game; and the way in for a player with a profile elsewhere.
+// the Алманах's title page from the first game; and the way in for a player with a profile elsewhere.
 
 import { daysPlayed, mailedCode, own, playRun, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
@@ -217,7 +217,7 @@ test.describe("in Messenger's own browser", () => {
     const action = page.locator(".result-share");
     await expect(action).toContainText("Играта ти е само тук, в Messenger.");
     await expect(action.getByRole("button", { name: "Отвори в браузъра" })).toBeVisible();
-    // No email or code is asked for in Meta's browsers, here nor on Профил.
+    // No email or code is asked for in Meta's browsers, here nor on the Алманах.
     await expect(action.getByRole("button", { name: "Или я запази с имейл" })).toHaveCount(0);
     await expect(action).not.toContainText("число");
     // The link's token is in the address, its fragment, while the way out is offered: the app's „Open in browser“
@@ -272,10 +272,10 @@ test.describe("in Messenger's own browser", () => {
     await laptop.close();
   });
 
-  test("Профил and Настройки offer no email here: the way is the phone's browser, said once", async ({ page }) => {
+  test("the Алманах and Настройки offer no email here: the way is the phone's browser, said once", async ({ page }) => {
     await page.goto("/");
     await daysPlayed(page, 1);
-    for (const path of ["/me", "/settings"]) {
+    for (const path of ["/almanac", "/settings"]) {
       await page.goto(path);
       await expect(page.getByText("Тук не може да се влиза с имейл")).toHaveCount(1);
       await expect(page.getByRole("button", { name: "Запази я с имейл" })).toHaveCount(0);
@@ -321,19 +321,19 @@ test.describe("in Messenger's own browser on an older iPhone, with no clipboard 
   });
 });
 
-test("a guest's Профил asks to keep the game and says it's kept; the way in for a profile from elsewhere is apart", async ({
+test("a guest's Алманах asks to keep the game and says it's kept; the way in for a profile from elsewhere is apart", async ({
   page,
 }, info) => {
   const email = `keep-${info.project.name}-${Date.now()}@example.com`;
   await page.goto("/");
   await daysPlayed(page, 1);
-  await page.goto("/me");
-  // The way in for a profile from elsewhere is the sign-in page, and back from it is Профил.
+  await page.goto("/almanac");
+  // The way in for a profile from elsewhere is the sign-in page, and back from it is the book.
   await page.getByRole("link", { name: "Имаш профил? Влез" }).click();
   await expect(page).toHaveURL(/\/signin$/);
-  await expect(page.getByRole("heading", { name: "Влез в профила си" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Вход", level: 1 })).toBeVisible();
   await page.getByRole("link", { name: "Назад" }).click();
-  await expect(page).toHaveURL(/\/me$/);
+  await expect(page).toHaveURL(/\/almanac$/);
   await expect(page.getByText("Играта ти е само на това устройство.")).toBeVisible();
   await page.getByRole("button", { name: "Запази я с имейл" }).click();
   await expect(page.getByRole("heading", { name: "Запази играта си" })).toBeVisible();
@@ -349,14 +349,14 @@ test("a guest's Профил asks to keep the game and says it's kept; the way i
   await expect(page.getByRole("link", { name: "Имаш профил? Влез" })).toHaveCount(0);
 });
 
-test("Профил names Настройки in words, and says nothing of a name still drawn", async ({ page }) => {
+test("the title page names Настройки in words, and says nothing of a name still drawn", async ({ page }) => {
   await page.goto("/");
   await daysPlayed(page, 1);
-  await page.goto("/me");
-  await expect(page.locator(".me-head")).not.toContainText("наслуки");
-  await expect(page.locator(".me-settings strong")).toHaveText("Настройки");
-  await expect(page.locator(".me-settings")).toHaveAttribute("href", "/settings");
-  await page.locator(".me-settings").click();
+  await page.goto("/almanac");
+  await expect(page.locator(".title-page")).not.toContainText("наслуки");
+  await expect(page.locator(".tp-settings")).toHaveText("Настройки");
+  await expect(page.locator(".tp-settings")).toHaveAttribute("href", "/settings");
+  await page.locator(".tp-settings").click();
   await expect(page.getByLabel("Име", { exact: true })).toBeVisible();
   // Известия are there wherever notifications can't come, and say why.
   await expect(page.locator("section.stack", { has: page.getByRole("heading", { name: "Известия" }) })).toContainText(

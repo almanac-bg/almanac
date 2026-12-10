@@ -280,7 +280,7 @@ test("„Вход“ is a page of its own: the form alone, back where it was com
   await page.getByRole("link", { name: "Влез", exact: true }).click();
   await expect(page).toHaveURL(/\/signin$/);
   await bare();
-  await expect(page.getByRole("heading", { name: "Влез в профила си", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Вход", level: 1 })).toBeVisible();
   // The page is for the email alone: its field has the focus.
   await expect(page.getByLabel("Имейл")).toBeFocused();
   // Back to the cover, the frame stays bare all the way: the places never flash in while the day loads.
@@ -305,9 +305,9 @@ test("„Вход“ is a page of its own: the form alone, back where it was com
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("status").filter({ hasText: /^Влезе като / })).toBeVisible();
   await expect(page.locator(".bar-me")).toBeVisible();
-  // Signed in, the sign-in page is Профил.
+  // Signed in, the sign-in page is the book.
   await page.goto("/signin");
-  await expect(page).toHaveURL(/\/me$/);
+  await expect(page).toHaveURL(/\/almanac$/);
   // From another page, signed out: back there once in.
   const other = `signin-2-${info.project.name}-${Date.now()}@example.com`;
   await page.context().clearCookies();
@@ -322,8 +322,9 @@ test("„Вход“ is a page of its own: the form alone, back where it was com
   await expect(page.locator(".bar-me")).toBeVisible();
 });
 
-test("Профил with nobody on the device is the sign-in page", async ({ page }) => {
+test("/me, gone, with nobody on the device is the book as it starts", async ({ page }) => {
   await page.goto("/me");
-  await expect(page).toHaveURL(/\/signin$/);
-  await expect(page.getByLabel("Имейл")).toBeVisible();
+  await expect(page).toHaveURL(/\/almanac$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Алманахът ти" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Изиграй днешния брой" })).toBeVisible();
 });

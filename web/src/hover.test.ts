@@ -37,6 +37,6 @@ test("every :hover is only where a pointer hovers", () => {
 test("every kind of clickable thing answers the mouse", () => {
   const hovered = [...css.matchAll(/([^{};]*:hover[^{]*)\{/g)].map((m) => m[1] ?? "").join("\n");
   const things = [".btn", ".more", ".segmented button", ".link", ".switch", ".tile-tap", "streak-chip", ".ink-row"];
-  for (const thing of [...things, ".ink-chapter", ".toc a", ".places"])
+  for (const thing of [...things, ".ink-chapter", ".toc-row", ".places"])
     assert.ok(hovered.includes(thing), `${thing} has no :hover`);
 });

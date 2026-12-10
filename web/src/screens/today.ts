@@ -438,7 +438,7 @@ export function today() {
     // or before the link was opened), for the page's life: nothing is kept of it.
     if (run?.done)
       return result(t, inIssue(run), just, notices, load, shared?.day === t.day ? shared : null, sharerAsked);
-    // The player's numbers (Профил's): the streak's week, the facts in the book.
+    // The player's numbers (/api/me/stats): the streak's week, the facts in the book.
     const stats = signal<Stats | null>(lastOf<Stats>("/api/me/stats") ?? null);
     if (user.peek())
       (statsAsked() ?? loadStats()).then(
@@ -568,10 +568,10 @@ function issueGo(at: number, error: string, first: boolean): Child {
 const endsTonight = (t: Today) => t.streak >= 1 && !(t.spare ?? true) && hourInBulgaria() >= stakeHour;
 
 /** The streak shows from its first day (owner, 2026-11-23: on a player's second day, the one that decides whether they
- * stay, Днес had nothing to show they'd been here, „1 ден без прекъсване · С днешния брой серията ти става 2.“). */
+ * stay, Днес had nothing to show they'd been here, „1 ден поред · С днешния брой серията ти става 2.“). */
 const streakFrom = 1;
 
-/** The streak: its number and „дни без прекъсване“, and its one line under it: what came of the days just missed (`said`,
+/** The streak: its number and „дни поред“, and its one line under it: what came of the days just missed (`said`,
  * once), or a day the week forgave; while the day's ten wait (`done` false), it is at stake, unlit, and from the
  * evening, if it ends at midnight, that's said, before anything else. Played (`done`), lit, with today's in it, on the
  * result too. */
@@ -585,14 +585,14 @@ function streakSection(t: Today, stats: () => Stats | null, done: boolean, said?
       "a",
       {
         class: done ? "streak-chip today-streak" : "streak-chip today-streak unlit",
-        href: "/me",
+        href: "/almanac",
       },
       picture("flame", "streak-flame tone-flame"),
       h("b", { class: "status-n" }, String(days)),
       h(
         "span",
         { class: "status-text" },
-        h("span", { class: "status-label" }, days === 1 ? "ден без прекъсване" : "дни без прекъсване"),
+        h("span", { class: "status-label" }, days === 1 ? "ден поред" : "дни поред"),
         said
           ? h("span", { class: "streak-note", role: "status" }, said.short)
           : forgiven

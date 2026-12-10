@@ -123,9 +123,9 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await a.getByRole("button", { name: "Запази" }).click();
   await expect(a.locator("form .bad")).toHaveText(/^Потребителското име трябва да е от 3 до 20 знака/);
   await a.getByLabel("Потребителско име", { exact: true }).fill(`@${tag}`);
-  await a.goto("/me");
-  await expect(a.locator(".me-tag")).toHaveText(`@${tag}`);
-  // And in Приятели, under the way to add one: the tag a friend adds her by, without a trip to Профил.
+  await a.goto("/almanac");
+  await expect(a.locator(".tp-tag")).toHaveText(`@${tag}`);
+  // And in Приятели, under the way to add one: the tag a friend adds her by, without a trip to the Алманах.
   await a.goto("/friends");
   await expect(a.locator(".own-tag")).toHaveText(`Твоето потребителско име е @${tag}.`);
 
@@ -239,9 +239,9 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await b.goto("/friends");
   await b.locator(".friend a.friend-name").click();
   await expect(b).toHaveURL(new RegExp(`/players/${tag.replace(".", "\\.")}$`));
-  await expect(b.locator(".me-tag")).toHaveText(`@${tag}`);
+  await expect(b.locator(".tp-tag")).toHaveText(`@${tag}`);
   await b.reload();
-  await expect(b.locator(".me-tag")).toHaveText(`@${tag}`);
+  await expect(b.locator(".tp-tag")).toHaveText(`@${tag}`);
 });
 
 test("a request turned down, a friend removed", async ({ browser }) => {

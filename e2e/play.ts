@@ -288,7 +288,7 @@ export const chapters = [
 const gradeFrom = [0, 5, 20, 50, 150];
 
 /** Makes the player (a guest, made now if there's none) one with a grade of `level` in every chapter (1 Среден 3, 2
- * Добър 4, 3 Много добър 5, 4 Отличен 6), its rank told, straight in the test server's database: Профил's grades, a
+ * Добър 4, 3 Много добър 5, 4 Отличен 6), its rank told, straight in the test server's database: the book's grades, a
  * long name („Изкуство и литература“) among them. Each chapter's ink is its grade's first, or as `ink` gives it. */
 export async function ranked(page: Page, level = 3, ink: Record<string, number> = {}): Promise<void> {
   await inDB(page, (db, id) => {
@@ -467,7 +467,7 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
     // A name in a wide row whole: never clipped or ended with „…“. A name set inline (its words wrapping in its row)
     // has no box of its own to be cut in: its row's box is the one measured (and an inline box's own widths are
     // nothing to go by: Chromium has none, Firefox its words' run against a clientWidth of 0).
-    for (const el of document.querySelectorAll(".friend-name, .me-who h1, .seal-row-name, .toc-name")) {
+    for (const el of document.querySelectorAll(".friend-name, .title-page h1, .toc-name")) {
       let box: Element = el;
       while (box.parentElement && getComputedStyle(box).display === "inline") box = box.parentElement;
       const style = getComputedStyle(box);
@@ -477,8 +477,8 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
     // A friend's @username only where two share a name.
     for (const el of document.querySelectorAll(".friend-tag:not(.same)"))
       if ((el as HTMLElement).offsetParent !== null) out.push(`a tag shown ${say(el)}`);
-    // Inside its card: a seal's name, a friend's day, a chapter's words, a line of the book's contents.
-    for (const card of document.querySelectorAll(".seal-row, .friend, .ch-head, .entry, .way, .toc a")) {
+    // Inside its card: a friend's day, a chapter's words, a line of the book's contents.
+    for (const card of document.querySelectorAll(".friend, .ch-head, .entry, .way, .toc-row")) {
       const box = card.getBoundingClientRect();
       for (const el of card.querySelectorAll("*")) {
         // What shows of it: a box that clips (a bar's fill) cuts it to its own.
@@ -496,7 +496,7 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
       }
     }
     // The seals side by side, never over each other.
-    const seals = [...document.querySelectorAll(".seal-list > li")].map((li) => li.getBoundingClientRect());
+    const seals = [...document.querySelectorAll(".toc-row > .seal")].map((s) => s.getBoundingClientRect());
     for (const [i, a] of seals.entries())
       for (const b of seals.slice(i + 1))
         if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)

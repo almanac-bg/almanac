@@ -355,7 +355,8 @@ func TestPages(t *testing.T) {
 	g := start(t)
 	for path, want := range map[string]int{
 		"/": 200, "/play": 404,
-		// Chapter games and duels went: an old link goes to the chapter in the book, a duel's to Приятели.
+		// Chapter games, duels and Профил went: an old link goes to the chapter in the book, a duel's to Приятели, Профил to
+		// the Алманах.
 		"/play/history": 200, "/duel/12": 200, "/duels": 200, "/me": 200, "/recall": 200, "/players/nobody": 404, "/nowhere": 404,
 		"/api/nowhere":                404,
 		"/qimg/edf5f1c42d5e21e8.webp": 200, "/qimg/../../go.mod": 404, "/qimg/0000000000000000.webp": 404,
@@ -416,7 +417,7 @@ func TestSearchEngines(t *testing.T) {
 	if res, _ := get("/privacy"); res.Header.Get("X-Robots-Tag") != "" {
 		t.Errorf("/privacy: X-Robots-Tag %q", res.Header.Get("X-Robots-Tag"))
 	}
-	for _, path := range []string{"/me", "/friends", "/almanac/history", "/players/someone", "/nowhere"} {
+	for _, path := range []string{"/settings", "/friends", "/almanac/history", "/players/someone", "/nowhere"} {
 		res, body := get(path)
 		if res.Header.Get("X-Robots-Tag") != "noindex" || strings.Contains(body, "canonical") {
 			t.Errorf("%s: X-Robots-Tag %q", path, res.Header.Get("X-Robots-Tag"))
@@ -1697,10 +1698,12 @@ func TestRenameIsWhole(t *testing.T) {
 	}
 }
 
-// A page that went goes where it was: a chapter's game to the chapter in the book, a duel to Приятели.
+// A page that went goes where it was: a chapter's game to the chapter in the book, a duel to Приятели, Профил to the
+// Алманах.
 func TestGonePages(t *testing.T) {
 	for path, want := range map[string]string{"/play/history": "/almanac/history", "/play/history/": "/almanac/history",
-		"/duel/12": "/friends", "/duels": "/friends", "/duelist": "", "/play": "", "/almanac/history": ""} {
+		"/duel/12": "/friends", "/duels": "/friends", "/duelist": "", "/play": "", "/almanac/history": "",
+		"/me": "/almanac", "/me/": "/almanac", "/meet": ""} {
 		if got := gone(path); got != want {
 			t.Errorf("%s goes to %q, want %q", path, got, want)
 		}

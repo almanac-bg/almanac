@@ -510,7 +510,7 @@ function addFriend(reload: () => Promise<void>): Child {
       h("button", { class: "btn inline", disabled: busy }, "Добави"),
     ),
     // One's own, for a friend to add: the one way in is a name or an email, and asked „как те намирам?“, the answer
-    // was two pages away (Профил, Настройки).
+    // was two pages away (the Алманах, Настройки).
     () => {
       const tag = user()?.tag;
       return tag

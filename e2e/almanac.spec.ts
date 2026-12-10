@@ -38,19 +38,19 @@ test("the book: its title page's sums, its contents a line a chapter with its in
   const movies = lines.filter({ hasText: "Кино и телевизия" });
   await expect(movies.locator(".toc-n")).toHaveText("7");
   await expect(lines.filter({ hasText: "География" }).locator(".toc-n")).toHaveText("0");
-  await expect(page.locator(".toc-grade")).toHaveCount(0);
+  await expect(page.locator(".toc-grade:not(:empty)")).toHaveCount(0);
   await expect(lines.locator("svg.seal.none")).toHaveCount(10);
-  await expect(page.locator(".title-page a")).toHaveCount(0);
+  await expect(page.locator(".title-page a:not(.tp-settings, .keep-slip a)")).toHaveCount(0);
   // The chapters in their numbers' order, whatever their ink: a book's contents.
   await expect(lines.first()).toContainText("Обща култура");
   await expect(lines.nth(4)).toContainText("Кино и телевизия");
   // On the right leaf the chapter last written in, its entries, pencil said so, and the way to the rest of it.
   const right = page.locator(".book-leaf.right");
   await expect(right.locator(".ch-name")).toHaveText("История");
-  await expect(right.locator(".ch-head .kicker")).toHaveText("Глава 3");
-  await expect(right.locator(".ch-sub")).toHaveText(/^0\sзнам · 1\sв молив$/);
+  await expect(right.locator(".ch-head .label")).toHaveText("Глава");
+  await expect(right.locator(".ch-sub")).toHaveText(/^1\sв молив$/);
   await expect(right.locator(".entry")).toHaveCount(1);
-  await expect(right.locator(".entry-when")).toHaveText(/^В молив ·\s/);
+  await expect(right.locator(".entry-when")).toHaveText(/^В молив от\s.*\s·\sще\sсе\sвърне\sв\sПовторение$/);
   await expect(right.locator(".book-more")).toHaveAttribute("href", "/almanac/history");
   await movies.getByRole("link").click();
   await expect(page).toHaveURL(/\/almanac\/movies$/);
@@ -76,7 +76,7 @@ test("a chapter's grade: in the contents, on its leaf, and what's left to the ne
   await expect(movies.locator(".toc-grade")).toHaveText(/^Среден\s3$/);
   await expect(movies.locator("svg.seal")).not.toHaveClass(/\bnone\b/);
   await expect(movies.locator(".seal-grade")).toHaveText("3");
-  await expect(page.locator(".toc-grade")).toHaveCount(10);
+  await expect(page.locator(".toc-grade:not(:empty)")).toHaveCount(10);
   await page.goto("/almanac/movies");
   await expect(page.locator(".ch-sub")).toHaveText(/^Среден\s3 · 7\sзнам$/);
   await expect(page.locator(".ch-next")).toHaveText(/^Още 13\sфакта с мастило до Добър\s4\.$/);
@@ -133,7 +133,6 @@ test("a chapter comes a page at a time, by its numbers", async ({ page }) => {
   await page.goto("/almanac/geography");
   const entries = page.locator(".entry");
   await expect(entries).toHaveCount(30);
-  await expect(page.locator(".chapter-facts .sect-note")).toHaveText(`${found} факта, най-новите първи`);
   await page.locator(".pages").getByRole("link", { name: "По-стари" }).click();
   await expect(page).toHaveURL(/\/almanac\/geography\?page=2$/);
   await expect(page.locator(".pages-at")).toHaveText("Страница 2\u00a0от\u00a04");

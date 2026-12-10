@@ -29,7 +29,7 @@ async function greyOnSheets(page: Page): Promise<string[]> {
 for (const scheme of ["light", "dark"] as const) {
   test.describe(scheme, () => {
     test.use({ colorScheme: scheme });
-    for (const path of ["/", "/me", "/friends", "/settings", "/almanac", "/almanac/history", "/privacy", "/evening"]) {
+    for (const path of ["/", "/friends", "/settings", "/almanac", "/almanac/history", "/privacy", "/evening"]) {
       test(`${path} is accessible`, async ({ page }) => {
         const check = async () => {
           const { violations } = await new AxeBuilder({ page }).analyze();

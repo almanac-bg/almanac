@@ -38,7 +38,8 @@ packages' doc comments; this file holds only what must not drift.
   the issue writes its fact in ink in their Алманах; their grade in a chapter says how much of it the book holds in ink;
   played alone, with friends, and beside all of Bulgaria.* Not to drift:
   - **Three places:** Днес (the issue and, on its result, the day's rivals), Алманах (the book), Приятели (friends).
-    Профил and Настройки open from the avatar. Nothing else gets a place. The day among friends is about the day's
+    The bar's face opens the player's Алманах (2026-12-10, v7: Профил went into the book's title page, `/me` goes to
+    `/almanac`); Настройки opens from its foot. Nothing else gets a place. The day among friends is about the day's
     issue, so it is Днес's (2026-11-22), and Приятели is what it says, the people, on one page with no tabs: who asks
     to be friends, and the friends. The day has no board of its own and no page of its own (see „The day after play“).
   - **The issue is asked once.** Its score is the number right out of 10; a close answer is „близо“, not right. No
@@ -75,7 +76,7 @@ packages' doc comments; this file holds only what must not drift.
     ranks Бележка to Летопис): a teacher's mark from its ink, never falling, Среден 3 at 5 facts, Добър 4 at 20,
     Много добър 5 at 50, Отличен 6 at 150, the highest; under 5, none (an empty ring). The seal is wax in the chapter's
     colour with the grade pressed in it. A grade risen is told once, the first too („Нова оценка“). The way to the
-    next grade is said in words on the chapter („Още 15 факта с мастило до Добър 4.“) and as a bar on Профил; a
+    next grade is said in words on the chapter („Още 15 факта с мастило до Добър 4.“), never as a bar (2026-12-10, v7); a
     player's grades are on their profile and in their Алманах, never with their name nor on their face (the owner,
     2026-11-22, „махни печата от аватара навсякъде“); no seal is worn, none chosen. No check against guessing: a grade
     claims nothing a count doesn't hold. A seal's reward is the seal itself: it unlocks no face.
@@ -89,7 +90,7 @@ packages' doc comments; this file holds only what must not drift.
     These are the only levels, titles and unlocks; nothing else adds up across games (no XP, currencies, goals,
     achievements, notes as rewards, lifetime totals, rating, divisions, leagues, rooms). Anything live stays out until
     the owner reopens it: he reopened it once, for Вечерта (2026-12-09, v7, below), which keeps a place and nothing else.
-    Профил names the book's whole ink beside „Оценки“ (2026-11-22): it is ink, summed, earned only by the day's issue,
+    The book's title page names its whole ink („знам“; 2026-11-22, then on Профил, which v7 folded into it): ink, summed, earned only by the day's issue,
     so it adds no second score. No statistics of one's answers on it (2026-11-22, the owner: a chapter's „% верни“ on
     the profile was mocked up and declined, „не ме кефи, остави“): not to be proposed again.
   - **The streak counts days the issue was played** and forgives up to two missed days a week by itself; an ended
@@ -273,7 +274,7 @@ packages' doc comments; this file holds only what must not drift.
   stage“, holds the rules.
 - **Every player has a face of their own** (owner, 2026-12-09, in the same prototype, replacing the animals): the
   Арена's faces, bold shapes on a dark disc, everywhere a player shows, no two players alike. A new player is given
-  the first free one; a tap on it on Профил gives another free one, as many times as they like. Nothing on a face,
+  the first free one; a tap on it on the Алманах's title page gives another free one, as many times as they like. Nothing on a face,
   ever (no seal).
 - **The day after play** (owner, 2026-12-09, the same prototype, replacing the day's board): the result is the cover
   played, on the stage (black, the climb's top, once the last question that counts was right; else blue): the masthead, and the score in the middle of the issue's dial,

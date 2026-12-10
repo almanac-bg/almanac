@@ -60,13 +60,11 @@ test("the day: ten questions, the result, the review, and one try only", async (
   // The rivals on the result (no friends yet: why), and no board of everyone: no tabs.
   await expect(page.locator(".rivals")).toContainText("Още нямаш приятели.");
   await expect(page.locator(".summary").getByRole("tab")).toHaveCount(0);
-  await page.goto("/me");
-  await expect(page.locator(".me-seals")).toBeVisible();
-  // The grades one list, a row a chapter with a grade; none on the avatar.
+  await page.goto("/almanac");
+  await expect(page.locator(".toc")).toBeVisible();
+  // The grades in the contents, in words; none on the avatar, no bar.
   await expect(page.locator(".avatar .seal")).toHaveCount(0);
-  if (await page.locator(".me-seals .seal-row").count()) {
-    await expect(page.locator(".me-seals .seal-row").first().locator(".standing-bar")).toBeVisible();
-  }
+  await expect(page.locator(".standing, [role=progressbar]")).toHaveCount(0);
 });
 
 test("a day with none right opens its questions and their facts under the score, and praises nothing", async ({

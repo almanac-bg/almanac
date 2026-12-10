@@ -90,7 +90,7 @@ test("a profile deleted in one tab: another tab of it loads anew as no one's", a
   await a.goto("/");
   await startDay(a);
   await expect(a.locator(".question-head")).toContainText("1 от 10"); // playing made a guest
-  await a.goto("/me");
+  await a.goto("/almanac");
   await expect(a.getByRole("heading", { level: 1 })).toBeVisible();
   await mark(a);
 
@@ -102,6 +102,7 @@ test("a profile deleted in one tab: another tab of it loads anew as no one's", a
 
   await a.bringToFront();
   await expect.poll(() => marked(a).catch(() => false)).toBe(false);
-  // Профил of no one's is the way in.
-  await expect(a).toHaveURL(/\/signin$/);
+  // The book of no one's is the book as it starts.
+  await expect(a).toHaveURL(/\/almanac$/);
+  await expect(a.getByRole("heading", { level: 1, name: "Алманахът ти" })).toBeVisible();
 });

@@ -1,5 +1,5 @@
 // АЛМАНАХ's web client: its frame — the stage's lights, the bar (the rosette and the name, the three places in its
-// middle on a big screen, the player's avatar in the corner: Профил and Настройки), the three places as words in a bar
+// middle on a big screen, the player's avatar in the corner: their Алманах), the three places as words in a bar
 // across the foot of a phone's screen — and the screen the router puts under it. A game has the whole screen: the frame steps
 // aside while one is under way. A new visitor's cover (the day alone: screens/today.ts) and the sign-in page
 // (`/signin`) have the frame bare: the mark where it always is, no places (and on the sign-in page no „Вход“).
@@ -15,7 +15,6 @@ import { almanac, chapter as bookChapter } from "./screens/almanac.ts";
 import { evening } from "./screens/evening.ts";
 import { friends } from "./screens/friends.ts";
 import { group } from "./screens/group.ts";
-import { me } from "./screens/me.ts";
 import { missing } from "./screens/missing.ts";
 import { recall } from "./screens/play.ts";
 import { playerProfile } from "./screens/player.ts";
@@ -61,8 +60,8 @@ if (root) draw(root);
 /** The frame and the screen under it, started. */
 function draw(root: HTMLElement): void {
   const main = h("main", { id: "main" });
-  // The bar's corner: the player's face, the way to their Алманах (the v7 mockup's), on every page; Профил and
-  // Настройки are at the Алманах's foot (screens/almanac.ts). Without a profile yet (or on the cover, not signed in), the way in; on the way in itself, nothing. Drawn again only
+  // The bar's corner: the player's face, the way to their Алманах (the v7 mockup's), on every page; Настройки is on
+  // its title page (screens/almanac.ts). Without a profile yet (or on the cover, not signed in), the way in; on the way in itself, nothing. Drawn again only
   // when which of these it is changes, or the face: a link drawn anew on every change to the player went from under a
   // press when a name, saved as the press left Настройки, came back before the release, and the click went nowhere.
   const corner = computed(() => {
@@ -107,7 +106,6 @@ function draw(root: HTMLElement): void {
       { path: /^\/groups\/([a-z2-9]{8})$/, view: group },
       { path: /^\/settings$/, view: settings },
       { path: /^\/d\/([0-9]{1,5})-([a-z2-9]{8})$/, view: sharedDay },
-      { path: /^\/me$/, view: me },
       { path: /^\/signin$/, view: signInPage },
       { path: /^\/players\/([A-Za-z0-9_.]{3,20})$/, view: playerProfile },
     ],

@@ -531,7 +531,7 @@ for (const size of sizes)
         expect.soft(ring?.width ?? 0, "the result's dial too small").toBeGreaterThanOrEqual(200);
 
         // A new player's places, the day played.
-        for (const path of ["/almanac", "/me", "/friends", "/settings"]) {
+        for (const path of ["/almanac", "/friends", "/settings"]) {
           await page.goto(path);
           await expect(page.locator("main :is(h1, h2)").first()).toBeVisible();
           await settled(page);
@@ -626,7 +626,6 @@ for (const size of sizes)
         await daysPlayed(page, 1, 2, 3, 4);
         const places = [
           "/",
-          "/me",
           `/players/${kept.tag}`,
           "/friends",
           "/almanac",
@@ -1159,7 +1158,7 @@ for (const viewport of [
 test.describe("on a laptop, Настройки and Вход", () => {
   test.use({ viewport: { width: 1366, height: 900 }, isMobile: false, hasTouch: false });
 
-  test("are Профил's width: a field, a switch no further from its words", async ({ page }) => {
+  test("are a sheet's width: a field, a switch no further from its words", async ({ page }) => {
     for (const path of ["/signin", "/settings"]) {
       await page.goto(path);
       await expect(page.locator("main :is(h1, h2)").first()).toBeVisible();
@@ -1207,7 +1206,7 @@ test.describe("a finger's room", () => {
 
   test("every control on its own has 44px to tap", async ({ page }) => {
     test.setTimeout(90_000);
-    for (const path of ["/", "/settings", "/me", "/almanac", "/friends", "/evening"]) {
+    for (const path of ["/", "/settings", "/almanac", "/friends", "/evening"]) {
       await page.goto(path);
       await expect(page.locator("main :is(h1, h2)").first()).toBeVisible();
       expect(await smallTargets(page), path).toEqual([]);
