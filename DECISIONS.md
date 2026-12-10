@@ -21,6 +21,12 @@ packages' doc comments; this file holds only what must not drift.
   replace. A complaint („I don't see it“) is a reason to rethink the design, not to add another way in.
 - **Asked for an opinion, give your own,** even against a decision here: say where it's wrong. Building still follows
   the decision until the owner changes it.
+- **Made for ourselves (the owner, 2026-12-10, „веднъж за винаги“).** A change is judged by whether we, who make the
+  game, love playing it: never by guessing what other people would like. A game we don't love won't be loved; one we
+  don't love but think others will is as bad. No argument from „players would want“, „a new player expects“ or
+  „people like“; argue from playing it ourselves. Nor from a known game that works (Wordle and the like): its pattern
+  made the quiet, minimal version before v7, which bored the owner so much he didn't open it. Bold, alive and ours,
+  never a safe, mediocre copy to please someone.
 - **The best finished product,** not one tuned to today (few players, little time). Effort is never the reason to
   leave something out.
 - **Fast over ceremony.** Merge is deploy; nothing waits on the browser tests (CLAUDE.md, Shipping). Work from several
