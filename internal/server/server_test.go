@@ -391,6 +391,28 @@ func TestPages(t *testing.T) {
 	}
 }
 
+// The site as served, over HTTPS, keeps its window apart (COOP) and holds browsers to HTTPS (HSTS); over plain HTTP,
+// as the browser tests' server, neither: WebKit now and then never finishes a page's first load that moves it to
+// another browsing context group (middleware.go, headers).
+func TestSecurityHeaders(t *testing.T) {
+	t.Parallel()
+	for _, secure := range []bool{true, false} {
+		w := httptest.NewRecorder()
+		(&Server{secure: secure}).headers(http.NotFoundHandler()).ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+		h := w.Header()
+		if h.Get("Content-Security-Policy") == "" || h.Get("X-Content-Type-Options") != "nosniff" {
+			t.Errorf("secure %v: no CSP or nosniff", secure)
+		}
+		coop, hsts := h.Get("Cross-Origin-Opener-Policy"), h.Get("Strict-Transport-Security")
+		if secure && (coop != "same-origin" || hsts == "") {
+			t.Errorf("over HTTPS: COOP %q, HSTS %q", coop, hsts)
+		}
+		if !secure && (coop != "" || hsts != "") {
+			t.Errorf("over HTTP: COOP %q, HSTS %q", coop, hsts)
+		}
+	}
+}
+
 func TestSearchEngines(t *testing.T) {
 	g := start(t)
 	get := func(path string) (*http.Response, string) {
