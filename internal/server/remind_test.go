@@ -166,6 +166,77 @@ func TestRemindersOneDayPlayer(t *testing.T) {
 	}
 }
 
+// A player who plays the day as soon as the reminder comes keeps their hour: the days they answered it aren't theirs to
+// draw it from (remindMinute). Drawn from them, the hour came down half an hour less a few minutes every few days, to
+// 08:00 for everyone who heeds it (the owner, 2026-12-10). Their own days still move it, and a day finished long after
+// the reminder is one of them; so is a day the reminder by mail was answered on, as the push's.
+func TestRemindHourHoldsForAPlayerWhoHeedsIt(t *testing.T) {
+	s, g, fake, subscribe := pushWorld(t)
+	ana, anaID := g.guest()
+	subscribe(ana, "/ana")
+	start := time.Date(2030, 3, 1, 0, 0, 0, 0, bulgaria())
+	for i := range RemindFrom {
+		g.finishedDay(anaID, start.AddDate(0, 0, -i-1), 19*time.Hour) // her own evenings
+	}
+	clock := start
+	s.game.Now = func() time.Time { return clock }
+	hour := func(day time.Time) int { return s.remindMinute(t.Context(), day.Format(time.DateOnly), anaID) }
+	if got := hour(start); got != 18*60+30 {
+		t.Fatalf("from her own days: %d:%02d, want 18:30", got/60, got%60)
+	}
+	// Six weeks of playing five minutes after each reminder.
+	for d := range 42 {
+		day := start.AddDate(0, 0, d)
+		m := hour(day)
+		if m != 18*60+30 {
+			t.Fatalf("day %d: reminded at %d:%02d, want 18:30 still", d, m/60, m%60)
+		}
+		clock = day.Add(time.Duration(m) * time.Minute)
+		if n := s.remindSent(t.Context(), clock); n != 1 {
+			t.Fatalf("day %d: not reminded at her hour", d)
+		}
+		g.finishedDay(anaID, day, time.Duration(m+5)*time.Minute)
+	}
+	if fake.count("/ana") != 42 {
+		t.Fatalf("pushes %d, want 42", fake.count("/ana"))
+	}
+
+	// Four days she plays at noon of her own accord, before the reminder: her hour follows them.
+	for d := 42; d < 46; d++ {
+		g.finishedDay(anaID, start.AddDate(0, 0, d), 12*time.Hour)
+	}
+	if got := hour(start.AddDate(0, 0, 46)); got != 11*60+30 {
+		t.Fatalf("after her own noons: %d:%02d, want 11:30", got/60, got%60)
+	}
+	// Reminded at 11:30 four days running, she plays at 21:00, long after it: those are her own days too.
+	for d := 46; d < 50; d++ {
+		day := start.AddDate(0, 0, d)
+		clock = day.Add(11*time.Hour + 30*time.Minute)
+		if n := s.remindSent(t.Context(), clock); n != 1 {
+			t.Fatalf("day %d: not reminded", d)
+		}
+		g.finishedDay(anaID, day, 21*time.Hour)
+	}
+	if got := hour(start.AddDate(0, 0, 50)); got != 20*60+30 {
+		t.Fatalf("after evenings long past the reminder: %d:%02d, want 20:30", got/60, got%60)
+	}
+
+	// A day the reminder by mail was answered on isn't hers either.
+	day := start.AddDate(0, 0, 50)
+	for d := 50; d < 54; d++ {
+		day = start.AddDate(0, 0, d)
+		at := day.Add(20*time.Hour + 30*time.Minute)
+		if _, err := g.db.Write.Exec(`INSERT INTO day_mails (user_id, day, at) VALUES (?, ?, ?)`, anaID,
+			day.Format(time.DateOnly), at.UnixMilli()); err != nil {
+			t.Fatal(err)
+		}
+		g.finishedDay(anaID, day, 20*time.Hour+35*time.Minute)
+	}
+	if got := hour(day.AddDate(0, 0, 1)); got != 20*60+30 {
+		t.Fatalf("after days answering the mail: %d:%02d, want 20:30 still", got/60, got%60)
+	}
+}
+
 // finishedDay puts a day's game the player finished on a day, at a time of it, straight in the database.
 func (g *game) finishedDay(userID int64, day time.Time, at time.Duration) {
 	g.t.Helper()
