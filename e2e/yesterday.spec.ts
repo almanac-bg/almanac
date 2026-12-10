@@ -80,10 +80,12 @@ test("Днес drawn before midnight and begun after it: the new day's issue, dr
   await expect(page.locator(".said-line")).toHaveText(`Брой\u00a0${issue - 1} вече мина. Ето днешния.`);
   await expect(page.locator(".issue-n")).toHaveText(`Брой ${issue}`);
   await expect(page.locator(".issue-deck")).toHaveText("Едни и същи 10 въпроса за цяла България");
-  // Begun from it, the run is the issue on the screen.
+  // Begun from it, the run is the issue on the screen (the question's bar names no issue: the v7 mockup's).
   await page.getByRole("button", { name: "Играй", exact: true }).click();
   await page.getByRole("button", { name: "Веднага" }).click();
-  await expect(page.locator(".question-head")).toContainText(`Брой ${issue}`);
+  await expect(page.locator(".question-head")).toContainText("1 от 10");
+  const day = await (await page.request.get("/api/day")).json();
+  expect([day.issue, day.run?.day]).toEqual([issue, day.day]);
 });
 
 test("yesterday's issue is said to be yesterday's, with until when, begun or not; its time over, Днес is today's", async ({

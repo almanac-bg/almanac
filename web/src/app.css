@@ -9667,6 +9667,8 @@
   /* The day's card as it goes: black, a gold light from its corner, the question's dial beside its words. */
   .day-share {
     display: grid;
+    /* Never wider than the page: the card's picture is 1200 wide as drawn. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
 
