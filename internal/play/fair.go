@@ -26,7 +26,7 @@ import (
 //     /admin's counts of answers (FairAnswers).
 //
 // What it isn't left out of: the player's own numbers (their profile, Алманах, streak), which are
-// theirs.
+// theirs; and a duel, which is between two who know each other.
 
 // ShadowScript is a shadow run (runs.shadow; 0: it isn't one): one played at a script's speed (scriptPaced).
 const ShadowScript = 1
@@ -84,7 +84,7 @@ func (g *Game) judgeAnswer(tx *sql.Tx, r *run, gr bank.Graded, ms int64) error {
 		return nil
 	}
 	b := g.Bank()
-	if q, ok := b.Get(r.picks[r.now()].ID); !ok || time.Duration(ms)*time.Millisecond >= Floor(q) {
+	if q, ok := b.Get(r.picks[r.at].ID); !ok || time.Duration(ms)*time.Millisecond >= Floor(q) {
 		return nil
 	}
 	is, err := judge(context.Background(), tx, b, r.id, r.picks, g.Now())
@@ -123,10 +123,9 @@ func judge(ctx context.Context, tx *sql.Tx, b *bank.Bank, runID int64, picks []P
 	return true, rewriteBook(ctx, tx, b, user, now)
 }
 
-// FairAnswers is a SQL condition on an answer (its run_id) that leaves out the answers of shadow runs, and of
-// recalls (a question met again, its answer shown a week before): what a question's statistics count is how people
-// answer it, each once at a day's questions.
-const FairAnswers = `run_id NOT IN (SELECT id FROM runs WHERE shadow OR pencil OR kind = 'recall')`
+// FairAnswers is a SQL condition on an answer (its run_id) that leaves out the answers of shadow runs: what a
+// question's statistics count is how people answer it, each once at a day's questions.
+const FairAnswers = `run_id NOT IN (SELECT id FROM runs WHERE shadow OR pencil)`
 
 // fairFor is a SQL condition on a run (its alias) that leaves it out if others don't see it (othersSee: a shadow, a
 // second play), unless it's the viewer's own (a SQL expression; 0 for nobody signed in): a board as the viewer sees it.

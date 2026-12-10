@@ -2,9 +2,11 @@
 // that a review or a look at a screen sees what a long-time player sees, not a new guest's empty pages.
 //
 // It plays the history through the game's own functions, on a clock of its own that walks from Options.Days ago to
-// now: players arrive (account.Accounts.Guest, named and given an email by some), play the day's ten and Повторение
-// after it (play.Game: Show, Start, Answer); they ask each other to be friends, accept, say no, take another face.
-// Whatever follows from that, the game works out itself: scores, streaks, the facts in each player's Алманах.
+// now: players arrive (account.Accounts.Guest, named and given an email by some), play the day's ten and chapters
+// (play.Game: Show, Start, Answer), and duels with their friends (sent, played back, some let lapse: DuelFriend,
+// PlayDuel); they ask each other to be friends, accept, say no, choose their
+// avatar. Whatever follows from that, the game works out itself: scores, streaks, duels' results and records, the
+// facts in each player's Алманах.
 // Only what no game function
 // writes is written directly: when a player came and was last seen, their email, their mail and notification
 // preferences, the players' sessions (each guest's from the day they came, as their browser keeps it; the personas'
@@ -121,7 +123,7 @@ func Seed(ctx context.Context, db *store.DB, b *bank.Bank, o Options) ([]Persona
 	w.cast(o.Players)
 	if o.small {
 		for _, p := range w.players {
-			p.recall /= 3
+			p.chapters, p.duels = p.chapters/3, p.duels/3
 		}
 	}
 	if err := w.history(); err != nil {
@@ -209,8 +211,16 @@ func (w *world) between(lo, hi time.Duration) time.Duration {
 	return lo + time.Duration(w.r.Int64N(int64(hi-lo)+1))
 }
 
-// sweep does what the server does every few minutes in the background, as the clock passes: the day's runs left on a
-// question whose time ran out, what follows runs, the days drawn ahead.
+// count is a whole number drawn around a mean (Poisson).
+func (w *world) count(mean float64) int {
+	n := 0
+	for l := w.r.ExpFloat64(); l < mean; l += w.r.ExpFloat64() {
+		n++
+	}
+	return n
+}
+
+// sweep does what the server does every few minutes in the background, as the clock passes: duels whose time is up, what follows runs, the days drawn ahead.
 func (w *world) sweep() error {
 	if w.clock().Sub(w.swept) < 10*time.Minute {
 		return nil
@@ -219,6 +229,9 @@ func (w *world) sweep() error {
 	w.g.AftersDone(w.ctx)
 	if err := w.g.EnsureDays(w.ctx); err != nil {
 		return fmt.Errorf("days ahead: %w", err)
+	}
+	if err := w.g.SettleDue(w.ctx); err != nil {
+		return fmt.Errorf("settling: %w", err)
 	}
 	if err := w.g.SettleLeft(w.ctx, 0); err != nil {
 		return fmt.Errorf("settling the day's runs: %w", err)

@@ -273,8 +273,7 @@ func (g *Game) dayCrowd(ctx context.Context, db querier, day string, q bank.Ques
 }
 
 // countDayCrowd counts how the other players of a day (all but userID) have answered one of its questions, this
-// version of it (versions.go), and how many have: a nil crowd while fewer than DayCrowdFrom. Never with an answer to
-// it where a shared link dealt it first (share.go, dayKnown): its player may have looked it up.
+// version of it (versions.go), and how many have: a nil crowd while fewer than DayCrowdFrom.
 func (g *Game) countDayCrowd(ctx context.Context, db querier, day string, q bank.Question, userID int64) (*bank.Crowd, int, error) {
 	start, err := time.ParseInLocation(time.DateOnly, day, Bulgaria)
 	if err != nil {
@@ -285,7 +284,7 @@ func (g *Game) countDayCrowd(ctx context.Context, db querier, day string, q bank
 	// that order, which the planner wouldn't choose without statistics (it would go through every day's runs).
 	rows, err := db.QueryContext(ctx, `SELECT a.given, count(*), sum(a.is_right) FROM answers a CROSS JOIN runs r ON r.id = a.run_id
 		WHERE a.question_id = ? AND a.at >= ? AND (a.version = ? OR a.version IS NULL AND a.at >= ?)
-			AND r.kind = 'day' AND r.day = ? AND r.user_id <> ? AND (r.first IS NULL OR r.first <> a.n) AND `+othersSee("r")+`
+			AND r.kind = 'day' AND r.day = ? AND r.user_id <> ? AND `+othersSee("r")+`
 		GROUP BY a.given`,
 		q.Base().ID, start.UnixMilli(), counted.Version, counted.From, day, userID)
 	if err != nil {

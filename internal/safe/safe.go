@@ -71,7 +71,7 @@ func Report(what string, v any) {
 // cleanly (each of them guarded in turn). Deferred first, it runs last: after the locks taken with a defer are let
 // go, so that then may take them again.
 //
-//	defer safe.Recover("a match's clock", m.broken)
+//	defer safe.Recover("a duel's clock", m.broken)
 func Recover(what string, then ...func()) {
 	v := recover()
 	if v == nil {

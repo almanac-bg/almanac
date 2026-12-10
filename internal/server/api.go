@@ -40,47 +40,44 @@ var (
 
 // playerErrors are the errors a player may cause, as the API answers them.
 var playerErrors = map[error]*apiError{
-	play.ErrNoRun:        {http.StatusNotFound, "no_run", "Няма такава игра."},
-	play.ErrNoRecall:     {http.StatusConflict, "no_recall", "Днес няма какво да повториш."},
-	play.ErrOutOfStep:    {http.StatusConflict, "out_of_step", "Играта е продължила другаде. Зареждаме я наново."},
-	play.ErrBadAnswer:    {http.StatusBadRequest, "bad_answer", "Този отговор не е за този въпрос."},
-	play.ErrNoQuestion:   {http.StatusServiceUnavailable, "no_questions", "В момента няма въпроси за игра."},
-	play.ErrDayOver:      {http.StatusGone, "day_over", "Денят на тази игра свърши. Днешният брой те чака."},
-	play.ErrReviewOver:   {http.StatusGone, "review_over", "Въпросите на една игра могат да се преглеждат само в деня, в който е играна."},
-	play.ErrNotShared:    {http.StatusConflict, "not_shared", "Споделя се само завършен брой."},
-	play.ErrSelf:         {http.StatusConflict, "self", "Това си ти. Добави друг играч."},
-	play.ErrNotFriends:   {http.StatusNotFound, "not_friends", "Не сте приятели в играта."},
-	play.ErrManyFriends:  {http.StatusConflict, "many_friends", "Списъкът с приятели е пълен: побира до 200 души."},
-	play.ErrNoGroup:      {http.StatusNotFound, "no_group", "Тази група вече я няма."},
-	play.ErrGroupFull:    {http.StatusConflict, "group_full", "Групата е пълна: побира до 50 души."},
-	play.ErrManyGroups:   {http.StatusConflict, "many_groups", "Вече си в 20 групи. Излез от някоя, за да влезеш в нова."},
-	play.ErrNotInGroup:   {http.StatusNotFound, "not_in_group", "Не си в тази група."},
-	play.ErrInGroupOnce:  {http.StatusConflict, "in_group", "Вече си в тази група."},
-	play.ErrNotice:       {http.StatusBadRequest, "no_notice", "Няма такова известие."},
-	play.ErrNoPlayer:     {http.StatusNotFound, "no_player", "Няма играч с такова потребителско име."},
+	play.ErrNoRun:       {http.StatusNotFound, "no_run", "Няма такава игра."},
+	play.ErrNoChapter:   {http.StatusNotFound, "no_chapter", "Няма такава тема."},
+	play.ErrOutOfStep:   {http.StatusConflict, "out_of_step", "Играта е продължила другаде. Зареждаме я наново."},
+	play.ErrBadAnswer:   {http.StatusBadRequest, "bad_answer", "Този отговор не е за този въпрос."},
+	play.ErrNoQuestion:  {http.StatusServiceUnavailable, "no_questions", "В момента няма въпроси за игра."},
+	play.ErrDayOver:     {http.StatusGone, "day_over", "Денят на тази игра свърши. Днешният брой те чака."},
+	play.ErrReviewOver:  {http.StatusGone, "review_over", "Въпросите на една игра могат да се преглеждат само в деня, в който е играна."},
+	play.ErrNotShared:   {http.StatusConflict, "not_shared", "Споделя се само завършен брой."},
+	play.ErrSelf:        {http.StatusConflict, "self", "Това си ти. Добави друг играч."},
+	play.ErrNotFriends:  {http.StatusNotFound, "not_friends", "Не сте приятели в играта."},
+	play.ErrManyFriends: {http.StatusConflict, "many_friends", "Списъкът с приятели е пълен: побира до 200 души."},
+	play.ErrNoAvatar:    {http.StatusBadRequest, "no_avatar", "Няма такъв аватар."},
+	play.ErrNotice:      {http.StatusBadRequest, "no_notice", "Няма такова известие."},
+	play.ErrNoPlayer:    {http.StatusNotFound, "no_player", "Няма играч с такова потребителско име."},
+	play.ErrNoDuel:      {http.StatusNotFound, "no_duel", "Този дуел не е в този профил."},
+	play.ErrDuelGone:    {http.StatusNotFound, "duel_gone", "Този дуел вече го няма."},
+	play.ErrDuelOver:    {http.StatusGone, "duel_over", "Този дуел вече свърши."},
+	play.ErrDuelsToOne: {http.StatusConflict, "duels_to_one",
+		"Три твои дуела с този приятел вече чакат. Изчакай да бъде изигран някой от тях."},
+	play.ErrDuelsADay:    {http.StatusTooManyRequests, "duels_a_day", "Днес започна твърде много дуели. Утре можеш да започнеш нови."},
 	play.ErrNoRequest:    {http.StatusNotFound, "no_request", "Поканата вече я няма."},
 	play.ErrManyRequests: {http.StatusConflict, "many_requests", "Твърде много покани чакат отговор. Изчакай да отговорят на някоя от тях."},
 	play.ErrManyWaiting: {http.StatusConflict, "many_waiting",
 		"Твърде много покани вече чакат отговор от този човек. Опитай пак по-късно."},
-	play.ErrNoMatch:      {http.StatusNotFound, "no_match", "Няма такъв мач."},
-	play.ErrMatchOver:    {http.StatusGone, "match_over", "Този мач вече свърши за теб."},
-	play.ErrArenaStep:    {http.StatusConflict, "not_now", "Този въпрос вече мина."},
-	play.ErrTooEarly:     {http.StatusConflict, "too_early", "Въпросът още не е свършил."},
-	play.ErrAnswered:     {http.StatusConflict, "answered", "Вече отговори на този въпрос."},
-	play.ErrArenaOut:     {http.StatusConflict, "out", "Вече не си в мача."},
-	play.ErrArenaStillIn: {http.StatusConflict, "still_in", "Още си в мача."},
-	play.ErrJoker:        {http.StatusConflict, "joker", "Жокерът не може да се използва сега."},
-	play.ErrNotAlone:     {http.StatusConflict, "not_alone", "В стаята има и други играчи."},
-	play.ErrBehind:       {http.StatusConflict, "behind", "Мачът продължи без теб."},
-	play.ErrEveningClosed: {http.StatusConflict, "evening_closed",
-		fmt.Sprintf("Залата не е отворена сега. Вечерта е всеки ден в %d:00.", play.EveningHour)},
-	play.ErrEveningDayFirst: {http.StatusConflict, "day_first",
-		fmt.Sprintf("Първо изиграй днешните 10. После — Вечерта в %d:00.", play.EveningHour)},
-	play.ErrEveningStep:    {http.StatusConflict, "evening_step", "Този въпрос вече мина."},
-	play.ErrEveningOut:     {http.StatusConflict, "evening_out", "Вече не си в играта: гледаш."},
+	play.ErrNoMatch:        {http.StatusNotFound, "no_match", "Няма такъв мач."},
+	play.ErrMatchOver:      {http.StatusGone, "match_over", "Този мач вече свърши за теб."},
+	play.ErrArenaStep:      {http.StatusConflict, "not_now", "Този въпрос вече мина."},
+	play.ErrTooEarly:       {http.StatusConflict, "too_early", "Въпросът още не е свършил."},
+	play.ErrAnswered:       {http.StatusConflict, "answered", "Вече отговори на този въпрос."},
+	play.ErrArenaOut:       {http.StatusConflict, "out", "Вече не си в мача."},
+	play.ErrArenaStillIn:   {http.StatusConflict, "still_in", "Още си в мача."},
+	play.ErrJoker:          {http.StatusConflict, "joker", "Жокерът не може да се използва сега."},
+	play.ErrNotAlone:       {http.StatusConflict, "not_alone", "В стаята има и други играчи."},
+	play.ErrBehind:         {http.StatusConflict, "behind", "Мачът продължи без теб."},
 	play.ErrFaceTaken:      {http.StatusConflict, "face_taken", "Това лице вече е на друг играч."},
 	play.ErrNoFace:         {http.StatusBadRequest, "no_face", "Няма такова лице."},
 	account.ErrBadEmail:    {http.StatusBadRequest, "bad_email", "Това не прилича на имейл."},
+	account.ErrTooSoon:     {http.StatusTooManyRequests, "too_soon", "Току-що ти пратихме код. Провери пощата си."},
 	account.ErrBadCode:     {http.StatusBadRequest, "bad_code", "Грешен код."},
 	account.ErrCodeExpired: {http.StatusBadRequest, "code_expired", "Кодът вече не важи. Поискай нов."},
 	account.ErrCodeTries:   {http.StatusBadRequest, "code_tries", "Твърде много опити. Поискай нов код."},
@@ -102,16 +99,9 @@ var playerErrors = map[error]*apiError{
 	account.ErrNameReserved: {http.StatusBadRequest, "reserved_name", "Това име е запазено за играта. Избери друго."},
 	account.ErrNameRude:     {http.StatusBadRequest, "bad_name", "Това име звучи грубо. Избери друго."},
 	account.ErrNameTaken:    {http.StatusConflict, "taken_name", "Това име е заето. Избери друго."},
-	account.ErrGroupEmpty:   {http.StatusBadRequest, "group_name", "Напиши име на групата."},
-	account.ErrGroupLong: {http.StatusBadRequest, "group_name",
-		fmt.Sprintf("Името на групата е до %d знака.", account.GroupNameMax)},
-	account.ErrGroupChars: {http.StatusBadRequest, "group_name",
-		"В името на групата може да има букви, цифри, препинателни знаци, кавички и едно емоджи."},
-	account.ErrGroupEmoji:  {http.StatusBadRequest, "group_name", "В името на групата може да има само едно емоджи."},
-	account.ErrGroupLetter: {http.StatusBadRequest, "group_name", "В името на групата трябва да има поне една буква."},
-	account.ErrBadTag:      {http.StatusBadRequest, "bad_tag", "Потребителското име трябва да е от 3 до 20 знака: латински букви, цифри, точка или _, като първият е буква. Точката не може да е последна, нито две една след друга."},
-	account.ErrTagTaken:    {http.StatusConflict, "tag_taken", "Това потребителско име е заето. Избери друго."},
-	account.ErrSuspended:   {http.StatusForbidden, "suspended", "Този профил е спрян от екипа на играта."},
+	account.ErrBadTag:       {http.StatusBadRequest, "bad_tag", "Потребителското име трябва да е от 3 до 20 знака: латински букви, цифри, точка или _, като първият е буква. Точката не може да е последна, нито две една след друга."},
+	account.ErrTagTaken:     {http.StatusConflict, "tag_taken", "Това потребителско име е заето. Опитай друго."},
+	account.ErrSuspended:    {http.StatusForbidden, "suspended", "Този профил е спрян от екипа на играта."},
 }
 
 // versionHeader names the game's version on every API answer: a page loaded before a deploy sees it's another and
@@ -162,7 +152,7 @@ func (s *Server) apiHandler(h func(http.ResponseWriter, *http.Request) error) ht
 // rest of the limits are per action; this is the floor under all of them.
 //
 // Reads (a GET or a HEAD) have a budget of their own, as generous: the read pool is a few connections, and one client
-// asking for its book or its friends in a loop would hold them all (audit 2026-11-24, С3). A page asks for a few things
+// asking for its book or its duels in a loop would hold them all (audit 2026-11-24, С3). A page asks for a few things
 // as it opens and Приятели once every 15 seconds; a network of a few hundred players opening pages fits many times.
 const (
 	callsPer      = 10 * time.Second
@@ -224,17 +214,8 @@ func readJSON(r *http.Request, v any) error {
 func (s *Server) user(r *http.Request) (*account.User, error) {
 	token := s.session(r)
 	u, renewed, err := s.accounts.Session(r.Context(), token)
-	if w, ok := r.Context().Value(writerKey{}).(http.ResponseWriter); ok {
-		if renewed {
-			s.setSession(w, token)
-		}
-		// A cookie whose session has ended (signed out from another device, sent out by a sign-in elsewhere): said on
-		// the answer, so that a page open as its player knows, whatever it asked (fresh.ts; review 2026-12-10: a page
-		// opened on Днес as a new guest without a word). The cookie stays: a sign-in in another tab may be setting a
-		// new one while this answer is on its way.
-		if token != "" && u == nil && err == nil {
-			w.Header().Set("X-Almanac-Session", "ended")
-		}
+	if w, ok := r.Context().Value(writerKey{}).(http.ResponseWriter); ok && renewed {
+		s.setSession(w, token)
 	}
 	return u, err
 }
@@ -409,10 +390,8 @@ func (s *Server) sendCode(w http.ResponseWriter, r *http.Request) error {
 	// (account.CodesPerAddressHour), are counted in SendCode.
 	asked, err := s.accounts.SendCode(r.Context(), email, s.asked(r), s.clientSite(r))
 	if soon := (account.TooSoon{}); errors.As(err, &soon) {
-		// This browser's code to this address is on its way already, and the page asking lost the step that takes it
-		// (a new tab, a form that kept nothing: review 2026-12-10, refused a minute with nowhere to put the code
-		// mailed): that step, then, with the wait for another, as if it had just gone.
-		return ok(w, map[string]any{"sent": true, "again": seconds(soon.Wait), "digits": soon.Digits})
+		return &apiError{http.StatusTooManyRequests, "too_soon",
+			"Току-що ти пратихме код. Нов можеш да поискаш след " + secondsWords(seconds(soon.Wait)) + "."}
 	}
 	if errors.Is(err, account.ErrCodesBusy) {
 		s.problems.add("sign-in codes: a site past its share of the minute (account.SiteShare, CodesAMinuteMost); a flood?")
@@ -440,6 +419,14 @@ func (s *Server) asked(r *http.Request) string {
 // seconds is a wait in whole seconds, rounded up: never "0 с" while there's still a wait.
 func seconds(d time.Duration) int { return int((d + time.Second - 1) / time.Second) }
 
+// secondsWords is a number of seconds in words: „1 секунда“, „30 секунди“.
+func secondsWords(n int) string {
+	if n == 1 {
+		return "1 секунда"
+	}
+	return strconv.Itoa(n) + " секунди"
+}
+
 // wrongCodeWords say a code was wrong and, once the tries left are few, how many.
 func wrongCodeWords(left int) string {
 	switch left {
@@ -465,11 +452,15 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request) error {
 	// Only by the browser the code is for (its ask cookie). Its session is replaced by a new one (account.Verify),
 	// its notifications brought along.
 	proof := account.Proof{Email: in.Email, Code: in.Code, Asked: s.asked(r)}
+	// A guest's games of the day, to say after which of them the account had played itself (play.DaysLeft).
+	var guest *account.User
+	var days []int64
+	if g, err := s.user(r); err == nil && g != nil && g.Guest() {
+		guest = g
+		days, _ = s.game.DayRuns(r.Context(), g.ID)
+	}
 	u, token, err := s.accounts.Verify(r.Context(), proof, s.session(r))
 	if wrong := (account.WrongCode{}); errors.As(err, &wrong) {
-		if wrong.Replaced {
-			return &apiError{http.StatusBadRequest, "bad_code", "Този код е заменен с по-нов. Виж последното писмо."}
-		}
 		return &apiError{http.StatusBadRequest, "bad_code", wrongCodeWords(wrong.Left)}
 	}
 	if err != nil {
@@ -478,16 +469,23 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request) error {
 	http.SetCookie(w, &http.Cookie{Name: s.askCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.secure,
 		SameSite: http.SameSiteStrictMode})
 	s.setSession(w, token)
-	return s.signedIn(w, u)
+	left := 0
+	if guest != nil && guest.ID != u.ID {
+		left, _ = s.game.DaysLeft(r.Context(), u.ID, days)
+	}
+	return s.signedIn(w, r, u, left)
 }
 
-// signedIn answers a sign-in (verify, takeHandoff) with the player now signed in, their face with them (the page's
-// corner had the one before's, a guest's or another profile's: web/src/state.ts, myFace); and whether the sign-in made
-// the profile (`new`: its email had none, a slip in it maybe; web/src/lib/keep.ts, keptWords).
-func (s *Server) signedIn(w http.ResponseWriter, u account.User) error {
+// signedIn answers a sign-in (verify, takeHandoff) with the player now signed in and their avatar: the page's corner
+// had the one before's, a guest's or another profile's (web/src/state.ts, look); and how many of the guest's games of
+// the day stayed out of it (`daysLeft`: the profile had played those days itself; web/src/lib/keep.ts, keptWords).
+func (s *Server) signedIn(w http.ResponseWriter, r *http.Request, u account.User, daysLeft int) error {
 	out := map[string]any{"user": u}
-	if u.New {
-		out["new"] = true
+	if daysLeft > 0 {
+		out["daysLeft"] = daysLeft
+	}
+	if look, err := s.game.LookOf(r.Context(), u.ID); err == nil {
+		out["avatar"] = look.Avatar
 	}
 	return ok(w, out)
 }

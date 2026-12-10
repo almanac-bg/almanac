@@ -15,9 +15,9 @@ func TestCountsKeptOverARestart(t *testing.T) {
 	ctx := t.Context()
 	w.g.CrowdMin = 1
 	ana := w.user()
-	s, _ := w.g.StartDay(ctx, ana)
+	s, _ := w.g.startChapter(ctx, ana, MixChapter)
 	w.play(ana, s.ID, repeat(w.right, Length)...)
-	w.wait(CrowdFresh) // the counts the day's start made were kept: these are, both stale by then
+	w.wait(CrowdFresh) // the counts the chapter's start made were kept: these are, both stale by then
 	if err := w.g.Count(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestCountsKeptOverARestart(t *testing.T) {
 	gone, cancel := context.WithCancel(ctx)
 	cancel() // a request that can't wait at all: what's kept is there at once
 	h2, err := restarted.hardness(gone)
-	if err != nil || !maps.Equal(h2.byID, h.byID) {
+	if err != nil || !maps.Equal(h2.byID, h.byID) || len(h2.byChapter[""]) != len(h.byChapter[""]) {
 		t.Fatalf("the hardness kept: %v", err)
 	}
 	if c := restarted.Crowd(q); c == nil || c.Answers != crowd.Answers || c.Right != crowd.Right {

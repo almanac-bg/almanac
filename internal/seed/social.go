@@ -84,18 +84,13 @@ func (w *world) friendIDs(p *player) ([]int64, error) {
 	return ids, nil
 }
 
-// dress has a player take another face now and then: any nobody has.
+// dress has a player choose their avatar now and then: any animal.
 func (w *world) dress(p *player) error {
 	if !w.chance(0.05) && !(p.persona != "" && w.day == w.today()-1) {
 		return nil
 	}
-	for range 50 {
-		err := w.g.SetFace(w.ctx, p.id, w.r.IntN(play.FaceCount))
-		if !errors.Is(err, play.ErrFaceTaken) {
-			return err
-		}
-	}
-	return nil
+	avatar := play.Shapes[w.r.IntN(len(play.Shapes))]
+	return w.g.SetAvatar(w.ctx, p.id, avatar)
 }
 
 // prefs are what a player said to the asks for reminders: notifications on a device (and which kinds), mail (and

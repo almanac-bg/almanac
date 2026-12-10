@@ -2,7 +2,7 @@ package play
 
 import (
 	"database/sql"
-	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -75,14 +75,14 @@ func TestMergeCarriesTheRest(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, q := range []string{
-		`UPDATE users SET face = 7, streak_told = 'forgiven:2026-11-12',
+		`UPDATE users SET avatar = 'lynx', streak_told = 'forgiven:2026-11-12',
 			created_at = 5, seen_at = 900, friends_seen_at = 700 WHERE id = ?2`,
-		`UPDATE users SET face = 3, streak_told = 'ended:2026-11-01', created_at = 10,
+		`UPDATE users SET streak_told = 'ended:2026-11-01', created_at = 10,
 			seen_at = 100, friends_seen_at = 50 WHERE id = ?1`,
 		`INSERT INTO reports (question_id, user_id, text, at) VALUES ('his-001', ?2, 'Грешен отговор', 1)`,
 		`INSERT INTO push_reminded (user_id, day, at) VALUES (?2, '2026-11-11', 1), (?1, '2026-11-11', 2), (?2, '2026-11-10', 3)`,
 		`INSERT INTO push_queue (user_id, kind, message, day, next_at, until) VALUES
-			(?2, 'day', '{}', '2026-11-12', 1, 9), (?1, 'day', '{}', '2026-11-12', 1, 9), (?2, 'friends', '{}', NULL, 1, 9)`,
+			(?2, 'day', '{}', '2026-11-12', 1, 9), (?1, 'day', '{}', '2026-11-12', 1, 9), (?2, 'duel', '{}', NULL, 1, 9)`,
 	} {
 		if _, err := w.db.Write.Exec(q, owner, guest); err != nil {
 			t.Fatal(q, err)
@@ -96,21 +96,20 @@ func TestMergeCarriesTheRest(t *testing.T) {
 	}
 
 	var reports, reminded, queued int
-	var face int
-	var streak string
+	var avatar, streak string
 	var created, seen, looked int
 	if err := w.db.Read.QueryRow(`SELECT
 		(SELECT count(*) FROM reports WHERE user_id = ?1), (SELECT count(*) FROM push_reminded WHERE user_id = ?1),
 		(SELECT count(*) FROM push_queue WHERE user_id = ?1),
-		face, streak_told, created_at, seen_at, friends_seen_at FROM users WHERE id = ?1`, owner).
-		Scan(&reports, &reminded, &queued, &face, &streak, &created, &seen, &looked); err != nil {
+		avatar, streak_told, created_at, seen_at, friends_seen_at FROM users WHERE id = ?1`, owner).
+		Scan(&reports, &reminded, &queued, &avatar, &streak, &created, &seen, &looked); err != nil {
 		t.Fatal(err)
 	}
 	if reports != 1 || reminded != 2 || queued != 2 {
 		t.Fatalf("%d reports, reminded on %d days, %d pushes on the way", reports, reminded, queued)
 	}
-	if face != 3 || streak != "forgiven:2026-11-12" {
-		t.Fatalf("the face, the account's, and told: %d, %q", face, streak)
+	if avatar != "lynx" || streak != "forgiven:2026-11-12" {
+		t.Fatalf("look and told: %s, %q", avatar, streak)
 	}
 	if created != 5 || seen != 900 || looked != 700 {
 		t.Fatalf("came at %d, seen %d, looked at Приятели %d", created, seen, looked)
@@ -123,8 +122,8 @@ func TestMergeCarriesTheRest(t *testing.T) {
 	}
 }
 
-// A player who deletes their account takes what's theirs, and nothing of others': their name and address stay
-// nowhere, and their friends keep their own games.
+// A player who deletes their account takes what's theirs, and nothing of others': the other side of each duel keeps
+// it, with its result, their counts and what they've earned toward; but the player's name and address stay nowhere.
 func TestForgetKeepsOthersHistory(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
@@ -135,11 +134,16 @@ func TestForgetKeepsOthersHistory(t *testing.T) {
 	}
 	accounts := &account.Accounts{DB: w.db, Forget: []func(*sql.Tx, int64) error{Forget}}
 
-	// Ana and Bo are friends, and both played the day; Cy asked Bo to be friends by his address; a mail to him is on
-	// its way.
-	w.befriend(ana, bo)
-	w.dayGame(ana, nil)
-	w.dayGame(bo, nil)
+	// Ana beats Bo; the next day Bo beats her; a third duel, Ana's, waits for Bo.
+	l := w.duel(ana, bo, repeat(w.right, Length), repeat(w.wrong, Length))
+	w.wait(24 * time.Hour)
+	w.duel(bo, ana, repeat(w.right, Length), repeat(w.wrong, Length))
+	under, err := w.g.DuelFriend(ctx, ana, bo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.playSide(ana, under, repeat(w.right, Length))
+	// Cy asked Bo to be friends by his address; a mail to him is on its way.
 	if _, err := w.g.Request(ctx, cy, email, true); err != nil {
 		t.Fatal(err)
 	}
@@ -147,9 +151,45 @@ func TestForgetKeepsOthersHistory(t *testing.T) {
 		`{"to":"`+email+`","subject":"Серия","text":"Здравей"}`); err != nil {
 		t.Fatal(err)
 	}
+	results := func() (n, won int) {
+		return w.count(`SELECT count(*) FROM `+duelResults, ana),
+			w.count(`SELECT count(*) FROM `+duelResults+` WHERE outcome = 'won'`, ana)
+	}
+	n, won := results()
+	if n != 2 || won != 1 {
+		t.Fatalf("Ana's duels before: %d won of %d", won, n)
+	}
 
 	if err := accounts.Delete(ctx, bo); err != nil {
 		t.Fatal(err)
+	}
+	if n2, won2 := results(); n2 != n || won2 != won {
+		t.Fatalf("Ana's duels after Bo went: %d won of %d, not %d of %d", won2, n2, won, n)
+	}
+	duels, err := w.g.DuelsOf(ctx, ana)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var states []string
+	if n := w.count(`SELECT count(*) FROM duels WHERE id = ?`, under); n != 0 {
+		t.Fatal("the duel waiting for Bo is still there") // nothing of it played by both (TestGoneMidDuel)
+	}
+	if len(duels.Yours)+len(duels.Theirs) != 0 {
+		t.Fatalf("Ana's open duels: %+v", duels)
+	}
+	for _, d := range duels.Played {
+		// Their game went with them: said so (their score isn't known), never a 0 they didn't score.
+		if d.Opponent == nil || d.Opponent.Name != GoneName || !d.Opponent.Gone {
+			t.Fatalf("the other in a duel with Bo: %+v", d.Opponent)
+		}
+		states = append(states, d.State)
+	}
+	if slices.Sort(states); !slices.Equal(states, []string{"lost", "won"}) {
+		t.Fatalf("Ana's duels: %v", states)
+	}
+	if d, err := w.g.DuelOf(ctx, ana, l); err != nil || d.State != DuelWon || d.Opponent.Name != GoneName ||
+		!d.Opponent.Gone {
+		t.Fatalf("the first duel: %+v (%v)", d, err)
 	}
 	// Nothing anywhere has his name or address.
 	for _, s := range []string{name, email} {
@@ -157,12 +197,65 @@ func TestForgetKeepsOthersHistory(t *testing.T) {
 			t.Errorf("%q is still in %v", s, where)
 		}
 	}
-	if friends, err := w.g.FriendsOf(ctx, ana); err != nil || len(friends) != 0 {
-		t.Fatalf("Ana's friends after Bo went: %+v %v", friends, err)
+	var left int
+	_ = w.db.Read.QueryRow(`SELECT count(*) FROM duels WHERE a_id IS NULL AND b_id IS NULL`).Scan(&left)
+	if left != 0 {
+		t.Fatalf("%d duels of nobody's", left)
 	}
-	if n := w.count(`SELECT count(*) FROM runs WHERE user_id = ? AND finished_at IS NOT NULL`, ana); n != 1 {
-		t.Fatalf("Ana's games after Bo went: %d", n)
+
+	// Ana goes too: what's left of the two of them goes with her.
+	if err := accounts.Delete(ctx, ana); err != nil {
+		t.Fatal(err)
 	}
+	_ = w.db.Read.QueryRow(`SELECT count(*) FROM duels WHERE coalesce(a_id, b_id) IS NULL OR a_id IN (?1, ?2)
+		OR b_id IN (?1, ?2)`, ana, bo).Scan(&left)
+	if left != 0 {
+		t.Fatalf("%d duels left of two players gone", left)
+	}
+}
+
+// One who goes (deletes their account) takes the duels not over yet that they're in: a friend's sent to them, theirs
+// waiting for a friend. Nothing of those is played by both; the other's game stays theirs, a game like any other.
+func TestGoneMidDuel(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	accounts := &account.Accounts{DB: w.db, Forget: []func(*sql.Tx, int64) error{Forget}}
+	gone := func(id int64) {
+		t.Helper()
+		if err := accounts.Delete(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	there := func(duel int64) bool {
+		t.Helper()
+		yes, err := w.g.DuelExists(ctx, duel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return yes
+	}
+
+	// Ana's duel waits for Bo, who goes; Cy's for Di, who's halfway through it, and Cy goes.
+	ana, bo, cy, di := w.user(), w.user(), w.user(), w.user()
+	w.befriend(ana, bo)
+	w.befriend(cy, di)
+	sent, _ := w.g.DuelFriend(ctx, ana, bo)
+	run := w.playSide(ana, sent, repeat(w.right, Length))
+	gone(bo)
+	if there(sent) {
+		t.Fatal("the duel sent to one gone is still there")
+	}
+	if s, err := w.g.State(ctx, ana, run); err != nil || !s.Done {
+		t.Fatalf("Ana's game went with it: %+v %v", s, err)
+	}
+	halfway, _ := w.g.DuelFriend(ctx, cy, di)
+	w.playSide(cy, halfway, repeat(w.right, Length))
+	w.playSide(di, halfway, repeat(w.right, 3))
+	gone(cy)
+	if there(halfway) {
+		t.Fatal("the duel of one gone is still there")
+	}
+
 }
 
 // holding are the table.column where some row holds s.
@@ -231,7 +324,11 @@ func TestMergeBringsAGuestsDay(t *testing.T) {
 	w.dayGame(scout, nil, repeat(w.wrong, Length)...)
 	run := w.dayGame(best, nil)
 	w.dayGame(rival, nil, repeat(w.wrong, Length)...)
+	brought, _ := w.g.DayRuns(ctx, best)
 	w.fold(best, owner)
+	if n, err := w.g.DaysLeft(ctx, owner, brought); err != nil || n != 0 {
+		t.Fatalf("the guest's day brought: %d left behind, %v", n, err)
+	}
 	if w.shadow(run) != 0 {
 		t.Fatalf("the guest's day brought to the account: shadow %d", w.shadow(run))
 	}
@@ -242,14 +339,18 @@ func TestMergeBringsAGuestsDay(t *testing.T) {
 	if f, err := w.g.FriendsBoard(ctx, day, rival); err != nil || len(f) != 2 {
 		t.Fatalf("the day among the account's friend: %+v %v", f, err)
 	}
-	if b, err := w.g.BoardOf(ctx, day, owner); err != nil || b.Place != 1 {
+	if b, err := w.g.BoardOf(ctx, day, owner); err != nil || b.Place != 1 || b.Mine == nil {
 		t.Fatalf("the board as the account sees it: %+v %v", b, err)
 	}
 	if s, err := w.g.Streak(ctx, owner); err != nil || s != 1 {
 		t.Fatalf("the account's streak: %d %v", s, err)
 	}
-	// A worse game of a day the account has: the account's stays.
+	scouted, _ := w.g.DayRuns(ctx, scout)
 	w.fold(scout, owner)
+	// Said to the player as they sign in (server.verify): the game here came along, but not that day.
+	if n, err := w.g.DaysLeft(ctx, owner, scouted); err != nil || n != 1 {
+		t.Fatalf("a day the account had already: %d left behind, %v", n, err)
+	}
 	if n := w.count(`SELECT count(*) FROM runs WHERE user_id = ? AND kind = 'day' AND day = ?`, owner, day); n != 1 {
 		t.Fatalf("the account has %d games of the day", n)
 	}
@@ -282,7 +383,11 @@ func TestMergeKeepsTheFinishedDay(t *testing.T) {
 	w.play(owner, st.ID, w.right, w.right)
 	w.dayPlayed(guest, twoBack, 7)
 	today := w.dayGame(guest, nil)
+	brought, _ := w.g.DayRuns(ctx, guest)
 	w.fold(guest, owner)
+	if n, err := w.g.DaysLeft(ctx, owner, brought); err != nil || n != 0 {
+		t.Fatalf("the guest's finished days: %d left behind, %v", n, err)
+	}
 	if s, err := w.g.StartDay(ctx, owner); err != nil || s.ID != today || !s.Done {
 		t.Fatalf("the account's day after: %+v %v", s, err)
 	}
@@ -292,85 +397,6 @@ func TestMergeKeepsTheFinishedDay(t *testing.T) {
 	}
 	if s, err := w.g.Streak(ctx, owner); err != nil || s != 5 {
 		t.Fatalf("the account's streak: %d %v", s, err)
-	}
-}
-
-// Two books brought together are both books (review 2026-12-10: a guest with 93 facts in ink signed in to a profile
-// that had played their last two days too, and came out with 90, the day's 6 of 10 given way to the profile's 3): every
-// fact in ink in either stays in ink, the better game of a day both played is the day's (its link shared with it), and
-// a grade never falls.
-func TestMergeKeepsBothBooks(t *testing.T) {
-	w := setup(t)
-	ctx := t.Context()
-	owner, guest := w.user(), w.user()
-	w.since(owner, 30*24*time.Hour)
-	// The two play the same two days apart: the account three right, the guest six others.
-	some := func(right func(int) bool) []func(int64, int) json.RawMessage {
-		out := make([]func(int64, int) json.RawMessage, Length)
-		for n := range out {
-			out[n] = w.wrong
-			if right(n) {
-				out[n] = w.right
-			}
-		}
-		return out
-	}
-	three := some(func(n int) bool { return n < 3 })
-	six := some(func(n int) bool { return n >= 4 })
-	var ownRuns, guestRuns []int64
-	for range 2 {
-		ownRuns = append(ownRuns, w.dayGame(owner, nil, three...))
-		guestRuns = append(guestRuns, w.dayGame(guest, nil, six...))
-		w.wait(24 * time.Hour)
-	}
-	w.dayGame(guest, nil, six...) // a day the account didn't play
-	sent, err := w.g.Share(ctx, owner, ownRuns[1])
-	if err != nil {
-		t.Fatal(err)
-	}
-	ownBook, guestBook := w.book(owner), w.book(guest)
-	ranks := map[string]int{}
-	for _, r := range append(w.mustRanks(owner), w.mustRanks(guest)...) {
-		ranks[r.Chapter] = max(ranks[r.Chapter], r.Level)
-	}
-	w.fold(guest, owner)
-
-	book := w.book(owner)
-	inked := 0
-	for _, before := range []map[string]bool{ownBook, guestBook} {
-		for id, ink := range before {
-			if ink && !book[id] {
-				t.Errorf("%s: in ink before the merge, %v after", id, book[id])
-			}
-			if ink {
-				inked++
-			}
-		}
-	}
-	if n := w.count(`SELECT count(*) FROM facts WHERE user_id = ? AND ink`, owner); n < 24 || inked != 6+18 {
-		t.Fatalf("%d facts in ink after, %d in the two books before", n, inked)
-	}
-	for _, r := range w.mustRanks(owner) {
-		if r.Level < ranks[r.Chapter] {
-			t.Errorf("%s: grade %d, %d before", r.Chapter, r.Level, ranks[r.Chapter])
-		}
-	}
-	for i, id := range guestRuns {
-		if n := w.count(`SELECT count(*) FROM runs WHERE id = ? AND user_id = ?`, id, owner); n != 1 {
-			t.Errorf("day %d: the guest's 6 of 10 isn't the day's", i+1)
-		}
-		if n := w.count(`SELECT count(*) FROM runs WHERE id = ?`, ownRuns[i]); n != 0 {
-			t.Errorf("day %d: the account's 3 of 10 is still there", i+1)
-		}
-	}
-	if n := w.count(`SELECT count(*) FROM runs WHERE user_id = ? AND kind = 'day'`, owner); n != 3 {
-		t.Fatalf("%d days, not 3", n)
-	}
-	if sh, err := w.g.Shared(ctx, sent.Issue, sent.Code); err != nil || sh.Owner != owner {
-		t.Fatalf("the account's link of the day: %+v %v", sh, err)
-	}
-	if n := w.count(`SELECT count(*) FROM facts WHERE user_id = ? AND ink AND run_id IS NULL`, owner); n != 0 {
-		t.Fatalf("%d facts in ink by no game", n)
 	}
 }
 

@@ -65,19 +65,7 @@ func TestSharingTheDay(t *testing.T) {
 	if status, _ := other.call("POST", "/api/runs/"+id+"/share", nil); status != 404 {
 		t.Fatalf("someone else's day shared: %d", status)
 	}
-	// /admin's table counts it once it's sent („Изпрати“), not as its link is made for the result's card; once, on the
-	// day it was played, however often it's sent; nobody marks another's day sent.
-	if rows, _, err := g.srv.dayRows(t.Context()); err != nil || len(rows) == 0 || rows[0].Shared != 0 {
-		t.Fatalf("/admin's days, the link made, not sent: %v %+v", err, rows[:min(len(rows), 1)])
-	}
-	if status, _ := other.call("POST", "/api/runs/"+id+"/sent", nil); status != 404 {
-		t.Fatalf("someone else's day marked sent: %d", status)
-	}
-	for range 2 {
-		if status, out := p.call("POST", "/api/runs/"+id+"/sent", nil); status != 200 {
-			t.Fatalf("sent: %d %v", status, out)
-		}
-	}
+	// /admin's table counts it, once, on the day it was played.
 	rows, _, err := g.srv.dayRows(t.Context())
 	if err != nil || len(rows) == 0 || rows[0].Day != short(day) || rows[0].Shared != 1 {
 		t.Fatalf("/admin's days: %v %+v", err, rows[:min(len(rows), 1)])
@@ -99,46 +87,19 @@ func TestSharingTheDay(t *testing.T) {
 			shape += "0"
 		}
 	}
-	// The link carries one the sharer got right (which: play.TestLinkPick; here, of one player, the first right but
-	// for one asked by its picture), its chapter, no number (fewer than play.KnownFrom), and its card; a guest's drawn
-	// name is nobody's. A day with none right (answers out of their time on a slow machine: the race detector's)
-	// carries no question.
-	sh, err := g.srv.game.Shared(t.Context(), issue, path[len(path)-8:])
-	if !strings.Contains(shape, "1") {
-		t.Skipf("the day came out with none right (%s): its link carries no question", shape)
-	}
-	if err != nil || sh.Asked == nil || sh.Asked.N < 0 || sh.Asked.N >= len(shape) || shape[sh.Asked.N] != '1' ||
-		sh.Asked.Known != -1 ||
-		sh.Name != "" {
-		t.Fatalf("the link's question: %v %+v", err, sh)
-	}
 	status, _, body := other.get(path, browserUA)
-	if status != 200 || !strings.Contains(body, fmt.Sprintf(`property="og:image" content="%s%s`, g.url, cardOf(sh, "test"))) ||
+	if status != 200 || !strings.Contains(body, fmt.Sprintf(`property="og:image" content="%s/card/%d-%s.png`, g.url, issue, shape)) ||
 		!strings.Contains(body, fmt.Sprintf(`content="%d от 10 · АЛМАНАХ, Брой %d"`, rights, issue)) ||
-		!strings.Contains(body, fmt.Sprintf(`"shared":{"day":"%s","issue":%d,"shape":"%s","asked":{"n":%d,"chapter":"%s","known":-1},"link":"%d-%s"}`,
-			day, issue, shape, sh.Asked.N, sh.Asked.Chapter, issue, path[len(path)-8:])) {
+		!strings.Contains(body, fmt.Sprintf(`"shared":{"day":"%s","issue":%d,"shape":"%s","link":"%d-%s"}`, day, issue, shape, issue, path[len(path)-8:])) {
 		t.Fatalf("the shared day's page: %d\n%s", status, body)
 	}
-	// What the page says of the link (its preview, the day shared) names nobody whose name was drawn for them, nor
-	// anyone's username; the day's board under it is everyone's, as on Днес.
+	// What the page says of the link (its preview, the day shared) names nobody; the day's board under it is
+	// everyone's, as on Днес.
 	head, _, _ := strings.Cut(body, `<script type="application/json" id="boot">`)
 	shared := regexp.MustCompile(`"shared":\{[^}]*\}`).FindString(body)
 	for _, secret := range []string{u["name"].(string), u["tag"].(string)} {
 		if strings.Contains(head+shared, secret) {
 			t.Fatalf("the shared day's page names the player (%q)", secret)
-		}
-	}
-	// Its card: the link's own, cached by anyone; asked for under a number or a name it doesn't say now, drawn as it
-	// is now and cached nowhere; another link's, or one that isn't, none.
-	for name, want := range map[string]string{
-		cardFile(sh): "public",
-		fmt.Sprintf("%d-%s-41-%s", issue, sh.Code, cardFile(sh)[len(cardFile(sh))-10:]): "no-store",
-		fmt.Sprintf("%d-abcdefgh-x-000000.png", issue):                                  "",
-		fmt.Sprintf("%d-%s-x-000000.png", issue+1, sh.Code):                             "",
-	} {
-		status, hdr, _ := other.get("/card/"+name, browserUA)
-		if want == "" && status != 404 || want != "" && (status != 200 || !strings.HasPrefix(hdr.Get("Cache-Control"), want)) {
-			t.Errorf("card %s: %d %v", name, status, hdr)
 		}
 	}
 
@@ -229,29 +190,19 @@ func TestSharingTheDay(t *testing.T) {
 	}
 }
 
-// Links are made within a player's budget an hour; a day's link given again (the result shows it as its card on every
-// visit) costs nothing.
+// Links are made within a player's budget an hour.
 func TestSharesLimited(t *testing.T) {
 	g := start(t)
-	p, uid := g.guest()
+	p, _ := g.guest()
 	_, run := p.call("POST", "/api/day", map[string]any{})
 	playRun(p, run)
 	id := strconv.Itoa(int(run["id"].(float64)))
-	// The player's budget spent on other links: none is left for a new one.
 	for range sharesPlayer {
-		g.srv.limits.allow("share:"+strconv.FormatInt(uid, 10), sharesPlayer, time.Hour)
+		if status, _ := p.call("POST", "/api/runs/"+id+"/share", nil); status != 200 {
+			t.Fatalf("share: %d", status)
+		}
 	}
 	if status, _ := p.call("POST", "/api/runs/"+id+"/share", nil); status != 429 {
 		t.Fatalf("past the player's shares: %d", status)
-	}
-	// Another player's link, made once, is given again past any budget.
-	q, _ := g.guest()
-	_, other := q.call("POST", "/api/day", map[string]any{})
-	playRun(q, other)
-	oid := strconv.Itoa(int(other["id"].(float64)))
-	for range sharesPlayer + 2 {
-		if status, _ := q.call("POST", "/api/runs/"+oid+"/share", nil); status != 200 {
-			t.Fatalf("the same link again: %d", status)
-		}
 	}
 }

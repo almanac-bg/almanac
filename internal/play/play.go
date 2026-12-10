@@ -1,7 +1,6 @@
-// Package play is the game: runs through a set of questions (the day's, and Повторение's: recall.go), one question at
-// a time, against the server's clock; the Алманах they write; friends; Вечерта, the day's live hall at 21:00, a
-// question a round until two are left (evening.go); and the Арена, matches of twenty apart from the rest (arena.go). Runs of the kinds that went (a chapter's game, a duel's: the owner, 2026-12-09) stay as history: the
-// facts they wrote are the book's, and nothing plays them on.
+// Package play is the game: runs through a set of questions (the day's, a chapter's: chapters.go, a duel's), one
+// question at a time, against the server's clock; duels, kept as runs; friends; and the Арена, matches of twenty apart
+// from the rest (arena.go).
 //
 // A question's time runs only while it's shown: Show starts it, Answer stops it. How long it is is the server's
 // (Limit): by how much the question gives to read, at a slow reader's pace, never under its kind's floor; an answer the
@@ -17,13 +16,15 @@
 // full time past the close, as its answer would (lastClose, settles). A question is graded against
 // the version of it that showed, whatever the bank has become meanwhile (versions.go); the day's ten hold still for their day, and one found wrong during it counts for nobody that day (day.go). Everything a
 // run does goes through the database, so a refresh, a second tab or a restart of the server changes nothing. A run left
-// half-way goes on where it stopped, when the player comes back to it that day (a run of the day's questions, or a
-// recall, ends with its day, DayGrace after: dayOver). A game played quicker than a person plays counts for its player
-// alone (fair.go).
+// half-way goes on where it stopped: the day's when the player comes back to it that day (a run of the day's questions
+// ends with its day, DayGrace after: dayOver); a chapter's only on the page that played it, by its id (a reload): left
+// for another page, it's over, and the chapter starts anew (StartChapter). A game played quicker than a person plays counts for its player alone (fair.go).
 //
-// The Арена deals a player first what they haven't played, in any game, while the bank has questions they haven't
-// (choose, seenBy); what it served a player counts as played. Two repeat by design: the day (the same ten for
-// everyone), and Повторение (the facts in pencil, back to be inked).
+// No game deals a player again what they've played, in any game, while the bank has questions they haven't: a
+// chapter's, a duel's are drawn for all their players, those none of them has seen first, then those the fewest have
+// (choose, seenAmong); the Арена's questions are drawn so too, and what it served a player counts as played (seenBy). One
+// repeats by design: the day (the same ten for everyone). TestNothingPlayedAgain holds it, for
+// every way a game starts.
 //
 // A guest who signs in to their account brings everything along (Merge), and a player who goes leaves others'
 // history whole (Forget): merge.go, checked against the schema so that no table of a player's is left out.
@@ -96,12 +97,13 @@ var Bulgaria, _ = time.LoadLocation("Europe/Sofia")
 // Errors a player may cause.
 var (
 	ErrNoRun      = errors.New("no such run")
+	ErrNoChapter  = errors.New("no such chapter")
 	ErrOutOfStep  = errors.New("not the question now")
 	ErrBadAnswer  = errors.New("an answer the question can't take")
 	ErrNoQuestion = errors.New("no questions to play")
 	// ErrDayOver is a run of the day's questions played on after its day (dayOver).
 	ErrDayOver = errors.New("the run's day is over")
-	// ErrReviewOver is a game gone over after its day (Review).
+	// ErrReviewOver is a game gone over after its day (Review: never a duel).
 	ErrReviewOver = errors.New("the game's review is over")
 )
 
@@ -115,19 +117,19 @@ type Game struct {
 	// CrowdMin, if set, is how many answers a question needs before how players answered it shows, the day's
 	// players' and everyone's (CrowdFrom, DayCrowdFrom when 0; the browser tests make it 1).
 	CrowdMin int
+	// DuelNews, if set, tells a player a duel's news another player caused (duels.go: sent to them, or played back).
+	DuelNews func(context.Context, DuelNews)
 
-	hard      snapshot[*hardnesses] // how hard each question is (hardness.go)
+	hard      snapshot[*hardnesses] // how hard each question is (mastery.go)
 	crowds    snapshot[crowds]      // how players have answered each question (crowd.go)
 	dayCrowds dayCrowdCache         // how the day's players have answered its questions (crowd.go)
-	known     knownCache            // how many of the day's players got its questions right (share.go)
 	boards    boardCache            // the days' boards (board.go)
 	daysAhead daysCache             // today's questions and the days ahead's (ahead.go)
 	drawn     func(day string)      // if set, told of each day ahead drawn (tests make the drawing slow with it)
 	versions  versions              // the questions' versions kept (versions.go)
-	evenings  eveningCache          // the latest look at the evening, shared a second (evening.go)
-	paper     paperCache            // the day's Вечерният брой (evening.go)
 
-	later laters // what follows the runs just finished, under way (after.go)
+	later  laters                  // what follows the runs just finished, under way (after.go)
+	skills memo[skillsKey, skills] // each player's abilities, kept while their games stand (memo.go)
 }
 
 func New(db *store.DB, b func() *bank.Bank) *Game {
@@ -161,47 +163,10 @@ type run struct {
 	finished     bool
 	shadow       int  // why it counts for its player alone (fair.go: ShadowScript…), 0 if it doesn't
 	pencil       bool // a day's issue played a second time in one browser: writes pencil only (ink.go)
-	// first is the place in the issue of the question a day's run begun by a shared link deals first (share.go), the
-	// other nine after it in the issue's order; -1: the issue's order. The run's picks, and its answers' places
-	// (answers.n), stay the issue's: at counts the questions dealt, and pos says which of the picks a step is.
-	first int
 }
 
 const runColumns = `id, user_id, kind, coalesce(day, ''), coalesce(chapter, ''), questions,
-	at, shown_at, rights, closeness, finished_at IS NOT NULL, shadow, pencil <> 0, coalesce(first, -1)`
-
-// pos is the place among the run's picks (in the issue's order) of the question it deals at step s: the link's first
-// (run.first), then the others in order.
-func (r *run) pos(s int) int { return dealtAt(s, r.first) }
-
-// step is when the run deals the question at place p among its picks (pos, the other way).
-func (r *run) step(p int) int { return stepOf(p, r.first) }
-
-// now is the place among the run's picks of the question where it stands (at).
-func (r *run) now() int { return r.pos(r.at) }
-
-// dealtAt is the place in the issue of the question dealt at step s, by a run that deals the question at place first
-// first (-1: none).
-func dealtAt(s, first int) int {
-	switch {
-	case first < 0 || s > first:
-		return s
-	case s == 0:
-		return first
-	}
-	return s - 1
-}
-
-// stepOf is when a run that deals the question at place first first (-1: none) deals the question at place p.
-func stepOf(p, first int) int {
-	switch {
-	case first < 0 || p > first:
-		return p
-	case p == first:
-		return 0
-	}
-	return p + 1
-}
+	at, shown_at, rights, closeness, finished_at IS NOT NULL, shadow, pencil <> 0`
 
 type scanner interface{ Scan(...any) error }
 
@@ -209,7 +174,7 @@ func scanRun(row scanner) (*run, error) {
 	var r run
 	var picks string
 	err := row.Scan(&r.id, &r.userID, &r.kind, &r.day, &r.chapter, &picks,
-		&r.at, &r.shownAt, &r.rights, &r.tie.closeness, &r.finished, &r.shadow, &r.pencil, &r.first)
+		&r.at, &r.shownAt, &r.rights, &r.tie.closeness, &r.finished, &r.shadow, &r.pencil)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoRun
 	}
@@ -219,16 +184,13 @@ func scanRun(row scanner) (*run, error) {
 	return &r, json.Unmarshal([]byte(picks), &r.picks)
 }
 
-// loadPlayed reads a player's run to play on: a day's whose day is over (dayOver) is over, and one of a kind that went
-// (a chapter's game, a duel's) is nobody's to play (ErrNoRun). Past its day, a day's run is settled by its own clock first (settles), as any look settles it: one
+// loadPlayed reads a player's run to play on: a day's whose day is over (dayOver) is over, and a duel's whose time is
+// up (duelOver). Past its day, a day's run is settled by its own clock first (settles), as any look settles it: one
 // whose last question's time ran out before the day closed comes back finished, with its result, not over; ended says
 // that this ended it (the caller follows it with finished, once the transaction is done).
 func (g *Game) loadPlayed(tx *sql.Tx, userID, runID int64) (r *run, ended bool, err error) {
 	if r, err = load(tx, userID, runID); err != nil {
 		return nil, false, err
-	}
-	if r.kind != "day" && r.kind != "recall" {
-		return nil, false, ErrNoRun
 	}
 	if r.dayOver(g.Now()) {
 		if ended, err = g.settle(tx, r); err != nil {
@@ -238,6 +200,11 @@ func (g *Game) loadPlayed(tx *sql.Tx, userID, runID int64) (r *run, ended bool, 
 			return nil, false, ErrDayOver // what it settled (a question before the last) waits for a look, or the sweep
 		}
 		return r, ended, nil
+	}
+	if over, err := g.duelOver(tx, r); err != nil {
+		return nil, false, err
+	} else if over {
+		return nil, false, ErrDuelOver
 	}
 	return r, false, nil
 }
@@ -255,7 +222,7 @@ const dayLate = DayGrace + LongestLimit + LateGrace
 // streak, the day's board), and nothing more of it shows. So a day can't be kept open (a run
 // started and left) and played days later, its answers known by then, to keep a streak or move a past board.
 func (r *run) dayOver(now time.Time) bool {
-	if (r.kind != "day" && r.kind != "recall") || r.finished {
+	if r.kind != "day" || r.finished {
 		return false
 	}
 	return r.pastClose(r.dayCloses(), now)
@@ -267,7 +234,7 @@ func (r *run) dayCloses() time.Time {
 	return time.UnixMilli(end).Add(DayGrace)
 }
 
-// pastClose is whether a run that closes at `closes` (its day's: dayOver) can't be played on at
+// pastClose is whether a run that closes at `closes` (its day's: dayOver; its duel's: duelOver) can't be played on at
 // `now`: past its last close (lastClose).
 func (r *run) pastClose(closes, now time.Time) bool {
 	return now.After(r.lastClose(closes))
@@ -285,13 +252,16 @@ func (r *run) lastClose(closes time.Time) time.Time {
 	return closes
 }
 
-// closes is when a run closes, if it does: a day's or a recall's (dayCloses); zero for one of a kind that went, which
-// nothing plays on (loadPlayed).
-func (r *run) closes() time.Time {
-	if r.kind == "day" || r.kind == "recall" {
-		return r.dayCloses()
+// closes is when a run closes, if it does: a day's (dayCloses), a duel's while the duel is on (duelCloses); zero for
+// any other game, played on whenever.
+func (g *Game) closes(tx *sql.Tx, r *run) (time.Time, error) {
+	switch r.kind {
+	case "day":
+		return r.dayCloses(), nil
+	case "duel":
+		return duelCloses(tx, r.id)
 	}
-	return time.Time{}
+	return time.Time{}, nil
 }
 
 // dealtOn is the day a run's questions are dealt for, as „На този ден“ goes: the day's questions' date, "" for any
@@ -321,14 +291,16 @@ type State struct {
 	Void   int `json:"void,omitempty"`
 	At     int `json:"at"`
 	Rights int `json:"rights"`
-	// Trail is how each answered question went, in the order dealt: the issue's, unless First.
+	// Trail is how each answered question went, in order.
 	Trail []Mark `json:"trail"`
-	// First is, of a day's run begun by a shared link (share.go), the place in the issue of the question it dealt
-	// first, before the other nine in the issue's order (IssueTrail puts its trail back in the issue's order).
-	First *int `json:"first,omitempty"`
 	// Question is the one shown now, if one is.
 	Question *Shown `json:"question,omitempty"`
 	Done     bool   `json:"done"`
+	// Against is, in a duel played second (the friend's side finished), how the other side's
+	// answers went as far as the player has come, and no further (duelAgainst): each question the player has answered,
+	// nothing of the one shown. How it went for them waits for the player's own answer, and when they answered is
+	// never said: a duel isn't a race.
+	Against []DuelMark `json:"against,omitempty"`
 }
 
 // Mark is how one answer went: right, or close („близо“: closeAnswer), or that its question counts for nobody (Void:
@@ -357,9 +329,6 @@ type Shown struct {
 	StartsMs int64 `json:"startsMs,omitempty"`
 	// OnThisDay is a day's question that belongs to its date („На този ден“: bank.Tail.On).
 	OnThisDay bool `json:"onThisDay,omitempty"`
-	// Pencilled is, of a recall's question, the day its fact was last met before the recall, in pencil since then
-	// („В молив от 29 ноември“: recall.go, pencilledSince).
-	Pencilled string `json:"pencilled,omitempty"`
 }
 
 // Result is how an answer went, the answer itself, and the run after it.
@@ -369,22 +338,16 @@ type Result struct {
 	Exact bool    `json:"exact,omitempty"`
 	// Ink is a right answer that wrote its fact in the Алманах in ink (writeFact: in the issue, met there first): the
 	// run says „Записано с мастило“.
-	Ink bool `json:"ink,omitempty"`
-	// Pencil is, of the day's issue or a recall, a fact the book has in pencil after this answer (missed, or met
-	// before): it comes back in a week (recall.go), as the run says. Never a fact in ink already.
-	Pencil   bool `json:"pencil,omitempty"`
+	Ink      bool `json:"ink,omitempty"`
 	TimedOut bool `json:"timedOut,omitempty"`
 	// Given is the answer as it shows (the player's screen has it already).
 	Given json.RawMessage `json:"-"`
 	// Taken is, of an answer sent again (again), the answer the server took the first time, as it shows (null: none,
 	// the time up or the question given up), which the screen shows: it may not be the one sent now (the same question
 	// answered in another tab first).
-	Taken json.RawMessage `json:"taken,omitempty"`
-	// Recall is, of the day's ten answered to their end, how many facts in pencil come back today (RecallDue): the
-	// last question's way on is Повторение then, straight away. Set by the server's answer, not here.
-	Recall int   `json:"recall,omitempty"`
-	Reveal any   `json:"reveal"`
-	State  State `json:"state"`
+	Taken  json.RawMessage `json:"taken,omitempty"`
+	Reveal any             `json:"reveal"`
+	State  State           `json:"state"`
 }
 
 // state builds what a player sees of a run.
@@ -411,12 +374,9 @@ func (g *Game) state(tx *sql.Tx, r *run) (State, error) {
 	if err := rows.Err(); err != nil {
 		return s, err
 	}
-	s.Trail = trailOf(r.picks, r.first, r.at, marks)
-	if r.first >= 0 {
-		s.First = &r.first
-	}
+	s.Trail = trailOf(r.picks, r.at, marks)
 	if r.shownAt.Valid && !r.finished && !r.voidNow() {
-		d, ok := g.deal(tx, r.picks[r.now()])
+		d, ok := g.deal(tx, r.picks[r.at])
 		if ok {
 			limit := Limit(d.Question())
 			since := g.Now().Sub(time.UnixMilli(r.shownAt.Int64))
@@ -429,11 +389,12 @@ func (g *Game) state(tx *sql.Tx, r *run) (State, error) {
 			if since < 0 { // waiting for its pictures: those only, until its time runs
 				s.Question.View, s.Question.MoreMs = bank.PicturesView(d), 0
 			}
-			if r.kind == "recall" {
-				if s.Question.Pencilled, err = pencilledSince(tx, r, d.Question().Base().ID); err != nil {
-					return s, err
-				}
-			}
+		}
+	}
+	if r.kind == "duel" {
+		var err error
+		if s.Against, err = duelAgainst(tx, r.id, r.at); err != nil {
+			return s, err
 		}
 	}
 	return s, nil
@@ -450,7 +411,7 @@ func (g *Game) settle(tx *sql.Tx, r *run) (bool, error) {
 		err := g.passVoid(tx, r)
 		return err == nil && r.finished, err
 	}
-	d, ok := g.deal(tx, r.picks[r.now()])
+	d, ok := g.deal(tx, r.picks[r.at])
 	ms, at := int64(0), g.Now()
 	if ok {
 		limit := Limit(d.Question())
@@ -471,12 +432,17 @@ func (g *Game) settle(tx *sql.Tx, r *run) (bool, error) {
 // before its run closed for good (lastClose: one shown before the close has its full time past it, as its answer, a
 // timed-out one too, is taken then: dayOver) counted as unanswered then, so it's settled at the next look, or by the
 // sweep (SettleLeft), past its close too: a day's run whose tenth ran out in its time is finished, and counts for its
-// day, whether it's looked at at 23:59, the next morning, or never, as it would with its tab open.
+// day, whether it's looked at at 23:59, the next morning, or never, as it would with its tab open. A duel's is
+// settled by a look only before its week ends (duelCloses): past it nothing else is settled (dayOver, duelOver), and
+// a duel past its time is the sweep's, which ends it as it stood (SettleDue): nobody is told it was played.
 func (g *Game) settles(tx *sql.Tx, r *run) (bool, error) {
 	if r.finished {
 		return false, nil
 	}
-	closes := r.closes()
+	closes, err := g.closes(tx, r)
+	if err != nil {
+		return false, err
+	}
 	open := closes.IsZero() || !r.pastClose(closes, g.Now())
 	if r.voidNow() {
 		return open, nil
@@ -484,7 +450,7 @@ func (g *Game) settles(tx *sql.Tx, r *run) (bool, error) {
 	if !r.shownAt.Valid {
 		return false, nil
 	}
-	d, ok := g.deal(tx, r.picks[r.now()])
+	d, ok := g.deal(tx, r.picks[r.at])
 	if !ok {
 		return open, nil
 	}
@@ -512,9 +478,9 @@ func (g *Game) record(tx *sql.Tx, r *run, gr bank.Graded, number bool, ms int64,
 		given, shown = string(gr.Given), string(gr.Shown)
 	}
 	now := store.Ms(at)
-	p := r.picks[r.now()]
+	p := r.picks[r.at]
 	if _, err := tx.Exec(`INSERT INTO answers (run_id, n, question_id, given, shown, score, is_right, ms, at, version)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, r.id, r.now(), p.ID, given, shown, gr.Score, gr.Right, ms, now,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, r.id, r.at, p.ID, given, shown, gr.Score, gr.Right, ms, now,
 		g.versionOf(p)); err != nil {
 		return false, err
 	}
@@ -528,16 +494,10 @@ func (g *Game) record(tx *sql.Tx, r *run, gr bank.Graded, number bool, ms int64,
 	if err != nil {
 		return false, err
 	}
+	r.tie.add(gr.Score, number)
 	r.at++
-	if r.first < 0 {
-		r.tie.add(gr.Score, number)
-		if gr.Right {
-			r.rights++
-		}
-	} else if err := g.recount(tx, r); err != nil {
-		// Dealt out of the issue's order (a shared link's question first), it's counted from its answers in the
-		// issue's: what breaks a tie is the issue's last number, whenever it was answered.
-		return false, err
+	if gr.Right {
+		r.rights++
 	}
 	r.shownAt = sql.NullInt64{}
 	r.skipVoid()
@@ -602,7 +562,7 @@ func (g *Game) State(ctx context.Context, userID, runID int64) (State, error) {
 		return err
 	})
 	if err == nil && ended {
-		g.finished(userID, runID)
+		g.finished(ctx, userID, runID)
 	}
 	return s, err
 }
@@ -623,7 +583,7 @@ func (g *Game) Show(ctx context.Context, userID, runID int64) (State, error) {
 		ended = ended || settled
 		if !r.finished && !r.shownAt.Valid {
 			start := g.Now()
-			d, ok := g.deal(tx, r.picks[r.now()])
+			d, ok := g.deal(tx, r.picks[r.at])
 			if ok && bank.HasPictures(d.Question()) {
 				start = start.Add(PictureWait)
 			}
@@ -635,7 +595,7 @@ func (g *Game) Show(ctx context.Context, userID, runID int64) (State, error) {
 		return err
 	})
 	if err == nil && ended {
-		g.finished(userID, runID)
+		g.finished(ctx, userID, runID)
 	}
 	return s, err
 }
@@ -660,7 +620,7 @@ func (g *Game) Start(ctx context.Context, userID, runID int64, n int) (State, er
 		return err
 	})
 	if err == nil && ended {
-		g.finished(userID, runID)
+		g.finished(ctx, userID, runID)
 	}
 	return s, err
 }
@@ -672,14 +632,14 @@ func (r *run) showAt(tx *sql.Tx, t time.Time, d bank.Dealt) error {
 	if d == nil {
 		return r.startAt(tx, t)
 	}
-	p := &r.picks[r.now()]
+	p := &r.picks[r.at]
 	v := bank.Version(d.Question())
 	if v == p.V {
 		return r.startAt(tx, t)
 	}
 	at := store.Ms(t)
 	if _, err := tx.Exec(`UPDATE runs SET shown_at = ?, questions = json_set(questions, ?, ?) WHERE id = ?`,
-		at, "$["+strconv.Itoa(r.now())+"].v", v, r.id); err != nil {
+		at, "$["+strconv.Itoa(r.at)+"].v", v, r.id); err != nil {
 		return err
 	}
 	p.V = v
@@ -732,7 +692,7 @@ func (g *Game) answer(ctx context.Context, userID, runID int64, n int, answer js
 		}
 		defer func() { finished = r.finished }()
 		var ok bool
-		if d, ok = g.deal(tx, r.picks[r.now()]); !ok || !r.shownAt.Valid {
+		if d, ok = g.deal(tx, r.picks[r.at]); !ok || !r.shownAt.Valid {
 			return ErrOutOfStep
 		}
 		shownAt := time.UnixMilli(r.shownAt.Int64)
@@ -761,11 +721,7 @@ func (g *Game) answer(ctx context.Context, userID, runID int64, n int, answer js
 		if res.TimedOut && due.Before(kept) {
 			kept = due // its time ran out: kept then, as settle keeps it, not when the screen said so
 		}
-		p := r.picks[r.now()]
 		if res.Ink, err = g.record(tx, r, gr, number, min(took, limit).Milliseconds(), kept); err != nil {
-			return err
-		}
-		if res.Pencil, err = inPencil(tx, r, p.ID); err != nil {
 			return err
 		}
 		if err := g.markByLink(ctx, tx, r); err != nil {
@@ -786,23 +742,9 @@ func (g *Game) answer(ctx context.Context, userID, runID int64, n int, answer js
 	}
 	res.Reveal = bank.RevealOn(d, crowd, r.dealtOn())
 	if finished {
-		g.finished(userID, runID)
+		g.finished(ctx, userID, runID)
 	}
 	return res, nil
-}
-
-// inPencil is whether a question's fact is in the player's book in pencil, of a run of the day's issue or a recall
-// (Result.Pencil): the facts that come back.
-func inPencil(tx *sql.Tx, r *run, id string) (bool, error) {
-	if r.kind != "day" && r.kind != "recall" {
-		return false, nil
-	}
-	var pencil bool
-	err := tx.QueryRow(`SELECT NOT ink FROM facts WHERE user_id = ? AND question_id = ?`, r.userID, id).Scan(&pencil)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	return pencil, err
 }
 
 // again is an answer to question n, the run's last answered, sent again: its reply was lost on the way, so the screen
@@ -811,7 +753,6 @@ func inPencil(tx *sql.Tx, r *run, id string) (bool, error) {
 // that: no answer, and timed out if its time ran out.
 func (g *Game) again(tx *sql.Tx, r *run, n int) (Result, bank.Dealt, error) {
 	var res Result
-	n = r.pos(n) // the step the screen asked at, as its place in the issue (answers.n)
 	d, ok := g.deal(tx, r.picks[n])
 	if !ok {
 		return res, nil, ErrOutOfStep
@@ -827,9 +768,6 @@ func (g *Game) again(tx *sql.Tx, r *run, n int) (Result, bank.Dealt, error) {
 		return res, nil, ErrOutOfStep
 	}
 	if err != nil {
-		return res, nil, err
-	}
-	if res.Pencil, err = inPencil(tx, r, r.picks[n].ID); err != nil {
 		return res, nil, err
 	}
 	took := time.Duration(ms) * time.Millisecond
@@ -863,7 +801,7 @@ type Reviewed struct {
 	Void bool `json:"void,omitempty"`
 }
 
-// reviewOpen says whether a finished run can still be gone over (Review): until the end of the
+// reviewOpen says whether a finished run can still be gone over (Review: a duel's on any day): until the end of the
 // day it ended on, in Bulgaria, and DayGrace after it at least (one ended at 23:59 is gone over after), however it
 // ended: by its answers, or as its last question's time ran out (kept as it ran out: settle).
 func (g *Game) reviewOpen(ctx context.Context, r *run) (bool, error) {
@@ -875,9 +813,11 @@ func (g *Game) reviewOpen(ctx context.Context, r *run) (bool, error) {
 	return store.Ms(g.Now()) < max(dayEnd, ended+DayGrace.Milliseconds()), nil
 }
 
-// Review goes over a finished run, question by question (an unfinished one would give answers away), on its own day
-// only (ErrReviewOver after): a game is gone over right after it, not looked up again days later (the owner's call,
-// 19 Nov 2026: past days' questions aren't kept to go back to).
+// Review goes over a finished run, question by question (an unfinished one would give answers away). The day's issue
+// and a chapter's game on their own day only (ErrReviewOver after): such a game is gone over right after it, not
+// looked up again days later (the owner's call, 19 Nov 2026: past days' questions aren't kept to go back to). A duel's
+// own questions on any day (the owner's, 22 Nov 2026): its card stays in Приятели with its score, and the other side
+// plays it when they can, often on another day, so its questions are there to go over when its result comes.
 func (g *Game) Review(ctx context.Context, userID, runID int64) ([]Reviewed, error) {
 	r, err := scanRun(g.DB.Read.QueryRowContext(ctx, `SELECT `+runColumns+` FROM runs WHERE id = ? AND user_id = ?`, runID, userID))
 	if err != nil {
@@ -886,10 +826,12 @@ func (g *Game) Review(ctx context.Context, userID, runID int64) ([]Reviewed, err
 	if !r.finished {
 		return nil, ErrOutOfStep
 	}
-	if open, err := g.reviewOpen(ctx, r); err != nil {
-		return nil, err
-	} else if !open {
-		return nil, ErrReviewOver
+	if r.kind != "duel" {
+		if open, err := g.reviewOpen(ctx, r); err != nil {
+			return nil, err
+		} else if !open {
+			return nil, ErrReviewOver
+		}
 	}
 	rows, err := g.DB.Read.QueryContext(ctx, `SELECT n, shown, score, is_right FROM answers WHERE run_id = ? ORDER BY n`, r.id)
 	if err != nil {

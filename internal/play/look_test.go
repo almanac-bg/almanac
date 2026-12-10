@@ -18,8 +18,8 @@ func (w *world) kept(user int64, ranks ...ChapterRank) {
 	}
 }
 
-// A player's face is theirs alone, wherever others see their name — their friends' list, the day's boards, a
-// friend request, their profile: no seal on it, whatever their ranks (the owner, 2026-11-22). Their seals are
+// A player's face is their avatar alone, wherever others see their name — their friends' list, the day's boards, a
+// friend request, a duel, their profile: no seal on it, whatever their ranks (the owner, 2026-11-22). Their seals are
 // on their profile, as its ranks.
 func TestNoSealOnTheFace(t *testing.T) {
 	w := setup(t)
@@ -42,11 +42,16 @@ func TestNoSealOnTheFace(t *testing.T) {
 	}
 
 	friends, err := w.g.FriendsOf(ctx, bo)
-	if err != nil || len(friends) != 1 || friends[0].Face != int(ana%FaceCount) {
+	if err != nil || len(friends) != 1 || friends[0].Avatar == "" {
 		t.Fatalf("Bo's friends: %+v %v", friends, err)
 	}
 	faceless("a friend's row", friends)
 	today := w.g.Today()
+	b, err := w.g.BoardOf(ctx, today, bo)
+	if err != nil || len(b.Top) != 2 {
+		t.Fatalf("the day's board: %+v %v", b, err)
+	}
+	faceless("the day's board", b)
 	fb, err := w.g.FriendsBoard(ctx, today, bo)
 	if err != nil || len(fb) != 2 {
 		t.Fatalf("the friends' board: %+v %v", fb, err)
@@ -68,6 +73,13 @@ func TestNoSealOnTheFace(t *testing.T) {
 		t.Fatalf("Cy's request to Bo: %+v %v", in, err)
 	}
 	faceless("a request", in)
+
+	duel := w.duel(ana, bo, repeat(w.right, Length), repeat(w.wrong, Length))
+	d, err := w.g.DuelOf(ctx, bo, duel)
+	if err != nil || d.Opponent == nil || d.Opponent.Look == nil {
+		t.Fatalf("Ana in Bo's duel: %+v %v", d.Opponent, err)
+	}
+	faceless("a duel", d)
 
 	p, err := w.g.ProfileOf(ctx, anaTag, bo)
 	if err != nil {

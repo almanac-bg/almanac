@@ -8,7 +8,7 @@ import (
 )
 
 // „Подсказки“ are off (bank.Off, the owner, 2026-11-23): the bank keeps them, but no game deals one: not the day's
-// issue nor the days drawn ahead, not Повторение, not the Арена. A day drawn before with clues in it has a split of
+// issue nor the days drawn ahead, not a chapter's game, not a duel. A day drawn before with clues in it has a split of
 // its chapter and difficulty in their place, the rest of it as drawn; today's, being played, stays as it is.
 func TestCluesNeverDealt(t *testing.T) {
 	w := setup(t)
@@ -59,6 +59,27 @@ func TestCluesNeverDealt(t *testing.T) {
 	for day, picks := range days {
 		dealt("the day "+day, picks)
 	}
+	// A chapter's game, in every chapter, for players new to it and for those who know it well.
+	for _, c := range b.Categories {
+		for range 4 {
+			s, err := w.g.StartChapter(ctx, w.user(), c.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dealt("a game of "+c.ID, w.picks(s.ID))
+		}
+	}
+	// A duel.
+	for range 10 {
+		a, o := w.user(), w.user()
+		w.befriend(a, o)
+		id, err := w.g.DuelFriend(ctx, a, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dealt("a duel", w.picks(w.playSide(a, id, nil)))
+	}
+
 	// Tomorrow, drawn while clues were dealt, has one in its puzzle's place: a split of its chapter and difficulty takes
 	// it, the rest of the day stays.
 	today := w.g.Today()

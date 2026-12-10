@@ -4,7 +4,7 @@
 // (exitWay: account.Handoff, its token in Днес's address while it's offered, taken there by takeHand), and the cover
 // has one small line for a game kept there already (coverExit); a game brought there lands on the day's result, whose
 // action is then the ask to keep it and be reminded (handedIn). Where no notification can come, the day's reminder
-// by mail asks for the email instead (mailAsk), and keeps the game with it. On the Алманах's title page, from the first game
+// by mail asks for the email instead (mailAsk), and keeps the game with it. On Профил, from the first game
 // (keepGame), beside the way to the sign-in page for a profile from elsewhere; and that way in open on Днес for one
 // come from the streak's mail to a browser signed out (haveProfile). Whichever way the
 // code is put in, what came of it is said (lib/keep.ts, keptWords); in Meta's and TikTok's browsers no email or code
@@ -15,7 +15,7 @@ import { type Child, computed, h, onCleanup, signal, slot, when } from "../lib/d
 import { embedded, handMark, handToken, outsideLink } from "../lib/embedded.ts";
 import { askToKeep } from "../lib/keep.ts";
 import { fragment } from "../lib/router.ts";
-import { notice, type User, user } from "../state.ts";
+import { notice, setLook, type User, user } from "../state.ts";
 import { emailWords } from "../ui.ts";
 import { noEmail, noEmailLine, signIn } from "./signin.ts";
 
@@ -196,9 +196,9 @@ const told =
     queueMicrotask(signedIn);
   };
 
-/** The title page's line to a guest (screens/almanac.ts), from the first game, one quiet line: the game is only here, „Запази я с имейл“ (a tap
+/** Профил's line to a guest, from the first game, one quiet line: the game is only here, „Запази я с имейл“ (a tap
  * opens its form in the line's place), „Имаш профил? Влез“ (a profile from elsewhere: the sign-in page, signInPage).
- * Once the code is in, `signedIn` draws the book again as the profile has it, and it says what came of it (notice). */
+ * Once the code is in, `signedIn` draws Профил again as the profile has it, and it says what came of it (notice). */
 export function keepGame(signedIn: () => void): Child {
   // Where no email is asked for: no offer of one, only why not, and the way (the phone's browser).
   if (noEmail) return h("p", { class: "muted keep-line" }, `Играта ти е само на това устройство. ${noEmailLine}`);
@@ -361,8 +361,9 @@ export function takeHand(token: string, done: () => void): Child {
   };
   const take = async () => {
     const before = user.peek();
-    const r = await api<{ user: User }>("POST", "/api/auth/hand", { token });
+    const r = await api<{ user: User; avatar?: string }>("POST", "/api/auth/hand", { token });
     const same = before?.id === r.user.id;
+    setLook(r.avatar ?? "", r.user.id);
     user.set(r.user);
     if (!same) handedIn.set(true);
     finish(same ? "" : "Готово: играта ти е тук.");

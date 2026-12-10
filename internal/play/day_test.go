@@ -303,7 +303,8 @@ func TestVoidDayIsOfNine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if board.Of != Length-1 || board.Place == 0 {
+	if board.Of != Length-1 || board.Mine == nil || board.Mine.Of != Length-1 || len(board.Top) == 0 ||
+		slices.ContainsFunc(board.Top, func(s Score) bool { return s.Of != Length-1 }) {
 		t.Fatalf("the board: %+v", board)
 	}
 	friends, err := w.g.FriendsBoard(ctx, sb.Day, ana)

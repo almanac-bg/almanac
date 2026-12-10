@@ -31,24 +31,6 @@ function catchUp(): void {
   if (stale.peek() && quiet() && !document.hidden) location.reload();
 }
 
-/** Where a profile's session ended by another device is kept over the page's reload, till Днес says it. */
-const endedKey = "almanac.ended";
-
-/** Whether this browser signed out itself (another tab said so): not another device's doing. */
-let outHere = false;
-
-/** Whether the profile this tab had was signed out here by another device, told once (true the first time asked after
- * it was: Днес says so, with the way back in). */
-export function endedElsewhere(): boolean {
-  try {
-    const was = sessionStorage.getItem(endedKey) === "1";
-    sessionStorage.removeItem(endedKey);
-    return was;
-  } catch {
-    return false;
-  }
-}
-
 /** The player as each tab of the browser has it, told to the others: the same JSON, or none (signed out). */
 const said = (u: User | null) => (u ? JSON.stringify(u) : "");
 let told = said(user.peek());
@@ -59,7 +41,6 @@ let told = said(user.peek());
 function heardOf(next: User | null): void {
   const mine = user.peek();
   if (said(next) === said(mine)) return;
-  if (!next) outHere = true;
   if (next && (!mine || mine.id === next.id)) {
     told = said(next);
     user.set(next);
@@ -93,18 +74,8 @@ export function keepFresh(): void {
     const v = res.headers.get("X-Almanac-Version");
     if (v && version && v !== version) behind("version");
     // A session that has ended (signed out in another tab, the profile deleted, sent out by a sign-in elsewhere): the
-    // page is no one's now, and loads anew as one (at once, unless a game is under way). Any answer says it (the
-    // server's X-Almanac-Session), not only one that needed the player. A profile's, ended by another device (this
-    // browser's own tabs say theirs: heardOf), is told on Днес as it loads, with the way back in (endedElsewhere).
-    const u = user.peek();
-    if (u && (code === "signed_out" || res.headers.get("X-Almanac-Session") === "ended")) {
-      if (u.email && !outHere) {
-        try {
-          sessionStorage.setItem(endedKey, "1");
-        } catch {
-          // no storage: the page loads anew, unsaid
-        }
-      }
+    // page is no one's now, and loads anew as one (at once, unless a game is under way).
+    if (code === "signed_out" && user.peek()) {
       user.set(null);
       behind("session");
       catchUp();

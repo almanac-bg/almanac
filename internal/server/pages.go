@@ -22,7 +22,6 @@ import (
 	"github.com/almanac-bg/almanac/internal/account"
 	"github.com/almanac-bg/almanac/internal/assets"
 	"github.com/almanac-bg/almanac/internal/bank"
-	"github.com/almanac-bg/almanac/internal/card"
 	"github.com/almanac-bg/almanac/internal/play"
 )
 
@@ -32,35 +31,13 @@ import (
 // first paint is in at once, in its head and in a Link header (files.link).
 var appPaths = []*regexp.Regexp{
 	regexp.MustCompile(`^/$`),
+	regexp.MustCompile(`^/play/[a-z]+$`),
 	regexp.MustCompile(`^/almanac/[a-z]+$`),
-	regexp.MustCompile(`^/(friends|settings|almanac|recall|evening)$`),
-	regexp.MustCompile(`^/groups/[a-z2-9]{8}$`),
+	regexp.MustCompile(`^/(me|friends|settings|almanac)$`),
 	regexp.MustCompile(`^/signin$`),
+	regexp.MustCompile(`^/duel/[0-9]{1,12}$`),
 	regexp.MustCompile(`^/players/[A-Za-z0-9_.]{3,20}$`),
 	sharePath, // a shared day (share.go)
-}
-
-// gonePlay and goneDuel are the pages of chapter games and duels, gone with them; goneMe, Профил, the player's own
-// page, which their Алманах is now (2026-12-10, v7).
-var (
-	gonePlay = regexp.MustCompile(`^/play/([a-z]+)/?$`)
-	goneDuel = regexp.MustCompile(`^/duels?(/|$)`)
-	goneMe   = regexp.MustCompile(`^/me/?$`)
-)
-
-// gone is where a page that went is now: a chapter's game, its chapter in the book; a duel, Приятели; Профил, the
-// Алманах. "" for any other.
-func gone(path string) string {
-	if m := gonePlay.FindStringSubmatch(path); m != nil {
-		return "/almanac/" + m[1]
-	}
-	if goneDuel.MatchString(path) {
-		return "/friends"
-	}
-	if goneMe.MatchString(path) {
-		return "/almanac"
-	}
-	return ""
 }
 
 // isAppPath is whether a path is one of the app's pages (appPaths).
@@ -131,6 +108,7 @@ var shell = template.Must(template.New("shell").Parse(`<!doctype html>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
+<script src="/scheme.js"></script>
 {{with .Files}}{{range .Fonts}}<link rel="preload" href="/{{.}}" as="font" type="font/woff2" crossorigin>
 {{end}}{{if .CSS}}<link rel="stylesheet" href="/{{.CSS}}">{{end}}
 {{if .JS}}<script type="module" src="/{{.JS}}"></script>{{end}}{{end}}
@@ -141,8 +119,8 @@ var shell = template.Must(template.New("shell").Parse(`<!doctype html>
 <div id="app">{{if not .Files.JS}}<p style="padding:2rem;font-family:system-ui">The client isn't built: go run ./cmd/build</p>{{end}}</div>
 <noscript>{{if .Topics}}<p>АЛМАНАХ е безплатна игра с въпроси на български. Всеки ден излизат нови десет въпроса, едни
 и същи за цяла България: по един от всяка от десетте теми ({{.Topics}}), от лесен към труден. Всеки верен отговор в броя
-на деня вписва факта си с мастило в твоя Алманах. Играеш без регистрация и сравняваш резултата си с приятелите
-си.</p>
+на деня вписва факта си с мастило в твоя Алманах. Играеш без регистрация, сравняваш резултата си с приятелите си и
+ги предизвикваш на дуел.</p>
 <p>За да играеш, включи JavaScript в браузъра си. <a href="/privacy">Какво пазим и защо</a></p>{{else}}<p>За да играеш АЛМАНАХ, включи JavaScript в браузъра си.</p>{{end}}</noscript>
 </body>
 </html>
@@ -159,15 +137,9 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	// A page reads what the API does (the day, a player): within the same budget (mayCall).
+	// A page reads what the API does (the day, a player, a duel): within the same budget (mayCall).
 	if !s.mayCall(r) {
 		http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
-		return
-	}
-	// Pages that went with duels and chapter games (2026-12-09): an old link, a bookmark or a notification still in a
-	// phone's tray goes where they were, not to a page that isn't there.
-	if to := gone(r.URL.Path); to != "" {
-		http.Redirect(w, r, to, http.StatusMovedPermanently)
 		return
 	}
 	// A page of the app's with a slash after it (/almanac/) is that page (the client's router drops the slash, and the
@@ -208,6 +180,13 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 		"push":     s.pushKey(),
 		"now":      time.Now().UnixMilli(), // the clock the page keeps until the API's first answer (lib/api.ts)
 	}
+	// The player's avatar, in the corner of every page (web/src/app.ts): without it, the corner would wait on a
+	// question.
+	if u != nil {
+		if look, err := s.game.LookOf(r.Context(), u.ID); err == nil {
+			start["avatar"] = look.Avatar
+		}
+	}
 	// Днес draws the day as the page comes, without asking for it first: a round trip less on every visit. Should
 	// it fail, the page asks for it as any other.
 	// A shared day's link is Днес too, with the day shared: its issue, its date and its shape.
@@ -218,8 +197,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	}
 	if isShared {
 		// With its link (to ask whoever shared it to be friends, and to count a new player who came by it: share.go),
-		// and whether it's the player's own; the question it carries (its place, its chapter, how many know it: its
-		// words come with the run, as any question's) and the sharer's first name (play.Share).
+		// and whether it's the player's own: never whose it is.
 		start["shared"] = struct {
 			play.Share
 			Link string `json:"link"`
@@ -268,27 +246,36 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(out.Bytes())
 }
 
-// there is whether what a page of the app is of is there, where the server can tell: a chapter of the book, a
-// player's well-formed tag (whether it's someone's, preview says). One that isn't is a 404 (as for a path the app
-// doesn't know), which its screen says in words.
+// there is whether what a page of the app is of is there, where the server can tell: a chapter's games, a duel, a
+// player's well-formed tag (whether it's someone's, preview says). One that isn't is a 404 (as for a path the app doesn't know), which its screen says in words. A failure to
+// tell is taken as there: the screen finds out.
 func (s *Server) there(r *http.Request) bool {
-	p := r.URL.Path
+	p, ctx := r.URL.Path, r.Context()
+	var yes bool
+	var err error
 	switch {
+	case strings.HasPrefix(p, "/play/"):
+		return s.game.IsChapter(strings.TrimPrefix(p, "/play/"))
 	case strings.HasPrefix(p, "/almanac/"):
 		// A chapter of the book: one of the bank's chapters.
 		return s.game.IsChapter(strings.TrimPrefix(p, "/almanac/"))
+	case strings.HasPrefix(p, "/duel/"):
+		id, _ := strconv.ParseInt(strings.TrimPrefix(p, "/duel/"), 10, 64)
+		yes, err = s.game.DuelExists(ctx, id)
 	case strings.HasPrefix(p, "/players/"):
 		// Whether the tag is someone's is for the page's one counted lookup to say (preview: profileOf, whose misses
 		// a network may make only so many of), never an uncounted one here.
 		_, e := account.NormalTag(strings.TrimPrefix(p, "/players/"))
 		return e == nil
+	default:
+		return true
 	}
-	return true
+	return yes || err != nil
 }
 
 // preview is what a link to this page shows when it's sent (Viber, Messenger, WhatsApp), and its picture: a player's
 // page, whose it is, and nothing it would have to claim of them (never a rank's word beside a name: DECISIONS.md, the
-// seal); a shared day, its score and its card (share.go), and the question a link carries, never its answer.
+// seal); a shared day, its score and its card (share.go), never whose it was.
 func (s *Server) preview(r *http.Request, shared play.Share) linkPreview {
 	p := linkPreview{title: homeTitle, description: siteDescription, image: "/og.png",
 		alt: "АЛМАНАХ: десет въпроса на ден, едни и същи за цяла България"}
@@ -298,21 +285,12 @@ func (s *Server) preview(r *http.Request, shared play.Share) linkPreview {
 		p.description = "Десет въпроса на ден, едни и същи за цяла България. Колко ще познаеш ти?"
 		p.image = cardOf(shared, s.cfg.Version)
 		p.alt = fmt.Sprintf("АЛМАНАХ, Брой %d: %d от %d", shared.Issue, shared.Rights(), shared.Counted())
-		// A link that carries a question: the question under the title, and the card says it (never its answer).
-		if a := shared.Asked; a != nil {
-			p.description = a.Text
-			words := []string{a.Text, card.DareWords(shared.Name)}
-			if k := card.KnownWords(a.Known); k != "" {
-				words = []string{a.Text, k + ".", card.DareWords(shared.Name)}
-			}
-			p.alt = fmt.Sprintf("АЛМАНАХ, Брой %d: %s", shared.Issue, strings.Join(words, " "))
-		}
 	case strings.HasPrefix(path, "/players/"):
 		if tag, err := account.NormalTag(strings.TrimPrefix(path, "/players/")); err == nil {
 			pr, err := s.profileOf(r, tag, 0)
 			if err == nil {
 				p.title = pr.Name + " (@" + pr.Tag + ") в АЛМАНАХ"
-				p.description = "Алманахът на " + pr.Name + " в АЛМАНАХ. Десет въпроса на ден, едни и същи за цяла България."
+				p.description = "Профил в АЛМАНАХ. Десет въпроса на ден, едни и същи за цяла България."
 			}
 			p.missing = errors.Is(err, play.ErrNoPlayer)
 		}
@@ -348,7 +326,7 @@ type linkPreview struct {
 }
 
 // Search engines get the front page and the privacy notice, and nothing else: every other page is the game itself,
-// the same empty page until it starts, or something of one player's (a profile), so those say "noindex". The API is closed to them. Both files carry the site's own address, so they're
+// the same empty page until it starts, or something of one player's or one game's (a duel, a profile), so those say "noindex". The API is closed to them. Both files carry the site's own address, so they're
 // drawn here, not kept in web/public.
 var indexed = []string{"/", "/privacy"}
 
@@ -448,7 +426,7 @@ func accepts(r *http.Request, encoding string) bool {
 
 // publicFiles are served from the site's root as they are (web/public).
 var publicFiles = []string{
-	"favicon.svg", "favicon.ico", "bimi.svg", "manifest.webmanifest", "sw.js",
+	"favicon.svg", "favicon.ico", "bimi.svg", "manifest.webmanifest", "sw.js", "scheme.js",
 	"icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "badge-96.png",
 }
 
@@ -457,6 +435,8 @@ func (s *Server) publicFile(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/sw.js": // a new service worker reaches every browser at once
 		w.Header().Set("Cache-Control", "no-cache")
+	case "/scheme.js": // in every page's head, before its first paint: a day's player never waits on asking for it again
+		w.Header().Set("Cache-Control", "public, max-age=3600, stale-while-revalidate=2592000")
 	}
 	serveFile(w, r, s.client, strings.TrimPrefix(r.URL.Path, "/"))
 }

@@ -54,6 +54,19 @@ func TestDaysAhead(t *testing.T) {
 			seen[p.ID] = true
 		}
 	}
+	// A chapter game deals none of them.
+	ana := w.user()
+	for _, c := range w.b.Categories {
+		s, err := w.g.StartChapter(ctx, ana, c.ID)
+		if err != nil {
+			continue // a chapter with too few questions left
+		}
+		for _, p := range w.picks(s.ID) {
+			if barred[p.ID] {
+				t.Fatalf("a %s game dealt %s, a day's", c.ID, p.ID)
+			}
+		}
+	}
 	// Two questions of tomorrow can't be dealt on it, its first and a hard one (due for review by then: as a question
 	// retired, but the bank's Bulgarian questions stay as they were, and so the days after tomorrow): each is replaced
 	// in its own place, by another of its chapter and kind, the rest of the day as it was; the days after stay too.
@@ -240,7 +253,7 @@ func mustPicks(t *testing.T, s string) []Pick {
 }
 
 // A question due for review is dealt by no game from its date on: the days ahead drawn before it was due are drawn
-// again without it, and it is barred from every other game (DayQuestions: the Арена's). DaysUsed gives
+// again without it, and it is barred from every other game (DayQuestions: chapters, duels). DaysUsed gives
 // the days' questions, and the last day drawn.
 func TestNoGameDealsAQuestionDueForReview(t *testing.T) {
 	w := setup(t)
@@ -301,6 +314,19 @@ func TestNoGameDealsAQuestionDueForReview(t *testing.T) {
 	}
 	if !barred[now.Base().ID] {
 		t.Fatalf("%s, due for review today, isn't barred", now.Base().ID)
+	}
+	ana := w.user()
+	for range 5 {
+		s, err := w.g.StartChapter(ctx, ana, "history")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range w.picks(s.ID) {
+			if p.ID == now.Base().ID {
+				t.Fatalf("a history game dealt %s, due for review", p.ID)
+			}
+		}
+		w.play(ana, s.ID)
 	}
 }
 
@@ -539,7 +565,7 @@ func TestDayOnItsMorningPrefersNeverOpened(t *testing.T) {
 	ana := w.user()
 	if err := w.db.Tx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.Exec(`INSERT INTO runs (user_id, kind, chapter, questions, at, started_at, finished_at)
-			VALUES (?, 'chapter', NULL, '[]', 0, 0, 0)`, ana)
+			VALUES (?, 'chapter', ?, '[]', 0, 0, 0)`, ana, MixChapter)
 		if err != nil {
 			return err
 		}

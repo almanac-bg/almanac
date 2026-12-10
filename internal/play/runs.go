@@ -84,20 +84,13 @@ func SecondPlay(ctx context.Context, userID int64) context.Context {
 	return context.WithValue(ctx, secondKey{}, second)
 }
 
-// insertRun starts a game for a player, and, of a day's issue, whether it's a second play in this browser (SecondPlay),
-// and the place in it of the question it deals first (first: a shared link's, linkFirst; -1, none).
-func (g *Game) insertRun(ctx context.Context, tx *sql.Tx, userID int64, kind string, day, chapter any, picks []Pick,
-	first int,
-) (*run, error) {
+// insertRun starts a game for a player, and, of a day's issue, whether it's a second play in this browser (SecondPlay).
+func (g *Game) insertRun(ctx context.Context, tx *sql.Tx, userID int64, kind string, day, chapter any, picks []Pick) (*run, error) {
 	data, _ := json.Marshal(picks)
 	second, _ := ctx.Value(secondKey{}).(map[int64]bool)
-	var dealt any
-	if first >= 0 {
-		dealt = first
-	}
-	res, err := tx.Exec(`INSERT INTO runs (user_id, kind, day, chapter, questions, started_at, pencil, first)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, userID, kind, day, chapter, string(data), store.Ms(g.Now()),
-		kind == "day" && second[userID], dealt)
+	res, err := tx.Exec(`INSERT INTO runs (user_id, kind, day, chapter, questions, started_at, pencil)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, userID, kind, day, chapter, string(data), store.Ms(g.Now()),
+		kind == "day" && second[userID])
 	if err != nil {
 		return nil, err
 	}
@@ -105,8 +98,7 @@ func (g *Game) insertRun(ctx context.Context, tx *sql.Tx, userID int64, kind str
 	return load(tx, userID, id)
 }
 
-// StartDay is the player's run of today's questions: the one they have, or a new one. One a day. A new one begun on a
-// page opened at a shared link to today's issue (ByLink) deals the link's question first (linkFirst).
+// StartDay is the player's run of today's questions: the one they have, or a new one. One a day.
 func (g *Game) StartDay(ctx context.Context, userID int64) (State, error) {
 	var s State
 	var runID int64
@@ -119,14 +111,7 @@ func (g *Game) StartDay(ctx context.Context, userID int64) (State, error) {
 			if derr != nil {
 				return derr
 			}
-			first, via, ferr := linkFirst(ctx, tx, userID, today, picks)
-			if ferr != nil {
-				return ferr
-			}
-			r, err = g.insertRun(ctx, tx, userID, "day", today, nil, picks, first)
-			if err == nil && via != "" {
-				_, err = tx.Exec(`UPDATE runs SET via = ? WHERE id = ?`, via, r.id)
-			}
+			r, err = g.insertRun(ctx, tx, userID, "day", today, nil, picks)
 		}
 		if err != nil {
 			return err
@@ -139,7 +124,7 @@ func (g *Game) StartDay(ctx context.Context, userID int64) (State, error) {
 		return err
 	})
 	if err == nil && ended {
-		g.finished(userID, runID)
+		g.finished(ctx, userID, runID)
 	}
 	return s, err
 }
@@ -251,10 +236,56 @@ func (g *Game) SettleLeft(ctx context.Context, userID int64) error {
 			continue
 		}
 		if ended {
-			g.finished(l.user, l.id)
+			g.finished(ctx, l.user, l.id)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// MixChapter is every chapter at once: what a duel draws from (Draw). A game of every chapter is shaped by how well
+// the player knows all the chapters, and counts toward each question's own chapter.
+const MixChapter = "mix"
+
+// StartChapter starts a run of one of the bank's chapters (a chapter's game), shaped by how well the player knows it.
+// Always a new one: a chapter's game left is over (a reload goes back into it by its id, on the page that played it:
+// web/src/screens/play.ts), and its questions not answered are dealt again in time, as any never played.
+func (g *Game) StartChapter(ctx context.Context, userID int64, chapter string) (State, error) {
+	if !g.IsChapter(chapter) {
+		return State{}, ErrNoChapter
+	}
+	return g.startChapter(ctx, userID, chapter)
+}
+
+// startChapter is StartChapter for any chapter, MixChapter too: a chapter's game of every chapter, which no player can
+// start (StartChapter takes the bank's chapters alone) and the tests make, for a game over the whole bank.
+func (g *Game) startChapter(ctx context.Context, userID int64, chapter string) (State, error) {
+	b := g.Bank()
+	known := chapter // how well the player knows a game of every chapter's questions: all the chapters
+	if chapter == MixChapter {
+		known = ""
+	}
+	p, err := g.pastOf(ctx, known, userID)
+	if err != nil {
+		return State{}, err
+	}
+	var s State
+	err = g.DB.Tx(ctx, func(tx *sql.Tx) error {
+		bars, err := g.days(tx)
+		if err != nil {
+			return err
+		}
+		picks := Draw(b, chapter, p.ability, p.seen, bars.all, bars.met, mrand.New(mrand.NewPCG(newSeed(), newSeed())))
+		if len(picks) == 0 {
+			return ErrNoQuestion
+		}
+		r, err := g.insertRun(ctx, tx, userID, "chapter", nil, chapter, picks)
+		if err != nil {
+			return err
+		}
+		s, err = g.state(tx, r)
+		return err
+	})
+	return s, err
 }
 
 // The streak is the days a player has played the day's issue, one after another (DECISIONS.md, „The direction“). It

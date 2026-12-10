@@ -25,7 +25,7 @@ func TestNearestStepFromInk(t *testing.T) {
 		}
 	}
 	st, ok, err := g.srv.nearestStep(t.Context(), id)
-	if err != nil || !ok || st != (Step{Chapter: "История", Left: 2, Rank: "Среден\u00a03"}) {
+	if err != nil || !ok || st != (Step{Chapter: "История", Left: 2, Rank: "Страница"}) {
 		t.Fatalf("three in history: %+v %v %v", st, ok, err)
 	}
 }

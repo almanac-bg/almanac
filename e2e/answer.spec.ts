@@ -1,61 +1,170 @@
-// The moment of an answer on a phone, upright and on its side, and on a laptop (DESIGN.md, Play): the verdict comes
-// big on the stage with the fact on paper under it, the right row lime, and „Напред“ a paper slab in the page's flow
-// under the answers, never a sheet stuck over them, in sight with the answers; the game waits for it. Where every kind of question ends at each
-// size is layout.spec.ts's.
+// The moment of an answer on a phone, upright and on its side, and on a laptop: the answer comes into place in one
+// movement (run.ts, settle). The head holds still while the page moves, the right answer is never under the panel
+// docking at the screen's foot, and it ends between the two, in sight, its pop waiting for it to get there. Where
+// every kind of question ends at each size is layout.spec.ts's.
 
-import { beside, panelFlaws } from "./kinds.ts";
+import { beside } from "./kinds.ts";
 import { answer, moveOn, startDay } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
-/** Where an answer ended: „Напред“ whole on the screen, the right row and the player's over it (the page moved for
- * them, smoothly, if they were off the screen), the verdict too where it's beside them (a phone on its side, a laptop),
- * nothing over „Напред“, and the right row lime, its sign in it. */
-async function inPlace(page: Page, where: string): Promise<void> {
-  const seen = () =>
-    page.evaluate(() => {
-      const out: string[] = [];
-      const inView = (r?: DOMRect) => !!r && r.top >= -1 && r.bottom <= innerHeight + 1;
-      const go = document.querySelector("article.qrun.revealed .q-next")?.getBoundingClientRect();
-      const word = document.querySelector(".q-said .q-word")?.getBoundingClientRect();
-      if (!inView(go)) out.push("„Напред“");
-      if (go && word && go.left >= word.right && !inView(word)) out.push("the verdict");
-      for (const row of document.querySelectorAll("article.qrun .options > :is(.option.right, .option.wrong)"))
-        if (!inView(row.getBoundingClientRect())) out.push(row.className);
-      return out;
-    });
-  await expect.poll(seen, { message: `${where}: out of sight`, timeout: 3000 }).toEqual([]);
-  expect.soft(await panelFlaws(page), where).toEqual([]);
-  const right = page.locator("article.qrun.revealed .options > .option.right");
-  if (await right.count()) await expect.soft(right.first().locator(".sign"), where).toBeVisible();
+/** What watching an answer come into place saw: how many times the head changed size, in how many frames the right
+ * answer was under the panel, and the right answer's way and pop: where it was drawn as the panel showed and where it
+ * ended, its height then and at the end (`tall`: as laid out, the pop's scale aside), and how far its pop had run then
+ * and a little later. */
+interface Seen {
+  flips: number;
+  /** Of them, made in one frame: the head's count not gliding to its new size with the rest. */
+  snaps: number;
+  covered: number;
+  /** Frames with the panel less than opaque: the answers under it showing through. */
+  through: number;
+  /** A choice's answers kept whole (the player's, the right one) that changed height from the panel's showing to the
+   * fact (re-wrapped as their shares came): what the answer brings to a row comes in place once, with the panel. */
+  rewrapped: number;
+  done: boolean;
+  right?: { from: number; to: number; height: number; tall: number[]; pic: boolean; pop: number[] };
 }
 
-/** Plays the day's ten; `before` checks each question as it's asked, `after` each answer where it ended. */
+/** Watches the answer come into place, from the answer to its fact: how many times the head changed size (stuck or
+ * not) once the panel showed, in how many frames the right answer (of a choice) was under the panel, and how its pop
+ * ran. */
+async function watch(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as { seen: Seen };
+    const seen: Seen = { flips: 0, snaps: 0, covered: 0, through: 0, rewrapped: 0, done: false };
+    w.seen = seen;
+    const head = document.querySelector(".question-top");
+    const shown = () => document.querySelector(".run-question .after:not([hidden])");
+    const choices = [...document.querySelectorAll<HTMLElement>(".run-question .choices > .option")];
+    let tall: number[] | null = null;
+    let stuck = head?.classList.contains("stuck");
+    const changes = new MutationObserver(() => {
+      const now = head?.classList.contains("stuck");
+      if (now !== stuck && shown()) {
+        seen.flips++;
+        if (!head?.querySelector(".count")?.getAnimations().length) seen.snaps++;
+      }
+      stuck = now;
+    });
+    if (head) changes.observe(head, { attributes: true, attributeFilter: ["class"] });
+    let from = 0;
+    const frame = (t: number) => {
+      const panel = shown();
+      const right = document.querySelector(".run-question button.option.right");
+      // Under the panel docked at the screen's foot (a phone's: beside the question on a laptop, it's never over it).
+      const docked = panel && getComputedStyle(panel).position === "fixed";
+      if (docked && right && right.getBoundingClientRect().bottom > panel.getBoundingClientRect().top + 1)
+        seen.covered++;
+      if (panel && Number(getComputedStyle(panel).opacity) < 1) seen.through++;
+      if (panel && !from) from = t;
+      if (panel && !tall) tall = choices.map((o) => o.offsetHeight);
+      if (panel && right) {
+        const box = right.getBoundingClientRect();
+        const pop = right.getAnimations().find((a) => a instanceof CSSAnimation && a.animationName === "pop");
+        const ran = Number(pop?.currentTime ?? -1);
+        const tall = (right as HTMLElement).offsetHeight;
+        if (!seen.right)
+          seen.right = {
+            from: box.top,
+            to: box.top,
+            height: box.height,
+            tall: [tall, tall],
+            pic: right.classList.contains("pic-option"),
+            pop: [ran],
+          };
+        else if (t - from > 100 && t - from < 200 && seen.right.pop.length === 1) seen.right.pop.push(ran);
+        seen.right.to = box.top;
+        seen.right.tall[1] = tall;
+      }
+      if (from && t - from > 1000) {
+        // The rows that stay whole (the player's and the right one: the others go to a line each, as they should).
+        seen.rewrapped = choices.filter((o, i) => o.matches(".right, .wrong") && o.offsetHeight !== tall?.[i]).length;
+        seen.done = true;
+        changes.disconnect();
+      } else requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+/** Where the right answer of a choice ended: between the head and the panel docked at the screen's foot (on a
+ * laptop, the panel beside it: the screen's foot). */
+async function inSight(page: Page): Promise<void> {
+  const at = await page.evaluate(() => {
+    const box = (s: string) => document.querySelector(s)?.getBoundingClientRect();
+    const right = box(".run-question button.option.right");
+    const panel = document.querySelector(".after");
+    const foot =
+      panel && getComputedStyle(panel).position === "fixed" ? panel.getBoundingClientRect().top : innerHeight;
+    return right && { top: right.top, bottom: right.bottom, head: box(".question-top")?.bottom, panel: foot };
+  });
+  if (!at) return;
+  expect(at.top).toBeGreaterThanOrEqual((at.head ?? 0) - 1);
+  expect(at.bottom).toBeLessThanOrEqual((at.panel ?? 0) + 1);
+}
+
+/** Where the fact ended, on a phone: its first line in sight in the panel, not under „Напред“ nor below the screen. */
+async function factInSight(page: Page): Promise<void> {
+  const seen = await page.evaluate(() => {
+    const line = document.querySelector(".after .fact p")?.getBoundingClientRect();
+    if (!line) return null;
+    const y = line.top + 10;
+    return y < innerHeight && !!document.elementFromPoint(line.left + 8, y)?.closest(".fact");
+  });
+  if (seen !== null) expect(seen, "the fact's first line is in sight").toBe(true);
+}
+
+/** Plays the day's ten, checking each answer's moment; `before` checks each question as it's asked, `after` each
+ * answer where it ended. Returns how many right answers came from far (more than half their height): their pop
+ * waited until they were there. */
 async function playWatching(
   page: Page,
-  { before, after }: { before?: () => Promise<void>; after?: (n: number) => Promise<void> } = {},
-): Promise<void> {
-  test.slow(); // ten questions, each looked at after its answer
-  await page.goto("/");
-  await startDay(page);
+  {
+    before,
+    after,
+    start = async () => {
+      await page.goto("/");
+      await startDay(page);
+    },
+  }: { before?: () => Promise<void>; after?: () => Promise<void>; start?: () => Promise<void> } = {},
+): Promise<number> {
+  test.slow(); // ten questions, each watched to its fact
+  await start();
+  let far = 0;
   for (let n = 0; n < 10; n++) {
     await expect(page.locator(".question-head")).toContainText(`${n + 1} от 10`, { timeout: 10_000 });
-    expect(await page.evaluate(() => scrollY), `question ${n + 1} opens at the page's top`).toBe(0);
     await before?.();
+    await watch(page);
     await answer(page);
-    await expect(page.locator("article.question.revealed .q-next")).toBeVisible({ timeout: 10_000 });
-    await after?.(n);
+    await page.waitForFunction(() => (window as unknown as { seen: Seen }).seen.done);
+    const seen = await page.evaluate(() => (window as unknown as { seen: Seen }).seen);
+    expect(seen.flips, `question ${n + 1}: the head changed size as the answer came into place`).toBeLessThanOrEqual(1);
+    expect(seen.snaps, `question ${n + 1}: the head changed size in one frame`).toBe(0);
+    expect(seen.covered, `question ${n + 1}: the right answer was under the panel`).toBe(0);
+    expect(seen.through, `question ${n + 1}: the answers showed through the panel`).toBe(0);
+    expect(seen.rewrapped, `question ${n + 1}: answers re-wrapped as the answer showed`).toBe(0);
+    const r = seen.right;
+    // What shows on an answer later (how everyone answered) doesn't make it taller, out of the room it settled in.
+    if (r) expect(r.tall[1], `question ${n + 1}: the right answer grew once in place`).toBe(r.tall[0]);
+    if (r && Math.abs(r.to - r.from) > r.height / 2 && r.pop.length === 2) {
+      far++;
+      expect(r.pop[1], `question ${n + 1}: the right answer popped on its way`).toBe(r.pop[0]);
+    }
+    await inSight(page);
+    await after?.();
     await moveOn(page);
   }
+  return far;
 }
 
 test.describe("upright", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("an answer shows in place: „Напред“ and the answers in sight, the right row lime, „Напред“ in the page's flow", async ({
+  test("an answer comes into place in one movement, the right one in sight between the head and the panel", async ({
     page,
   }) => {
-    // The choices' words as long as many of the bank's (the sample's are short), each about a line on a phone. The
-    // server judges the pick.
+    // The choices' words as long as many of the bank's (the sample's are short), each about a line on a phone: what
+    // the answer brings to their ends (✓ or ✕, how many gave it) never makes one wrap. The server judges the pick.
     const long = ["Шутър от първо лице", "Стратегия в реално време", "Платформър", "Ролева игра"];
     await page.route(/\/api\/(day$|runs\/)/, async (route) => {
       const res = await route.fetch();
@@ -65,7 +174,9 @@ test.describe("upright", () => {
         view.choices = view.choices.map((c: string, i: number) => long[i] ?? c);
       await route.fulfill({ response: res, json: s });
     });
-    await playWatching(page, { after: (n) => inPlace(page, `question ${n + 1}`) });
+    const far = await playWatching(page, { after: () => factInSight(page) });
+    // Some right answers come from far: the panel docks where they were.
+    expect(far).toBeGreaterThan(0);
   });
 });
 
@@ -123,41 +234,57 @@ test.describe("on its side", () => {
   // A phone on its side is a touch screen (a coarse pointer): Playwright's Firefox is a computer's.
   test.skip(({ browserName }) => browserName === "firefox", "a computer's Firefox has no touch screen");
 
-  test("a phone on its side has a choice's answers and a choice of pictures a scroll away, and the answer in place", async ({
+  test("a phone on its side has the question and its answers in the screen's height, the right one in sight, and a choice of pictures in a row", async ({
     page,
   }) => {
     await aPictureChoice(page, { full: true });
-    let pictures = 0;
+    let [pictures, words] = [0, 0];
     await playWatching(page, {
       before: async () => {
-        if (await page.locator(".pic-options").count()) pictures++;
-        expect(await outOfSight(page)).toEqual([]);
+        await sideways(page);
+        if (await page.locator(".pic-options").count()) {
+          pictures++;
+          const tops = await page
+            .locator(".pic-options .option")
+            .evaluateAll((all) => all.map((o) => o.getBoundingClientRect().top));
+          expect(new Set(tops).size, "the pictures are a row").toBe(1);
+        } else if (await page.locator(".answering .choices > .option").count()) words++;
       },
-      after: (n) => inPlace(page, `question ${n + 1}`),
+      after: () => factInSight(page),
     });
     expect(pictures, "a choice of pictures").toBeGreaterThan(0);
+    expect(words, "a choice of words").toBeGreaterThan(0);
   });
 });
 
-/** What answers a question that can't be seen whole at some scroll, or runs off the screen's sides. */
-async function outOfSight(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const out: string[] = [];
-    for (const o of document.querySelectorAll<HTMLElement>(
-      ".answering :is(.choices, .pic-options, .tf-options) > .option",
-    )) {
-      const r = o.getBoundingClientRect();
-      if (r.left < 0 || r.right > innerWidth + 0.5) out.push(`off the side: ${o.textContent}`);
-      if (r.height > innerHeight) out.push(`taller than the screen: ${o.textContent}`);
-    }
-    return out;
-  });
+/** A question on a phone on its side: the header and the bar of places step aside, as upright; the head is small,
+ * the chapter still in it; a choice's answers start on the screen; rows of a list are a phone's on its side (a list of
+ * eight goes on below it: the sample's planets). */
+async function sideways(page: Page): Promise<void> {
+  await expect(page.locator(".places-foot")).toBeHidden();
+  await expect(page.locator(".question-top")).toHaveClass(/stuck/);
+  await expect(page.locator(".question-head .kicker").last()).toBeVisible();
+  // Once the page has its fonts and the head its small size (a slow machine has the fallback's wider lines first).
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect
+    .poll(() =>
+      page
+        .locator(".answering :is(.choices, .pic-options, .tf-options) > .option")
+        .evaluateAll((all) => Math.max(0, ...all.map((o) => o.getBoundingClientRect().top))),
+    )
+    .toBeLessThan(390);
+  const rows = await page
+    .locator(".answering :is(.sortable-list, .match) .option")
+    .evaluateAll((all) => all.map((o) => getComputedStyle(o).minHeight));
+  for (const row of rows) expect(row).toBe("48px");
 }
 
 test.describe("on a laptop", () => {
   test.use({ viewport: { width: 1366, height: 650 }, isMobile: false, hasTouch: false });
 
-  test("the answer comes beside the question: a picture's, a day's line and the longest fact too", async ({ page }) => {
+  test("„Готово“ and „Отговори“ stay in sight while the clock runs, and the answer comes beside the question: a picture's, a day's line and the longest fact too", async ({
+    page,
+  }) => {
     await aPictureChoice(page, { dated: [6, 9] });
     await playWatching(page, {
       before: async () => {
@@ -171,16 +298,61 @@ test.describe("on a laptop", () => {
   });
 });
 
-test("the game waits for „Напред“: no question moves on by itself, however long the answer shows", async ({ page }) => {
+test("the answers' shares add up: those that ran out of time are said under them, and only when there are some", async ({
+  page,
+}) => {
+  // Shares are of every answer, the ones that ran out too (bank.Crowd): here a tenth of them ran out.
+  await page.route(/\/api\/runs\/\d+\/answer/, async (route) => {
+    const res = await route.fetch();
+    const s = await res.json();
+    if (s?.reveal) {
+      const n = route.request().postDataJSON()?.n;
+      s.reveal.crowd =
+        n === 0
+          ? { answers: 40, right: 0.3, picks: [0.3, 0.3, 0.2, 0.1], today: true }
+          : {
+              answers: 40,
+              right: 0.5,
+              picks: [0.5, 0.5, 0, 0].slice(0, s.reveal.truth === undefined ? 4 : 2),
+              today: true,
+            };
+    }
+    await route.fulfill({ response: res, json: s });
+  });
+  await page.goto("/");
+  await startDay(page);
+  await answer(page);
+  // With the player's own answer among them (40 + 1): 4 of 41 gave none.
+  await expect(page.locator(".crowd-none")).toHaveText("Без отговор: 10 %");
+  await moveOn(page);
+  await expect(page.locator(".question-head")).toContainText("2 от 10");
+  await answer(page);
+  await expect(page.locator(".verdict")).toBeVisible();
+  await expect(page.locator(".crowd-share").first()).toBeVisible();
+  await expect(page.locator(".crowd-none")).toHaveCount(0);
+});
+
+test("a touch of the answer's panel holds the game there, its line saying so: it waits for „Напред“", async ({
+  page,
+}) => {
   test.setTimeout(60_000);
   await page.clock.install(); // the page's timers, run on at once instead of waited for
   await page.goto("/");
   await startDay(page);
   await expect(page.locator(".question-head")).toContainText("1 от 10");
   await answer(page);
-  const go = page.locator("article.question.revealed .q-next");
+  const go = page.locator(".after .up-next-go");
   await expect(go).toBeVisible({ timeout: 10_000 });
-  await page.clock.runFor(30_000);
+  // On a phone too, the line says what it does.
+  const label = page.locator(".after .up-next-label");
+  await expect(label).toBeVisible();
+  await expect(label).toContainText("след малко");
+  await page.locator(".after .verdict").dispatchEvent("pointerdown");
+  await expect(label).toHaveText("Продължаваш с „Напред“.");
+  // Past the longest it would wait on its own (a choice's: 3 s and a fact's 9 s at most, from its beat): it hasn't
+  // set off for the next (moving on marks the panel going at once, before the next question comes).
+  await page.clock.runFor(13_000);
+  await expect(page.locator(".after")).not.toHaveClass(/\bgoing\b/);
   await expect(page.locator(".question-head")).toContainText("1 от 10");
   await go.click();
   await expect(page.locator(".question-head")).toContainText("2 от 10", { timeout: 10_000 });

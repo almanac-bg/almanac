@@ -1,11 +1,10 @@
 import { readFileSync } from "node:fs";
-import { mailedCode, own, startDay } from "./play.ts";
+import { mailedCode, openGame, own } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
-/** Plays the day's first question in, which makes the page a guest. */
+/** Plays a chapter's first question in, which makes the page a guest. */
 async function becomeGuest(page: Page) {
-  await page.goto("/");
-  await startDay(page);
+  await openGame(page, "/play/music");
   await expect(page.locator(".question-head")).toContainText("1 от 10"); // playing made a guest
 }
 
@@ -60,58 +59,11 @@ test("a guest keeps their game with a code by email, and can sign out", async ({
   await expect(page.getByText("Излезе от профила си.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Прати ми код" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Звуци" })).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: "Изглед" })).toBeVisible();
   // Said there, once: Днес, next, doesn't say it again.
   await page.locator("nav.places-foot").getByRole("link", { name: "Днес" }).click();
   await expect(page.locator(".issue")).toBeVisible();
   await expect(page.getByText("Излезе от профила си.")).toHaveCount(0);
-});
-
-test("signed out by „Излез от другите устройства“ elsewhere: said once on Днес, with the way back in", async ({
-  page,
-  browser,
-}, info) => {
-  const email = `others-${info.project.name}-${Date.now()}@example.com`;
-  const signIn = async (p: Page) => {
-    const before = mailedCode(email);
-    await p.request.post("/api/auth/code", { data: { email } });
-    await expect.poll(() => mailedCode(email)).not.toBe(before);
-    expect((await p.request.post("/api/auth/verify", { data: { email, code: mailedCode(email) } })).ok()).toBe(true);
-  };
-  await signIn(page);
-  const other = await (await browser.newContext()).newPage();
-  await signIn(other);
-  // This device has the book open; the other signs out everywhere else.
-  await page.goto("/almanac");
-  await expect(page.locator(".bar-me")).toBeVisible();
-  expect((await other.request.post("/api/auth/signout-others", { data: {} })).ok()).toBe(true);
-  // Днес, next: not a new guest's cover without a word (review 2026-12-10), but what happened and the way back in.
-  await page.locator("nav.places-foot").getByRole("link", { name: "Днес" }).click();
-  await expect(page.getByRole("status")).toHaveText(
-    "Тук вече не си в профила си: излизането беше от друго устройство. Влез пак с имейла си.",
-  );
-  await expect(page.getByRole("heading", { name: "Влез в профила си" })).toBeVisible();
-  await expect(page.locator(".bar-me")).toHaveCount(0);
-  // Once: loaded again, the day as anyone's.
-  await page.reload();
-  await expect(page.locator(".issue")).toBeVisible();
-  await expect(page.getByText("Тук вече не си в профила си")).toHaveCount(0);
-  await other.context().close();
-});
-
-test("a browser that keeps no cookies is told so, and makes no guest a tap", async ({ page }) => {
-  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "cookieEnabled", { get: () => false }));
-  let guests = 0;
-  page.on("request", (r) => {
-    if (r.url().endsWith("/api/guest")) guests++;
-  });
-  await page.goto("/");
-  for (let tap = 0; tap < 2; tap++) {
-    await startDay(page);
-    await expect(
-      page.getByText(/^Браузърът ти не пази бисквитки, а без тях играта не помни кой играе\./),
-    ).toBeVisible();
-  }
-  expect(guests).toBe(0);
 });
 
 test("a code tried too often is dead, and a new one goes at once", async ({ page }, info) => {
@@ -215,16 +167,13 @@ test("a name another player has is refused in words, in another case and spacing
   await other.context().close();
 });
 
-test("a name takes no more than the rule says, and one too short is refused in words", async ({ page }) => {
+test("a name longer than the rule is refused in words, never cut short and saved", async ({ page }) => {
   await becomeGuest(page);
   const was = await page.evaluate(async () => (await (await fetch("/api/me")).json()).user.name as string);
   await page.goto("/settings");
-  // The field stops at the rule's 30, as the words under it say (review 2026-12-10: it took 60, and said „2 до 30“
-  // only after): what it took is in sight before it's saved.
   const long = "Константинова Христозова Петрова"; // 32 letters and spaces
   await page.getByLabel("Име", { exact: true }).fill(long);
-  await expect(page.getByLabel("Име", { exact: true })).toHaveValue(long.slice(0, 30));
-  await page.getByLabel("Име", { exact: true }).fill("К");
+  await expect(page.getByLabel("Име", { exact: true })).toHaveValue(long);
   await page.getByRole("button", { name: "Запази" }).click();
   await expect(page.getByRole("alert")).toContainText("от 2 до 30 знака");
   const now = await page.evaluate(async () => (await (await fetch("/api/me")).json()).user.name as string);
@@ -327,10 +276,10 @@ test("„Вход“ is a page of its own: the form alone, back where it was com
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator(".issue")).toBeVisible();
   // From the cover: back to it, then in, and on the cover again, signed in.
-  await page.getByRole("link", { name: "Влез", exact: true }).click();
+  await page.getByRole("link", { name: "Вход", exact: true }).click();
   await expect(page).toHaveURL(/\/signin$/);
   await bare();
-  await expect(page.getByRole("heading", { name: "Вход", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Влез в профила си", level: 1 })).toBeVisible();
   // The page is for the email alone: its field has the focus.
   await expect(page.getByLabel("Имейл")).toBeFocused();
   // Back to the cover, the frame stays bare all the way: the places never flash in while the day loads.
@@ -345,7 +294,7 @@ test("„Вход“ is a page of its own: the form alone, back where it was com
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator(".issue")).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { flashed: boolean }).flashed)).toBe(false);
-  await page.getByRole("link", { name: "Влез", exact: true }).click();
+  await page.getByRole("link", { name: "Вход", exact: true }).click();
   await page.getByLabel("Имейл").fill(email);
   await page.getByRole("button", { name: "Прати ми код" }).click();
   await expect(page.getByText(`Пратихме код на ${email}`)).toBeVisible();
@@ -353,19 +302,16 @@ test("„Вход“ is a page of its own: the form alone, back where it was com
   await page.getByLabel("Код").fill(mailedCode(email));
   await page.getByRole("button", { name: "Потвърди" }).click();
   await expect(page).toHaveURL(/\/$/);
-  // An email with no profile: the sign-in made one, and says so with the email (a slip in it isn't a lost book).
-  await expect(page.getByRole("status").filter({ hasText: /^Нов профил: / })).toContainText(
-    `С имейла ${email} досега нямаше профил.`,
-  );
+  await expect(page.getByRole("status").filter({ hasText: /^Влезе като / })).toBeVisible();
   await expect(page.locator(".bar-me")).toBeVisible();
-  // Signed in, the sign-in page is the book.
+  // Signed in, the sign-in page is Профил.
   await page.goto("/signin");
-  await expect(page).toHaveURL(/\/almanac$/);
+  await expect(page).toHaveURL(/\/me$/);
   // From another page, signed out: back there once in.
   const other = `signin-2-${info.project.name}-${Date.now()}@example.com`;
   await page.context().clearCookies();
   await page.goto("/almanac");
-  await page.getByRole("link", { name: "Влез", exact: true }).click();
+  await page.getByRole("link", { name: "Вход", exact: true }).click();
   await page.getByLabel("Имейл").fill(other);
   await page.getByRole("button", { name: "Прати ми код" }).click();
   await expect.poll(() => mailedCode(other)).not.toBe("");
@@ -375,9 +321,8 @@ test("„Вход“ is a page of its own: the form alone, back where it was com
   await expect(page.locator(".bar-me")).toBeVisible();
 });
 
-test("/me, gone, with nobody on the device is the book as it starts", async ({ page }) => {
+test("Профил with nobody on the device is the sign-in page", async ({ page }) => {
   await page.goto("/me");
-  await expect(page).toHaveURL(/\/almanac$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Алманахът ти" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Изиграй днешния брой" })).toBeVisible();
+  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page.getByLabel("Имейл")).toBeVisible();
 });

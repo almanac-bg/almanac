@@ -124,10 +124,10 @@ func TestLastReminderNamesTheNearestStep(t *testing.T) {
 		t.Fatalf("no step known: %q", m.Body)
 	}
 	s.nearestStep = func(_ context.Context, userID int64) (Step, bool, error) {
-		return Step{Chapter: "История", Left: 1, Rank: "Добър\u00a04"}, userID == id, nil
+		return Step{Chapter: "История", Left: 1, Rank: "Тетрадка"}, userID == id, nil
 	}
 	m := s.lastReminder(t.Context(), id)
-	if m.Body != "Днешният брой те чака · История: още 1 с мастило до „Добър\u00a04“" || strings.Contains(m.Body, "6") ||
+	if m.Body != "Днешният брой те чака · История: още 1 с мастило до „Тетрадка“" || strings.Contains(m.Body, "6") ||
 		strings.Contains(m.Body, "Серия") {
 		t.Fatalf("with a step: %q", m.Body)
 	}

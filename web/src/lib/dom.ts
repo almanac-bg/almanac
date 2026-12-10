@@ -189,8 +189,6 @@ export type Props = {
 } & {
   class?: string | (() => string);
   ref?: (el: HTMLElement) => void;
-  /** Set through the CSSOM, property by property: never a string, which would be a style attribute the CSP refuses. */
-  style?: Record<string, string>;
 };
 
 /**
@@ -210,10 +208,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   if (props) {
     for (const [key, value] of Object.entries(props)) {
       if (key === "ref") (value as (el: HTMLElement) => void)(el);
-      // Styles through the CSSOM: the page's CSP allows no style attributes, and the browser drops one without a word
-      // (every face's disc lost its tint so), so a string is refused here (dom.test.ts holds the sources to it too).
-      else if (key === "style") {
-        if (typeof value !== "object" || value === null) throw new Error("h(): style must be an object of properties");
+      // Styles through the CSSOM: the page's CSP allows no style attributes.
+      else if (key === "style" && typeof value === "object") {
         for (const [prop, v] of Object.entries(value as Record<string, string>)) el.style.setProperty(prop, v);
       } else if (key.startsWith("on") && typeof value === "function") {
         el.addEventListener(key.slice(2).toLowerCase(), value as EventListener);

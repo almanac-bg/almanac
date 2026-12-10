@@ -1,13 +1,10 @@
 package play
 
 import (
-	"database/sql"
 	"encoding/json"
 	"slices"
 	"testing"
 	"time"
-
-	"github.com/almanac-bg/almanac/internal/store"
 )
 
 // scriptPace is a script's: every answer in 50 ms.
@@ -23,60 +20,20 @@ func quickPace(n int) func(int) time.Duration {
 	}
 }
 
-// oldGame is a game of a kind that went (a chapter's game: the owner, 2026-12-09), played to its end before it went,
-// as a player's history may have one: Length questions with a fact the player hasn't met, none of the days'
-// (DayQuestions), each right where right(n) says (all of them for nil), its facts in the book as the whole rule
-// writes them (pencil). It says the run.
-func (w *world) oldGame(user int64, right func(n int) bool) int64 {
+// game plays a chapter's ten at a pace, all right, and says which run it was.
+func (w *world) game(user int64, pace func(int) time.Duration, answers ...func(int64, int) json.RawMessage) int64 {
 	w.t.Helper()
-	ctx := w.t.Context()
-	barred, err := w.g.DayQuestions(ctx)
+	s, err := w.g.startChapter(w.t.Context(), user, MixChapter)
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	met := map[string]bool{}
-	if err := seenBy(ctx, w.db.Read, user, met); err != nil {
-		w.t.Fatal(err)
+	if len(answers) == 0 {
+		answers = repeat(w.right, Length)
 	}
-	var picks []Pick
-	for _, q := range w.g.Bank().Live("", "") {
-		if id := q.Base().ID; !barred[id] && !met[id] && q.Extra().Fact != "" && len(picks) < Length {
-			picks = append(picks, Pick{ID: id, Seed: uint64(len(picks) + 1)})
-		}
-	}
-	if len(picks) < Length {
-		w.t.Fatalf("%d questions left for an old game", len(picks))
-	}
-	var id int64
-	now := store.Ms(w.clock.now())
-	err = w.db.Tx(ctx, func(tx *sql.Tx) error {
-		r, err := w.g.insertRun(ctx, tx, user, "chapter", nil, nil, picks, -1)
-		if err != nil {
-			return err
-		}
-		id = r.id
-		rights := 0
-		for n, p := range picks {
-			yes := right == nil || right(n)
-			if yes {
-				rights++
-			}
-			if _, err := tx.Exec(`INSERT INTO answers (run_id, n, question_id, given, score, is_right, ms, at, version)
-				VALUES (?, ?, ?, '{}', ?, ?, 4000, ?, ?)`, r.id, n, p.ID, b2i(yes), yes, now-int64(Length-n),
-				w.g.versionOf(p)); err != nil {
-				return err
-			}
-		}
-		// A game whose answers write in pencil, as the book has them: a day's issue played in pencil, of no day.
-		_, err = tx.Exec(`UPDATE runs SET kind = 'day', pencil = 1, at = ?, rights = ?, finished_at = ? WHERE id = ?`,
-			Length, rights, now, r.id)
-		return err
-	})
-	if err != nil {
-		w.t.Fatal(err)
-	}
-	w.rewrite(user)
-	return id
+	w.pace = pace
+	w.play(user, s.ID, answers...)
+	w.pace = nil
+	return s.ID
 }
 
 // shadow is why a run is a shadow (0: it isn't one).
@@ -96,22 +53,22 @@ func (w *world) scripted(runID int64) bool { return w.shadow(runID) == ShadowScr
 // questions given up at once, don't mark it.
 func TestScriptedRunsAreMarked(t *testing.T) {
 	w := setup(t)
-	if run := w.dayGame(w.user(), scriptPace); !w.scripted(run) {
+	if run := w.game(w.user(), scriptPace); !w.scripted(run) {
 		t.Fatal("a game answered in 50 ms each isn't marked a script's")
 	}
-	if run := w.dayGame(w.user(), quickPace(MostQuick)); w.scripted(run) {
+	if run := w.game(w.user(), quickPace(MostQuick)); w.scripted(run) {
 		t.Fatal("a quick person's game (two known at once) is marked a script's")
 	}
-	if run := w.dayGame(w.user(), quickPace(MostQuick+1)); !w.scripted(run) {
+	if run := w.game(w.user(), quickPace(MostQuick+1)); !w.scripted(run) {
 		t.Fatal("three answers under their Floor in one game don't mark it")
 	}
 	giveUp := func(int64, int) json.RawMessage { return json.RawMessage("null") }
-	if run := w.dayGame(w.user(), scriptPace, repeat(giveUp, Length)...); w.scripted(run) {
+	if run := w.game(w.user(), scriptPace, repeat(giveUp, Length)...); w.scripted(run) {
 		t.Fatal("questions given up at once mark a game a script's")
 	}
 	// Marked as it's played: a run left half-way, three quick answers in, is a script's already.
 	user := w.user()
-	s, err := w.g.StartDay(t.Context(), user)
+	s, err := w.g.startChapter(t.Context(), user, MixChapter)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,22 +119,26 @@ func TestScriptedDayIsTheirsAlone(t *testing.T) {
 		w.befriend(pair[0], pair[1])
 	}
 	today := w.g.Today()
+	has := func(b Board, name string) bool {
+		return slices.ContainsFunc(b.Top, func(s Score) bool { return s.Name == name })
+	}
 	_, _ = w.db.Write.Exec(`UPDATE users SET name = 'Бот' WHERE id = ?`, bot)
 	_, _ = w.db.Write.Exec(`UPDATE users SET name = 'Ана' WHERE id = ?`, ana)
 
 	b, err := w.g.BoardOf(ctx, today, cy)
-	if err != nil || b.Players != 2 || b.Place != 2 {
+	if err != nil || b.Players != 2 || len(b.Top) != 2 || has(b, "Бот") || b.Top[0].Name != "Ана" || b.Place != 2 {
 		t.Fatalf("the day as Cy sees it: %+v %v", b, err)
 	}
-	if b, _ := w.g.BoardOf(ctx, today, ana); b.Players != 2 || b.Place != 1 {
+	if b, _ := w.g.BoardOf(ctx, today, ana); b.Players != 2 || b.Place != 1 || has(b, "Бот") {
 		t.Fatalf("the day as Ana sees it: %+v", b)
 	}
-	if b, _ := w.g.BoardOf(ctx, today, 0); b.Players != 2 {
+	if b, _ := w.g.BoardOf(ctx, today, 0); b.Players != 2 || has(b, "Бот") {
 		t.Fatalf("the day as nobody signed in sees it: %+v", b)
 	}
 	// The script's player sees the day as any day: all three, and first place, their own.
 	b, err = w.g.BoardOf(ctx, today, bot)
-	if err != nil || b.Players != 3 || b.Place != 1 {
+	if err != nil || b.Players != 3 || len(b.Top) != 3 || !b.Top[0].Me || b.Place != 1 || b.Mine == nil ||
+		b.Mine.Rights != Length {
 		t.Fatalf("the day as the script's player sees it: %+v %v", b, err)
 	}
 	// Friends: the script's day is in no friend's board, and in its player's own.
@@ -236,9 +197,8 @@ func TestScriptedOutOfStatistics(t *testing.T) {
 	ctx := t.Context()
 	ana, bot := w.user(), w.user()
 	for range 3 {
-		w.dayGame(ana, nil, repeat(w.wrong, Length)...)
-		w.dayGame(bot, scriptPace)
-		w.wait(24 * time.Hour)
+		w.game(ana, nil, repeat(w.wrong, Length)...)
+		w.game(bot, scriptPace)
 	}
 	// Calibration counts CalibrateFrom answers of people.
 	id := w.b.Live("", "choice")[0].Base().ID

@@ -43,7 +43,7 @@ func TestPlayerPagesTellNoMoreThanTheAPI(t *testing.T) {
 	}
 	// Pages share the API's read budget: past it, a page is refused as a call is.
 	for range readsNet {
-		get("/friends")
+		get("/me")
 	}
 	if status := get("/"); status != http.StatusTooManyRequests {
 		t.Errorf("a page past the network's reads: %d", status)

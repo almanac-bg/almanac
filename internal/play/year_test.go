@@ -201,7 +201,7 @@ func yearBank(t *testing.T) (b *bank.Bank, dated map[string]string) {
 // „Близо“ is the number's alone (DECISIONS.md, „Right or not“): in a game, a number within its tolerance but short of
 // right is marked close, and counts as not right; a match with a pair left out, a split with an item left where it
 // is, an order with two swapped, a choice and a true-or-not missed are wrong and nothing more, whatever part of them
-// was right. Days are played until each kind has been met so (a day's one puzzle is each of three in turn).
+// was right. Games are played until each kind has been met so.
 func TestOnlyANumberIsClose(t *testing.T) {
 	w := setup(t)
 	user := w.user()
@@ -232,12 +232,8 @@ func TestOnlyANumberIsClose(t *testing.T) {
 		out, _ := json.Marshal(r)
 		return out
 	}
-	kinds := []string{"choice", "truefalse", "number", "order", "match", "split"}
-	for range 15 {
-		if !slices.ContainsFunc(kinds, func(k string) bool { return !met[k] }) {
-			break
-		}
-		s, err := w.g.StartDay(t.Context(), user)
+	for range 6 {
+		s, err := w.g.startChapter(t.Context(), user, MixChapter)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -253,11 +249,11 @@ func TestOnlyANumberIsClose(t *testing.T) {
 				t.Fatalf("%s, a %s answered almost: marked %+v", q.Base().ID, kind, m)
 			}
 		}
-		w.wait(24 * time.Hour)
+		w.wait(time.Minute)
 	}
-	for _, kind := range kinds {
+	for _, kind := range []string{"choice", "truefalse", "number", "order", "match", "split"} {
 		if !met[kind] {
-			t.Errorf("no %s met in fifteen days", kind)
+			t.Errorf("no %s met in six games", kind)
 		}
 	}
 }

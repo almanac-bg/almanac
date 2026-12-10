@@ -1,7 +1,6 @@
 package play
 
 import (
-	"context"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -387,6 +386,15 @@ func (s slot) place() string {
 	return name
 }
 
+// wishes are what choose prefers for a slot of a game that isn't the day: an estimate for the number, where one is
+// left (bank.Bank.Estimate).
+func wishes(b *bank.Bank, s slot) []func(bank.Question) bool {
+	if s.typ == "number" {
+		return []func(bank.Question) bool{b.Estimate}
+	}
+	return nil
+}
+
 // metFirst puts, before each of a slot's wishes, the same wish of a question somebody has met (met), and last that
 // alone: what the slot wishes for still comes first, and of it, or of anything where it wishes for nothing, a question
 // the days to come won't take (Draw).
@@ -402,9 +410,9 @@ func metFirst(wishes []func(bank.Question) bool, met map[string]bool) []func(ban
 	return append(out, isMet)
 }
 
-// sharedKinds are the kinds that take turns at one place of a day (a split's, or clues'), and newKinds those of them
-// the game deals (bank.KindOn). „Подсказки“ are off (bank.Off): a day drawn before with clues has a split in their
-// place (mendDay).
+// sharedKinds are the kinds that take turns at a chapter's game's one slot for them ("split" in chapterSlots), and
+// newKinds those of them the game deals (bank.KindOn): one or the other in each run. „Подсказки“ are off (bank.Off), so
+// the slot is a split's in every run; a day drawn before with clues has a split in their place (mendDay).
 var (
 	sharedKinds = []string{"split", "clues"}
 	newKinds    = slices.DeleteFunc(slices.Clone(sharedKinds), func(k string) bool { return !bank.KindOn(k) })
@@ -468,6 +476,16 @@ func recentSubjects(b *bank.Bank, days map[string][]Pick, day string) map[string
 		}
 	}
 	return out
+}
+
+// newKind gives a run's slot for the new kinds one of them, at random.
+func newKind(slots []slot, r *rand.Rand) []slot {
+	for i := range slots {
+		if slots[i].typ == sharedKinds[0] {
+			slots[i].typ = newKinds[r.IntN(len(newKinds))]
+		}
+	}
+	return slots
 }
 
 // choose picks an allowed question for a slot from pool: one that fits the slot exactly if it can, else as close as it
@@ -552,6 +570,29 @@ func matches(q bank.Question, s slot, typ, pictures bool) bool {
 	return !pictures || s.picture == eitherWay || has == (s.picture == withPicture)
 }
 
+// Draw draws ten questions of a chapter (MixChapter for all chapters: a duel's) for players of an ability there
+// (mastery.go; 0 for one who knows as much as most): questions none of them has seen before those one has, and so on
+// (seen: seenAmong); never one barred (the day's: DayQuestions). Choices come with a picture or without, whichever is
+// drawn, and the number an estimate where one is left (wishes). Of the questions as fresh to them and as fitting, one
+// somebody has answered already (met: dayBars.met) before one nobody has, which the days to come take first (ahead.go):
+// what a player meets here is then rarely an issue's question later, whose ink they'd lose. Every run goes from easy to
+// hard, its special questions in places drawn within their difficulty (inBands). Chapter runs and duels draw this way.
+// The questions due for review are among the barred (DayQuestions).
+func Draw(b *bank.Bank, chapter string, ability float64, seen map[string]int, barred, met map[string]bool,
+	r *rand.Rand) []Pick {
+	pool := chapterPool(b, chapter)
+	taken := map[string]bool{}
+	allowed := func(q bank.Question) bool { return !taken[q.Base().ID] && !barred[q.Base().ID] }
+	var picks []Pick
+	for _, s := range inBands(newKind(chapterSlots(ability), r), r) {
+		if q := choose(pool, s, allowed, seenCount(seen), metFirst(wishes(b, s), met), r); q != nil {
+			taken[q.Base().ID] = true
+			picks = append(picks, Pick{ID: q.Base().ID, Seed: r.Uint64()})
+		}
+	}
+	return picks
+}
+
 // nearest are the other difficulties, nearest first (easy: medium, then hard).
 func nearest(d bank.Difficulty) []bank.Difficulty {
 	switch d {
@@ -568,25 +609,4 @@ func b2i(b bool) int {
 		return 1
 	}
 	return 0
-}
-
-// seenBy adds the questions a player has answered to seen: in their games, and those the Арена (arena.go) and Вечерта
-// (evening.go) served them.
-func seenBy(ctx context.Context, db querier, userID int64, seen map[string]bool) error {
-	rows, err := db.QueryContext(ctx, `SELECT a.question_id FROM answers a JOIN runs r ON r.id = a.run_id WHERE r.user_id = ?1
-		UNION ALL SELECT x.question_id FROM arena_matches m JOIN arena_answers x ON x.match_id = m.id WHERE m.user_id = ?1
-		UNION ALL SELECT x.question_id FROM evening_seats s JOIN evening_answers x ON x.seat_id = s.id WHERE s.user_id = ?1`,
-		userID)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return err
-		}
-		seen[id] = true
-	}
-	return rows.Err()
 }

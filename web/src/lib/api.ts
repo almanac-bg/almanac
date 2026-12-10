@@ -66,14 +66,7 @@ export function setIfNew<T>(s: { peek(): T; set(v: T): void }, v: T): void {
 /** Calls that only mark something as seen or told (a game's news, read once): they change nothing a page shows. */
 const marksOnly = /\/(seen|told|streak-told|news)$/;
 
-/** `timeout`: how long to wait for the answer before it's taken as no line (a send that may go again gives up sooner,
- * and goes again). */
-export async function api<T>(
-  method: "GET" | "POST" | "PATCH" | "DELETE",
-  path: string,
-  body?: unknown,
-  { timeout = 15_000 }: { timeout?: number } = {},
-): Promise<T> {
+export async function api<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
   if (method !== "GET" && !marksOnly.test(path)) forget();
   const sentIn = era;
   if (body === undefined && method !== "GET") body = {};
@@ -83,7 +76,7 @@ export async function api<T>(
       method,
       headers: body === undefined ? {} : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(timeout),
+      signal: AbortSignal.timeout(15_000),
       credentials: "same-origin",
     });
   } catch {
@@ -134,48 +127,20 @@ export function passing(err: unknown): boolean {
 
 /** Sends a step of a game again, the same, while it doesn't get through (no line, the server for a moment: passing),
  * up to `max` times in all, and only while `open()` says it still can go (a live answer: while its question is open);
- * the server takes a step sent twice as once. Resolves with the reply; else throws what ended it. `call` is told which
- * send it is (1, the first). `pause` is the first wait between sends, twice as long each time, to `most()` (eight
- * times `pause`); a wait ends at once as the browser says the line is back. `failed` hears each send that didn't get
- * through and goes again. */
+ * the server takes a step sent twice as once. Resolves with the reply; else throws what ended it. `pause` is the first
+ * wait between sends (twice as long each time, to eight times as long). */
 export async function tries<T>(
-  call: (n: number) => Promise<T>,
-  {
-    open = () => true,
-    pause = 800,
-    max = 3,
-    most = () => 8 * pause,
-    failed,
-  }: {
-    open?: () => boolean;
-    pause?: number;
-    max?: number;
-    most?: () => number;
-    failed?: (err: unknown, n: number) => void;
-  } = {},
+  call: () => Promise<T>,
+  { open = () => true, pause = 800, max = 3 }: { open?: () => boolean; pause?: number; max?: number } = {},
 ): Promise<T> {
-  for (let n = 1, wait = pause; ; n++, wait = Math.min(2 * wait, most())) {
+  for (let n = 1, wait = pause; ; n++, wait = Math.min(2 * wait, 8 * pause)) {
     try {
-      return await call(n);
+      return await call();
     } catch (err) {
       if (n >= max || !passing(err) || !open()) throw err;
-      failed?.(err, n);
     }
-    await rest(wait);
+    await new Promise((r) => setTimeout(r, wait));
   }
-}
-
-/** Waits `ms`, or less: until the browser says the line is back. */
-function rest(ms: number): Promise<void> {
-  return new Promise((done) => {
-    const end = () => {
-      clearTimeout(t);
-      if (typeof removeEventListener === "function") removeEventListener("online", end);
-      done();
-    };
-    const t = setTimeout(end, ms);
-    if (typeof addEventListener === "function") addEventListener("online", end);
-  });
 }
 
 /** The server's clock less this one's, from the last answer's Date (to the second: a difference under two seconds is

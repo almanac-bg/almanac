@@ -122,35 +122,36 @@ func bootOf(t *testing.T, p *player, path string) map[string]any {
 	return v
 }
 
-// The day's board in all of България is how many played it, how well on average, and the viewer's place once they've
-// played it: never who the others are, to anyone.
-func TestDayBoardNamesNobody(t *testing.T) {
+// The day's board names its players only to one who has finished the day: a visitor, a new player's cover and the
+// page a shared day's link opens carry how many played, never who (a score shared beside the names would say whose
+// it is).
+func TestDayBoardNamesOnlyThoseWhoPlayedIt(t *testing.T) {
 	g := start(t)
 	ana, _ := g.guest()
 	_, run := ana.call("POST", "/api/day", map[string]any{})
 	playRun(ana, run)
-	board := func(day map[string]any) map[string]any {
+	top := func(day map[string]any) []any {
 		b, _ := day["board"].(map[string]any)
 		if b == nil {
 			t.Fatalf("no board: %v", day)
 		}
-		for key := range b {
-			if !slices.Contains([]string{"day", "players", "of", "place", "average"}, key) {
-				t.Fatalf("the board says %q: %v", key, b)
-			}
-		}
-		return b
+		list, _ := b["top"].([]any)
+		return list
 	}
 	visitor := g.player()
-	if day, _ := bootOf(t, visitor, "/")["day"].(map[string]any); board(day)["place"] != nil {
-		t.Fatalf("a visitor's Днес has a place: %v", day["board"])
+	if day, _ := bootOf(t, visitor, "/")["day"].(map[string]any); len(top(day)) != 0 {
+		t.Fatalf("a visitor's Днес names who played: %v", top(day))
 	}
 	_, day := visitor.call("GET", "/api/day", nil)
-	if b := board(day); b["players"] != float64(1) || b["place"] != nil {
-		t.Fatalf("a visitor's day: %v", b)
+	if len(top(day)) != 0 || day["board"].(map[string]any)["players"] != float64(1) {
+		t.Fatalf("a visitor's day: %v", day["board"])
 	}
-	if _, day := ana.call("GET", "/api/day", nil); board(day)["place"] != float64(1) {
-		t.Fatalf("once it's played: %v", day["board"])
+	bo, _ := g.guest()
+	if _, day := bo.call("GET", "/api/day", nil); len(top(day)) != 0 {
+		t.Fatalf("before the day is played: %v", top(day))
+	}
+	if _, day := ana.call("GET", "/api/day", nil); len(top(day)) != 1 {
+		t.Fatalf("once it's played: %v", top(day))
 	}
 }
 
@@ -188,7 +189,7 @@ func TestNachaloHasTheDayInItsPage(t *testing.T) {
 }
 
 // A page asks at once for its style, its script (the whole client) and its first fonts: in its head, and in a Link
-// header.
+// header. The player's Night or Day is on it before its first paint (scheme.js).
 func TestPagesAskForTheirFilesAtOnce(t *testing.T) {
 	g := start(t)
 	g.srv.client = fstest.MapFS{
@@ -206,6 +207,7 @@ func TestPagesAskForTheirFilesAtOnce(t *testing.T) {
 	}
 	res, body := get("/settings")
 	for _, want := range []string{
+		`<script src="/scheme.js"></script>`,
 		`<link rel="preload" href="/assets/sofia-sans-F.woff2" as="font" type="font/woff2" crossorigin>`,
 		`<link rel="stylesheet" href="/assets/app-C.css">`,
 		`<script type="module" src="/assets/app-J.js"></script>`,
@@ -271,8 +273,8 @@ func TestAssetsGoOutCompressed(t *testing.T) {
 	}
 }
 
-// The frame's corner is the player's face alone (the owner, 2026-11-22): from the page's first draw (its boot) their
-// face, and no seal on it in the boot or in GET /api/me, whatever their ranks; never one to choose (no way to set it).
+// The frame's avatar is the player's face alone (the owner, 2026-11-22): from the page's first draw (its boot) its
+// animal, and no seal on it in the boot or in GET /api/me, whatever their ranks; never one to choose (no way to set it).
 func TestNoSealOnTheFrame(t *testing.T) {
 	g := start(t)
 	ana, id := g.guest()
@@ -281,8 +283,8 @@ func TestNoSealOnTheFrame(t *testing.T) {
 		t.Fatal(err)
 	}
 	boot := bootOf(t, ana, "/friends")
-	if u, _ := boot["user"].(map[string]any); boot["seal"] != nil || u == nil || u["face"] == nil {
-		t.Fatalf("the page's boot: user %v, seal %v", boot["user"], boot["seal"])
+	if _, ok := boot["seal"]; ok || boot["avatar"] == nil {
+		t.Fatalf("the page's boot: avatar %v, seal %v", boot["avatar"], boot["seal"])
 	}
 	if _, out := ana.call("GET", "/api/me", nil); out["seal"] != nil || out["user"] == nil {
 		t.Fatalf("/api/me: %v", out)

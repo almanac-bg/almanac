@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/almanac-bg/almanac/internal/bank"
+	"github.com/almanac-bg/almanac/internal/store"
 )
 
 func newRand() *mrand.Rand { return mrand.New(mrand.NewPCG(1, 2)) }
@@ -58,9 +59,8 @@ func (w *world) reload(b *bank.Bank) {
 	w.use(b)
 }
 
-// runOf makes a player's game of today's of the questions given (by id), as a day's run: a game of their own, of any
-// questions.
-func (w *world) runOf(user int64, ids ...string) int64 {
+// runOf makes a player's run of the questions given (by id), of a kind.
+func (w *world) runOf(user int64, kind string, ids ...string) int64 {
 	w.t.Helper()
 	picks := make([]Pick, len(ids))
 	for i, id := range ids {
@@ -68,7 +68,7 @@ func (w *world) runOf(user int64, ids ...string) int64 {
 	}
 	var id int64
 	err := w.db.Tx(w.t.Context(), func(tx *sql.Tx) error {
-		r, err := w.g.insertRun(w.t.Context(), tx, user, "day", w.g.Today(), nil, picks, -1)
+		r, err := w.g.insertRun(w.t.Context(), tx, user, kind, nil, nil, picks)
 		if err != nil {
 			return err
 		}
@@ -83,7 +83,8 @@ func (w *world) runOf(user int64, ids ...string) int64 {
 
 // A question is graded as it was shown, whatever the bank has become meanwhile: a key fixed between a question
 // showing and its answer (geo-960, a statement that was true) grades the answer the screen asked for, in a game of
-// one's own, after a refresh, and after a restart. Its answer is kept as to that version; going over the game shows that version, and how others answered it; and the new version
+// one's own, after a refresh, after a restart, and in a duel's second side, which plays the first's ten as shown. Its answer
+// is kept as to that version; going over the game shows that version, and how others answered it; and the new version
 // starts its crowd and hardness afresh.
 func TestGradedAsShown(t *testing.T) {
 	w := setup(t)
@@ -105,7 +106,7 @@ func TestGradedAsShown(t *testing.T) {
 
 	// A game of one's own: shown under the bank before, answered under the fixed one.
 	ana := w.user()
-	run := w.runOf(ana, "geo-960", "geo-001")
+	run := w.runOf(ana, "chapter", "geo-960", "geo-001")
 	if s := w.show(ana, run); s.Question == nil || !strings.Contains(string(mustJSON(t, s.Question.View)), "Мусала") {
 		t.Fatalf("shown: %+v", s.Question)
 	}
@@ -145,7 +146,7 @@ func TestGradedAsShown(t *testing.T) {
 	// After a restart, with only the fixed bank loaded: the version shown is read back as it was kept.
 	bo := w.user()
 	w.reload(before)
-	run = w.runOf(bo, "geo-960")
+	run = w.runOf(bo, "chapter", "geo-960")
 	w.show(bo, run)
 	w.g.AftersDone(ctx)
 	w.use(fixed)
@@ -157,6 +158,29 @@ func TestGradedAsShown(t *testing.T) {
 	w.wait(3 * time.Second)
 	if res, err := w.g.Answer(ctx, bo, run, 0, truth); err != nil || !res.Right {
 		t.Fatalf("after a restart: %+v %v", res, err)
+	}
+
+	// A duel's second side: the first's ten, at the versions they showed. Gal's side was shown before the fix, so
+	// Di, who plays it after, plays the version before, and is graded against it.
+	gal, di := w.user(), w.user()
+	w.reload(before)
+	run = w.runOf(gal, "chapter", "geo-960")
+	w.show(gal, run)
+	sent, err := w.db.Write.Exec(`INSERT INTO duels (a_id, a_run, b_id, created_at, sent_at, expires_at)
+		VALUES (?, ?, ?, 0, 0, ?)`, gal, run, di, store.Ms(w.clock.now().Add(time.Hour)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	duel, _ := sent.LastInsertId()
+	w.reload(fixed)
+	second, err := w.g.PlayDuel(ctx, di, duel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.show(di, second)
+	w.wait(2 * time.Second)
+	if res, err := w.g.Answer(ctx, di, second, 0, truth); err != nil || !res.Right {
+		t.Fatalf("the second side's answer: %+v %v", res, err)
 	}
 
 	// The fixed version's crowd and hardness start afresh: the answers to the one before aren't its, though given the
@@ -184,13 +208,20 @@ func TestGradedAsShown(t *testing.T) {
 	}
 }
 
-// A question retired as untrue has no hardness: its key was wrong, and its answers say nothing of anyone's knowledge.
-func TestUntrueHasNoHardness(t *testing.T) {
+// A question retired as untrue counts in nobody's mastery, nor has a hardness: its key was wrong.
+func TestUntrueLeavesMastery(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	ana := w.user()
-	s := w.dayGame(ana, nil)
-	picked := w.picks(s)
+	s, err := w.g.StartChapter(ctx, ana, "geography")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.play(ana, s.ID, repeat(w.right, Length)...)
+	h, _ := w.g.hardness(ctx)
+	chapters, _, _ := w.g.abilities(ctx, w.db.Read, h, ana, 0, false)
+	all := chapters["geography"].answers
+	picked := w.picks(s.ID)
 	w.reload(editedSample(t, func(id string, q map[string]any) {
 		switch id {
 		case picked[0].ID:
@@ -199,15 +230,16 @@ func TestUntrueHasNoHardness(t *testing.T) {
 			q["retired"], q["retiredWhy"] = true, "weak"
 		}
 	}))
-	h, err := w.g.countHardness(ctx, w.clock.now(), w.b)
+	h, err = w.g.countHardness(ctx, w.clock.now(), w.b)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := h.byID[picked[0].ID]; ok {
 		t.Fatal("a question retired as untrue has a hardness")
 	}
-	if _, ok := h.byID[picked[1].ID]; !ok {
-		t.Fatal("a question retired as weak lost its hardness")
+	chapters, _, _ = w.g.abilities(ctx, w.db.Read, h, ana, 0, false)
+	if got := chapters["geography"].answers; got != all-1 {
+		t.Fatalf("answers in the mastery: %d, want %d (the untrue one out, the weak one in)", got, all-1)
 	}
 }
 
@@ -218,7 +250,7 @@ func TestCountsStandOverAReload(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	ana := w.user()
-	s, _ := w.g.StartDay(ctx, ana)
+	s, _ := w.g.startChapter(ctx, ana, MixChapter)
 	w.play(ana, s.ID, repeat(w.right, Length)...)
 	if err := w.g.Count(ctx); err != nil {
 		t.Fatal(err)
@@ -265,7 +297,7 @@ func TestPastVersionReadInTheTransaction(t *testing.T) {
 		}
 	})
 	ana, bo := w.user(), w.user()
-	runs := []int64{w.runOf(ana, "geo-960", "geo-001"), w.runOf(bo, "geo-960", "geo-001")}
+	runs := []int64{w.runOf(ana, "chapter", "geo-960", "geo-001"), w.runOf(bo, "chapter", "geo-960", "geo-001")}
 	w.show(ana, runs[0])
 	w.show(bo, runs[1])
 	w.reload(fixed)

@@ -11,13 +11,13 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// The Алманах is a player's book: a chapter for each of the bank's. A game across chapters (the day's ten, a recall)
-// has its facts in their own chapters, never one list of them all. A chapter holds the fact
+// The Алманах is a player's book: a chapter for each of the bank's. A game across chapters (a duel's, or one of every
+// chapter kept from before) has its facts in their own chapters, never one list of them all. A chapter holds the fact
 // behind every question the player has met, in ink where it was a right answer in the issue the first time they met it,
 // else in grey (ink.go), and says one number, its ink.
 
 // Learned is one fact in a player's almanac: the question (its picture too), its answer, and the fact behind it; in
-// ink or in grey (ink.go); when it was written, and where: the day's ten (its issue), or a recall. A
+// ink or in grey (ink.go); when it was written, and where: the day's ten (its issue), a chapter's game, a duel. A
 // statement to judge true or not has no question: its answer is the statement itself, Untrue if it isn't so (the bank
 // keeps no corrected one).
 type Learned struct {
@@ -32,8 +32,7 @@ type Learned struct {
 	Fact   string   `json:"fact"`
 	Ink    bool     `json:"ink,omitempty"`
 	At     int64    `json:"at"`
-	// Kind is the game it was learned in ("day", "recall"; none for a game of a kind that went: a chapter's, a duel's),
-	// and Issue the day's, for one of the day's ten.
+	// Kind is the game it was learned in ("day", "chapter", "duel"), and Issue the day's, for one of the day's ten.
 	Kind  string `json:"kind,omitempty"`
 	Issue int    `json:"issue,omitempty"`
 	// Image is a picture question's picture (bank.Picture: a choice of pictures', its answer's), as the play screen
@@ -51,16 +50,14 @@ const AlmanacPage = 30
 const AlmanacSearch = 60
 
 // Almanac is a page of a player's book (a chapter, or all of it), the latest written first; each chapter's ink (Ink:
-// what it knows) and grey (Pencil: met, not yet known); and where the next page starts (none after the last). The
-// first page has each chapter's grade too.
+// the one number a chapter says; grey is listed, never counted); and where the next page starts (none after the
+// last). The first page has each chapter's rank too.
 type Almanac struct {
 	Facts []Learned `json:"facts"`
 	// Found is how many entries the page's chapter (and the search) lists: its pages are Found / AlmanacPage.
 	Found int            `json:"found"`
 	Ink   map[string]int `json:"ink"`
-	// Pencil is each chapter's facts in grey (ink.go): „в молив“, as the book counts them.
-	Pencil map[string]int `json:"pencil"`
-	Next   string         `json:"next,omitempty"`
+	Next  string         `json:"next,omitempty"`
 	// Page is which page of the chapter this is, from 0: the one asked for, or the one that holds the fact asked for
 	// (AlmanacQuery.Fact).
 	Page int `json:"page,omitempty"`
@@ -68,8 +65,6 @@ type Almanac struct {
 	Ranks []ChapterRank `json:"ranks,omitempty"`
 	// Since is the day the player's book began: their first game's.
 	Since string `json:"since,omitempty"`
-	// Streak is the player's days in a row (runs.go), as the book's title page says it. The first page only.
-	Streak int `json:"streak,omitempty"`
 }
 
 // AlmanacQuery is what a page of the book is asked for: a chapter ("": all of it), where the page before ended (its
@@ -98,13 +93,10 @@ type learnedAt struct {
 // learnedAs is a written question as its almanac shows it.
 func learnedAs(q bank.Question, at learnedAt, ink bool) Learned {
 	l := Learned{ID: q.Base().ID, Chapter: q.Base().Category, Question: q.Base().Text, Answer: bank.AnswerText(q),
-		Lines: bank.AnswerLines(q), Fact: q.Extra().Fact, At: at.at, Ink: ink}
+		Lines: bank.AnswerLines(q), Fact: q.Extra().Fact, At: at.at, Kind: at.kind, Ink: ink}
 	l.Image, l.Credit = bank.Picture(q)
-	switch at.kind {
-	case "day":
-		l.Kind, l.Issue = at.kind, Issue(at.day)
-	case "recall":
-		l.Kind = at.kind
+	if at.kind == "day" {
+		l.Issue = Issue(at.day)
 	}
 	if tf, ok := q.(*bank.TrueFalse); ok {
 		l.Question, l.Answer, l.Untrue = "", tf.Text, !tf.Answer
@@ -133,7 +125,7 @@ func hasWords(q bank.Question, words []string) bool {
 // it shows one twice. Every fact of the book is gone through (the ink is counted from all of them), but only those on
 // the page are made into entries (learnedAs).
 func (g *Game) AlmanacOf(ctx context.Context, userID int64, aq AlmanacQuery) (Almanac, error) {
-	out := Almanac{Facts: []Learned{}, Ink: map[string]int{}, Pencil: map[string]int{}}
+	out := Almanac{Facts: []Learned{}, Ink: map[string]int{}}
 	fromAt, fromID, paged := strings.Cut(aq.From, ":")
 	before, err := strconv.ParseInt(fromAt, 10, 64)
 	paged = paged && err == nil
@@ -147,8 +139,6 @@ func (g *Game) AlmanacOf(ctx context.Context, userID int64, aq AlmanacQuery) (Al
 	err = g.written(ctx, userID, func(q bank.Question, w written) {
 		if w.ink {
 			countIn(out.Ink, q)
-		} else {
-			countIn(out.Pencil, q)
 		}
 		at := w.at
 		if !inChapter(q, aq.Chapter) || paged && (at.at > before || at.at == before && q.Base().ID >= fromID) {
@@ -189,9 +179,6 @@ func (g *Game) AlmanacOf(ctx context.Context, userID int64, aq AlmanacQuery) (Al
 			out.Since = dayOf(time.UnixMilli(since.Int64))
 		}
 		if out.Ranks, err = g.RanksOf(ctx, userID); err != nil {
-			return out, err
-		}
-		if out.Streak, err = g.Streak(ctx, userID); err != nil {
 			return out, err
 		}
 	}

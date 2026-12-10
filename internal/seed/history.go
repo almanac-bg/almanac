@@ -87,6 +87,10 @@ func (w *world) plan() ([]session, error) {
 		at := w.dayAt(w.day, p.hour, 0).Add(w.between(0, 90*time.Minute) - 30*time.Minute)
 		day := w.chance(0.97) || p.played[w.day-1] || p.id == 0
 		out = append(out, session{at: at, p: p, day: day})
+		// Some come back later in the day, for a duel or a chapter.
+		if p.duels+p.chapters > 2 && w.chance(0.4) {
+			out = append(out, session{at: at.Add(w.between(2*time.Hour, 8*time.Hour)), p: p})
+		}
 	}
 	slices.SortFunc(out, func(a, b session) int { return a.at.Compare(b.at) })
 	return out, nil
@@ -151,10 +155,25 @@ func (w *world) visit(s session) error {
 		if err := w.dayRun(p); err != nil {
 			return err
 		}
-		if p.played[w.day] && w.chance(p.recall) {
-			if err := w.recallRun(p); err != nil {
-				return err
-			}
+	}
+	for range min(4, w.count(p.chapters)) {
+		if _, err := w.chapterRun(p); err != nil {
+			return err
+		}
+	}
+	if err := w.duelsWaiting(p); err != nil {
+		return fmt.Errorf("duels: %w", err)
+	}
+	for range min(4, w.count(p.duels)) {
+		o, err := w.friendToDuel(p)
+		if err != nil {
+			return err
+		}
+		if o == nil {
+			break
+		}
+		if err := w.friendDuel(p, o); err != nil {
+			return err
 		}
 	}
 	if err := w.news(p); err != nil {

@@ -12,8 +12,7 @@
 # And the faces of the pictures a link shows (internal/card: a shared day's card, the site's own), which the server
 # draws itself, in the weights internal/card sets them in (Sofia Sans 800 and 900, the numeral 900): it reads
 # TrueType only and applies no font features, so each is a static cut of the one weight the card sets it in, cut to
-# the letters a card can show (card=: a shared question's words too, so Bulgarian text whole and the Latin, Greek and
-# signs a question may have). Sofia Sans draws the Bulgarian letter forms by default (its locl is for
+# the letters a card can show (card=). Sofia Sans draws the Bulgarian letter forms by default (its locl is for
 # Russian), so the card has them without the feature.
 #
 #   sh web/src/fonts/subset.sh      (needs python3; makes a virtual environment of its own, and removes it)
@@ -50,8 +49,7 @@ make sofia-sans "ofl/sofiasans/SofiaSans%5Bwght%5D.ttf" "wght=400:900"
 make sofia-sans-extra-condensed "ofl/sofiasansextracondensed/SofiaSansExtraCondensed%5Bwght%5D.ttf" "wght=600:900"
 ls -l "$here"/*.woff2
 
-card="U+0020-007E,U+00A0-024F,U+0301,U+0370-03FF,U+0400-052F,U+2009,U+2010-2015,U+2018-201E,U+2022,U+2026,U+202F,\
-U+2030,U+2032-2033,U+2039-203A,U+2070-209F,U+20AC,U+2116,U+2190-2193,U+2212,U+221E"
+card="U+0020-007E,U+00A0,U+00B7,U+0400-045F,U+2013-2014,U+201C,U+201E"
 cards="$here/../../../internal/card/fonts"
 mkdir -p "$cards"
 # name source axes
@@ -62,5 +60,6 @@ cut() {
     --desubroutinize --output-file="$cards/$1.ttf"
 }
 cut sofia-sans-800 "ofl/sofiasans/SofiaSans%5Bwght%5D.ttf" "wght=800"
+cut sofia-sans-900 "ofl/sofiasans/SofiaSans%5Bwght%5D.ttf" "wght=900"
 cut sofia-sans-extra-condensed-900 "ofl/sofiasansextracondensed/SofiaSansExtraCondensed%5Bwght%5D.ttf" "wght=900"
 ls -l "$cards"/*.ttf

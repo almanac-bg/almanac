@@ -34,7 +34,7 @@ func IssueDay(issue int) string {
 	return first.AddDate(0, 0, issue-1).Format(time.DateOnly)
 }
 
-// IssueChapters are a day's chapters in the order its ten are asked (the issue's dial on Днес): what the issue holds, never
+// IssueChapters are a day's chapters in the order its ten are asked („В броя“ on Днес): what the issue holds, never
 // which questions. None while the day isn't drawn yet (ahead.go draws it before it comes).
 func (g *Game) IssueChapters(ctx context.Context, day string) ([]string, error) {
 	var raw string

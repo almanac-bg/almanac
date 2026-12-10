@@ -21,19 +21,26 @@ func TestReadsNeverNest(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.play(ana, day.ID, repeat(w.wrong, Length)...)
-	bos, err := w.g.StartDay(ctx, bo)
+	chapter, err := w.g.StartChapter(ctx, bo, w.b.Categories[0].ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.play(bo, bos.ID, repeat(w.right, Length)...)
+	w.play(bo, chapter.ID, repeat(w.right, Length)...)
+	duel, err := w.g.DuelFriend(ctx, ana, bo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.playSide(ana, duel, repeat(w.right, Length))
 	reads := map[string]func(context.Context) error{
 		"Count":        w.g.Count,
-		"NewsOf":       func(ctx context.Context) error { _, err := w.g.NewsOf(ctx, bo, bos.ID); return err },
+		"NewsOf":       func(ctx context.Context) error { _, err := w.g.NewsOf(ctx, bo, chapter.ID); return err },
 		"ProfileOf":    func(ctx context.Context) error { _, err := w.g.ProfileOf(ctx, "player2", ana); return err },
 		"StatsOf":      func(ctx context.Context) error { _, err := w.g.StatsOf(ctx, ana); return err },
 		"BoardOf":      func(ctx context.Context) error { _, err := w.g.BoardOf(ctx, w.g.Today(), ana); return err },
 		"FriendsBoard": func(ctx context.Context) error { _, err := w.g.FriendsBoard(ctx, w.g.Today(), bo); return err },
 		"StreakOf":     func(ctx context.Context) error { _, err := w.g.StreakOf(ctx, ana); return err },
+		"DuelsOf":      func(ctx context.Context) error { _, err := w.g.DuelsOf(ctx, ana); return err },
+		"DuelOf":       func(ctx context.Context) error { _, err := w.g.DuelOf(ctx, bo, duel); return err },
 		"FriendsNews":  func(ctx context.Context) error { _, err := w.g.FriendsNews(ctx, bo); return err },
 		"Suspects":     func(ctx context.Context) error { _, err := w.g.Suspects(ctx); return err },
 	}

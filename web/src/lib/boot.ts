@@ -4,6 +4,8 @@
 
 export interface Boot {
   user: import("../state.ts").User | null;
+  /** The player's avatar (a shape), with the player. */
+  avatar?: string;
   chapters: import("../state.ts").Chapter[];
   version: string;
   push: string;

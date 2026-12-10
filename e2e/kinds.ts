@@ -111,7 +111,7 @@ export async function answerAs(page: Page, q: Q, how: How): Promise<void> {
       for (const k of value)
         await ask.locator(".keypad").getByRole("button", { name: k, exact: true }).dispatchEvent("click");
       await expect(ask.locator(".number-out .typed")).toHaveText(new RegExp(`^${[...value].join("\\s?")}$`));
-      await tap(".answering .key.ok");
+      await tap(".answering .btn.primary");
       return;
     }
     case "order": {
@@ -254,7 +254,7 @@ export async function flaws(page: Page): Promise<string[]> {
     }
 
     // A punctuation mark never starts a line: it goes with the word before it („революционер?“, never „?“ alone).
-    const texts = ".ask, .option, .clue, .split-card.top, .q-w, .q-f, .match-pair, .split-pair";
+    const texts = ".ask, .option, .clue, .split-card.top, .right-said, .match-pair, .split-pair";
     for (const box of document.querySelectorAll(texts)) {
       if (!shown(box)) continue;
       const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
@@ -288,19 +288,18 @@ export async function flaws(page: Page): Promise<string[]> {
 }
 
 /** What of a question's answering can't be seen whole at the page's top as it opens: an answer (or a key, a cell,
- * a group, a card) off the screen, under the head, or under the action at its foot („Готово“). */
+ * a group, a card) off the screen, under the head, or under the action at its foot („Готово“, „Отговори“). */
 export async function unseenAnswers(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
-    const head = document.querySelector(".question-head")?.getBoundingClientRect().bottom ?? 0;
-    const act = document.querySelector(".answering :is(.btn.primary, .slab, .key.ok)");
-    const action = act?.getBoundingClientRect();
+    const head = document.querySelector(".question-top")?.getBoundingClientRect().bottom ?? 0;
+    const action = document.querySelector(".answering .btn.primary")?.getBoundingClientRect();
     if (action && (action.top < head - 1 || action.bottom > innerHeight + 0.5)) out.push("the action off the screen");
     const parts = `article.question :is(.choices > .option, .pic-options > .option, .tf-options > .option, .keypad .key,
       .sortable-list > .option, .match-item, .split-side, .split-card.top, .split-back:not([hidden]), .clue)`;
     for (const e of document.querySelectorAll(parts)) {
       const r = e.getBoundingClientRect();
-      if (!r.width || !r.height || e === act) continue;
+      if (!r.width || !r.height) continue;
       const what = `${e.className} „${(e.textContent ?? "").replaceAll("­", "").trim().slice(0, 24)}“`;
       if (r.top < head - 1 || r.bottom > innerHeight + 0.5 || r.left < -0.5 || r.right > innerWidth + 0.5)
         out.push(`off the screen: ${what} [${Math.round(r.top)}–${Math.round(r.bottom)}]`);
@@ -317,53 +316,81 @@ export async function unseenAnswers(page: Page): Promise<string[]> {
   });
 }
 
-/** What's wrong with „Напред“ after an answer (or „Виж деня си“ on the last): not in the page's flow under the answers
- * (a sheet stuck at the screen's foot hid what scrolled under it: DESIGN.md, Play), not whole within the screen's
- * width, or anything over its middle once scrolled to (the page put back where it was). */
+/** What's wrong with an answer's panel: „Напред“ (or „Към резултата“) not whole on the screen; anything of the
+ * panel showing under it or beside it, between it and the panel's foot. */
 export async function panelFlaws(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
-    const go = document.querySelector<HTMLElement>("article.qrun.revealed .q-next");
-    if (!go) return ["no „Напред“"];
-    const at = getComputedStyle(go).position;
-    if (at !== "static") out.push(`„${go.textContent}“ ${at}, not in the page's flow`);
-    const y = scrollY;
-    go.scrollIntoView({ block: "nearest", behavior: "instant" });
+    const after = document.querySelector<HTMLElement>(".after");
+    const go = after?.querySelector<HTMLElement>(".up-next-go");
+    if (!after || !go) return ["no answer's panel"];
     const g = go.getBoundingClientRect();
-    if (g.left < 0 || g.right > innerWidth + 0.5) out.push(`„${go.textContent}“ off the screen's sides`);
-    const hit = document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2);
-    if (!hit || !go.contains(hit)) out.push(`over „${go.textContent}“: ${hit?.className}`);
-    scrollTo({ top: y, behavior: "instant" });
-    return out;
+    if (g.top < 0 || g.bottom > innerHeight + 0.5 || g.left < 0 || g.right > innerWidth + 0.5)
+      out.push(`„${go.textContent}“ off the screen [${Math.round(g.top)}–${Math.round(g.bottom)}]`);
+    const p = after.getBoundingClientRect();
+    const foot = Math.min(p.bottom, innerHeight) - 1;
+    for (let y = g.bottom + 1; y <= foot; y += 3)
+      for (const x of [p.left + 2, p.left + p.width / 2, p.right - 3]) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit && hit !== after && !hit.closest(".after-foot") && after.contains(hit))
+          out.push(`under „Напред“ at ${Math.round(y)}: ${hit.tagName.toLowerCase()}.${hit.className}`);
+      }
+    // At the screen's foot, edge to edge (a phone upright), its foot goes down to the screen's edge: the page moved
+    // for the answer never leaves an empty panel under „Напред“ (a short fact under a picture, scrolled whole under the
+    // head). Beside the question (a laptop), it ends where its parts do.
+    const f = after.querySelector<HTMLElement>(".after-foot");
+    const atFoot = f && p.left < 1 && p.right > innerWidth - 1 && getComputedStyle(f).position === "sticky";
+    const fb = atFoot ? f.getBoundingClientRect().bottom : innerHeight;
+    if (fb < innerHeight - 1) out.push(`the panel empty for ${Math.round(innerHeight - fb)}px under „Напред“`);
+    return [...new Set(out)];
   });
 }
 
-/** Where the answer ended, on a laptop: the verdict and the fact on the left, under the question, beside the answers
- * on the right with „Напред“ under them; the verdict and „Напред“ in sight on the screen, nothing over them
- * (DESIGN.md, Play). */
+/** Where the answer ended, on a laptop: on the right page, under what answered it, never over the question's sheet
+ * on the left; the verdict, the fact whole and „Напред“ in sight on the screen, nothing over them. The rows a choice
+ * keeps in sight (the player's, the right one) come first: moved as far as they let (run.ts, settle: at the head's
+ * foot), the page shows the fact's first line, the rest a scroll away, as on a tablet. */
 export async function beside(page: Page): Promise<string[]> {
   const at = await page.evaluate(() => {
     const box = (s: string) => document.querySelector(s)?.getBoundingClientRect();
-    const seen = (s: string) => {
-      const r = box(s);
-      return (
-        !!r &&
-        r.top >= 0 &&
-        r.bottom <= innerHeight + 0.5 &&
-        !!document.elementFromPoint(r.left + Math.min(8, r.width / 2), r.top + r.height / 2)?.closest(s)
-      );
-    };
-    const verdict = box("article.qrun .q-verdict");
-    const answers = box("article.qrun .a-col");
+    const seen = (s: string, x: number, y: number) =>
+      y >= 0 && y <= innerHeight && !!document.elementFromPoint(x, y)?.closest(s);
+    const head = box(".question-top")?.bottom ?? 0;
+    const kept = [...document.querySelectorAll("article.question button.option:is(.right, .wrong)")].map((r) =>
+      r.getBoundingClientRect(),
+    );
+    const keptTop = Math.min(...kept.map((r) => r.top));
+    const atHead = kept.length > 0 && keptTop >= head - 1 && keptTop <= head + 16;
+    const line = document.querySelector<HTMLElement>(".after .fact p:last-child");
+    const lh = line ? Number.parseFloat(getComputedStyle(line).lineHeight) || 24 : 0;
+    const l = line?.getBoundingClientRect();
+    const firstLine = !!l && seen(".fact", l.left + 8, l.top + 4) && seen(".fact", l.left + 8, l.top + lh - 4);
+    const fact = box(".after .fact");
+    const go = box(".after .up-next-go");
+    const verdict = box(".after .verdict");
+    const answers = box(".run-question .answering");
+    const panel = box(".after");
+    const sheet = box(".run-question .q-leaf");
     return {
-      beside: !!verdict && !!answers && verdict.right <= answers.left + 1,
-      verdict: seen(".q-said .q-word"),
-      go: seen("article.qrun.revealed .q-next"),
+      under:
+        !!answers &&
+        !!panel &&
+        !!sheet &&
+        panel.left >= sheet.right &&
+        panel.left >= answers.left - 1 &&
+        panel.top >= answers.bottom - 1,
+      verdict: !!verdict && seen(".verdict", verdict.left + 8, verdict.top + verdict.height / 2),
+      fact:
+        !fact ||
+        (seen(".fact", fact.left + 8, fact.top + 4) && seen(".fact", fact.left + 8, fact.bottom - 4)) ||
+        (atHead && firstLine),
+      go: !!go && seen(".up-next-go", go.left + go.width / 2, go.top + 4) && go.bottom <= innerHeight,
     };
   });
   return [
-    at.beside ? "" : "the verdict isn't beside the answers",
+    at.under ? "" : "the answer isn't under what answered it, beside the question",
     at.verdict ? "" : "the verdict is out of sight",
+    at.fact ? "" : "the fact isn't whole in sight",
     at.go ? "" : "„Напред“ is out of sight",
   ].filter(Boolean);
 }

@@ -65,13 +65,13 @@ func dayNumber(t *testing.T, b *bank.Bank, picks []Pick) bank.Question {
 	return nil
 }
 
-// A day goes easy to hard, a plain choice first, but where its special questions sit changes from day to day, within
+// A run goes easy to hard, a plain choice first, but where its special questions sit changes from run to run, within
 // their difficulty; and a day's shape, drawn once, is the same for everyone.
 func TestShapesDiffer(t *testing.T) {
 	where := func(slots []slot, typ string) int {
 		return slices.IndexFunc(slots, func(s slot) bool { return s.typ == typ })
 	}
-	for _, shape := range [][]slot{daySlots} {
+	for _, shape := range [][]slot{daySlots, chapterSlots(0), chapterSlots(2)} {
 		seen := map[string]map[int]bool{}
 		for seed := range uint64(40) {
 			slots := inBands(slices.Clone(shape), rand.New(rand.NewPCG(seed, 5)))
@@ -374,23 +374,24 @@ func recurringBank(t *testing.T, n int) *bank.Bank {
 	return bank.Of(categories, questions)
 }
 
-// The Арена deals, of the questions as fresh to its players and as fitting, one somebody has met already before one
-// nobody has: the untouched are the days' to come (ahead.go), so a player who plays the Арена most doesn't meet the
-// issues ahead there and lose their ink for it.
-func TestArenaDealsWhatWasMet(t *testing.T) {
+// A chapter's game and a duel deal, of the questions as fresh to their players and as fitting, one somebody has met
+// already before one nobody has: the untouched are the days' to come (ahead.go), so a player who plays the chapters
+// most doesn't meet the issues ahead there and lose their ink for it.
+func TestOtherGamesDealWhatWasMet(t *testing.T) {
 	b, problems := bank.Load("../../bank/sample")
 	if b == nil {
 		t.Fatal(problems)
 	}
-	// An untouched medium question of the Арена's, with others like it that somebody has met.
+	// An untouched medium choice without a picture, with others like it that somebody has met.
+	plain := slot{bank.Medium, "choice", eitherWay, ""}
 	var like []bank.Question
 	for _, q := range b.Live("", "") {
-		if arenaPlayable(q) && q.Base().Difficulty == bank.Medium {
+		if matches(q, plain, true, false) && !bank.HasPictures(q) {
 			like = append(like, q)
 		}
 	}
 	if len(like) < 3 {
-		t.Fatalf("the sample has %d medium questions for the Арена", len(like))
+		t.Fatalf("the sample has %d medium choices without a picture", len(like))
 	}
 	untouched := like[0].Base().ID
 	met := map[string]bool{}
@@ -399,12 +400,11 @@ func TestArenaDealsWhatWasMet(t *testing.T) {
 			met[id] = true
 		}
 	}
-	slots := slices.Repeat([]bank.Difficulty{bank.Medium}, Length)
 	dealt := func(met map[string]bool) int {
 		n := 0
 		for seed := range uint64(300) {
-			for _, c := range drawArena(b, slots, nil, nil, met, nil, nil, rand.New(rand.NewPCG(seed, 9))) {
-				if c.ID == untouched {
+			for _, p := range Draw(b, MixChapter, 0, nil, nil, met, rand.New(rand.NewPCG(seed, 9))) {
+				if p.ID == untouched {
 					n++
 				}
 			}
@@ -412,7 +412,7 @@ func TestArenaDealsWhatWasMet(t *testing.T) {
 		return n
 	}
 	if n := dealt(nil); n == 0 {
-		t.Fatalf("with nothing met, %s is never dealt in 300 matches: the test shows nothing", untouched)
+		t.Fatalf("with nothing met, %s is never dealt in 300 games: the test shows nothing", untouched)
 	}
 	if n := dealt(met); n != 0 {
 		t.Errorf("%s, untouched, was dealt %d times while others like it had been met", untouched, n)

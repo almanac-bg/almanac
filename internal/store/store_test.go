@@ -514,12 +514,10 @@ func TestTagsKeepPlayers(t *testing.T) {
 	if err := db.migrate(); err != nil {
 		t.Fatal(err)
 	}
-	var tag, email string
-	var face, faces int
-	_ = db.Read.QueryRow(`SELECT tag, face, email, (SELECT count(DISTINCT face) FROM users) FROM users WHERE id = 1`).
-		Scan(&tag, &face, &email, &faces)
-	if tag != "player1" || face != 0 || faces != 2 || email != "a@b.bg" { // an avatar was an animal until 0130: a face since
-		t.Fatalf("after the rebuild: %q, face %d of %d, %q", tag, face, faces, email)
+	var tag, avatar, email string
+	_ = db.Read.QueryRow(`SELECT tag, avatar, email FROM users WHERE id = 1`).Scan(&tag, &avatar, &email)
+	if tag != "player1" || avatar != "dog" || email != "a@b.bg" { // the moon is drawn as a dog since 0023, toneless since 0112
+		t.Fatalf("after the rebuild: %q %q %q", tag, avatar, email)
 	}
 	if _, err := db.Write.Exec(`UPDATE users SET name = 'Аз' WHERE id = 2`); err != nil {
 		t.Fatalf("two players named alike: %v", err)

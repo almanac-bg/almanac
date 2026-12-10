@@ -1,35 +1,7 @@
 // The signals and scopes the UI rests on (the DOM parts are covered by the browser tests).
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 import { computed, effect, lifetime, onCleanup, safeURL, scope, signal, slot } from "./dom.ts";
-
-// The page's CSP (style-src 'self') refuses a style attribute, silently: a face's disc given its tint as a string
-// (`style: "--d1:…"`) lost it on every page. Styles go through the CSSOM (h()'s `style: { … }`), never as a string to
-// h(), an attribute set by hand or markup. The Арена's page builds its own elements through the CSSOM (cssText), so its
-// strings are allowed there.
-test("no style attribute anywhere in the client: styles go through the CSSOM", () => {
-  const src = join(import.meta.dirname, "..");
-  const found: string[] = [];
-  const walk = (dir: string): void => {
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      const p = join(dir, e.name);
-      if (e.isDirectory()) {
-        if (e.name !== "arena") walk(p);
-      } else if (e.name.endsWith(".ts") && !e.name.endsWith(".test.ts")) {
-        readFileSync(p, "utf8")
-          .split("\n")
-          .forEach((line, i) => {
-            if (/\bstyle:\s*[`"']|setAttribute\(\s*["']style["']|\bstyle=["'\\]/.test(line))
-              found.push(`${p.slice(src.length + 1)}:${i + 1}: ${line.trim()}`);
-          });
-      }
-    }
-  };
-  walk(src);
-  assert.deepEqual(found, []);
-});
 
 test("a scope's lifetime ends with it, so what was on its way when it ended does nothing", async () => {
   const opened: string[] = [];
@@ -100,7 +72,7 @@ test("computed values follow their sources", () => {
 
 test("links go to this site, the web or mail only", () => {
   for (const ok of [
-    "/almanac/history",
+    "/play/history",
     "/qimg/a.webp 600w, /qimg/b.webp 1200w",
     "https://commons.wikimedia.org/x",
     "https://almanac.bg/privacy",
