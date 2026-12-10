@@ -59,9 +59,9 @@ test("friends on the day: who has played it, and how each went", async ({ browse
     }
     // One friend: no line over her, her sign says it.
     await expect(on.locator(".crowd-says")).toHaveCount(0);
-    await expect(on.locator(".duel-q-side")).toHaveCount(1);
-    await expect(on.locator(".duel-q-side")).toContainText(ana);
-    await expect(on.locator(".duel-q-side.right")).toHaveCount(mark === "right" ? 1 : 0);
+    await expect(on.locator(".q-side")).toHaveCount(1);
+    await expect(on.locator(".q-side")).toContainText(ana);
+    await expect(on.locator(".q-side.right")).toHaveCount(mark === "right" ? 1 : 0);
   }
   await review.getByRole("button", { name: "Затвори" }).click();
 
@@ -97,7 +97,7 @@ test("friends on the day: who has played it, and how each went", async ({ browse
   await review.getByRole("button", { name: "Затвори" }).click();
   await b.unroute("**/api/runs/*/friends");
 
-  // Приятели is the people and the duels: the day's rivals aren't there.
+  // Приятели is the people: the day's rivals aren't there.
   await b.goto("/friends");
   await expect(b.locator(".friend")).toHaveCount(1);
   await expect(b.locator(".rivals")).toHaveCount(0);
@@ -133,7 +133,7 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   // one first: a request is a player's.
   await b.goto("/friends");
   await b.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
-  await expect(b.getByText(/^Още нямаш приятели тук\. С приятел можете да играете дуели/)).toBeVisible();
+  await expect(b.getByText(/^Още нямаш приятели тук\. С приятел всеки ден ще виждате/)).toBeVisible();
   // The field's hint is whole at every width: the button goes under the field before the hint is cut.
   const field = b.getByLabel("Потребителско име или имейл на приятел");
   for (const width of [320, 390, 430, 1366]) {
@@ -286,7 +286,7 @@ test("a request turned down, a friend removed", async ({ browser }) => {
   await a.getByRole("dialog").getByRole("button", { name: "Премахни" }).click();
   await expect(a.locator(".friend")).toHaveCount(0);
   await b.reload();
-  await expect(b.getByText(/^Още нямаш приятели тук\. С приятел можете да играете дуели/)).toBeVisible();
+  await expect(b.getByText(/^Още нямаш приятели тук\. С приятел всеки ден ще виждате/)).toBeVisible();
 });
 
 test("a friend just accepted is among the day's rivals at once", async ({ browser }) => {
@@ -392,7 +392,7 @@ test("where the player stands in all България: one line under the rivals
 });
 
 // The first open on a slow line (a notification's tap, cold): „…“ until the lists come, then the page whole, never the
-// friends' heading alone, pushed down as the requests and duels come above it. A new visitor's page is there at once.
+// friends' heading alone, pushed down as the requests come above it. A new visitor's page is there at once.
 test("Приятели's first open waits for its lists whole; a new visitor's page is there at once", async ({ page }) => {
   await page.goto("/friends");
   await expect(page.locator(".friends").getByRole("button", { name: "Добави приятел" })).toBeVisible();

@@ -61,7 +61,6 @@ test("everything a player may read is in Bulgarian letters and words, not loanwo
 const retired: [RegExp, string][] = [
   [/въпроси(те)? на деня|днешните въпроси/iu, "„днешният брой“ or „броят на деня“"],
   [/изиграни дни|дни поред/iu, "„дни без прекъсване“ (the streak forgives missed days: not „поред“, not a total)"],
-  [/игр[аи] на глават?а|игри на главите/iu, "„игра по тема“ (a game outside the day is a chapter's)"],
 ];
 
 test("a thing is called by its one name", () => {

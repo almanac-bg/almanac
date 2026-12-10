@@ -8,7 +8,6 @@ import (
 	"os"
 	"regexp"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -218,7 +217,7 @@ func TestRanksFromInk(t *testing.T) {
 	}
 }
 
-// The day's issue finishing counts the ranks; a game of a chapter doesn't (it writes grey). A grade risen is told
+// The day's issue finishing counts the ranks; an old game of a kind that went doesn't (it wrote grey). A grade risen is told
 // once, as one with any other, the first too (on a low ladder, so that a day makes one).
 func TestRanksToldOnce(t *testing.T) {
 	lowLadder(t)
@@ -277,16 +276,6 @@ func TestRanksToldOnce(t *testing.T) {
 	}
 	if n, _ = w.g.NewsOf(ctx, ana, 0); n.Rose != nil {
 		t.Fatalf("told twice: %+v", n.Rose)
-	}
-	// A chapter's game writes pencil: no rank moves.
-	before, _ := w.g.RanksOf(ctx, ana)
-	chapter := w.game(ana, nil)
-	w.g.AfterWait(ctx, ana)
-	after, _ := w.g.RanksOf(ctx, ana)
-	for i := range before {
-		if before[i] != after[i] {
-			t.Fatalf("a chapter's game (%d) moved a rank: %+v to %+v", chapter, before[i], after[i])
-		}
 	}
 }
 
@@ -432,25 +421,5 @@ func TestIssueLeftUnfinishedCountsOnceItsDayIsOver(t *testing.T) {
 	st, err := w.g.StatsOf(ctx, ana)
 	if err != nil || !maps.Equal(st.Ink, ink) {
 		t.Fatalf("Профил's ink %v, the book's %v (%v)", st.Ink, ink, err)
-	}
-}
-
-// A chapter's game writes its facts in grey, and its news counts none of them: grey is never counted (DECISIONS.md,
-// „The direction“), and only the issue writes ink.
-func TestChapterGameNewsCountsNoGrey(t *testing.T) {
-	w := setup(t)
-	ctx := t.Context()
-	ana := w.user()
-	run := w.game(ana, nil)
-	n, err := w.g.NewsOf(ctx, ana, run)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if facts := w.count(`SELECT count(*) FROM facts WHERE user_id = ? AND run_id = ? AND NOT ink`, ana, run); facts == 0 {
-		t.Fatal("the chapter's game wrote nothing in grey")
-	}
-	data, _ := json.Marshal(n)
-	if n.Ink != 0 || strings.Contains(string(data), "grey") {
-		t.Fatalf("a chapter's game: %s", data)
 	}
 }

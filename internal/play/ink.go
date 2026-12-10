@@ -12,9 +12,9 @@ import (
 // Ink and grey (DECISIONS.md, „The direction“, as the Fable review amended it): every question a player meets puts its
 // fact in their Алманах once, and how says where. A right answer in the day's issue, the first time the player meets
 // that question, writes it in ink („мастило“, the one word for it): the one mark of the day's ten, the same that
-// counts in its score. Every other fact met is in the book in grey („в молив“), as met: a miss in the issue, any answer (right or
-// not, or let run out) in a chapter's game, a duel, and a right answer in the issue to a question met
-// before, in any game or in the Арена (a question it served, answered or watched: arena_answers; the Арена itself
+// counts in its score. Every other fact met is in the book in grey („в молив“), as met: a miss in the issue, any answer
+// in a game of a kind that went (a chapter's game, a duel's: their facts stay), and a right answer in the issue to a
+// question met before, in any game or in the Арена (a question it served, answered or watched: arena_answers; the Арена itself
 // writes nothing in the book). Grey counts toward no grade, and turns to ink only in a recall („Повторение“, recall.go: a fact in pencil back a
 // week after it was last met, answered right): nothing is ink twice, and a fact met before is in
 // ink only so. A game played at a script's speed (ShadowScript, fair.go) writes nothing. A question that counts for nobody in
@@ -123,13 +123,14 @@ func (g *Game) writeFact(tx *sql.Tx, r *run, at int64, right bool) (bool, error)
 }
 
 // metBefore is whether a player met a question of their day's run (r) before it: an answer to it before the day began
-// (by the question's answers, in time: only the few from before its day), or in another game of theirs begun in the
-// days a game can last (a duel's DuelFor), by their own games: never by everyone's answers to the day's question; or
+// (by the question's answers, in time: only the few from before its day), or in another game of theirs begun late
+// enough to be played into it (a day's or a recall's, in its grace: dayLate), by their own games: never by everyone's
+// answers to the day's question; or
 // in the Арена, at any time before this answer (a day played late, in its grace, after a match that served it).
 func metBefore(tx *sql.Tx, r *run, id string) (bool, error) {
 	start, _ := dayBounds(r.day)
 	var met bool
-	err := tx.QueryRow(metBeforeSQL, id, r.userID, start, start-(DuelFor+dayLate).Milliseconds(), r.id).Scan(&met)
+	err := tx.QueryRow(metBeforeSQL, id, r.userID, start, start-dayLate.Milliseconds(), r.id).Scan(&met)
 	return met, err
 }
 

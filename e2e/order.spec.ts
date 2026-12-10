@@ -3,7 +3,7 @@
 // over another (questions.ts, order).
 
 import { bankQuestions } from "./bank.ts";
-import { dealt } from "./play.ts";
+import { dealt, playDealt } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 test.use({ viewport: { width: 360, height: 800 }, isMobile: false, hasTouch: false });
@@ -13,10 +13,8 @@ async function anOrder(page: Page, tall: number): Promise<void> {
   const q = bankQuestions().find((q) => q.type === "order" && !q.retired && !q.image);
   if (!q) throw new Error("the tests' bank has no order");
   await page.goto("/");
-  await dealt(page, "history", [q.id]);
-  await page.goto("/play/history");
-  await page.getByRole("button", { name: "Продължи", exact: true }).click();
-  await page.getByRole("button", { name: "Веднага" }).click();
+  await dealt(page, [q.id]);
+  await playDealt(page);
   const rows = page.locator(".sortable-list > .option");
   await expect(rows.first()).toBeVisible();
   await rows.nth(tall).evaluate((row) => {

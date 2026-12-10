@@ -470,8 +470,8 @@ func (a *Accounts) Delete(ctx context.Context, userID int64) error {
 
 // remove deletes a player, inside the caller's transaction: every way a player goes (Delete, CleanUp, a guest folded
 // into an account, a guest a game is brought to: TakeHandoff) comes here. What's theirs goes with them by the schema (ON DELETE CASCADE: sessions, runs and
-// answers, friends, ...); what others keep of them is kept without them, by the schema (SET NULL: the other side of a
-// duel) and by each part of the game's Forget, told first; and their address goes from wherever else it's kept: mail
+// answers, friends, ...); what others keep of them is kept without them, by the schema (SET NULL: a report of a
+// question) and by each part of the game's Forget, told first; and their address goes from wherever else it's kept: mail
 // on its way to it, codes, wrong codes and codes mailed counted, and whether mail reaches it (mail.Unqueue).
 func (a *Accounts) remove(tx *sql.Tx, id int64) error {
 	var email sql.NullString

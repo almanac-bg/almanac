@@ -15,9 +15,9 @@ func TestRecall(t *testing.T) {
 	ctx := t.Context()
 	ana := w.user()
 	day := 24 * time.Hour
-	// The day's ten and a chapter's, all missed: their facts in pencil.
+	// The day's ten and an old chapter's game, all missed: their facts in pencil.
 	w.dayGame(ana, nil, repeat(w.wrong, Length)...)
-	w.game(ana, nil, repeat(w.wrong, Length)...)
+	w.oldGame(ana, func(int) bool { return false })
 	pencil := []string{}
 	for id, ink := range w.book(ana) {
 		if q, ok := w.b.Get(id); ok && !ink && q.Extra().Fact != "" {
@@ -114,7 +114,7 @@ func TestRecall(t *testing.T) {
 		}
 		s, err := w.g.StartRecall(ctx, ana)
 		if errors.Is(err, ErrNoRecall) {
-			continue // nothing due today: a fact met again (the day's ten may deal one met in a chapter) waits anew
+			continue // nothing due today: a fact met again (the day's ten may deal one met before) waits anew
 		}
 		if err != nil {
 			t.Fatalf("day %d after the miss: %v", k, err)
@@ -137,7 +137,7 @@ func TestRecallCountsTowardGrades(t *testing.T) {
 	ctx := t.Context()
 	ana := w.user()
 	w.dayGame(ana, nil, repeat(w.wrong, Length)...)
-	w.game(ana, nil, repeat(w.wrong, Length)...)
+	w.oldGame(ana, func(int) bool { return false })
 	w.wait(7 * 24 * time.Hour)
 	w.dayGame(ana, nil)
 	w.g.AfterWait(ctx, ana)
@@ -172,7 +172,7 @@ func TestRecallInkKeptByTheRule(t *testing.T) {
 	ctx := t.Context()
 	ana := w.user()
 	w.dayGame(ana, nil, repeat(w.wrong, Length)...)
-	w.game(ana, nil, repeat(w.wrong, Length)...)
+	w.oldGame(ana, func(int) bool { return false })
 	// The Арена served every fact in pencil before it was written.
 	res, err := w.db.Write.Exec(`INSERT INTO arena_matches (user_id, created, touched, ended, state) VALUES (?, 0, 0, 0, '{}')`, ana)
 	if err != nil {
@@ -212,7 +212,7 @@ func TestRecallLeftCountsOnceItsDayIsOver(t *testing.T) {
 	ctx := t.Context()
 	ana := w.user()
 	w.dayGame(ana, nil, repeat(w.wrong, Length)...)
-	w.game(ana, nil, repeat(w.wrong, Length)...)
+	w.oldGame(ana, func(int) bool { return false })
 	w.wait(7 * 24 * time.Hour)
 	w.dayGame(ana, nil)
 	w.g.AfterWait(ctx, ana)

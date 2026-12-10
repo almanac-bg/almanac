@@ -1,13 +1,13 @@
 // Днес, the first of the three places: the day's issue, on the stage. Its masthead („Брой 9 · петък“), the date set
 // large, the issue's dial with „Играй“ in its middle (left half-way, its answers so far and „Продължи“; come by a
 // shared day's link, the shared answers on it), and the friends who've played. A new visitor has the cover alone; a
-// player has under it the streak and a friend's duel waiting. Once the day is played, the issue is its
+// player has under it the streak. Once the day is played, the issue is its
 // result (as it lands, and on every later visit): the cover played, the score in the middle of its dial, sharing it
 // (game/share.ts, in a sheet with its card and its text), what its right answers wrote in the book (its ink, by
 // chapter, and a rank risen: game/news.ts), the streak with today's in it, the reminder's ask, the day's rivals
 // (the friends who played it, each against the player: rivals) and the player's place in all България. A wrong game is
-// never celebrated. A chapter is played from its page in the Алманах, duels from Приятели (a friend's yes is its line);
-// a friend's duel waiting is on Днес too, under the streak, and the result's action once the day is played. Once, under the streak: what came of the days just missed. Once, over the day:
+// never celebrated. Once the day is played, the result's action is Повторение while facts in pencil are back today,
+// else sharing. Once, under the streak: what came of the days just missed. Once, over the day:
 // what came of a step just taken (a profile signed in to, a game brought here). In an app's own browser the result's action
 // is the way out to the phone's browser with the game (keep.ts, exitWay), and the cover has a line for a game kept
 // there; a game brought here by it (its token in the address's fragment: takeHand) lands on the result, whose action
@@ -34,9 +34,9 @@ import { type RemindAsks, remindAnswered, remindAsks } from "../lib/keep.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { pushable, pushOn, turnOn } from "../lib/push.ts";
 import { go, goBack, hold, release, title } from "../lib/router.ts";
-import { count, dateWords, issueOf, onDay, stakeHour, weekday, withWord } from "../lib/words.ts";
+import { count, dateWords, issueOf, onDay, stakeHour, weekday } from "../lib/words.ts";
 import { cover, notice, player, playing, user } from "../state.ts";
-import { avatar, chapterName, failure, formatNumber, nameWords, sheet, stakeLine, textWords, tiles } from "../ui.ts";
+import { avatar, chapterName, failure, formatNumber, sheet, stakeLine, textWords, tiles } from "../ui.ts";
 import {
   app,
   coverExit,
@@ -84,9 +84,6 @@ export interface Today {
   /** Yesterday's issue left half-way before midnight, while it can still be finished (play.Unfinished, DayGrace): its
    * day, issue, chapters and run, and until when (ms). Днес offers it first. */
   yesterday?: { day: string; issue: number; national?: string; chapters: string[] | null; run: State; until: number };
-  /** A friend's duel waiting for the player (play.DuelsWaiting): the first sent, from whom, how many more. On the
-   * cover under the streak; once the day is played, the result's action. */
-  duel?: { id: number; from: { name: string; look?: { face?: number } }; more: number };
   /** Once the ten are played, how many facts in pencil come back today (play.RecallDue): the result's action. */
   recall?: number;
   /** Днес drawn for yesterday's issue (lateView): until when it can be finished, and the way on to today's. */
@@ -208,7 +205,7 @@ export function today() {
       // A question this tab was showing has its time running (a reload): straight back into it. Otherwise (another
       // device, or tab) the day left half-way waits on Днес for „Продължи“: no question's time starts without a tap.
       if (run && !run.done && run.question && shownHere(run.id))
-        screen.show(() => playRun(run, (s) => home(view, s, true), "", "", undefined, via));
+        screen.show(() => playRun(run, (s) => home(view, s, true), undefined, via));
       else screen.show(() => home(view, view.run, false));
     } catch (err) {
       // Drawn from what it showed last, it stays so: the line's trouble is said only over nothing.
@@ -277,7 +274,7 @@ export function today() {
         const now = await api<State>("GET", `/api/runs/${left.id}`);
         if (life.aborted) return;
         if (!now.done && now.question) {
-          screen.show(() => playRun(now, (s) => home(t, s, true), "", "", undefined, via));
+          screen.show(() => playRun(now, (s) => home(t, s, true), undefined, via));
           scrollTo(0, 0);
           return;
         }
@@ -313,7 +310,7 @@ export function today() {
               load();
               return;
             }
-            screen.show(() => playRun(s, (end) => home(t, end, true), "", "", undefined, via));
+            screen.show(() => playRun(s, (end) => home(t, end, true), undefined, via));
           } catch (err) {
             if (life.aborted) return;
             failed = errorText(err);
@@ -407,7 +404,6 @@ export function today() {
         first || t.streak >= streakFrom || !streakSaid
           ? null
           : h("p", { class: "streak-notice", role: "status" }, streakSaid.long),
-        first ? null : duelWaiting(t),
         first ? null : untold(t),
       ),
     );
@@ -643,16 +639,12 @@ function result(
   const askFirst = !away && guest && (handedIn.peek() || t.firstDay !== false);
   const ask = away || t.late ? null : remindAsk(t.day, stake, reload, askFirst);
   const first = away || askFirst;
-  // A friend's duel waiting: the result's action, once the first results are past (owner, 2026-11-23); none for
+  // The facts in pencil back today (Повторение), the result's action: the day's own, after its ten. None for
   // yesterday's issue finished late, whose way on is today's.
-  const duel = () => (first || t.late ? null : (fresh().duel ?? null));
-  // The facts in pencil back today (Повторение), the result's action before a duel: the day's own, after its ten.
   const recall = () => (away || t.late ? 0 : (fresh().recall ?? 0));
-  // While the action is another (the ask, the way out, a recall, a duel), sharing stays a quiet link under the dial.
+  // While the action is another (the ask, the way out, a recall), sharing stays a quiet link under the dial.
   const shareQuiet = () =>
-    away || recall() || duel() || (askFirst && (ask?.deciding() || ask?.showing()))
-      ? shareLink(run, t, streak, known)
-      : null;
+    away || recall() || (askFirst && (ask?.deciding() || ask?.showing())) ? shareLink(run, t, streak, known) : null;
   // 1. The score in the middle of the issue's dial, its ten as they went round it, under the masthead as the cover had
   // it: the cover, played. A tap on it opens the questions.
   const score = h(
@@ -705,9 +697,7 @@ function result(
       ? null
       : () => {
           const n = recall();
-          if (n) return recallGo(n);
-          const d = duel();
-          return d ? duelGo(d) : shareButton(run, t, streak, known);
+          return n ? recallGo(n) : shareButton(run, t, streak, known);
         },
   );
   // The left page is the player's own day: the score, what it wrote in the book, the action; the right page
@@ -773,55 +763,6 @@ function recallGo(n: number): Child {
       n === 1 ? "Повтори факта" : n === 2 ? "Повтори двата факта" : n === 3 ? "Повтори трите факта" : "Повтори фактите",
     ),
   );
-}
-
-/** A friend's duel waiting, on the cover under the streak: who sent it, how many more wait, and „Играй“, the first
- * sent (Приятели's stack has them all). Never the cover's action: that's the day's ten. */
-function duelWaiting(t: Today): Child {
-  const d = t.duel;
-  if (!d) return null;
-  return h(
-    "div",
-    { class: "duel-waiting" },
-    avatar(d.from.look?.face, { name: d.from.name }),
-    h(
-      "p",
-      { class: "duel-waiting-text" },
-      h("b", null, nameWords(d.from.name)),
-      " ти изпрати дуел.",
-      d.more
-        ? [" ", h("a", { href: "/friends" }, d.more === 1 ? "Още един те чака." : `Още ${d.more} те чакат.`)]
-        : null,
-    ),
-    h(
-      "a",
-      { class: "btn inline", href: `/duel/${d.id}`, "aria-label": `Играй дуела ${withWord(d.from.name)}` },
-      "Играй",
-    ),
-  );
-}
-
-/** The result's action while a friend's duel waits: that duel. Whose it is on a line over it, as the cover's duel
- * row says it („Иво ти изпрати дуел.“), and the button „Играй дуела“ (a long name in it broke it over two lines);
- * „Играй дуела с Иво“ aloud. */
-function duelGo(d: NonNullable<Today["duel"]>): Child {
-  return [
-    h(
-      "p",
-      { class: "result-duel-from" },
-      avatar(d.from.look?.face, { name: d.from.name }),
-      h("span", null, h("b", null, nameWords(d.from.name)), " ти изпрати дуел."),
-    ),
-    h(
-      "a",
-      {
-        class: "btn primary result-duel-go",
-        href: `/duel/${d.id}`,
-        "aria-label": `Играй дуела ${withWord(d.from.name)}`,
-      },
-      "Играй дуела",
-    ),
-  ];
 }
 
 /** „Прегледай въпросите“: the day's questions and their facts, a tap away in their dialog. */
@@ -941,7 +882,7 @@ function tenthLine(questions: () => Reviewed[] | null): Child {
 }
 
 /** The day's rivals (DESIGN.md, The result): each friend who played it, best first, the player's score against theirs
- * („8 : 9“, the player's in gold) and who won, as a duel is decided (play/board.go: right answers, then who came
+ * („8 : 9“, the player's in gold) and who won, as the board decides it (play/board.go: right answers, then who came
  * closer on the number; still equal, a draw); the first opened to the ten side by side, those they differ on marked.
  * Then how all of България did on average. No friend has played yet: why there's nobody (no friends at all: the way
  * to Приятели, or, come by someone's link to the day, the way to ask them: `sharer`). Nothing until the day as it

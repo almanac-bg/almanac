@@ -161,7 +161,6 @@ func New(cfg Config, d Deps) (*Server, error) {
 	safe.Tell(s.problems.add)
 	s.game.CrowdMin = cfg.CrowdMin
 	s.push = cfg.Push
-	s.game.DuelNews = s.duelNews
 	d.Accounts.Merge = append(d.Accounts.Merge, s.game.Merge)
 	if len(d.Accounts.Forget) == 0 {
 		return nil, errors.New("server: accounts not made by NewAccounts: a player deleted would leave others' history of them")
@@ -233,7 +232,6 @@ func (s *Server) routes() http.Handler {
 	api("POST /api/auth/hand/look", s.lookHandoff)
 	api("GET /api/day", s.today)
 	api("POST /api/day", s.startDay)
-	api("POST /api/chapter", s.startChapter)
 	api("POST /api/recall", s.startRecall)
 	api("GET /api/runs/{id}", s.runState)
 	api("POST /api/runs/{id}/show", s.show)
@@ -243,11 +241,6 @@ func (s *Server) routes() http.Handler {
 	api("GET /api/runs/{id}/friends", s.reviewFriends)
 	api("POST /api/runs/{id}/share", s.share)
 	api("POST /api/questions/{id}/report", s.report)
-	api("GET /api/duels", s.duels)
-	api("GET /api/duels/played", s.duelsPlayed)
-	api("POST /api/duels", s.newDuel)
-	api("GET /api/duels/{id}", s.duelOne)
-	api("POST /api/duels/{id}/play", s.playDuel)
 	api("GET /api/players/{tag}", s.profile)
 	api("GET /api/almanac", s.almanac)
 	api("GET /api/friends", s.friends)
@@ -343,9 +336,6 @@ func (s *Server) Run(ctx context.Context, grace time.Duration) error {
 	go func() { errs <- srv.Serve(ln) }() // a handler's panic is its request's alone (recovered)
 	// The work done in the background: each round on its own, a panic in one stopped and told (package safe).
 	go safe.Every(ctx, "settling", time.Minute, func() {
-		if err := s.game.SettleDue(ctx); err != nil && ctx.Err() == nil {
-			slog.Error("duels", "err", err)
-		}
 		// The day's runs left on a question whose time has run out, by their own clocks: a day just closed counts
 		// as it closes, not when its player next looks (play.SettleLeft).
 		if err := s.game.SettleLeft(ctx, 0); err != nil && ctx.Err() == nil {

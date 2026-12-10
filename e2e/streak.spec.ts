@@ -1,4 +1,4 @@
-import { daysPlayed, openGame, playRun, startDay } from "./play.ts";
+import { daysPlayed, playRun, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
 test("a streak that ended is told as a new one beginning, once, never as the loss", async ({ page }) => {
@@ -32,9 +32,7 @@ test("Профил shows the streak as it is now in its head, never an ended one
   await expect(page.locator(".me-intro")).not.toContainText("пропуснат");
 });
 
-test("a streak at stake: unlit till the day lights it, pointed to from a chapter, tomorrow under the result", async ({
-  page,
-}) => {
+test("a streak at stake: unlit till the day lights it, nothing of tomorrow under the result", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/");
   // Three days, to yesterday, none missed: the week would forgive today, so nothing ends at midnight, whatever the hour.
@@ -42,25 +40,11 @@ test("a streak at stake: unlit till the day lights it, pointed to from a chapter
   await page.reload();
   await expect(page.locator(".streak-chip.unlit")).toContainText("3");
   await expect(page.locator(".today-streak .day-stake")).toHaveText("С днешния брой серията ти става 4.");
-  // A chapter's result points to the day while it waits: the gold button, the streak under it, „Още десет“ plain.
-  await openGame(page, "/play/history");
-  await playRun(page);
-  const day = page.getByRole("link", { name: "Към днешния брой" });
-  await expect(day).toHaveClass(/primary/);
-  await expect(page.locator(".actions .day-stake")).toHaveText("С днешния брой серията ти става 4.");
-  await expect(page.getByRole("button", { name: "Още десет въпроса" })).not.toHaveClass(/primary/);
-  await day.click();
   await startDay(page);
   await playRun(page);
   // Played: nothing of tomorrow under the result.
   await expect(page.locator(".summary .score-n")).toBeVisible();
   await expect(page.locator(".summary")).not.toContainText("Утре");
-  // The day played: a chapter's result has „Още десет“ for its action, and says where its facts went, with no number.
-  await openGame(page, "/play/history");
-  await playRun(page);
-  await expect(page.getByRole("button", { name: "Още десет въпроса" })).toHaveClass(/primary/);
-  await expect(page.getByRole("link", { name: "Към днешния брой" })).toHaveCount(0);
-  await expect(page.locator(".summary")).toContainText("Фактите от играта са в твоя Алманах, в молив.");
 });
 
 test("a week's streak on Днес, and the day played: no sheet over the result, no note of it", async ({ page }) => {

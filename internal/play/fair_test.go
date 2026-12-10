@@ -1,10 +1,13 @@
 package play
 
 import (
+	"database/sql"
 	"encoding/json"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/almanac-bg/almanac/internal/store"
 )
 
 // scriptPace is a script's: every answer in 50 ms.
@@ -20,20 +23,58 @@ func quickPace(n int) func(int) time.Duration {
 	}
 }
 
-// game plays a chapter's ten at a pace, all right, and says which run it was.
-func (w *world) game(user int64, pace func(int) time.Duration, answers ...func(int64, int) json.RawMessage) int64 {
+// oldGame is a game of a kind that went (a chapter's game: the owner, 2026-12-09), played to its end before it went,
+// as a player's history may have one: Length questions with a fact the player hasn't met, none of the days'
+// (DayQuestions), each right where right(n) says (all of them for nil), its facts in the book as the whole rule
+// writes them (pencil). It says the run.
+func (w *world) oldGame(user int64, right func(n int) bool) int64 {
 	w.t.Helper()
-	s, err := w.g.startChapter(w.t.Context(), user, MixChapter)
+	ctx := w.t.Context()
+	barred, err := w.g.DayQuestions(ctx)
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	if len(answers) == 0 {
-		answers = repeat(w.right, Length)
+	met := map[string]bool{}
+	if err := seenBy(ctx, w.db.Read, user, met); err != nil {
+		w.t.Fatal(err)
 	}
-	w.pace = pace
-	w.play(user, s.ID, answers...)
-	w.pace = nil
-	return s.ID
+	var picks []Pick
+	for _, q := range w.g.Bank().Live("", "") {
+		if id := q.Base().ID; !barred[id] && !met[id] && q.Extra().Fact != "" && len(picks) < Length {
+			picks = append(picks, Pick{ID: id, Seed: uint64(len(picks) + 1)})
+		}
+	}
+	if len(picks) < Length {
+		w.t.Fatalf("%d questions left for an old game", len(picks))
+	}
+	var id int64
+	now := store.Ms(w.clock.now())
+	err = w.db.Tx(ctx, func(tx *sql.Tx) error {
+		r, err := w.g.insertRun(ctx, tx, user, "chapter", nil, nil, picks)
+		if err != nil {
+			return err
+		}
+		id = r.id
+		rights := 0
+		for n, p := range picks {
+			yes := right == nil || right(n)
+			if yes {
+				rights++
+			}
+			if _, err := tx.Exec(`INSERT INTO answers (run_id, n, question_id, given, score, is_right, ms, at, version)
+				VALUES (?, ?, ?, '{}', ?, ?, 4000, ?, ?)`, r.id, n, p.ID, b2i(yes), yes, now-int64(Length-n),
+				w.g.versionOf(p)); err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec(`UPDATE runs SET at = ?, rights = ?, finished_at = ? WHERE id = ?`, Length, rights, now, r.id)
+		return err
+	})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.rewrite(user)
+	return id
 }
 
 // shadow is why a run is a shadow (0: it isn't one).
@@ -53,22 +94,22 @@ func (w *world) scripted(runID int64) bool { return w.shadow(runID) == ShadowScr
 // questions given up at once, don't mark it.
 func TestScriptedRunsAreMarked(t *testing.T) {
 	w := setup(t)
-	if run := w.game(w.user(), scriptPace); !w.scripted(run) {
+	if run := w.dayGame(w.user(), scriptPace); !w.scripted(run) {
 		t.Fatal("a game answered in 50 ms each isn't marked a script's")
 	}
-	if run := w.game(w.user(), quickPace(MostQuick)); w.scripted(run) {
+	if run := w.dayGame(w.user(), quickPace(MostQuick)); w.scripted(run) {
 		t.Fatal("a quick person's game (two known at once) is marked a script's")
 	}
-	if run := w.game(w.user(), quickPace(MostQuick+1)); !w.scripted(run) {
+	if run := w.dayGame(w.user(), quickPace(MostQuick+1)); !w.scripted(run) {
 		t.Fatal("three answers under their Floor in one game don't mark it")
 	}
 	giveUp := func(int64, int) json.RawMessage { return json.RawMessage("null") }
-	if run := w.game(w.user(), scriptPace, repeat(giveUp, Length)...); w.scripted(run) {
+	if run := w.dayGame(w.user(), scriptPace, repeat(giveUp, Length)...); w.scripted(run) {
 		t.Fatal("questions given up at once mark a game a script's")
 	}
 	// Marked as it's played: a run left half-way, three quick answers in, is a script's already.
 	user := w.user()
-	s, err := w.g.startChapter(t.Context(), user, MixChapter)
+	s, err := w.g.StartDay(t.Context(), user)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,8 +234,9 @@ func TestScriptedOutOfStatistics(t *testing.T) {
 	ctx := t.Context()
 	ana, bot := w.user(), w.user()
 	for range 3 {
-		w.game(ana, nil, repeat(w.wrong, Length)...)
-		w.game(bot, scriptPace)
+		w.dayGame(ana, nil, repeat(w.wrong, Length)...)
+		w.dayGame(bot, scriptPace)
+		w.wait(24 * time.Hour)
 	}
 	// Calibration counts CalibrateFrom answers of people.
 	id := w.b.Live("", "choice")[0].Base().ID

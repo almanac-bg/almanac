@@ -39,7 +39,7 @@ function factsHref(c: ChapterInk): string {
   return `/almanac/${c.chapter}${q.toString() ? `?${q}` : ""}`;
 }
 
-/** What a game brought, asked for once the game (run) is kept (after `delay`: a duel is kept a moment after it ends).
+/** What a game brought, asked for once the game (run) is kept (after `delay`).
  * Told `late` (on Днес, of a game whose result was never on screen), it comes under a line that says whose it is
  * (`late.title`), if any. A best rank risen, the big moment, goes to `bestTo`, where given, not with the rest (the
  * day's result puts it first, under the score). `head`: the section's heading over it, while there's something to

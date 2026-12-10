@@ -1,4 +1,4 @@
-import { answer, moveOn, openGame, playedFair, playRun, startDay } from "./play.ts";
+import { answer, moveOn, playedBefore, playedFair, playRun, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
 test("the day: ten questions, the result, the review, and one try only", async ({ page }) => {
@@ -15,7 +15,7 @@ test("the day: ten questions, the result, the review, and one try only", async (
   // A first result is quiet: the right answers, no points, XP, level or goals (the game has none).
   await expect(page.locator(".screen")).not.toContainText(/XP|[Нн]иво \d|Цели за деня|точк/);
   // The first result's action sits under the score and what the day wrote in the book: keeping the game and being
-  // reminded (or, until that's there to ask, sharing it). Chapters are played from the Алманах, duels from Приятели.
+  // reminded (or, until that's there to ask, sharing it).
   await expect(page.locator(".result-main > :is(.result-head, .day-news) + .result-share.result-first")).toBeVisible();
   await expect(page.locator(".result-main > .result-share.result-first ~ .day-news")).toHaveCount(0);
   // The questions gone over, in their dialog: by the button, each question with its answers.
@@ -67,10 +67,6 @@ test("the day: ten questions, the result, the review, and one try only", async (
   if (await page.locator(".me-seals .seal-row").count()) {
     await expect(page.locator(".me-seals .seal-row").first().locator(".standing-bar")).toBeVisible();
   }
-
-  await openGame(page, "/play/history");
-  await playRun(page);
-  await expect(page.locator(".summary")).toBeVisible();
 });
 
 test("a day with none right opens its questions and their facts under the score, and praises nothing", async ({
@@ -136,10 +132,10 @@ test("the day says how its other players did with each question: under the verdi
   await expect(page.locator(".reviewed").first().locator(".crowd-says")).toHaveText(/от играчите\u00a0днес\.$|^Днес /);
 });
 
-test("a chapter, ten questions, a question reported, and ten more", async ({ page }) => {
+test("the day's ten, and a question reported from its review", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto("/almanac/history");
-  await page.getByRole("link", { name: "Играй 10 въпроса" }).click();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Играй", exact: true }).click();
   // A short count first, then the game starts by itself.
   await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
   await expect(page.getByRole("timer")).toHaveAccessibleName(/Започва след [1-3] с/);
@@ -153,42 +149,7 @@ test("a chapter, ten questions, a question reported, and ten more", async ({ pag
   await page.getByLabel("Какво не е наред?").fill("Отговорът е остарял.");
   await page.getByRole("button", { name: "Прати" }).click();
   await expect(page.getByText("Благодарим ти! Ще го прегледаме.")).toBeVisible();
-  await page.keyboard.press("Escape");
-  // One action; the other ways on are quiet links, the way back to its chapter among them.
-  await expect(page.locator(".summary .actions .btn.primary")).toHaveCount(1);
-  await expect(page.locator(".result-links").getByRole("link", { name: "Към темата" })).toHaveAttribute(
-    "href",
-    "/almanac/history",
-  );
-  // Ten more from a result start at once: the player is ready, no count.
-  await page.getByRole("button", { name: "Още десет въпроса" }).click();
-  await expect(page.locator(".question-head")).toContainText("1 от 10");
 });
-test("a chapter's count can be backed out of, or cut short", async ({ page }) => {
-  await page.clock.install(); // the page's timers, run on at once instead of waited for
-  await page.goto("/almanac/history");
-  // The page's time stands still while the count is backed out of: a runner that stalls three seconds would
-  // otherwise let it run out first.
-  await page.clock.pauseAt(Date.now() + 1000);
-  await page.getByRole("link", { name: "Играй 10 въпроса" }).click();
-  await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
-  await page.getByRole("button", { name: "Отказ", exact: true }).click();
-  await expect(page).toHaveURL(/\/almanac\/history$/);
-  // Nothing started behind it, past the count's three seconds.
-  await page.clock.runFor(3500);
-  await expect(page).toHaveURL(/\/almanac\/history$/);
-
-  await page.getByRole("link", { name: "Играй 10 въпроса" }).click();
-  await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/\/almanac\/history$/);
-  await page.clock.resume();
-
-  await page.getByRole("link", { name: "Играй 10 въпроса" }).click();
-  await page.getByRole("button", { name: "Веднага" }).click();
-  await expect(page.locator(".question-head")).toContainText("1 от 10", { timeout: 1500 });
-});
-
 test("the day's count can be backed out of, and nothing starts; let run, it starts by itself", async ({ page }) => {
   await page.clock.install(); // the page's timers, run on at once instead of waited for
   await page.goto("/");
@@ -289,33 +250,6 @@ test("a question of the day's ten left while its time runs: asked first, given u
   await expect(page.locator("article.question .trail li").nth(1)).toHaveClass("wrong");
 });
 
-test("a chapter's game left is over: asked first mid-question, and the chapter starts a new one", async ({ page }) => {
-  test.setTimeout(60_000);
-  await openGame(page, "/play/history");
-  await expect(page.locator(".question-head")).toContainText("1 от 10");
-  await answer(page);
-  await moveOn(page);
-  await expect(page.locator(".question-head")).toContainText("2 от 10", { timeout: 10_000 });
-  // A chapter's game is left to the Алманах, where it's played from; mid-question the arrow asks first.
-  const leave = page.getByRole("link", { name: "Към Алманаха", exact: true });
-  const asked = page.getByText("Ако излезеш сега, играта свършва.");
-  await leave.click();
-  await expect(asked).toBeVisible();
-  await page.getByRole("button", { name: "Остани" }).click();
-  await expect(asked).toBeHidden();
-  await expect(page.locator(".question-head")).toContainText("2 от 10");
-  await leave.click();
-  await page.getByRole("button", { name: "Излез" }).click();
-  await expect(page).toHaveURL(/\/almanac$/);
-  // Nothing waits for it: the chapter's way in is a new game, from its first question.
-  await expect(page.getByText(/Следва въпрос/)).toHaveCount(0);
-  await page.goto("/almanac/history");
-  await page.getByRole("link", { name: "Играй 10 въпроса" }).click();
-  await page.getByRole("button", { name: "Веднага" }).click();
-  await expect(page.locator(".question-head")).toContainText("1 от 10");
-  await expect(page.locator("article.question .trail li:is(.right, .partial, .wrong)")).toHaveCount(0);
-});
-
 test("the day left at its last question comes back done, with what it earned told under it, once", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/");
@@ -340,10 +274,17 @@ test("the day left at its last question comes back done, with what it earned tol
 test.describe("on a computer", () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
-  test("the keys play a chapter, and Днес takes the width", async ({ page }) => {
+  test("Днес is one column, and the keys play the day", async ({ page }) => {
     test.setTimeout(120_000);
-    await page.goto("/play/history");
-    await page.getByRole("button", { name: "Започни", exact: true }).click();
+    await page.goto("/");
+    await playedBefore(page, 1);
+    await page.reload();
+    // A player's Днес on a computer is one column on the stage: the issue and its dial of ten, the streak under it.
+    const day = await page.locator(".issue").boundingBox();
+    const side = await page.locator(".today-side").boundingBox();
+    expect(side && day && side.y >= day.y + day.height - 1).toBe(true);
+    await expect(page.locator(".issue-dial .seg")).toHaveCount(10);
+    await page.getByRole("button", { name: "Играй", exact: true }).click();
     // The keys still play, unsaid (no key is drawn on a button): Enter starts at once.
     await expect(page.locator(".key-hint")).toHaveCount(0);
     await page.keyboard.press("Enter");
@@ -375,12 +316,6 @@ test.describe("on a computer", () => {
     }
     expect(keyed).toBe(keys.length);
     await expect(page.locator(".summary")).toBeVisible({ timeout: 10_000 });
-    // A player's Днес on a computer is one column on the stage: the issue and its dial of ten, the streak under it.
-    await page.goto("/");
-    const day = await page.locator(".issue").boundingBox();
-    const side = await page.locator(".today-side").boundingBox();
-    expect(side && day && side.y >= day.y + day.height - 1).toBe(true);
-    await expect(page.locator(".issue-dial .seg")).toHaveCount(10);
   });
 
   test("Днес: a new visitor's cover, and the day's result a spread at once as after a reload", async ({ page }) => {

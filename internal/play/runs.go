@@ -124,7 +124,7 @@ func (g *Game) StartDay(ctx context.Context, userID int64) (State, error) {
 		return err
 	})
 	if err == nil && ended {
-		g.finished(ctx, userID, runID)
+		g.finished(userID, runID)
 	}
 	return s, err
 }
@@ -236,56 +236,10 @@ func (g *Game) SettleLeft(ctx context.Context, userID int64) error {
 			continue
 		}
 		if ended {
-			g.finished(ctx, l.user, l.id)
+			g.finished(l.user, l.id)
 		}
 	}
 	return errors.Join(errs...)
-}
-
-// MixChapter is every chapter at once: what a duel draws from (Draw). A game of every chapter is shaped by how well
-// the player knows all the chapters, and counts toward each question's own chapter.
-const MixChapter = "mix"
-
-// StartChapter starts a run of one of the bank's chapters (a chapter's game), shaped by how well the player knows it.
-// Always a new one: a chapter's game left is over (a reload goes back into it by its id, on the page that played it:
-// web/src/screens/play.ts), and its questions not answered are dealt again in time, as any never played.
-func (g *Game) StartChapter(ctx context.Context, userID int64, chapter string) (State, error) {
-	if !g.IsChapter(chapter) {
-		return State{}, ErrNoChapter
-	}
-	return g.startChapter(ctx, userID, chapter)
-}
-
-// startChapter is StartChapter for any chapter, MixChapter too: a chapter's game of every chapter, which no player can
-// start (StartChapter takes the bank's chapters alone) and the tests make, for a game over the whole bank.
-func (g *Game) startChapter(ctx context.Context, userID int64, chapter string) (State, error) {
-	b := g.Bank()
-	known := chapter // how well the player knows a game of every chapter's questions: all the chapters
-	if chapter == MixChapter {
-		known = ""
-	}
-	p, err := g.pastOf(ctx, known, userID)
-	if err != nil {
-		return State{}, err
-	}
-	var s State
-	err = g.DB.Tx(ctx, func(tx *sql.Tx) error {
-		bars, err := g.days(tx)
-		if err != nil {
-			return err
-		}
-		picks := Draw(b, chapter, p.ability, p.seen, bars.all, bars.met, mrand.New(mrand.NewPCG(newSeed(), newSeed())))
-		if len(picks) == 0 {
-			return ErrNoQuestion
-		}
-		r, err := g.insertRun(ctx, tx, userID, "chapter", nil, chapter, picks)
-		if err != nil {
-			return err
-		}
-		s, err = g.state(tx, r)
-		return err
-	})
-	return s, err
 }
 
 // The streak is the days a player has played the day's issue, one after another (DECISIONS.md, „The direction“). It

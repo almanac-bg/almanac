@@ -163,7 +163,7 @@ export interface Shown {
 
 export interface State {
   id: number;
-  kind: "day" | "chapter" | "duel" | "recall";
+  kind: "day" | "recall";
   day?: string;
   chapter?: string;
   total: number;
@@ -174,16 +174,6 @@ export interface State {
   trail: Mark[];
   question?: Shown;
   done: boolean;
-  /** In a duel played second, how the other side's answers went as far as the player has come (play.State.Against):
-   * each question answered, nothing of the one shown. */
-  against?: TheirMark[];
-}
-
-/** How a question of a duel went for the other side (play.DuelMark), as the player's run has it. */
-export interface TheirMark {
-  right?: boolean;
-  close?: boolean;
-  missed?: boolean;
 }
 
 export interface Result {

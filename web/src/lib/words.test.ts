@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   dateWords,
-  endedWords,
   formatNumber,
   formatValue,
   found,
@@ -10,7 +9,6 @@ import {
   issueOf,
   keepNumbers,
   keepShort,
-  leftWords,
   searchWords,
   stakeWords,
   weekday,
@@ -144,23 +142,6 @@ test("an order's value with every digit it has: a nanometre isn't 0, π's approx
   assert.equal(formatValue(-570), "−570");
 });
 
-test("how long a duel has left, never a day more than there is, as it reads after „Иво има“ and „има време“", () => {
-  const now = Date.UTC(2026, 10, 20, 12);
-  const hour = 3_600_000;
-  assert.equal(leftWords(now + 7 * 24 * hour, now), "още 7 дни");
-  assert.equal(leftWords(now + 7 * 24 * hour - 60_000, now), "още 7 дни", "a duel just sent");
-  assert.equal(leftWords(now + 24 * hour + 1, now), "още 1 ден");
-  assert.equal(leftWords(now + 29.3 * hour, now), "още 1 ден", "not two, five hours before it lapses");
-  assert.equal(leftWords(now + 48 * hour, now), "още 2 дни");
-  assert.equal(leftWords(now + 82.5 * hour, now), "още 3 дни");
-  assert.equal(leftWords(now + 24 * hour, now), "още 24 часа");
-  assert.equal(leftWords(now + 5 * hour - 1, now), "още 5 часа");
-  assert.equal(leftWords(now + hour, now), "още 1 час");
-  assert.equal(leftWords(now + hour - 1, now), "по-малко от час");
-  assert.equal(leftWords(now + 60_000, now), "по-малко от час");
-  assert.equal(`Иво има ${leftWords(now + 60_000, now)}`, "Иво има по-малко от час");
-});
-
 test("a number stays with its unit, a short word after it, and its own thousands at a line's end", () => {
   const nb = " ";
   assert.equal(keepNumbers("Кипи при 135 °C."), `Кипи при 135${nb}°C.`);
@@ -215,20 +196,4 @@ test("what a search found in a text: in any case, every place, across the soft h
   assert.deepEqual(found("Дунав", ["волга"]), []);
   // A number the line keeps whole (keepNumbers) is found by its digits.
   assert.equal(mark(keepNumbers("през 1878 г."), ["1878"]), "през [1878]\u00a0г.");
-});
-
-test("when a duel ended, by Bulgaria's day: today, yesterday, else its date, with its year once it's another's", () => {
-  const at = (y: number, m: number, d: number, h: number) => Date.UTC(y, m - 1, d, h);
-  const now = at(2026, 12, 3, 10); // 12:00 in Sofia
-  assert.equal(endedWords(at(2026, 12, 3, 0), now), "днес");
-  assert.equal(endedWords(at(2026, 12, 2, 22), now), "днес", "after midnight in Sofia, before it in UTC");
-  assert.equal(endedWords(at(2026, 12, 2, 21), now), "вчера");
-  assert.equal(endedWords(at(2026, 12, 1, 23), now), "вчера");
-  assert.equal(endedWords(at(2026, 11, 28, 12), now), "28\u00a0ноем.");
-  assert.equal(endedWords(at(2026, 12, 20, 12), at(2027, 1, 1, 10)), "20\u00a0дек.\u00a02026");
-  assert.equal(endedWords(at(2026, 12, 31, 12), at(2027, 1, 1, 10)), "вчера", "across the year");
-  // Just after the spring's short day (28 March 2027, 23 hours): a day back is still the day before, never two.
-  const spring = at(2027, 3, 28, 21) + 30 * 60_000; // 00:30 on 29 March in Sofia
-  assert.equal(endedWords(at(2027, 3, 27, 23), spring), "вчера");
-  assert.equal(endedWords(at(2027, 3, 27, 21), spring), "27\u00a0март");
 });

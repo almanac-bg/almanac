@@ -171,7 +171,7 @@ function nameForm(): Child {
         value: name,
         oninput: typed(name.set),
       }),
-      // Seen by everyone (the boards, a duel, a link's preview): no more than a player means to show.
+      // Seen by everyone (the boards, friends, a link's preview): no more than a player means to show.
       h("small", { class: "muted", id: "name-how" }, "Виждат го всички в играта. Стига прякор или малкото ти име."),
     ),
     h(
@@ -456,7 +456,7 @@ function reminders(): Child {
                 prefs()
                   ? [
                       kind("day", "Днешният брой", "Веднъж на ден, около часа, в който играеш, ако още те чака."),
-                      kind("friends", "Приятели", "Покани за приятелство и дуели."),
+                      kind("friends", "Приятели", "Покани за приятелство."),
                     ]
                   : null,
               // The night's quiet (server/pushes.go): what's due then comes at 8:00.

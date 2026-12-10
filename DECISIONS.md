@@ -37,19 +37,18 @@ packages' doc comments; this file holds only what must not drift.
   evidence, security), whose last round found no flaw in it. *Every day ten questions; each one a player gets right in
   the issue writes its fact in ink in their Алманах; their grade in a chapter says how much of it the book holds in ink;
   played alone, with friends, and beside all of Bulgaria.* Not to drift:
-  - **Three places:** Днес (the issue and, on its result, the day's rivals), Алманах (the book), Приятели (friends,
-    duels). Профил and Настройки open from the avatar. Nothing else gets a place. The day among friends is about the
-    day's issue, so it is Днес's (2026-11-22), and Приятели is what it says, the people and the duels, on one page with
-    no tabs (2026-11-22, the owner: both in sight at once): who asks to be friends, the duels waiting, the friends, the
-    duels played. The day has no board of its own and no page of its own (see „The day after play“).
+  - **Three places:** Днес (the issue and, on its result, the day's rivals), Алманах (the book), Приятели (friends).
+    Профил and Настройки open from the avatar. Nothing else gets a place. The day among friends is about the day's
+    issue, so it is Днес's (2026-11-22), and Приятели is what it says, the people, on one page with no tabs: who asks
+    to be friends, and the friends. The day has no board of its own and no page of its own (see „The day after play“).
   - **The issue is asked once.** Its score is the number right out of 10; a close answer is „близо“, not right. No
     points and no bonus. No played question is asked again (no Втори шанс, no past issues), and a share link opened
     after its day opens today's issue.
-  - **Time never counts:** not in the score, not in a tie (board places are shared; a duel even in right answers and
-    the hard number's closeness is a draw), not in a duel's play (nothing says when the other side answered).
+  - **Time never counts:** not in the score, not in a tie (two rivals even in right answers and the hard number's
+    closeness are a draw).
   - **Right or not** (owner, 2026-11-21, the direction audit): „близо“ is the number's alone. An order is right or
-    wrong (dealt all four of its items again since 2026-11-23, the owner; three from 21 Nov); a hard question and a
-    player's mastery count right answers, never a partial score. Every right answer sounds the same: nothing counts a
+    wrong (dealt all four of its items again since 2026-11-23, the owner; three from 21 Nov); a question's hardness
+    counts right answers, never a partial score. Every right answer sounds the same: nothing counts a
     row of them.
   - **The kinds** (owner, 2026-11-23): choice (with pictures), true-or-not, number, order (4 items), match and split.
     Clues („Подсказки“) are switched off (2026-11-23, the owner): with only right or wrong, waiting for clues was
@@ -60,7 +59,7 @@ packages' doc comments; this file holds only what must not drift.
     medium one while the bank has them, written for by the runway); the rest plain choices, a true-or-not and the hard
     number last (`daySlots`).
   - **Ink.** A right answer in the issue, the first time a player meets that question, writes its fact in ink. Every
-    other fact a player meets (a miss, or any answer in chapter games and duels) is in the book in pencil („в молив“,
+    other fact a player meets (a miss; once, any answer in chapter games and duels) is in the book in pencil („в молив“,
     grey), as met. A chapter says what it knows (its ink) and what it has in pencil (2026-12-09, the book of the v7
     redesign: „146 знам · 7 в молив“); only ink counts toward a grade.
   - **Повторение** (the owner, 2026-12-09, v7): what a player has in pencil comes back a week after they last met it,
@@ -76,8 +75,7 @@ packages' doc comments; this file holds only what must not drift.
     next grade is said in words on the chapter („Още 15 факта с мастило до Добър 4.“) and as a bar on Профил; a
     player's grades are on their profile and in their Алманах, never with their name nor on their face (the owner,
     2026-11-22, „махни печата от аватара навсякъде“); no seal is worn, none chosen. No check against guessing: a grade
-    claims nothing a count doesn't hold. A seal's reward is the seal itself: it unlocks no face. Mastery is hidden: it
-    steers chapter games and duels.
+    claims nothing a count doesn't hold. A seal's reward is the seal itself: it unlocks no face.
   - **The Алманах is a book** (the owner, 2026-12-09, v7), on the night blue: its title page (whose book, „знам“,
     „в молив“, the days in a row) and its contents, a line a chapter (the seal, the name, dots, the grade in words and
     its ink), and beside it (under it on a phone) the chapter last written in; a chapter is a leaf of the book, its
@@ -91,73 +89,44 @@ packages' doc comments; this file holds only what must not drift.
   - **The streak counts days the issue was played** and forgives up to two missed days a week by itself; an ended
     streak's number is never named. Днес shows it from its first day (2026-11-23, the owner: a player's second day,
     the one that decides whether they stay, showed nothing of the first), and on the result too.
-  - **Duels on one's own time, with a friend,** challenged directly: „Дуел“ on their row in Приятели or on their
-    profile, the only ways (2026-11-22, the owner: the duel against a recording of another's game is gone, and „Нов
-    дуел“, its picker, with it). The friend has 7 days. Three sent to one friend wait at most: no fourth until they play
-    one, and their row says so, „Дуел“ off (2026-11-22, the owner). A friend's record against you stays: the
-    one count kept between two players. A friend's row says it in words under the name („Дуели помежду ви: печелиш 3,
-    губиш 1“, by verbs so whose wins they are is never in doubt: 2026-11-23, the owner's go; „Още нямате дуели“), and „Дуел“ as a button at its end; not the friend's day, which is the day's board's
-    (2026-11-22, the owner).
-  - **A duel has no result page** (2026-11-22, the owner): everything about a duel is in Приятели: the two, the
-    score, the day a finished one ended („днес“, „вчера“, „28 ноем.“; the day, never the hour: 2026-12-03, the owner's
-    go), the two rows of marks, one quiet line, and „Въпросите“, its questions in their dialog, on any day (2026-11-22, the owner: the other side plays when they can, so a duel's result often comes
-    on another day, and its questions are what the two talk over). Every duel is a card,
-    „Чакащи дуели“ and „Завършени дуели“ (2026-11-22, the owner: the cards read better than compact rows): one the
-    player's to play acts only by its „Играй“; every duel they have to play is in one stack, whoever sent it, the first
-    challenged on top (2026-11-22, the owner), played one at a time in that order, with no list of them to choose from
-    (2026-11-25, the owner: „Виж всички“ and its dialog, removed on 23 Nov, stay removed: the first challenged plays
-    first, fair to whoever waited longest, and it is one dialog fewer); one whose side
-    they've played opens its questions; no name on a duel is a link to a profile, which opens from the friends'
-    list (2026-11-22, the owner). Nothing else: „Реванш“ is
-    gone (2026-11-22, the owner), a new duel starts from the friend's row or profile. A duel's game ends on Приятели,
-    first in its group, the score counting up once; `/duel/<id>` only starts and plays one, and an old link to a
-    finished duel comes to it there. The finished list is the last ten, and says so („Последните 10 завършени дуела“: „завършени“, not „изиграни“,
-    since one run out unplayed is in it, 2026-11-23); all
-    of them open from under it in a dialog, a page at a time (2026-11-22, the owner). A duel the player sent and the
-    friend hasn't played isn't listed: it's the friend's to do (2026-11-22, the owner: it only muddled the list).
-    A friend's duel waiting for the player is on Днес too (2026-11-23, the owner): under the streak on the cover,
-    „Играй“ beside it; once the day is played, it is the result's action, „Сподели“ then a quiet link. It's the one
-    piece of others' news on Днес: a duel waits on the player, and asks for the same few minutes the day does.
+  - **Duels and chapter games went (the owner, 2026-12-09, v7):** the day's ten, Повторение, the Алманах, friends
+    and the Арена are the game; a duel's and a chapter's past games stay the players' history, their facts in the book.
   - **Friends** are added by username or email, a request the other says yes to, or from a day someone shared with
     you (owner, 2026-11-24): having played that day by its link, a player with no friends yet has among the day's
     rivals one action, „Покани човека, който ти прати връзката“, a request to whoever shared it, within the
     request's limits and from at most 20 people by one link; they see it with the link's issue, and its sender learns
     who it was only if they say yes: nothing they can see or do tells them before, whatever username they guess (a
     request by a link stands apart from one by username, and a no to it leaves it waiting on the sender's side). The share was the one way a new person came, and it left them with no friends, so the
-    friends' board, duels and the push naming a friend never began for them; this rides on the link already shared,
+    day's rivals and the push naming a friend never began for them; this rides on the link already shared,
     with no new link, page or noun. The personal invite link was removed (21 Nov): little use, much machinery, a
     separate link to make and send.
   - **A player's name is theirs alone** (owner, 9 Dec 2026: ten „Ицо Иванов“ are fakes): two names that differ only in
     case, spaces and dashes, or Latin letters drawn as Cyrillic ones are one name, and the second is told „Това име е заето“. Names
     two players had before were kept for the first; the later got a number („Ицо Иванов 2“), or a drawn name another.
-  - **Приятели's dot is news since the player last looked there** (2026-11-21), on any device: a friend request, a
-    duel sent to them, a result of one of their duels (played back or run out). Opening Приятели clears it. It isn't
-    a to-do count: as „a duel waits for you“ it stayed lit up to a week after its news was read (the owner hit it), and
-    a result never lit it. A duel to play stays first in Приятели until it's played; the ping is for news arriving.
+  - **Приятели's dot is news since the player last looked there** (2026-11-21), on any device: a friend request.
+    Opening Приятели clears it: it isn't a to-do count.
   - **Sharing:** the score and its tiles, never the answers, unsigned, with a way into the same ten. Unsigned means
     nothing the link shows, nor anything the game answers about it, says whose it is: a request by it (Friends) names
     nobody to its sender until it's accepted (2026-11-24).
   - **A result has a budget:** the score in the issue's dial, what the day wrote in the book (its ink by chapter, a
     grade risen: 2026-11-22, no single question picked out of the ten), the streak with today's in it (2026-11-23, the
-    owner: it grew out of sight once the „Утре“ card went), one action (a friend's duel waiting, else „Сподели“:
-    2026-11-23, the owner), the day's rivals, how Bulgaria did on average, and the player's place in one line (no
+    owner: it grew out of sight once the „Утре“ card went), one action (Повторение while it waits, else „Сподели“), the day's rivals, how Bulgaria did on average, and the player's place in one line (no
     „Утре“ card, nothing of tomorrow's issue: 2026-11-22, the owner: superfluous). Everything else is in the
-    questions' dialog, off the page: one dialog for every game's questions (the day's, a chapter's game's, a
-    duel's), opened by „Прегледай въпросите“, by the score's card, and by a tile at its question (2026-11-22, the
-    owner: the list in the page made the result long, and a duel had a second kind of it). A
+    questions' dialog, off the page: one dialog for every game's questions, opened by
+    „Прегледай въпросите“, by the score's card, and by a tile at its question (2026-11-22, the owner: the list in the
+    page made the result long). A
     wrong game is never celebrated; a best grade rising and a ten of ten are the only big moments.
   - **The day's questions say how the player's friends did** (owner, 2026-11-22): in the day's questions' dialog,
     under how Bulgaria did with each question, which of the friends who finished the day got it right (up to four by
     name, each with their sign; more, two rows, those who did and those who didn't, each opening to its whole list);
     never before the player has finished, never anyone's answers. The day is the same ten for everyone, and this turns
-    a score into something to talk about. The day's issue only: a duel's dialog shows its two sides, a chapter's game
-    has no friends in it. The faces there are the players' faces alone, as everywhere.
+    a score into something to talk about. The day's issue only: Повторение has no friends in it. The faces there are the players' faces alone, as everywhere.
   - **The player's nouns are a closed list:** Брой, близо, серия, тема, Алманах (глави, факти, мастило, молив), печат, оценка,
-    повторение, игра по тема, приятели, класация, дуел, споделяне, профил, напомняне. Adding one is the owner's
+    повторение, приятели, класация, споделяне, профил, напомняне. Adding one is the owner's
     call.
   - **What questions are about is a „тема“; „глава“ is the book's word** (owner, 2026-11-22, undoing „глава“
     everywhere): in the Алманах a topic is a chapter of the book („Глава 1“ over „Обща култура“, „Главите“), and
-    everywhere else it's a „тема“ („всяка от десетте теми“, „тема „История““, „Игра по тема“, „Към темата“, „Печат за
+    everywhere else it's a „тема“ („всяка от десетте теми“, „тема „История““, „Към темата“, „Печат за
     тема“). „Глава“ read oddly out of the book: one is „силен в тема Технологии“, never „в глава Технологии“
     (`language.test.ts`: „глава“ is said only in `screens/almanac.ts`).
   - **The rule for later.** A change is made only if it makes the issue better or names the measure it moves and what
@@ -166,7 +135,7 @@ packages' doc comments; this file holds only what must not drift.
     before and after, by the players who come back: `/admin`); and answers „Built to hold“ (CLAUDE.md). "Makes the
     issue better" means it changes only the questions, the clock or the play screen and adds nothing outside it. A
     fix restores stated behaviour; polish adds no data, count, block or notification.
-  - **The bets,** each read from what the game keeps anyway (runs, facts, duels, shares), by a query when it's asked,
+  - **The bets,** each read from what the game keeps anyway (runs, facts, shares), by a query when it's asked,
     never by new tracking, but for one count: that ink from the issue alone is enough progress (D30 of the players
     whose games are only the day's); that the share brings players (new players beside the days shared, and of them
     „Нови по връзка“, day by day). That one count (owner, 2026-11-24) is of the new players whose first game, the day's
@@ -180,26 +149,18 @@ packages' doc comments; this file holds only what must not drift.
 - **For everyone, not for a group.** The game is made for any player, not tailored to one audience (children,
   classrooms, schools): no levels, question pools, filters, reports or texts that exist for one group (owner,
   2026-11-18, after the product review's classroom items).
-- **A game outside the day is a chapter's** (owner, 2026-11-22, undoing 2026-11-20's „Микс“ and „България“ at the
-  Алманах's head): no „Играй от всички теми“, no „Играй за България“. The book's head says whose book it is and what
-  ink means, and its chapters are the ways to play; a duel still draws from every chapter. Past games of „България“ are
-  kept as games of every chapter.
-- **A chapter's game left is over** (owner, 2026-12-04: „не виждам смисъл“ in going on with one): it has no stake (no
-  ink, no points, nobody waiting), so nothing keeps it for later and the Алманах offers no „Продължи“. Only a reload
-  of the tab that played it goes back in, so an accident costs nothing. The day's issue and a duel still go on where
-  they stopped: the day is asked once, and a friend waits on a duel.
+- **Duels and chapter games went (the owner, 2026-12-09, v7):** the game outside the day is Повторение (and,
+  apart, the Арена); a chapter is a leaf of the book, never a game.
 - **Accessibility for special needs comes later, not now.** No new work for screen readers, extra time, pausing the
   pace or similar needs until the owner calls for it; what the game already has (contrast, labels, the axe checks)
   stays and isn't broken. Layout that breaks for ordinary players (large system text, small tap targets) is not this:
   it's fixed as any bug (owner, 2026-11-18).
-- **Removed to keep the game simple** (owner, 2026-11-19; sharing and friends' duels came back with the redesign): past days'
-  questions (the archive of past issues, and going over a game after its day, except a duel's own questions, from
-  its card: 2026-11-22), winning a broken streak back, and the
+- **Removed to keep the game simple** (owner, 2026-11-19; sharing came back with the redesign): past days'
+  questions (the archive of past issues, and going over a game after its day), winning a broken streak back, and the
   year's report; and on 20 Nov, Профил's chart of the days („Твоите броеве“), Начало's line of how yesterday ended,
   Класации' „Вчера“, the book's notes and profile totals (on the direction), Втори шанс (the questions got wrong, asked again days later), the weekly leagues, rooms
   (playing together with a code; the games played in them stay the players'), and blocking players (a request can
-  still be declined, a friend removed); and on 22 Nov the duel against a recording of another's game (a duel is with
-  a friend, challenged directly) and „Нов дуел“. The
+  still be declined, a friend removed); and on 9 Dec duels and chapter games (v7). The
   Алманах's facts are a chapter's entries, the latest first, each dated with where it was learned (the edition's
   mockups, chosen 20 Nov), never one list of them all. Friends are added by username, email or a shared day (Friends).
   Don't bring any of them back, or something in their place, without the owner's call.
@@ -266,8 +227,8 @@ packages' doc comments; this file holds only what must not drift.
 - **The day after play** (owner, 2026-12-09, the same prototype, replacing the day's board): the result is the cover
   played, on the stage (black, the climb's top, once the last question that counts was right; else blue): the masthead, and the score in the middle of the issue's dial,
   its ten round it as they went. Beside it „Днешните съперници“: each friend who played, by first name and face, the
-  player's score against theirs („7:9“) and who won, decided as a duel is (right answers, then the closer number;
-  still equal, a draw), the first opened to the ten side by side; then „Средно за България днес: 6,2“, and one line,
+  player's score against theirs („7:9“) and who won, decided by right answers, then the closer number
+  (still equal, a draw), the first opened to the ten side by side; then „Средно за България днес: 6,2“, and one line,
   „В България: 312-о място от 2418“, said whatever the place (the owner's prototype says a low one too). No board of
   everyone, no tabs, no spread: the day is played against friends and beside the country.
 - **Art never changes the rules.** Asked for pictures, draw pictures; a drawing doesn't change what the game gives

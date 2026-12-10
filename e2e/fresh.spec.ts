@@ -1,7 +1,7 @@
 // A page kept current (web/src/fresh.ts): one loaded before a deploy loads anew at its next screen, never in the middle
 // of a question; a profile gone in one tab is gone in the others too.
 
-import { answer, openGame, playRun } from "./play.ts";
+import { answer, playRun, startDay } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 /** Marks the page as it is now: a page loaded anew no longer has the mark. */
@@ -16,7 +16,8 @@ const deployed = (page: Page) =>
   });
 
 test("a page loaded before a deploy opens its next screen by loading anew, and not mid-question", async ({ page }) => {
-  await openGame(page, "/play/history");
+  await page.goto("/");
+  await startDay(page);
   await expect(page.locator(".question-head")).toContainText("1 от 10");
   await deployed(page);
   await mark(page);
@@ -53,7 +54,8 @@ test("a question's report being written keeps a page behind a deploy as it is; w
   page,
 }) => {
   await page.clock.install();
-  await openGame(page, "/play/history");
+  await page.goto("/");
+  await startDay(page);
   await playRun(page);
   await page.getByRole("button", { name: "Прегледай въпросите" }).click();
   const sheet = page.locator("dialog[open]");
@@ -85,7 +87,8 @@ test("a question's report being written keeps a page behind a deploy as it is; w
 
 test("a profile deleted in one tab: another tab of it loads anew as no one's", async ({ context }) => {
   const a = await context.newPage();
-  await openGame(a, "/play/music");
+  await a.goto("/");
+  await startDay(a);
   await expect(a.locator(".question-head")).toContainText("1 от 10"); // playing made a guest
   await a.goto("/me");
   await expect(a.getByRole("heading", { level: 1 })).toBeVisible();

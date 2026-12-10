@@ -1,6 +1,5 @@
 // Signing in by email, with a code: on a page of its own (`/signin`, „Вход“: signInPage), in Настройки, on Днес
-// (come from the streak's mail, signed out), on Профил (a guest keeping their game), and wherever a game asks for a
-// profile (a duel with a friend). The same code keeps a guest's game with the email, or signs in to the profile the
+// (come from the streak's mail, signed out), and on Профил (a guest keeping their game). The same code keeps a guest's game with the email, or signs in to the profile the
 // email has (which the guest's game here then joins): what came of it is said (lib/keep.ts, keptWords) to `done`.
 
 import { type ApiError, api } from "../lib/api.ts";

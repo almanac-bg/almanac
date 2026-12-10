@@ -44,13 +44,6 @@ var mergeSteps = []mergeStep{
 		SELECT user_id, ?1, since, asked, told FROM friends WHERE friend_id = ?2 AND user_id <> ?1
 			AND user_id IN (SELECT friend_id FROM friends WHERE user_id = ?1)`},
 	{sql: `DELETE FROM friends WHERE user_id = ?2 OR friend_id = ?2`},
-	// The guest's duels are the account's. One between the two is deleted (what's left of the guest's then): its games
-	// come along with the guest's others, games no duel names, their facts grey. The two may have had duels open to the
-	// same friend: the account may then have up to twice DuelsToOne open to them, which holds only a new one back.
-	{carries: []string{"duels.a_id", "duels.b_id"},
-		sql: `UPDATE duels SET a_id = ?1 WHERE a_id = ?2 AND coalesce(b_id, 0) <> ?1`},
-	{sql: `UPDATE duels SET b_id = ?1 WHERE b_id = ?2 AND coalesce(a_id, 0) <> ?1`},
-	{sql: `DELETE FROM duels WHERE a_id = ?2 OR b_id = ?2`},
 	// The days the guest played on were the account's player's: the same person, so not a player who left.
 	{carries: []string{"active_days.user_id"},
 		sql: `INSERT OR IGNORE INTO active_days (user_id, day) SELECT ?1, day FROM active_days WHERE user_id = ?2`},
@@ -148,11 +141,8 @@ func (g *Game) Merge(tx *sql.Tx, from, to int64) error {
 const GoneName = "Изтрит играч"
 
 // Forget keeps others' history of a player who goes (account.Accounts.Forget: in the transaction that deletes them,
-// before), as it was without them: a duel's result stays the other's, without the player's name or game (the schema
-// sets the player to none there, ON DELETE SET NULL); what was theirs alone, or nobody's once they're gone, goes.
+// before), as it was without them; what was theirs alone, or nobody's once they're gone, goes.
 //
-//   - A duel not over yet goes: nothing of it is played by both.
-//   - A duel only they had (the other gone before) goes.
 //   - Friend requests to their address go.
 //   - The days they played on (active_days, which has no reference to users: the retention counts keep a player who
 //     went, or those who never came back would drop out and make them look better) are kept as a tombstone, the id
@@ -164,9 +154,6 @@ func Forget(tx *sql.Tx, id int64) error {
 		return err
 	}
 	for _, q := range []string{
-		`DELETE FROM duels WHERE ended_at IS NULL AND (a_id = ?1 OR b_id = ?1)`,
-		`DELETE FROM duels WHERE a_id = ?1 AND b_id IS NULL`,
-		`DELETE FROM duels WHERE b_id = ?1 AND a_id IS NULL`,
 		`DELETE FROM friend_requests WHERE to_email = (SELECT email FROM users WHERE id = ?1)`,
 		`UPDATE OR REPLACE active_days SET user_id = -user_id WHERE user_id = ?1`,
 	} {

@@ -332,13 +332,13 @@ func TestBackgroundPanicsTold(t *testing.T) {
 	}
 }
 
-// A browser's word that is no fault of the page (a ResizeObserver's loop, which Safari reports from a duel's page) is
+// A browser's word that is no fault of the page (a ResizeObserver's loop, which Safari reports from a page) is
 // never a problem told by mail; a real error beside it still is.
 func TestHarmlessBrowserWordsUntold(t *testing.T) {
 	g := start(t)
 	p := g.player()
 	p.call("POST", "/api/errors", map[string]string{
-		"message": "ResizeObserver loop completed with undelivered notifications.", "where": "https://almanac.bg/duel/45:0:0",
+		"message": "ResizeObserver loop completed with undelivered notifications.", "where": "https://almanac.bg/friends:0:0",
 	})
 	p.call("POST", "/api/errors", map[string]string{"message": "TypeError: x is undefined", "where": "x"})
 	news, _ := g.srv.problems.take()

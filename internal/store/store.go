@@ -255,7 +255,7 @@ func migrationNames() ([]string, error) {
 	for _, f := range files {
 		name := strings.TrimPrefix(f, "migrations/")
 		if !migrationName.MatchString(name) {
-			return nil, fmt.Errorf("%s: a migration is named like 0021_live_duels.sql", f)
+			return nil, fmt.Errorf("%s: a migration is named like 0021_friends_seen.sql", f)
 		}
 		names = append(names, name)
 	}

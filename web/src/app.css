@@ -631,7 +631,7 @@
     color: var(--ink);
   }
 
-  /* Someone asks to be friends, or a friend's duel waits: a dot on Приятели. */
+  /* Someone asks to be friends: a dot on Приятели. */
   :is(.places-foot, .places) a.news::after {
     content: "";
     position: absolute;
@@ -1377,7 +1377,7 @@
   }
 
   /* Близо, one rule wherever it's drawn as a square (the result's tiles and the issue's, the small squares of the
-     boards and of a duel's card; the share's ◩ and its card say it the same): the upper left half filled, cut on the
+     boards; the share's ◩ and its card say it the same): the upper left half filled, cut on the
      diagonal, the lower right empty, so that it parts from a full one at a glance. Filled in --half: a tile's chapter
      colour, else ink. */
   :is(.tile.near, .mini > i.partial) {
@@ -1646,18 +1646,13 @@
     margin-right: auto;
   }
 
-  /* What's played: „Брой 31“, the chapter, „Дуел с Мария“. */
+  /* What's played: „Брой 31“, or the chapter. */
   .question-head .kicker {
     color: var(--ink);
     font: 900 1rem / 1.2 var(--font-sans);
     letter-spacing: 0;
     text-transform: none;
     text-wrap: balance;
-  }
-
-  .question-head .versus {
-    color: var(--ink-3);
-    font-size: 0.875rem;
   }
 
   /* „4/10“ to the eye, „4 от 10“ read aloud; it never wraps. */
@@ -2100,8 +2095,7 @@
     mask: var(--i) center / contain no-repeat;
   }
 
-  /* „ти“, one look wherever it marks the player: after their own wrong answer's words, their name on a board or a
-     duel's result. */
+  /* „ти“, one look wherever it marks the player: after their own wrong answer's words, their name on a board. */
   .yours,
   .you {
     color: var(--ink-3);
@@ -3446,20 +3440,6 @@
     font-size: 0.875rem;
   }
 
-  /* Played second in a duel: how the question went for the other, under the player's own verdict (run.ts). */
-  .their-line {
-    margin: 0;
-    padding: var(--space-2) var(--space-3);
-    border-radius: 14px;
-    background: var(--surface-2);
-    color: var(--ink-3);
-    font-weight: 800;
-  }
-
-  .their-line.right {
-    color: var(--ink);
-  }
-
   /* The game moving on by itself: a line filling while the answer shows; „Напред“ the one action. */
   .up-next {
     display: grid;
@@ -3660,41 +3640,8 @@
     }
   }
 
-  /* A chapter's game before it starts: its sheet, the glyph over its name and what it is. */
-  .start-leaf {
-    justify-items: center;
-    width: min(100%, 26rem);
-    padding: 24px 20px 28px;
-  }
-
-  .start-leaf .lead {
-    color: var(--on-sheet);
-  }
-
-  /* A duel before it starts: a card of the chapter's sheet's shape, the two face to face over what it is. */
-  .start-card {
-    justify-items: center;
-    width: min(100%, 26rem);
-    padding: 24px 20px 28px;
-  }
-
-  .start-faces {
-    display: flex;
-    gap: var(--space-3);
-  }
-
-  /* A phone on its side: no room for the faces over „Започни“, which would fall below the screen. */
+  /* A phone on its side: „Започни“ close under the words, never below the screen. */
   @media (orientation: landscape) and (max-height: 30rem) {
-    .start-faces {
-      display: none;
-    }
-
-    .start-card {
-      padding: 0;
-      background: none;
-      box-shadow: none;
-    }
-
     .start-screen {
       gap: var(--space-3);
       padding-top: 0;
@@ -3780,66 +3727,7 @@
     inset: -2px 0;
   }
 
-  /* Duels as cards (Приятели, screens/duelcards.ts), each all there is of its duel, told from a friend's row at a
-     glance: the two face to face (no name a link), how it stands between them, the duel question by question, and,
-     theirs to play, „Играй“ at its foot, the card's one action. One whose game the player has played has a button laid
-     over the whole of it to its questions. One a row, on a phone and a big screen alike. */
-  .duel-cards {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  /* Its layers its own (the names over its button): nothing of it rises over what scrolls over it (a sheet's head). */
-  .duel-card {
-    position: relative;
-    isolation: isolate;
-    display: grid;
-    gap: 10px;
-    width: 100%;
-    margin: 0;
-    padding: var(--space-4);
-    border: 0;
-    border-radius: var(--r-3);
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    text-align: start;
-    text-decoration: none;
-  }
-
-  /* The button to a card's questions, laid over the whole card: under a pointer, or reached by the keyboard, the card
-     lights by its line. */
-  .duel-card-open {
-    position: absolute;
-    inset: 0;
-    padding: 0;
-    border: 0;
-    border-radius: inherit;
-    background: transparent;
-    cursor: pointer;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .duel-card-open:hover {
-      box-shadow: inset 0 0 0 2px var(--line-2);
-    }
-  }
-
-  /* Reached by the keyboard, the house's ring (3px of ink), drawn inside the card, which would clip it outside. */
-  .duel-card-open:focus-visible {
-    outline: none;
-    box-shadow: inset 0 0 0 3px var(--ink);
-  }
-
-  /* A card on a sheet, the sheet's white around it: on the page's ground, as on the page. */
-  .duels-all .duel-card {
-    background: var(--bg);
-  }
-
-  /* A list a page at a time (the duels played, a chapter's facts): „По-нови“ and „По-стари“ either side of where the
+  /* A list a page at a time (a chapter's facts): „По-нови“ and „По-стари“ either side of where the
      page is. */
   .pages {
     display: flex;
@@ -3889,189 +3777,11 @@
     justify-self: end;
   }
 
-  /* The duels to play, one stack: the first challenged on top, the edges of one or two more under it, each a little
-     narrower, as sheets lie in a stack. */
-  .duel-pile {
-    position: relative;
-    isolation: isolate;
-    padding-bottom: 8px;
-  }
-
-  .duel-pile[data-more="2"] {
-    padding-bottom: 16px;
-  }
-
-  .duel-pile::before,
-  .duel-pile[data-more="2"]::after {
-    position: absolute;
-    z-index: -1;
-    inset: 0 var(--space-3) 0;
-    border-radius: var(--r-3);
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--line);
-    content: "";
-  }
-
-  .duel-pile[data-more="2"]::before {
-    bottom: 8px;
-  }
-
-  .duel-pile[data-more="2"]::after {
-    inset-inline: calc(var(--space-3) * 2);
-    z-index: -2;
-    opacity: 0.7;
-  }
-
-  /* The duel waiting for the player first: ringed in ink, „Играй“ in it. */
-  .duel-card.turn {
-    gap: var(--space-3);
-    padding: var(--space-4);
-    box-shadow: inset 0 0 0 3px var(--ink);
-  }
-
-  /* The two sides of one width, whatever their names, and the middle of one width on every card („Твой ред“, „8:6“
-     over „Равенство“, „Изтече“): the faces in the same place card after card. */
-  .duel-card-sides {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 6rem minmax(0, 1fr);
-    align-items: start;
-    align-self: center;
-    gap: var(--space-2);
-  }
-
-  /* A big screen: the two closer, in the card's middle (a column's width apart they were strangers), each avatar
-     beside its name, facing the other's; the card a line shorter for it. */
-  @media (min-width: 56.25rem) {
-    .duel-card-sides {
-      justify-self: center;
-      align-items: center;
-      width: min(100%, 30rem);
-    }
-
-    .duel-card-sides > .duel-card-side {
-      grid-template-columns: auto minmax(0, 1fr);
-      align-items: center;
-      justify-items: start;
-      gap: var(--space-2);
-      text-align: left;
-    }
-
-    .duel-card-sides > .duel-card-side:last-child {
-      grid-template-columns: minmax(0, 1fr) auto;
-      justify-items: end;
-      text-align: right;
-    }
-
-    .duel-card-sides > .duel-card-side:last-child > .avatar {
-      grid-area: 1 / 2;
-    }
-  }
-
-  .duel-card-side {
-    display: grid;
-    justify-items: center;
-    gap: 6px;
-    min-width: 0;
-    text-align: center;
-  }
-
-  /* A name as heavy as a friend's in the list (.friend-name). */
-  .duel-card-name {
-    max-width: 100%;
-    font: 800 0.875rem / 1.25 var(--font-sans);
-  }
-
-  .duel-card-mid {
-    display: grid;
-    align-self: center;
-    justify-items: center;
-    gap: 6px;
-    text-align: center;
-  }
-
-  .duel-card-state {
-    font: 900 1.0625rem / 1.2 var(--font-sans);
-  }
-
-  /* Nothing for the player to do: said quietly. */
-  :is(.s-theirs, .s-expired) .duel-card-state {
-    color: var(--ink-3);
-    font-weight: 800;
-  }
-
-  /* An open duel's time left, a played one's day: quiet under what's above it. */
-  :is(.duel-card-left, .duel-card-when) {
-    color: var(--ink-3);
-    font: var(--t-fine);
-  }
-
-  /* A played duel's score, a heavy numeral over its chip. */
-  .duel-card-score {
-    font: 900 2rem / 1 var(--font-numeral);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  /* Победа, Загуба, Равенство told apart at a glance, by fill and line, never by red or green: a win filled in ink
-     with its ✓ (right is ink, filled), a loss outlined and quiet, a draw outlined in ink. */
-  .duel-chip {
-    padding: 3px 10px;
-    border-radius: var(--radius-full);
-    color: var(--ink-3);
-    font: 800 0.8125rem / 1.25rem var(--font-sans);
-    white-space: nowrap;
-    box-shadow: inset 0 0 0 1.5px var(--line-2);
-  }
-
-  .duel-chip.won {
-    background: var(--ink);
-    color: var(--bg);
-    box-shadow: none;
-  }
-
-  .duel-chip.draw {
-    color: var(--ink);
-    box-shadow: inset 0 0 0 1.5px var(--ink);
-  }
-
-  /* What more a card says (the player's score while they wait, why it ran out, what broke a tie): one quiet line. */
-  .duel-card-note {
-    color: var(--ink-3);
-    font: var(--t-fine);
-    text-align: center;
-  }
-
-  /* A played duel's score: each side's a number of its own, of one width while the landing counts them up. */
-  .duel-score {
-    display: inline-block;
-    min-width: 0.6em;
-    text-align: center;
-  }
-
-  /* The duel question by question: the player's row of marks over the other's, each ten small squares (.mini, as
-     the boards draw them), whose it is before it. */
-  .duel-card-marks {
-    display: grid;
-    justify-content: center;
-    gap: 5px;
-  }
-
-  .duel-card-row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .duel-card-row .avatar.s {
-    --size: 20px;
-    margin: 0;
-  }
-
-  /* A game's questions gone over, in their dialog (results.ts, reviewSheet: the day's issue's, a chapter's game's, a
-     duel's): the game's sheet, a reading column wide, never the whole height of a phone (the page shows over it, and
-     a tap there puts it away); its head, „Въпросите“ and „Затвори“, stays as the questions scroll under it; under the
-     head whose questions they are, then each question a card. */
-  :is(.review-sheet, .duels-all) .sheet-panel {
+  /* A game's questions gone over, in their dialog (results.ts, reviewSheet: the day's issue's, Повторение's): the
+     game's sheet, a reading column wide, never the whole height of a phone (the page shows over it, and a tap there
+     puts it away); its head, „Въпросите“ and „Затвори“, stays as the questions scroll under it; under the head whose
+     questions they are, then each question a card. */
+  .review-sheet .sheet-panel {
     --pad: 20px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -4081,7 +3791,7 @@
     padding: 0 var(--pad) calc(var(--space-5) + env(safe-area-inset-bottom));
   }
 
-  :is(.review-sheet, .duels-all) .sheet-head {
+  .review-sheet .sheet-head {
     position: sticky;
     top: 0;
     z-index: 1;
@@ -4099,7 +3809,7 @@
   }
 
   @media (min-width: 56.25rem) {
-    :is(.review-sheet, .duels-all) .sheet-panel {
+    .review-sheet .sheet-panel {
       --pad: var(--space-6);
       max-height: calc(100% - 2 * var(--space-6));
       padding-bottom: var(--pad);
@@ -4122,7 +3832,7 @@
     opacity: 0;
     pointer-events: none;
     animation: lit 1.8s ease-out;
-    animation-delay: var(--lit-from, 0s); /* drawn anew mid-fade: on from where it was (duelcards.ts) */
+    animation-delay: var(--lit-from, 0s); /* drawn anew mid-fade: on from where it was */
   }
 
   @keyframes lit {
@@ -4136,17 +3846,16 @@
     }
   }
 
-  /* In a duel, how a question went for the two, side by side under it, each half the row: the player's on the left,
-     the other's on the right, as on the card. Right in ink, anything else quieter, so a question that parted them
-     shows at a glance. With large text, where two don't fit a row, one under the other. */
-  .duel-q-sides {
+  /* How a question went for a few friends, side by side under it: each by name and sign, right in ink, anything else
+     quieter, so a question that parted them shows at a glance. With large text, one under the other. */
+  .q-sides {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-3);
     margin: 0;
   }
 
-  .duel-q-side {
+  .q-side {
     display: flex;
     flex: 1 1 7rem;
     align-items: center;
@@ -4156,17 +3865,17 @@
     font-weight: 800;
   }
 
-  .duel-q-side.right {
+  .q-side.right {
     color: var(--ink);
   }
 
-  .duel-q-side .avatar.s {
+  .q-side .avatar.s {
     --size: 24px;
     margin: 0;
   }
 
   /* The day's questions gone over: how the player's friends who finished the day did with each, under how Bulgaria
-     did (results.ts, friendsOn). Up to four, each by name as a duel's sides are; more, two rows, those who got it and
+     did (results.ts, friendsOn). Up to four, each by name (.q-sides); more, two rows, those who got it and
      those who didn't: a few faces one over another, each ringed in the card's colour, the first names and how
      many more (on two lines rather than cut, on a narrow phone), and a chevron that turns as the row opens to its whole list. */
   .friends-on {
@@ -4179,7 +3888,7 @@
     gap: var(--space-2) var(--space-4);
   }
 
-  .friends-few .duel-q-side {
+  .friends-few .q-side {
     flex: 0 1 auto;
   }
 
@@ -4404,7 +4113,7 @@
     gap: 3px;
   }
 
-  /* A player's name as a link (a row of players, a board's, a request sent, a duel's faces: ui.ts, nameWords' one
+  /* A player's name as a link (a row of players, a board's, a request sent: ui.ts, nameWords' one
      span): one rule for all, never underlined at rest, where its place says it's a player's; under a pointer, the
      whole name, its words held whole too (an inline block takes no line from its link: „Таралеж 840“ was underlined
      only under „840“). */
@@ -4465,7 +4174,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* How it went, as a duel's side says it: the sign and the word, right in ink, the rest quieter. */
+  /* How it went, as a friend's side says it: the sign and the word, right in ink, the rest quieter. */
   .reviewed-says {
     display: flex;
     align-items: center;
@@ -4764,9 +4473,8 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* How you stand with a player, on their page under the head, on a card: its kicker („Приятели“, or the request), as
-     friends the duels between you as heavy numerals with their words under them (the duel's chips and scores' font),
-     else a line; the buttons last, the row's width on a phone, their own on a big screen. */
+  /* How you stand with a player, on their page under the head, on a card: its kicker („Приятели“, or the request), then a
+     line; the buttons last, the row's width on a phone, their own on a big screen. */
   .player-actions {
     display: grid;
     gap: var(--space-3);
@@ -4783,28 +4491,6 @@
   .player-relation {
     color: var(--ink);
     font: 700 1.0625rem / 1.35 var(--font-sans);
-  }
-
-  .player-record {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-6);
-  }
-
-  .player-stat {
-    display: grid;
-    gap: 4px;
-  }
-
-  .player-n {
-    color: var(--ink);
-    font: 900 3rem / 0.85 var(--font-numeral);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .player-stat-word {
-    color: var(--ink-3);
-    font: 800 0.875rem / 1.2 var(--font-sans);
   }
 
   .player-buttons {
@@ -4977,20 +4663,6 @@
     text-align: center;
   }
 
-  /* Under a result, after its gold button: „Прегледай въпросите“ and the other ways on, plain and the same size, side
-     by side where they fit (one above the other on a narrow phone). */
-  /* The other ways on, of one size: side by side in equal columns where they fit, else one under another. */
-  .result-actions {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
-    gap: var(--space-2);
-  }
-
-  .result-actions .btn {
-    padding-inline: var(--space-4);
-    white-space: nowrap;
-  }
-
   /* ---- Алманах: a chapter's entries (the book's leaves are drawn on the stage, below) ---- */
 
   /* Finding a fact. */
@@ -5015,11 +4687,6 @@
 
   .search input::-webkit-search-cancel-button {
     -webkit-appearance: none;
-  }
-
-  .chapter-play {
-    display: grid;
-    gap: var(--space-2);
   }
 
   /* The facts: ink a card with an ink edge, grey a thin solid outline and lighter words. An entry reads in the order
@@ -5222,7 +4889,7 @@
     font: var(--t-note);
   }
 
-  /* The chapter's pages, as the duels played turn theirs (.pages). */
+  /* The chapter's pages (.pages). */
   .chapter-facts .pages {
     margin-top: var(--space-4);
   }
@@ -5335,27 +5002,6 @@
     font: var(--t-note);
   }
 
-  /* A friend's duel waiting, under the streak: the sender's face, the line, „Играй“ at its end (never the cover's
-     action: an outlined button). */
-  .duel-waiting {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--r-3);
-    background: var(--surface);
-  }
-
-  .duel-waiting-text {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-  }
-
-  .duel-waiting-text a {
-    color: var(--ink-2);
-  }
-
   /* ---- The day's result, in its budget's order: the score on its sheet, what the day wrote in the book, the friends,
      the action, tomorrow; the questions and their facts a tap away, in their dialog ---- */
 
@@ -5365,17 +5011,6 @@
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: var(--space-5);
-  }
-
-  /* The score: the cover's heavy numeral on the sheet of the issue's first chapter, the tiles under it, then how many
-     knew the tenth and how all of България did. It lands from a little bigger (feel.ts). */
-  .score-leaf {
-    gap: 14px;
-    padding: 20px 18px 20px;
-  }
-
-  .score-kicker {
-    color: var(--on-sheet);
   }
 
   .score {
@@ -5408,31 +5043,6 @@
     font: 800 0.9375rem / 1.2 var(--font-sans);
   }
 
-  /* On the sheet, a hollow or a half tile is see-through: a faint wash of white, its line in the sheet's ink, faded,
-     so that it stays quieter than a right one (on white with the chapter's deep line it outshone them, worst on a
-     chapter's game, all one colour). */
-  .score-leaf .tile:is(.wrong, .near, .void) {
-    background-color: rgb(255 255 255 / 0.25);
-  }
-
-  .score-leaf .tile:is(.wrong, .void) {
-    outline-color: rgb(22 19 43 / 0.55);
-  }
-
-  .score-leaf .tile.near {
-    box-shadow: inset 0 0 0 2.5px rgb(22 19 43 / 0.55);
-  }
-
-  /* A small phone (or large text): ten in a row would be specks of 20px; two rows of five, as the share's card draws
-     them, each a finger's size. */
-  @media (max-width: 22.5rem) {
-    .score-leaf .tiles {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 6px;
-      max-width: 16.5rem;
-    }
-  }
-
   .tenth {
     font: 800 0.9375rem / 1.3 var(--font-sans);
   }
@@ -5442,30 +5052,6 @@
     justify-self: center;
     gap: 6px;
     color: #fff;
-  }
-
-  /* Ten of ten: the game's mark drawn large beside the score, petal by petal (feel.ts), „Всички верни“ under it at the
-     date's size. The sheet takes a second column for it, beside the date and the score; the rest runs the whole
-     width under them. */
-  .score-leaf:has(> .perfect) {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .score-leaf:has(> .perfect) > * {
-    grid-column: 1 / -1;
-  }
-
-  .score-leaf:has(> .perfect) > :is(.score-kicker, .score) {
-    grid-column: 1;
-  }
-
-  .score-leaf > .perfect {
-    display: grid;
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    align-self: center;
-    justify-items: center;
-    gap: 6px;
   }
 
   .perfect-words {
@@ -5725,18 +5311,6 @@
     gap: var(--space-3);
   }
 
-  /* A friend's duel, the result's action: whose it is over the button, as the cover's duel row says it. */
-  .result-duel-from {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 0;
-  }
-
-  .result-duel-from > span {
-    min-width: 0;
-  }
-
   /* Yesterday's issue finished after midnight: today's date set big, its words beside it, the way on to it. */
   .tomorrow {
     display: grid;
@@ -5866,13 +5440,6 @@
     height: 20px;
   }
 
-  /* A chapter game's ways on after its one action: quiet links in a line, wrapping where they must. */
-  .result-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-5);
-  }
-
   /* The share sheet: the card a link's preview shows, the text, the ways to send it. */
   /* The title and „Затвори“ on a line while they fit, „Затвори“ under it with large text: the title's words whole. */
   .sheet-head {
@@ -5962,13 +5529,6 @@
     }
   }
 
-  /* A chapter's or a duel's result (results.ts, scoreCard): the score as the day's is. */
-  .score-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-  }
-
   .card.hero > .trail {
     margin-top: var(--space-2);
   }
@@ -5976,7 +5536,7 @@
   /* ---- Rows of players: the friends, on Приятели ---- */
 
   /* A friend's row (ui.ts, playerRow): the avatar; the name across the row (on two lines rather than cut); their day
-     on a line under it; and at the row's end, a friend's duel. */
+     on a line under it; and at the row's end, „Премахни“ while changing the list. */
   .friend {
     display: grid;
     align-items: center;
@@ -5986,7 +5546,7 @@
   }
 
   /* The avatar level with the name, at the row's top however tall the row grows (a name on two lines, a line more
-     under it), never centred on the whole row below the name; „Дуел“ in the row's middle. */
+     under it), never centred on the whole row below the name; „Премахни“ in the row's middle. */
   .friend {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
@@ -6033,7 +5593,7 @@
     font-size: 0.875rem;
   }
 
-  /* A friend's way to a duel, a button (or „Премахни“), at the row's end: 44px to tap, the row no taller for it. */
+  /* „Премахни“ at a friend's row's end: 44px to tap, the row no taller for it. */
   .friend-act {
     grid-area: act;
     justify-self: end;
@@ -6042,24 +5602,6 @@
   .btn.friend-act {
     min-height: 2.75rem;
     padding-inline: var(--space-4);
-  }
-
-  /* The duels between the two, in words, under the name: the record heavier. */
-  .friend-record {
-    color: var(--ink-3);
-    font: var(--t-fine);
-  }
-
-  .friend-record b {
-    color: var(--ink-2);
-    font-weight: 800;
-  }
-
-  /* Three duels sent wait for the friend: why „Дуел“ is off, under the record. */
-  .friend-full {
-    flex-basis: 100%;
-    color: var(--ink-3);
-    font: var(--t-fine);
   }
 
   .friend-text {
@@ -6576,8 +6118,8 @@
     }
 
     /* A page's buttons are a hand's width (22rem), not the column's, at its left, the gold one first: the day's, a
-       page's own, and a group of them (.actions: under a result, Дуел's), side by side where two fit, the
-       plain ones after the gold one (a result's .result-actions gives the group its buttons) and as tall as it. A line
+       page's own, and a group of them (.actions), side by side where two fit, the
+       plain ones after the gold one and as tall as it. A line
        about the gold one sits under it. */
     :is(.day, .screen) > .btn {
       max-width: 22rem;
@@ -6589,24 +6131,9 @@
       gap: var(--space-3);
     }
 
-    .actions > .result-actions {
-      display: contents;
-    }
-
-    /* A chapter game's result on its right page (results.ts, summary): its action the page's width, as the day's. */
+    /* A result's action on its right page: the page's width. */
     .summary.spread .actions {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    /* Three ways on under a result (a chapter's game: „Още десет въпроса“, „Прегледай въпросите“, „Към темата“):
-       one row of three, each a third. */
-    .summary > .actions:has(> .result-actions > :nth-child(2):last-child) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .actions > :not(.btn, .result-actions, .link) {
-      grid-column: 1 / -1;
-      max-width: 22rem;
     }
 
     /* In a game: the question and its answers bigger, read from further away; a choice's answers two by two. A
@@ -7319,14 +6846,14 @@
   }
 
   /* A player's row: the avatar over nothing but itself, the name across the row, their day under it all (a board's
-     under its place too) and a friend's way to a duel beside it. */
+     under its place too) and „Премахни“ beside it. */
   .tight .friend {
     grid-template-areas:
       "pic name name"
       "day day act";
   }
 
-  /* A friend's day: their score and the duels between you, one under the other. */
+  /* A friend's day: one line under another. */
   .tight .friend > .friend-day {
     flex-direction: column;
   }
@@ -7338,35 +6865,6 @@
 
   .tight .streak-chip .status-text {
     flex: 1 1 100%;
-  }
-
-  /* A duel's card: the two under each other, how it stands between them, each a row (the avatar, the name beside
-     it with the card's width for its words). */
-  .tight .duel-card-sides {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3);
-  }
-
-  .tight .duel-card-side {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    justify-items: start;
-    gap: var(--space-3);
-    text-align: left;
-  }
-
-  .tight .duel-card-mid {
-    justify-self: start;
-    justify-items: start;
-    text-align: left;
-  }
-
-  .tight .duel-card-note {
-    text-align: left;
-  }
-
-  .tight .duel-card-marks {
-    justify-content: start;
   }
 
   /* Today's issue out: its date over its words, which have the column's width. */
@@ -7573,41 +7071,6 @@
   .tighter .run-question .after .crowd-says {
     font-size: 0.8125rem;
     line-height: 1.25;
-  }
-
-  /* A result's plain buttons keep their words on one line while they can, then wrap them. */
-  .tight .result-actions .btn {
-    white-space: normal;
-  }
-
-  /* A friend's duel waiting (Днес): the face and the line, which has the row's width beside it, „Играй“ under the
-     line (beside them both, the line was a word or two wide and the row taller than the screen). */
-  .tight .duel-waiting {
-    flex-wrap: wrap;
-    align-items: flex-start;
-  }
-
-  .tight .duel-waiting-text {
-    flex-basis: calc(100% - 52px);
-  }
-
-  .tight .duel-waiting > .btn {
-    margin-left: 52px;
-  }
-
-  /* Ten of ten: the mark and „Всички верни“ a row over the date and the score, which have the sheet's width (in a
-     column beside them, the score read „1“ over „0“ and the date a letter to a line). */
-  .tight .score-leaf:has(> .perfect) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .tight .score-leaf > .perfect {
-    display: flex;
-    grid-row: auto;
-    grid-column: 1;
-    align-items: center;
-    justify-self: start;
-    gap: var(--space-3);
   }
 
   .tight .perfect-mark {
@@ -8047,14 +7510,13 @@
     border-radius: 0;
   }
 
-  /* Under the dial, on the stage itself, nothing boxed: the streak (its number in the player's yellow), and a friend's
-     duel waiting, each a line between hairlines. */
+  /* Under the dial, on the stage itself, nothing boxed: the streak (its number in the player's yellow), a line
+     between hairlines. */
   :where(:root[data-heat]) .today-side {
     max-width: 30rem;
   }
 
-  :where(:root[data-heat]) :is(.today, .result) .streak-chip,
-  :where(:root[data-heat]) :is(.today, .result) .duel-waiting {
+  :where(:root[data-heat]) :is(.today, .result) .streak-chip {
     justify-content: center;
     padding: var(--space-3) 0;
     border-top: 1px solid var(--line);
@@ -8082,14 +7544,6 @@
   :where(:root[data-heat]) :is(.today, .result) .streak-chip.unlit .streak-flame path:nth-child(2) {
     fill: none;
     stroke: #fff;
-  }
-
-  :where(:root[data-heat]) :is(.today, .result) .duel-waiting .btn {
-    border-color: rgb(255 255 255 / 0.85);
-    background: none;
-    color: #fff;
-    font: italic 900 calc(10px + 0.625rem) / 1 var(--display);
-    text-transform: uppercase;
   }
 
   /* ---- Днес played, on the stage: the cover's masthead and dial, the score in its middle in the player's yellow;
@@ -8794,10 +8248,6 @@
     margin: 6px 0 0;
     color: var(--ink-3);
     font: var(--t-note);
-  }
-
-  .book-leaf .chapter-play {
-    margin-block: 12px 18px;
   }
 
   /* The entries: ink ruled down the side in the chapter's colour, pencil dashed in grey and lighter. */

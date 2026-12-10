@@ -12,11 +12,10 @@ import { preparePush } from "./lib/push.ts";
 import { path, start } from "./lib/router.ts";
 import { prepareSound } from "./lib/sound.ts";
 import { almanac, chapter as bookChapter } from "./screens/almanac.ts";
-import { duelOne } from "./screens/duel.ts";
 import { friends } from "./screens/friends.ts";
 import { me } from "./screens/me.ts";
 import { missing } from "./screens/missing.ts";
-import { chapter, recall } from "./screens/play.ts";
+import { recall } from "./screens/play.ts";
 import { playerProfile } from "./screens/player.ts";
 import { settings } from "./screens/settings.ts";
 import { signInPage } from "./screens/signin.ts";
@@ -25,12 +24,11 @@ import { cover, friendsNews, myFace, playing, user, watchNews } from "./state.ts
 import { avatar, rosette } from "./ui.ts";
 
 /** The three places (DECISIONS.md, „The direction“): where each goes, its name, and which paths are part of it. A game
- * of the day is played on Днес, and its board is on its result; a chapter's from its chapter in the Алманах; a duel
- * is the friends'. */
+ * of the day is played on Днес, and its board is on its result; Повторение too, after it. */
 const places: [href: string, label: string, icon: string, here: (p: string) => boolean][] = [
   ["/", "Днес", "today", (p) => p === "/" || p === "/recall"],
-  ["/almanac", "Алманах", "book", (p) => /^\/(almanac|play)(\/|$)/.test(p)],
-  ["/friends", "Приятели", "friends", (p) => /^\/(friends|duel|players)(\/|$)/.test(p)],
+  ["/almanac", "Алманах", "book", (p) => /^\/almanac(\/|$)/.test(p)],
+  ["/friends", "Приятели", "friends", (p) => /^\/(friends|players)(\/|$)/.test(p)],
 ];
 
 reportErrors();
@@ -96,9 +94,7 @@ function draw(root: HTMLElement): void {
     main,
     [
       { path: /^\/$/, view: today },
-      { path: /^\/play\/([a-z]+)$/, view: chapter },
       { path: /^\/recall$/, view: recall },
-      { path: /^\/duel\/([0-9]+)$/, view: duelOne },
       { path: /^\/almanac$/, view: almanac },
       { path: /^\/almanac\/([a-z]+)$/, view: bookChapter },
       { path: /^\/friends$/, view: friends },

@@ -1,14 +1,10 @@
-// Приятели, one of the three places, one page with no tabs (owner, 2026-11-22: both in sight at once): requests, the
-// duels open, the friends and the way to add one, the duels finished, in the order DESIGN.md („Places“) and
-// DECISIONS.md (duels, friends) give. Each duel is its card (screens/duelcards.ts); one named in the address
-// (`?duel=<id>`: just played, or an old link to it: screens/duel.ts) is first in its group. The day among friends is
-// on Днес's result (today.ts, rivals).
+// Приятели, one of the three places, one page with no tabs: requests, the friends and the way to add one, in the order
+// DESIGN.md („Places“) gives. The day among friends is on Днес's result (today.ts, rivals).
 
-import { news } from "../game/news.ts";
 import { shareWordsOut } from "../game/share.ts";
 import { api, errorText, lastOf, setIfNew } from "../lib/api.ts";
 import { type Child, h, lifetime, onCleanup, signal, when } from "../lib/dom.ts";
-import { go, title } from "../lib/router.ts";
+import { title } from "../lib/router.ts";
 import { withWord } from "../lib/words.ts";
 import { player, sawFriends, user } from "../state.ts";
 import {
@@ -20,23 +16,15 @@ import {
   nameWords,
   playerRow,
   profileHref,
-  record,
   sheet,
   who,
 } from "../ui.ts";
-import { type Accepted, acceptedLine, type Duels, type DuelView, startDuel } from "./duel.ts";
-import { duelGroup } from "./duelcards.ts";
 
 interface Friend {
   id: number;
   name: string;
   tag: string;
   face?: number;
-  won: number;
-  lost: number;
-  drawn: number;
-  /** Three duels the player sent wait for them: no new one until they play one (play.Friend.Full). */
-  full?: boolean;
 }
 
 /** A friend request: from someone (to you), or to someone or an email address (from you). */
@@ -50,6 +38,30 @@ interface Request {
   /** The issue whose shared link it came by (play.AskSharer): to the one asked, said under who asks; to its sender, in
    * place of whom it went to, who stays unnamed unless they say yes. */
   via?: number;
+}
+
+/** A friend's yes to the player's request, as Приятели hears of it (play.AcceptedOf). */
+interface Accepted {
+  id: number;
+  name: string;
+}
+
+/** The friends whose yes was told on this page already: Приятели drawn again doesn't say it twice. */
+const toldHere = new Set<number>();
+
+/** Tells a friend's yes once, wherever the player is signed in (the server keeps it as told, play.ToldAccepted):
+ * whether it's news here. */
+function toldOnce(friend: number): boolean {
+  if (toldHere.has(friend)) return false;
+  toldHere.add(friend);
+  api("POST", `/api/friends/${friend}/told`).catch(() => {});
+  return true;
+}
+
+/** A friend said yes to the player's request: said once, in Приятели, over the friends. */
+function acceptedLine(a?: Accepted | null): Child {
+  if (!a || !toldOnce(a.id)) return null;
+  return h("p", { class: "notice accepted-notice", role: "status" }, `${a.name} прие поканата ти за приятелство.`);
 }
 
 interface Friends {
@@ -67,28 +79,11 @@ export function friends(): Child {
   return h("section", { class: "screen" }, h("h1", { class: "sr" }, "Приятели"), page());
 }
 
-/** The page: who asks to be friends, the duels open, the friends (each with their day and the duels between you, a
- * duel a tap away; while changing the list, removing them), the one field to add more and the requests that wait for
- * an answer, then the duels played. */
+/** The page: who asks to be friends, the friends (while changing the list, removing them), the one field to add more
+ * and the requests that wait for an answer. */
 function page(): Child {
-  const asked = new URLSearchParams(location.search);
-  // The duel named in the address (just played, or an old link to its page): first in its group, where its result
-  // lands once (duelcards.ts), with what its game brought under it, asked for once (game/news.ts: it marks the game
-  // as told). One that isn't among those listed (older than the last ten) is asked for by itself.
-  const named = Number(asked.get("duel")) || 0;
-  // Come back to (or come to from a duel's game, which asked for them as it ended: screens/duel.ts), the page as it
-  // was last shown, at once, the duel named first in its group, and anew in place where it has changed (api.ts,
-  // lastOf).
+  // Come back to, the page as it was last shown, at once, and anew in place where it has changed (api.ts, lastOf).
   const data = signal<Friends | null>(lastOf<Friends>("/api/friends") ?? null);
-  const duels = signal<Duels | null>(lastOf<Duels>("/api/duels") ?? null);
-  const had = duels.peek();
-  const top = signal<DuelView | null>(
-    (named && had && [...had.yours, ...had.theirs, ...had.played].find((o) => o.id === named)) || null,
-  );
-  const landing = top.peek();
-  let brought: Child = landing?.runId && landing.state !== "yours" ? news(landing.runId) : null;
-  // Brought into sight once this visit, as the page opens (duelcards.ts).
-  const sight = { done: false };
   const error = signal("");
   // Where the error is said: by the list (most of what fails), or by the requests sent, whose „Отмени“ is below it.
   const errorAt = signal<"list" | "sent">("list");
@@ -98,30 +93,17 @@ function page(): Child {
   // A friend's yes, told once over the friends: kept as it was said while the list is asked again.
   const yes = signal<Child>(null);
 
-  // The page gone, an answer still on its way does nothing (news marks what it brings as told).
+  // The page gone, an answer still on its way does nothing.
   const life = lifetime();
   const load = async () => {
     if (!user.peek()) return;
     try {
-      const [f, d] = await Promise.all([api<Friends>("GET", "/api/friends"), api<Duels>("GET", "/api/duels")]);
+      const f = await api<Friends>("GET", "/api/friends");
       if (life.aborted) return;
-      if (named) {
-        const first =
-          [...d.yours, ...d.theirs, ...d.played].find((o) => o.id === named) ??
-          top.peek() ??
-          (await api<{ duel: DuelView }>("GET", `/api/duels/${named}`).then(
-            (r) => r.duel,
-            () => null,
-          ));
-        if (life.aborted) return;
-        if (first?.runId && first.state !== "yours" && !brought) brought = news(first.runId);
-        top.set(first);
-      }
       failed.set(null);
       // Drawn anew only when something changed: a look every quarter minute that found the same would otherwise
       // rebuild the lists under the pointer (a tooltip showing, a row hovered, gone).
       setIfNew(data, f);
-      setIfNew(duels, d);
       if (f.accepted && !yes.peek()) yes.set(acceptedLine(f.accepted));
     } catch (err) {
       // A look again that failed, with the list on the screen, waits for the next one quietly.
@@ -129,8 +111,7 @@ function page(): Child {
     }
   };
   load();
-  // Friend requests and duels come and go (someone asks, or takes it back; a friend plays): look again while the
-  // screen is open.
+  // Friend requests come and go (someone asks, or takes it back): look again while the screen is open.
   const every = setInterval(() => {
     if (!document.hidden) load();
   }, 15_000);
@@ -145,8 +126,7 @@ function page(): Child {
       error.set(errorText(err));
     }
   };
-  // A friend removed, once the player says so on a sheet over the page: at once, the duels open between them ending
-  // with it (play.Unfriend).
+  // A friend removed, once the player says so on a sheet over the page (play.Unfriend).
   const remove = (f: Friend) =>
     sheet({}, (close) => {
       const yes = () => {
@@ -160,7 +140,6 @@ function page(): Child {
         "div",
         { class: "card sheet-panel stack" },
         h("h2", { id: "sheet-title" }, `Премахваш ли ${f.name} от приятелите си?`),
-        h("p", { class: "muted" }, "Незавършените дуели между вас свършват."),
         h("button", { class: "btn danger big", type: "button", onclick: yes }, "Премахни"),
         h("button", { class: "link tap sheet-skip", type: "button", onclick: close }, "Отказ"),
       );
@@ -175,27 +154,15 @@ function page(): Child {
       await api("DELETE", `/api/friends/requests/${r.id}`);
       await load();
     }, at);
-  // A duel with a friend: started (theirs to play once the player has), and played on its page.
-  const challenge = (f: Friend) =>
-    act(async () => {
-      const d = await startDuel(f.id);
-      if (d) go(`/duel/${d.id}`);
-    });
   // Made once: what it says after a request stays while the list around it is drawn again.
   const adder = addFriend(load);
 
-  // A group of duels, drawn once the duels are in (duelcards.ts).
-  const group = (which: "open" | "played") => () => {
-    const d = duels();
-    return d ? duelGroup(which, d, top(), brought, sight) : null;
-  };
-
   // A player's lists not here yet (the first open, a notification's tap on a slow line): „…“, then the page whole,
-  // not the friends' heading alone, pushed down as the requests and duels come above it. A new visitor's page (no
-  // player: nothing to ask for) and a failure are drawn at once.
+  // not the friends' heading alone, pushed down as the requests come above it. A new visitor's page (no player:
+  // nothing to ask for) and a failure are drawn at once.
   return when(
     () => !user() || data() || failed(),
-    () => [invitations(), group("open"), friendsList(), adding(), group("played")],
+    () => [invitations(), friendsList(), adding()],
     () => h("p", { class: "muted" }, "…"),
   );
 
@@ -265,7 +232,7 @@ function page(): Child {
                 h(
                   "p",
                   { class: "muted friends-none" },
-                  "Добави приятели, за да играете дуели и да виждате всеки ден как сте изиграли днешния брой.",
+                  "Добави приятели, за да виждате всеки ден как сте изиграли днешния брой.",
                 ),
                 h(
                   "button",
@@ -291,7 +258,6 @@ function page(): Child {
                 row(
                   f,
                   () => remove(f),
-                  () => challenge(f),
                   editing,
                   d.friends.some((o) => o.id !== f.id && o.name === f.name),
                 ),
@@ -300,7 +266,7 @@ function page(): Child {
           : h(
               "p",
               { class: "muted friends-none" },
-              "Още нямаш приятели тук. С приятел можете да играете дуели: едни и същи десет въпроса, всеки ги играе, когато може. И всеки ден ще виждате как сте изиграли днешния брой. Добави приятел по потребителско име или имейл.",
+              "Още нямаш приятели тук. С приятел всеки ден ще виждате как сте изиграли днешния брой. Добави приятел по потребителско име или имейл.",
             );
       },
       // Outside the parts drawn again on each look (every 15 s): drawn again, its field would lose the focus mid-word.
@@ -449,40 +415,19 @@ function addFriend(reload: () => Promise<void>): Child {
   );
 }
 
-/** A friend: their name (with their @username only where another friend has the same name: `same`); under it the
- * duels between the two in words, the one count kept between two players („Дуели помежду ви: печелиш 3, губиш 1“;
- * „Още нямате дуели“ before the first: owner, 2026-11-22, the words the new duel picker had; how they did today is
- * the day's board's); while three duels the player sent wait for them (`full`), a line that says so, and „Дуел“ off
- * until they play one; and „Дуел“, a button, at its end (while changing the list, „Премахни“ instead). */
-function row(f: Friend, remove: () => void, challenge: () => void, editing: () => boolean, same = false): Child {
-  const played = f.won + f.lost + f.drawn;
+/** A friend: their name (with their @username only where another friend has the same name: `same`); while changing
+ * the list, „Премахни“ at its end. */
+function row(f: Friend, remove: () => void, editing: () => boolean, same = false): Child {
   return playerRow(
     "friend",
     f,
     f.tag,
     [nameWords(f.name), h("span", { class: same ? "friend-tag same" : "friend-tag" }, ` @${f.tag}`)],
-    [
-      h(
-        "span",
-        { class: "friend-record" },
-        played ? ["Дуели помежду ви: ", h("b", null, record(f.won, f.lost, f.drawn))] : "Още нямате дуели",
-      ),
-      f.full ? h("span", { class: "friend-full" }, "Три дуела чакат. Нов — щом изиграе един от тях.") : null,
-    ],
+    null,
     null,
     () =>
       editing()
         ? h("button", { class: "link muted tap friend-act", type: "button", onclick: remove }, "Премахни")
-        : h(
-            "button",
-            {
-              class: "btn inline friend-act",
-              type: "button",
-              disabled: !!f.full,
-              "aria-label": `Дуел ${withWord(f.name)}`,
-              onclick: challenge,
-            },
-            "Дуел",
-          ),
+        : null,
   );
 }

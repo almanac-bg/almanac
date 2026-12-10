@@ -2,8 +2,8 @@
 // (whose book, what it knows, what's in pencil, the days in a row) and its contents, a line a chapter: the chapter's
 // seal (its grade, wax in its colour), its name, dots, the grade in words and its facts in ink. Beside them (under
 // them on a phone) the chapter last written in, its latest few entries. A chapter (/almanac/<chapter>) is a leaf of
-// the book: its head (the seal, the grade, what it knows and has in pencil, what's left to the next grade),
-// „Игра по тема“, and its entries, ink („Знам го“) and pencil („В молив“), the latest first, a page at a time, found
+// the book: its head (the seal, the grade, what it knows and has in pencil, what's left to the next grade), and
+// its entries, ink („Знам го“) and pencil („В молив“), the latest first, a page at a time, found
 // by their words. How well a player knows a chapter (mastery) is the game's own, never shown.
 
 import type { Credit, Picture } from "../game/types.ts";
@@ -55,8 +55,8 @@ interface Learned {
   /** Written in ink (right in its issue, met there first), else in grey, as met (play/ink.go). */
   ink?: boolean;
   at: number;
-  /** Where it was met: the day's ten (its issue), a chapter's game, a duel. */
-  kind?: "day" | "chapter" | "duel" | "recall";
+  /** Where it was met: the day's ten (its issue), or Повторение; none for a game of before (play.Learned.Kind). */
+  kind?: "day" | "recall";
   issue?: number;
   /** A picture question's picture (a choice of pictures', its answer's), as the play screen has it, and whose it is. */
   image?: Picture;
@@ -233,7 +233,7 @@ function chapterHead(id: string, level: number, ink: number, pencil: number, tag
   );
 }
 
-/** A chapter of the book (/almanac/<chapter>): its head on its sheet, „Игра по тема“, and its facts as entries, the
+/** A chapter of the book (/almanac/<chapter>): its head on its sheet, and its facts as entries, the
  * latest first, a page at a time, found by their words. Its page and search are in the address (?page=2&q=…), so back
  * to it, or a reload, opens the same. Opened at facts (?fact=<id>, one for each: the day's result's, of the facts the
  * day wrote), it opens on the page that holds them, the first of them in sight, each tinted in the chapter's colour
@@ -388,7 +388,6 @@ export function chapter([id = ""]: string[]): Child {
         const ink = f?.ink[id] ?? 0;
         return [chapterHead(id, r?.level ?? 0, ink, f?.pencil?.[id] ?? 0, "h1"), r ? nextGrade(r, ink) : null];
       },
-      h("div", { class: "chapter-play" }, h("a", { class: "btn primary", href: `/play/${id}` }, "Играй 10 въпроса")),
       h(
         "section",
         { class: "sect chapter-facts page-2" },
@@ -456,16 +455,7 @@ function nextGrade({ level, nextAt }: Rank, ink: number): Child {
 /** Where a fact was met, as its entry's dateline says it: „20 ноем. · Брой 9“. */
 function whence(f: Learned): string {
   const day = dateWords(dayInBulgaria(new Date(f.at)), true);
-  const from =
-    f.kind === "day" && f.issue
-      ? `Брой ${f.issue}`
-      : f.kind === "duel"
-        ? "Дуел"
-        : f.kind === "recall"
-          ? "Повторение"
-          : f.kind
-            ? "Игра по тема"
-            : "";
+  const from = f.kind === "day" && f.issue ? `Брой ${f.issue}` : f.kind === "recall" ? "Повторение" : "";
   return from ? `${day} ·\u00a0${from}` : day;
 }
 
@@ -552,7 +542,7 @@ function showPicture(f: Learned, im: Picture): void {
 /** Whether the chapter drawn next is come to by a turn of its pages (pager). */
 let turned = false;
 
-/** The chapter's pages, as the duels played turn theirs (duelcards.ts, allPlayed): „По-нови“ and „По-стари“ either side
+/** The chapter's pages: „По-нови“ and „По-стари“ either side
  * of where the page is („Страница 2 от 4“), each off at its end; each a link to its page, so a page is an entry of the
  * history. */
 function pager(now: number, pages: number, href: (to: number) => string): Child {

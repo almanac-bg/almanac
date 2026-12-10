@@ -1,6 +1,7 @@
-// Package play is the game: runs through a set of questions (the day's, a chapter's: chapters.go, a duel's), one
-// question at a time, against the server's clock; duels, kept as runs; friends; and the Арена, matches of twenty apart
-// from the rest (arena.go).
+// Package play is the game: runs through a set of questions (the day's, and Повторение's: recall.go), one question at
+// a time, against the server's clock; the Алманах they write; friends; and the Арена, matches of twenty apart from the
+// rest (arena.go). Runs of the kinds that went (a chapter's game, a duel's: the owner, 2026-12-09) stay as history: the
+// facts they wrote are the book's, and nothing plays them on.
 //
 // A question's time runs only while it's shown: Show starts it, Answer stops it. How long it is is the server's
 // (Limit): by how much the question gives to read, at a slow reader's pace, never under its kind's floor; an answer the
@@ -16,15 +17,13 @@
 // full time past the close, as its answer would (lastClose, settles). A question is graded against
 // the version of it that showed, whatever the bank has become meanwhile (versions.go); the day's ten hold still for their day, and one found wrong during it counts for nobody that day (day.go). Everything a
 // run does goes through the database, so a refresh, a second tab or a restart of the server changes nothing. A run left
-// half-way goes on where it stopped: the day's when the player comes back to it that day (a run of the day's questions
-// ends with its day, DayGrace after: dayOver); a chapter's only on the page that played it, by its id (a reload): left
-// for another page, it's over, and the chapter starts anew (StartChapter). A game played quicker than a person plays counts for its player alone (fair.go).
+// half-way goes on where it stopped, when the player comes back to it that day (a run of the day's questions, or a
+// recall, ends with its day, DayGrace after: dayOver). A game played quicker than a person plays counts for its player
+// alone (fair.go).
 //
-// No game deals a player again what they've played, in any game, while the bank has questions they haven't: a
-// chapter's, a duel's are drawn for all their players, those none of them has seen first, then those the fewest have
-// (choose, seenAmong); the Арена's questions are drawn so too, and what it served a player counts as played (seenBy). One
-// repeats by design: the day (the same ten for everyone). TestNothingPlayedAgain holds it, for
-// every way a game starts.
+// The Арена deals a player first what they haven't played, in any game, while the bank has questions they haven't
+// (choose, seenBy); what it served a player counts as played. Two repeat by design: the day (the same ten for
+// everyone), and Повторение (the facts in pencil, back to be inked).
 //
 // A guest who signs in to their account brings everything along (Merge), and a player who goes leaves others'
 // history whole (Forget): merge.go, checked against the schema so that no table of a player's is left out.
@@ -97,13 +96,12 @@ var Bulgaria, _ = time.LoadLocation("Europe/Sofia")
 // Errors a player may cause.
 var (
 	ErrNoRun      = errors.New("no such run")
-	ErrNoChapter  = errors.New("no such chapter")
 	ErrOutOfStep  = errors.New("not the question now")
 	ErrBadAnswer  = errors.New("an answer the question can't take")
 	ErrNoQuestion = errors.New("no questions to play")
 	// ErrDayOver is a run of the day's questions played on after its day (dayOver).
 	ErrDayOver = errors.New("the run's day is over")
-	// ErrReviewOver is a game gone over after its day (Review: never a duel).
+	// ErrReviewOver is a game gone over after its day (Review).
 	ErrReviewOver = errors.New("the game's review is over")
 )
 
@@ -117,10 +115,8 @@ type Game struct {
 	// CrowdMin, if set, is how many answers a question needs before how players answered it shows, the day's
 	// players' and everyone's (CrowdFrom, DayCrowdFrom when 0; the browser tests make it 1).
 	CrowdMin int
-	// DuelNews, if set, tells a player a duel's news another player caused (duels.go: sent to them, or played back).
-	DuelNews func(context.Context, DuelNews)
 
-	hard      snapshot[*hardnesses] // how hard each question is (mastery.go)
+	hard      snapshot[*hardnesses] // how hard each question is (hardness.go)
 	crowds    snapshot[crowds]      // how players have answered each question (crowd.go)
 	dayCrowds dayCrowdCache         // how the day's players have answered its questions (crowd.go)
 	boards    boardCache            // the days' boards (board.go)
@@ -128,8 +124,7 @@ type Game struct {
 	drawn     func(day string)      // if set, told of each day ahead drawn (tests make the drawing slow with it)
 	versions  versions              // the questions' versions kept (versions.go)
 
-	later  laters                  // what follows the runs just finished, under way (after.go)
-	skills memo[skillsKey, skills] // each player's abilities, kept while their games stand (memo.go)
+	later laters // what follows the runs just finished, under way (after.go)
 }
 
 func New(db *store.DB, b func() *bank.Bank) *Game {
@@ -184,13 +179,16 @@ func scanRun(row scanner) (*run, error) {
 	return &r, json.Unmarshal([]byte(picks), &r.picks)
 }
 
-// loadPlayed reads a player's run to play on: a day's whose day is over (dayOver) is over, and a duel's whose time is
-// up (duelOver). Past its day, a day's run is settled by its own clock first (settles), as any look settles it: one
+// loadPlayed reads a player's run to play on: a day's whose day is over (dayOver) is over, and one of a kind that went
+// (a chapter's game, a duel's) is nobody's to play (ErrNoRun). Past its day, a day's run is settled by its own clock first (settles), as any look settles it: one
 // whose last question's time ran out before the day closed comes back finished, with its result, not over; ended says
 // that this ended it (the caller follows it with finished, once the transaction is done).
 func (g *Game) loadPlayed(tx *sql.Tx, userID, runID int64) (r *run, ended bool, err error) {
 	if r, err = load(tx, userID, runID); err != nil {
 		return nil, false, err
+	}
+	if r.kind != "day" && r.kind != "recall" {
+		return nil, false, ErrNoRun
 	}
 	if r.dayOver(g.Now()) {
 		if ended, err = g.settle(tx, r); err != nil {
@@ -200,11 +198,6 @@ func (g *Game) loadPlayed(tx *sql.Tx, userID, runID int64) (r *run, ended bool, 
 			return nil, false, ErrDayOver // what it settled (a question before the last) waits for a look, or the sweep
 		}
 		return r, ended, nil
-	}
-	if over, err := g.duelOver(tx, r); err != nil {
-		return nil, false, err
-	} else if over {
-		return nil, false, ErrDuelOver
 	}
 	return r, false, nil
 }
@@ -234,7 +227,7 @@ func (r *run) dayCloses() time.Time {
 	return time.UnixMilli(end).Add(DayGrace)
 }
 
-// pastClose is whether a run that closes at `closes` (its day's: dayOver; its duel's: duelOver) can't be played on at
+// pastClose is whether a run that closes at `closes` (its day's: dayOver) can't be played on at
 // `now`: past its last close (lastClose).
 func (r *run) pastClose(closes, now time.Time) bool {
 	return now.After(r.lastClose(closes))
@@ -252,16 +245,13 @@ func (r *run) lastClose(closes time.Time) time.Time {
 	return closes
 }
 
-// closes is when a run closes, if it does: a day's (dayCloses), a duel's while the duel is on (duelCloses); zero for
-// any other game, played on whenever.
-func (g *Game) closes(tx *sql.Tx, r *run) (time.Time, error) {
-	switch r.kind {
-	case "day", "recall":
-		return r.dayCloses(), nil
-	case "duel":
-		return duelCloses(tx, r.id)
+// closes is when a run closes, if it does: a day's or a recall's (dayCloses); zero for one of a kind that went, which
+// nothing plays on (loadPlayed).
+func (r *run) closes() time.Time {
+	if r.kind == "day" || r.kind == "recall" {
+		return r.dayCloses()
 	}
-	return time.Time{}, nil
+	return time.Time{}
 }
 
 // dealtOn is the day a run's questions are dealt for, as „На този ден“ goes: the day's questions' date, "" for any
@@ -296,11 +286,6 @@ type State struct {
 	// Question is the one shown now, if one is.
 	Question *Shown `json:"question,omitempty"`
 	Done     bool   `json:"done"`
-	// Against is, in a duel played second (the friend's side finished), how the other side's
-	// answers went as far as the player has come, and no further (duelAgainst): each question the player has answered,
-	// nothing of the one shown. How it went for them waits for the player's own answer, and when they answered is
-	// never said: a duel isn't a race.
-	Against []DuelMark `json:"against,omitempty"`
 }
 
 // Mark is how one answer went: right, or close („близо“: closeAnswer), or that its question counts for nobody (Void:
@@ -394,12 +379,6 @@ func (g *Game) state(tx *sql.Tx, r *run) (State, error) {
 			}
 		}
 	}
-	if r.kind == "duel" {
-		var err error
-		if s.Against, err = duelAgainst(tx, r.id, r.at); err != nil {
-			return s, err
-		}
-	}
 	return s, nil
 }
 
@@ -435,17 +414,12 @@ func (g *Game) settle(tx *sql.Tx, r *run) (bool, error) {
 // before its run closed for good (lastClose: one shown before the close has its full time past it, as its answer, a
 // timed-out one too, is taken then: dayOver) counted as unanswered then, so it's settled at the next look, or by the
 // sweep (SettleLeft), past its close too: a day's run whose tenth ran out in its time is finished, and counts for its
-// day, whether it's looked at at 23:59, the next morning, or never, as it would with its tab open. A duel's is
-// settled by a look only before its week ends (duelCloses): past it nothing else is settled (dayOver, duelOver), and
-// a duel past its time is the sweep's, which ends it as it stood (SettleDue): nobody is told it was played.
+// day, whether it's looked at at 23:59, the next morning, or never, as it would with its tab open.
 func (g *Game) settles(tx *sql.Tx, r *run) (bool, error) {
 	if r.finished {
 		return false, nil
 	}
-	closes, err := g.closes(tx, r)
-	if err != nil {
-		return false, err
-	}
+	closes := r.closes()
 	open := closes.IsZero() || !r.pastClose(closes, g.Now())
 	if r.voidNow() {
 		return open, nil
@@ -565,7 +539,7 @@ func (g *Game) State(ctx context.Context, userID, runID int64) (State, error) {
 		return err
 	})
 	if err == nil && ended {
-		g.finished(ctx, userID, runID)
+		g.finished(userID, runID)
 	}
 	return s, err
 }
@@ -598,7 +572,7 @@ func (g *Game) Show(ctx context.Context, userID, runID int64) (State, error) {
 		return err
 	})
 	if err == nil && ended {
-		g.finished(ctx, userID, runID)
+		g.finished(userID, runID)
 	}
 	return s, err
 }
@@ -623,7 +597,7 @@ func (g *Game) Start(ctx context.Context, userID, runID int64, n int) (State, er
 		return err
 	})
 	if err == nil && ended {
-		g.finished(ctx, userID, runID)
+		g.finished(userID, runID)
 	}
 	return s, err
 }
@@ -749,7 +723,7 @@ func (g *Game) answer(ctx context.Context, userID, runID int64, n int, answer js
 	}
 	res.Reveal = bank.RevealOn(d, crowd, r.dealtOn())
 	if finished {
-		g.finished(ctx, userID, runID)
+		g.finished(userID, runID)
 	}
 	return res, nil
 }
@@ -825,7 +799,7 @@ type Reviewed struct {
 	Void bool `json:"void,omitempty"`
 }
 
-// reviewOpen says whether a finished run can still be gone over (Review: a duel's on any day): until the end of the
+// reviewOpen says whether a finished run can still be gone over (Review): until the end of the
 // day it ended on, in Bulgaria, and DayGrace after it at least (one ended at 23:59 is gone over after), however it
 // ended: by its answers, or as its last question's time ran out (kept as it ran out: settle).
 func (g *Game) reviewOpen(ctx context.Context, r *run) (bool, error) {
@@ -837,11 +811,9 @@ func (g *Game) reviewOpen(ctx context.Context, r *run) (bool, error) {
 	return store.Ms(g.Now()) < max(dayEnd, ended+DayGrace.Milliseconds()), nil
 }
 
-// Review goes over a finished run, question by question (an unfinished one would give answers away). The day's issue
-// and a chapter's game on their own day only (ErrReviewOver after): such a game is gone over right after it, not
-// looked up again days later (the owner's call, 19 Nov 2026: past days' questions aren't kept to go back to). A duel's
-// own questions on any day (the owner's, 22 Nov 2026): its card stays in Приятели with its score, and the other side
-// plays it when they can, often on another day, so its questions are there to go over when its result comes.
+// Review goes over a finished run, question by question (an unfinished one would give answers away), on its own day
+// only (ErrReviewOver after): a game is gone over right after it, not looked up again days later (the owner's call,
+// 19 Nov 2026: past days' questions aren't kept to go back to).
 func (g *Game) Review(ctx context.Context, userID, runID int64) ([]Reviewed, error) {
 	r, err := scanRun(g.DB.Read.QueryRowContext(ctx, `SELECT `+runColumns+` FROM runs WHERE id = ? AND user_id = ?`, runID, userID))
 	if err != nil {
@@ -850,12 +822,10 @@ func (g *Game) Review(ctx context.Context, userID, runID int64) ([]Reviewed, err
 	if !r.finished {
 		return nil, ErrOutOfStep
 	}
-	if r.kind != "duel" {
-		if open, err := g.reviewOpen(ctx, r); err != nil {
-			return nil, err
-		} else if !open {
-			return nil, ErrReviewOver
-		}
+	if open, err := g.reviewOpen(ctx, r); err != nil {
+		return nil, err
+	} else if !open {
+		return nil, ErrReviewOver
 	}
 	rows, err := g.DB.Read.QueryContext(ctx, `SELECT n, shown, score, is_right FROM answers WHERE run_id = ? ORDER BY n`, r.id)
 	if err != nil {

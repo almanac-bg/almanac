@@ -29,18 +29,6 @@ type Profile struct {
 	// asked the viewer), or "" (none of these, or no viewer). Request is the request's id, while one waits.
 	Friend  string `json:"friend,omitempty"`
 	Request int64  `json:"request,omitempty"`
-	// Record is the duels between the two, from the viewer's side: while they're friends.
-	Record *Record `json:"record,omitempty"`
-	// ID is theirs, for calling them to a duel from their page: told only to a friend (who has it in the friends list
-	// already).
-	ID int64 `json:"id,omitempty"`
-}
-
-// Record is the duels between two players, from one's side.
-type Record struct {
-	Won   int `json:"won"`
-	Lost  int `json:"lost"`
-	Drawn int `json:"drawn"`
 }
 
 // ProfileOf reads the profile of the player with a tag (a normal one: account.NormalTag), as viewer sees it (0: no
@@ -71,12 +59,11 @@ func (g *Game) ProfileOf(ctx context.Context, tag string, viewer int64) (Profile
 	return p, g.relation(ctx, &p, viewer, id)
 }
 
-// relation fills in how viewer stands with the player id: friends (and their record), or a request either way.
+// relation fills in how viewer stands with the player id: friends, or a request either way.
 func (g *Game) relation(ctx context.Context, p *Profile, viewer, id int64) error {
 	if _, err := g.Friend(ctx, viewer, id); err == nil {
-		r, err := g.recordAgainst(ctx, viewer, id)
-		p.Friend, p.ID, p.Record = "yes", id, &r
-		return err
+		p.Friend = "yes"
+		return nil
 	} else if !errors.Is(err, ErrNotFriends) {
 		return err
 	}

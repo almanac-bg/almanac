@@ -80,10 +80,9 @@ test("a player's profile: asked to be friends from it, and friends there", async
   const a = await (await browser.newContext()).newPage();
   const b = await (await browser.newContext()).newPage();
 
-  // Ana plays a chapter.
-  await a.goto("/almanac/history");
-  await a.getByRole("link", { name: "Играй 10 въпроса" }).click();
-  await playRun(a);
+  // Ana is a player, with a game of nothing played before.
+  await a.goto("/");
+  await playedBefore(a, 1);
   const ana = await a.evaluate(
     async () => (await (await fetch("/api/me")).json()).user as { name: string; tag: string },
   );
@@ -96,7 +95,7 @@ test("a player's profile: asked to be friends from it, and friends there", async
   await expect(b.locator(".me-line")).toHaveCount(0);
   // Her face is hers to change, not his: no way to it here.
   await expect(b.getByRole("button", { name: "Друго лице" })).toHaveCount(0);
-  // A chapter's game writes no rank and no streak: nothing yet, and no lifetime totals nor how well she knows a chapter.
+  // A game of nothing writes no grade and no streak: nothing yet, and no lifetime totals nor how well she knows a chapter.
   await expect(b.getByText("Още няма оценка.")).toBeVisible();
   await expect(b.locator(".me-streak")).toHaveCount(0);
   await expect(b.locator(".me-head")).not.toContainText("Ниво");
@@ -122,10 +121,9 @@ test("a player's profile: asked to be friends from it, and friends there", async
   await expect(a.getByText(`${bo.name} иска да сте приятели.`)).toBeVisible();
   await a.getByRole("button", { name: "Приеми" }).click();
   await expect(a.locator(".player-actions .kicker")).toHaveText("Приятели");
-  await expect(a.locator(".player-actions")).toContainText("Още нямате дуели.");
+  await expect(a.locator(".player-actions")).toContainText("Виждате резултатите си всеки ден.");
 
-  // Friends now, on his side too, with a duel a tap away (its name first, a drawn one: duels.spec); the page laid out
-  // as Профил is: the head, her streak as it is now by her tag (as Профил has it, without the week's forgiving:
+  // Friends now, on his side too; the page laid out as Профил is: the head, her streak as it is now by her tag (as Профил has it, without the week's forgiving:
   // hers), how they stand, the seals.
   await daysPlayed(a, 3, 2, 1);
   await b.reload();
@@ -140,20 +138,6 @@ test("a player's profile: asked to be friends from it, and friends there", async
   await expect(b.locator(".me-head .me-streak .picture, .me-head .me-streak svg")).toHaveCount(0);
   await expect(b.locator(".me-streak")).not.toHaveAttribute("title");
   await expect(b.locator(".screen")).not.toContainText(/простен|пропуснат/);
-  await expect(b.getByRole("button", { name: /^Дуел (с|със) / })).toBeVisible();
-  // The duels between them so far, as numerals with their words under them: wins and losses, draws only where any.
-  for (const [rec, want] of [
-    [{ won: 3, lost: 0, drawn: 0 }, ["3твои победи", "0твои загуби"]],
-    [{ won: 1, lost: 2, drawn: 1 }, ["1твоя победа", "2твои загуби", "1равенство"]],
-  ] as const) {
-    await b.route(`**/api/players/${ana.tag}`, async (route) => {
-      const res = await route.fetch();
-      await route.fulfill({ response: res, json: { ...(await res.json()), record: rec } });
-    });
-    await b.reload();
-    await expect(b.locator(".player-record .player-stat")).toHaveText([...want]);
-    await b.unroute(`**/api/players/${ana.tag}`);
-  }
 
   // Профил has no way to the page as others see it: her own, opened by its tag, is Профил.
   await a.goto("/me");
