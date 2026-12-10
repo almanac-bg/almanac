@@ -35,10 +35,9 @@ test("sounds stay off once turned off, and less motion is the device's", async (
   await page.emulateMedia({ reducedMotion: "no-preference" });
 });
 
-// What the day wrote, as the server would have it: the whole of its ink at a glance, its chapters each with its own,
-// in the order the issue asked them, and the facts met before; no single question picked out of the ten, and no
-// one chapter's bar beside the day's whole ink.
-test("just played, the day's ink is told whole, by its chapters", async ({ page }) => {
+// What the day wrote in the book is the line under the dial (the v7 mockup): no card of its ink, its chapters or the
+// facts met before; a grade risen, the one thing of it said apart, on paper right under the score.
+test("just played, the day's ink is the line under the dial, a grade risen on paper", async ({ page }) => {
   test.setTimeout(120_000);
   await page.route("**/api/me/news", (route) =>
     route.fulfill({
@@ -49,26 +48,19 @@ test("just played, the day's ink is told whole, by its chapters", async ({ page 
           { chapter: "geography", ink: 1, facts: ["geo-961"] },
         ],
         metBefore: 1,
+        rose: { ranks: [{ chapter: "history", name: "Среден 3", to: 3, ink: 5 }] },
       },
     }),
   );
   await page.goto("/");
   await startDay(page);
   await playRun(page);
-  const news = page.locator(".summary .day-news");
-  await expect(news.locator("h2")).toHaveText("Днес в Алманаха");
-  await expect(news.locator(".ink-row")).toHaveText("+3 с\u00a0мастило");
-  await expect(news.locator(".ink-chapters a")).toHaveCount(2);
-  // Each chapter a tap from the facts the day wrote in it, named in the address.
-  await expect(news.getByRole("link", { name: "История: +2" })).toHaveAttribute(
-    "href",
-    "/almanac/history?fact=his-002&fact=his-960",
-  );
-  await expect(news.getByRole("link", { name: "География: +1" })).toHaveAttribute(
-    "href",
-    "/almanac/geography?fact=geo-961",
-  );
-  await expect(news.locator(".news-met")).toHaveText("Един от въпросите вече беше в твоя Алманах и остава в молив.");
+  await expect(page.locator(".summary .after-line")).toBeVisible();
+  const rankup = page.locator(".summary .result-main > .rankup.paper");
+  await expect(rankup.locator(".label")).toHaveText("Нова оценка");
+  await expect(rankup.locator(".rankup-name")).toHaveText("История · Среден 3");
+  await expect(page.locator(".summary :is(.inkline, .ink-row, .ink-chapters, .news-met, .news-rose)")).toHaveCount(0);
+  await expect(page.locator(".summary")).not.toContainText("Днес в Алманаха");
   await expect(page.locator(".summary .day-entry, .summary .entry-q, .summary .standing")).toHaveCount(0);
   await expect(page.locator(".summary .btn.primary")).toHaveCount(1);
 });
@@ -98,16 +90,22 @@ test("the result lands still: its action drawn once, under what the day wrote, a
   await page.reload();
   await page.route("**/api/me/news", async (route) => {
     await new Promise((done) => setTimeout(done, 1500));
-    await route.fulfill({ json: { ink: 2, chapters: [{ chapter: "history", ink: 2, facts: [] }] } });
+    await route.fulfill({
+      json: {
+        ink: 2,
+        chapters: [{ chapter: "history", ink: 2, facts: [] }],
+        rose: { ranks: [{ chapter: "history", name: "Среден 3", to: 3, ink: 5 }] },
+      },
+    });
   });
-  // Where the action is first drawn, and whether what the day wrote was there over it then.
+  // Where the action is first drawn, and whether the grade the day raised was there over it then.
   await page.evaluate(() => {
     new MutationObserver((_, seen) => {
       const action = document.querySelector(".day-share");
       if (!action) return;
       seen.disconnect();
       const at = Math.round(action.getBoundingClientRect().top + scrollY);
-      document.body.dataset.action = JSON.stringify({ at, news: !!document.querySelector(".day-news") });
+      document.body.dataset.action = JSON.stringify({ at, news: !!document.querySelector(".rankup") });
     }).observe(document.body, { childList: true, subtree: true });
   });
   await startDay(page);
@@ -131,5 +129,5 @@ test("the result's action comes all the same when what the day wrote can't", asy
   await playRun(page);
   await expect(page.locator(".day-share").getByRole("button", { name: "Изпрати" })).toBeEnabled();
   await expect(page.locator(".streak-line")).toBeVisible();
-  await expect(page.locator(".day-news")).toHaveCount(0);
+  await expect(page.locator(".rankup")).toHaveCount(0);
 });

@@ -1,13 +1,13 @@
 // Днес, the first of the three places: the day's issue, on the stage. Its masthead („Брой 9 · петък“), the date set
 // large, the issue's dial with „Играй“ in its middle (left half-way, its answers so far and „Продължи“; come by a
 // shared day's link, the shared answers on it), and the friends who've played. A new visitor has the cover alone; a
-// player has under it the streak. Once the day is played, the issue is its
-// result (as it lands, and on every later visit): the cover played, the score in the middle of its dial, sharing it
-// (game/share.ts, in a sheet with its card and its text), what its right answers wrote in the book (its ink, by
-// chapter, and a rank risen: game/news.ts), the streak with today's in it, the reminder's ask, the day's rivals
-// (the friends who played it, each against the player: rivals) and the player's place in all България. A wrong game is
-// never celebrated. Once the day is played, the result's action is Повторение while facts in pencil are back today,
-// else sharing. Once, under the streak: what came of the days just missed. Once, over the day:
+// player has under it what waits, a line each (no streak block: the v7 mockup). Once the day is played, the issue is
+// its result (as it lands, and on every later visit): the cover played, the score in the middle of its dial, what it
+// left in the book in a line („Знаеш 8. Другите 2 са в молив…“) and the streak with today's in it, a grade risen on
+// paper (game/news.ts), the day's card as it goes (game/share.ts), the reminder's ask, the day's rivals (the friends
+// who played it, each against the player: rivals) and the player's place in all България. A wrong game is never
+// celebrated. Once the day is played, the result's action is Повторение while facts in pencil are back today, else
+// sharing. Once, in what waits: what came of the days just missed. Once, over the day:
 // what came of a step just taken (a profile signed in to, a game brought here). In an app's own browser the result's action
 // is the way out to the phone's browser with the game (keep.ts, exitWay), and the cover has a line for a game kept
 // there; a game brought here by it (its token in the address's fragment: takeHand) lands on the result, whose action
@@ -584,9 +584,12 @@ const endsTonight = (t: Today) => t.streak >= 1 && !(t.spare ?? true) && hourInB
 /** How many a day's right answers are out of: all but those that count for nobody (Mark.void). */
 const outOf = (s: State) => s.total - (s.void ?? 0);
 
+/** The right answers that make a good day, whose result is on the night (the v7 mockup's `score >= 7`). */
+const goodDay = 7;
+
 /** The day played, as a page (the v7 mockup's result), in its budget's order (DESIGN.md, „The result“), the HTML's
  * order too. The left page the player's own day: the masthead and the dial with the score in its middle, what's in
- * ink now and what's in pencil („Знаеш 8. Другите 2 са в молив…“), the streak with today's („30 дни без прекъсване“), a grade
+ * ink now and what's in pencil („Знаеш 8. Другите 2 са в молив…“), the streak with today's („30 дни поред“), a grade
  * risen (its seal on paper), the action (Повторение while facts in pencil are back), the day's card as it goes with
  * „Изпрати“, the ink the day wrote, „Прегледай въпросите“. The right page the others': the day's rivals, how all of
  * България did, the friends who haven't played and the way to send them the question, Вечерта tonight, the place in
@@ -604,10 +607,9 @@ function result(
   shared: Shared | null = null,
   sharerAsked = signal(false),
 ): Child {
-  // On the night of the climb's top, the tenth's black, once the player got the last that counts right; else on the
-  // blue where it began. Never pink or fire: muted words fail to read on them.
-  const last = run.trail.findLastIndex((m) => !m?.void);
-  onStage(last >= 0 && run.trail[last]?.right ? "h4" : "h1");
+  // A good day (7 right or more) on the night of the climb's top, the tenth's black; else on the blue where it began,
+  // as the v7 mockup has it (`heat(good ? "h4" : "h1")`). Never pink or fire: muted words fail to read on them.
+  onStage(run.rights >= goodDay ? "h4" : "h1");
   const fresh = signal<Today>(t);
   // The day's questions, once they're here (none right, those missed): set before what waits for them is drawn
   // (known, below), so it's drawn with them.
@@ -710,10 +712,11 @@ function result(
       score.focus({ preventScroll: true });
     });
   }
-  // A best grade risen, the result's one big moment: first, right under the score.
+  // A grade risen, the result's one big moment: first, right under the score, on paper. Of what the day wrote in the
+  // book, nothing else: the line under the dial says it (the v7 mockup has no card of it). Asked on every visit: a
+  // grade risen is told once (play.NewsOf).
   const best = signal<Child>(null);
-  // Asked for now, drawn with the rest under the score.
-  const told = news(run.id, { bestTo: best.set, head: "Днес в Алманаха", settled: newsIn });
+  const told = news(run.id, { bestTo: best.set, risenOnly: true, settled: newsIn });
   // The action: the way out of an app's own browser; or the facts in pencil back today. Then the day's card and
   // „Изпрати“ (a slab while it's the one action, else an outline).
   const action = h(
@@ -737,8 +740,6 @@ function result(
         zero ? missed(missedList, () => openReview()) : null,
         action,
         t.late ? null : shareBlock(run, t, known, sender, () => away || !!recall() || (askFirst && !!ask?.showing())),
-        // 2. What the day wrote in the book. Asked on every visit: the ink is counted again; a grade risen is told once
-        // (play.NewsOf).
         told,
         // The day's questions, the player's own day's: on its page, never under the board. None right: the first
         // questions are open under the score already, with the way to them all there (once they came).
@@ -788,15 +789,15 @@ function afterWords(run: State): string {
   return [known, pencil, near].filter(Boolean).join(" ");
 }
 
-/** The streak with today's in it, under the score (the v7 mockup's line, in the game's words: „30 дни без
- * прекъсване“, as the streak forgives days): its number in the player's yellow, no icon; a way to Профил. */
+/** The streak with today's in it, under the score (the v7 mockup's line: „30 дни поред“): its number in the
+ * player's yellow, no icon; a way to the Алманах, whose title page has the streak. */
 function streakLine(days: number): Child {
   if (days < 1) return null;
   return h(
     "a",
-    { class: "streak-line", href: "/me" },
+    { class: "streak-line", href: "/almanac" },
     h("b", null, String(days)),
-    days === 1 ? " ден без прекъсване" : " дни без прекъсване",
+    days === 1 ? " ден поред" : " дни поред",
   );
 }
 

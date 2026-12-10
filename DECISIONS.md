@@ -95,7 +95,8 @@ packages' doc comments; this file holds only what must not drift.
     the profile was mocked up and declined, „не ме кефи, остави“): not to be proposed again.
   - **The streak counts days the issue was played** and forgives up to two missed days a week by itself; an ended
     streak's number is never named. The result shows it from its first day (2026-11-23, the owner: a player's second
-    day, the one that decides whether they stay, showed nothing of the first): „30 дни без прекъсване“ under the dial.
+    day, the one that decides whether they stay, showed nothing of the first): „30 дни поред“ under the dial. It reads
+    „N дни поред“, „1 ден поред“ everywhere (the title page, a player's page, the result), as the v7 mockup draws it.
     The cover has no streak block (the owner's v7 mockup, 2026-12-10: the date, the dial, what waits): it says the
     streak only in a line of what waits, when a missed day was forgiven or it ends at midnight without the day.
   - **Duels and chapter games went (the owner, 2026-12-09, v7):** the day's ten, Повторение, the Алманах, friends
@@ -286,7 +287,7 @@ packages' doc comments; this file holds only what must not drift.
   animals drawn before are drawn again as the server starts (never chosen, so nobody loses a name; the face stays).
   A drawn tag is „n“ and digits, no word; one drawn before stays (someone may have written it down).
 - **The day after play** (owner, 2026-12-09, the same prototype, replacing the day's board): the result is the cover
-  played, on the stage (black, the climb's top, once the last question that counts was right; else blue): the masthead, and the score in the middle of the issue's dial,
+  played, on the stage (black, the climb's top, for 7 right or more; else blue: the v7 mockup): the masthead, and the score in the middle of the issue's dial,
   its ten round it as they went. Beside it „Днешните съперници“: each friend who played, by first name and face, the
   player's score against theirs („7:9“) and who won, decided by right answers, then the closer number
   (still equal, a draw), the first opened to the ten side by side; then „Средно за България днес: 6,2“, and one line,

@@ -86,7 +86,7 @@ var faces embed.FS
 // fonts are the faces the pictures are set in, read once.
 var fonts = sync.OnceValues(func() (map[string]*opentype.Font, error) {
 	out := map[string]*opentype.Font{}
-	for _, name := range []string{"sofia-sans-800", "sofia-sans-900", display} {
+	for _, name := range []string{"sofia-sans-800", display} {
 		b, err := faces.ReadFile("fonts/" + name + ".ttf")
 		if err != nil {
 			return nil, err

@@ -14,10 +14,9 @@ test("the day: ten questions, the result, the review, and one try only", async (
   await expect(page.getByRole("heading", { level: 1 })).toContainText("от 10");
   // A first result is quiet: the right answers, no points, XP, level or goals (the game has none).
   await expect(page.locator(".screen")).not.toContainText(/XP|[Нн]иво \d|Цели за деня|точк/);
-  // The first result's action sits right under the score: keeping the game and being reminded, before the day's card
-  // and what the day wrote in the book.
+  // The first result's action sits right under the score: keeping the game and being reminded, before the day's card.
   await expect(page.locator(".result-main > .result-action .asks")).toBeVisible();
-  await expect(page.locator(".result-main > :is(.day-share, .day-news) ~ .result-action")).toHaveCount(0);
+  await expect(page.locator(".result-main > .day-share ~ .result-action")).toHaveCount(0);
   // The questions gone over, in their dialog: by the button, each question with its answers.
   const review = page.getByRole("dialog", { name: "Въпросите" });
   await page.getByRole("button", { name: "Прегледай въпросите" }).click();

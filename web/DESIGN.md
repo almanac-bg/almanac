@@ -140,15 +140,15 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
     браузъра? Отвори я там: ··· → Отвори в Safari“, no button (`coverExit`).
   - Nothing over the issue but what came of the player's own step (a profile signed in to, a game brought here).
     Others' news is Приятели's (its dot for a request since the last look, its line for a friend's yes).
-- **The day's result** (Днес once the day is played), on the stage: black (the tenth's, the climb's top) once the
-  last question that counts was right, else blue (where the climb began); never pink or fire, where muted words don't
+- **The day's result** (Днес once the day is played), on the stage: black (the tenth's, the climb's top) for a good day,
+  7 right or more (the v7 mockup), else blue (where the climb began); never pink or fire, where muted words don't
   read. On a big screen the player's own day (1–5) is the left page and the rivals (6)
   the right one:
   1. The cover, played: its masthead, then the score in the middle of the issue's dial (`.result-dial`), the numeral
      in the player's yellow, „от 10“ under it, the dial's ten as they went (✓ on its heat, the tenth turned white; ✕ on
      the pencil's hatch), drawn in round from the top as the result lands (feel.ts); under it what the day left in the
      book („Знаеш 8. Другите 2 са в молив и се връщат след седмица.“, „Знаеш и десетте.“, a close one said: „Един от
-     тях беше близо.“) and the streak with today's (`.streak-line`: „30 дни без прекъсване“, the number in the
+     тях беше близо.“) and the streak with today's (`.streak-line`: „30 дни поред“, the number in the
      player's yellow, no icon); come by someone's shared link to that day, a player with friends: „Мария изкара 7 от
      10.“, for the page's life, nothing kept. The dial's ten answered are buttons, each at its own question. The dial opens the day's questions (below). None right: right under the score, „Въпросите“ open
      (`.missed-day`): the first four, each its dashed tile, the question, the right answer (an order, a match, a split
@@ -164,11 +164,8 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
      many know it on its dial or the sharer's own day while too few have answered, the question on paper, „Мария го
      знаеше. А ти?“; a link with none, its picture), and „Изпрати“ under it, a slab while it's the one action, else an
      outline; on a name day „Днес е Никулден: прати го на някой Никола.“
-  4. What the day wrote in the book, „Днес в Алманаха“ (`game/news.ts`), a strip of paper: the whole of its ink at a
-     glance, „+6 с мастило“ (a tap from the Алманах), and under it the chapters it went to, in the order the issue
-     asked them, a row of their tiles, each with its „+1“ (a tap from those facts in its chapter, marked there for a
-     moment: `/almanac/<chapter>?fact=<id>`); „Един от въпросите вече беше в твоя Алманах и остава в молив.“; grades
-     risen, their seals and one line. Then „Прегледай въпросите“, an outline. Yesterday's issue finished after
+  4. „Прегледай въпросите“, an outline. No card of what the day wrote in the book: the line under the dial says it
+     (the v7 mockup), and a grade risen is the paper at 1. Yesterday's issue finished after
      midnight: today's under it („Брой 30, петък, 11 декември, вече излезе.“, „Към днешния брой“).
   5. Nothing of tomorrow (no „Утре“ card: the result is the day's).
   6. „Днешните съперници“ (`.rivals`, `rivals()`): each friend who played the day, best first, on one sheet of paper

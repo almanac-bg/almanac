@@ -42,9 +42,10 @@ function factsHref(c: ChapterInk): string {
 /** What a game brought, asked for once the game (run) is kept (after `delay`).
  * Told `late` (on Днес, of a game whose result was never on screen), it comes under a line that says whose it is
  * (`late.title`), if any. A best rank risen, the big moment, goes to `bestTo`, where given, not with the rest (the
- * day's result puts it first, under the score). `head`: the section's heading over it, while there's something to
- * tell (the day's result: „Днес в Алманаха“). `settled`: called once the answer is in, or it failed (the day's result
- * draws what goes under the news then, so that nothing there is pushed down as the news comes).
+ * day's result puts it first, under the score). `risenOnly`: of all it brought, the grades risen alone, as that
+ * moment on paper (the day's result, as the v7 mockup has it: the line under its dial says the ink, so no card of it).
+ * `settled`: called once the answer is in, or it failed (the day's result draws what goes under the news then, so
+ * that nothing there is pushed down as the news comes).
  */
 export function news(
   run: number,
@@ -52,13 +53,13 @@ export function news(
     delay = 0,
     late,
     bestTo,
-    head,
+    risenOnly,
     settled,
   }: {
     delay?: number;
     late?: { title?: string };
     bestTo?: (view: Child) => void;
-    head?: string;
+    risenOnly?: boolean;
     settled?: () => void;
   } = {},
 ): Child {
@@ -69,7 +70,7 @@ export function news(
         .then(
           (n) => {
             data.set(n);
-            if (n.rose?.best && bestTo) bestTo(rankUp(n.rose));
+            if ((n.rose?.best || risenOnly) && n.rose && bestTo) bestTo(rankUp(n.rose));
           },
           () => {},
         )
@@ -79,7 +80,7 @@ export function news(
   onCleanup(() => clearTimeout(t));
   return () => {
     const n = data();
-    if (!n) return null;
+    if (!n || risenOnly) return null;
     const best = !!n.rose?.best && !!n.rose.ranks.length;
     const lines = [
       n.ink ? inkLine(n.ink, n.chapters ?? []) : null,
@@ -87,10 +88,7 @@ export function news(
       n.rose && !best ? roseLine(n.rose) : null,
     ].filter(Boolean);
     const card = lines.length ? h("div", { class: "inkline" }, lines) : null;
-    const parts = [
-      n.rose && best && !bestTo ? rankUp(n.rose) : null,
-      card && head ? h("section", { class: "paper day-news" }, h("h2", { class: "label" }, head), card) : card,
-    ];
+    const parts = [n.rose && best && !bestTo ? rankUp(n.rose) : null, card];
     if (!late?.title) return parts;
     // Late, on Днес: whose news it is, over it; nothing at all when there's nothing to tell.
     return parts.some(Boolean) ? [h("p", { class: "kicker news-late" }, late.title), parts] : null;

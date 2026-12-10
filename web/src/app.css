@@ -4672,12 +4672,6 @@
     font-size: 1em;
   }
 
-  /* What the day wrote („Днес в Алманаха“): „+6 с мастило“ and its chapters, the facts met before (grey), the ranks
-     risen. */
-  .day-news {
-    gap: var(--space-3);
-  }
-
   .inkline {
     display: grid;
     gap: 12px;
@@ -8783,7 +8777,7 @@
     display: grid;
   }
 
-  /* What the day wrote, on the stage (the day's result): „Днес в Алманаха“ a strip of paper; a best grade risen a
+  /* What a game wrote, on the stage: its ink a strip of paper; a grade risen on the day's result a
      sheet of paper, its seal large in wax, „Нова оценка“ a kicker and the grade in the display face, its ladder printed
      on the same paper, the grades' names in the display face (2026-12-10, v7). */
   :where(:root[data-heat]) .inkline {
@@ -9611,19 +9605,6 @@
     max-width: none;
     margin: 0;
     font: 500 1rem / 1.35 var(--font-sans);
-  }
-
-  /* What the day wrote in the book: a strip of paper, its parts bare on it. */
-  .day-news.paper {
-    display: grid;
-    gap: 10px;
-    padding: 16px 18px;
-  }
-
-  .day-news.paper :is(.inkline, .news-facts) {
-    padding: 0;
-    background: none;
-    box-shadow: none;
   }
 
   /* None right: the questions in pencil, graphite on grey, as the book has them. */
