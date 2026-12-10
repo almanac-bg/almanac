@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
-import { mailedCode, openGame, own } from "./play.ts";
+import { mailedCode, own, startDay } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
-/** Plays a chapter's first question in, which makes the page a guest. */
+/** Plays the day's first question in, which makes the page a guest. */
 async function becomeGuest(page: Page) {
-  await openGame(page, "/play/music");
+  await page.goto("/");
+  await startDay(page);
   await expect(page.locator(".question-head")).toContainText("1 от 10"); // playing made a guest
 }
 

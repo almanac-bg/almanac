@@ -134,15 +134,6 @@ async function uncover(page: Page): Promise<void> {
   });
 }
 
-/** Opens a game by its address, as a link from outside the game does (nothing starts by itself: „Започни“ first), and
- * starts it, cutting its count short. */
-export async function openGame(page: Page, path: string): Promise<void> {
-  await page.goto(path);
-  await page.getByRole("button", { name: "Започни", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
-  await page.getByRole("button", { name: "Веднага" }).click();
-}
-
 /** Starts the day's ten from Днес (or the rest of them: „Продължи“), cutting its count short. */
 export async function startDay(page: Page, button = "Играй"): Promise<void> {
   await page.getByRole("button", { name: button, exact: true }).click();
@@ -171,7 +162,7 @@ export async function moveOn(page: Page): Promise<void> {
   // This answer's own button, and only it: the game moves on by itself a few seconds after it shows, and a tap that
   // comes later (a busy machine) must not wait for the next question's button and press that one, which would skip
   // the next question unanswered.
-  const go = page.locator(".after").getByRole("button", { name: /^(Напред|Към резултата|Към дуела)$/ });
+  const go = page.locator(".after").getByRole("button", { name: /^(Напред|Към резултата)$/ });
   const button = (await go.count()) ? await go.elementHandle({ timeout: 1000 }).catch(() => null) : null;
   await button?.click({ timeout: 5000 }).catch(() => {}); // gone already: the game moved on
   await button?.dispose();
@@ -208,31 +199,28 @@ export async function daysPlayed(page: Page, ...back: number[]): Promise<void> {
   });
 }
 
-/** Deals the player (a guest, made now if there's none) a game of a chapter with these questions, in this order,
- * straight in the test server's database, as this tab's game: started now and not finished, /play/<chapter> come to
- * without a tap offers to go on with it („Продължи“), as after a reload (screens/play.ts, tabRun). */
-export async function dealt(page: Page, chapter: string, ids: string[]): Promise<void> {
+/** Deals the player (a guest, made now if there's none) today's Повторение with these questions, in this order,
+ * straight in the test server's database, as this tab's game: started now and not finished, /recall come to without a
+ * tap offers to go on with it („Продължи“), as after a reload (screens/play.ts, tabRun): playDealt opens it. */
+export async function dealt(page: Page, ids: string[]): Promise<void> {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(Date.now());
   let run = 0;
   await inDB(page, (db, id) => {
     const picks = JSON.stringify(ids.map((q, i) => ({ id: q, seed: i + 1 })));
     run = Number(
       db
-        .prepare("INSERT INTO runs (user_id, kind, chapter, questions, started_at) VALUES (?, 'chapter', ?, ?, ?)")
-        .run(id, chapter, picks, Date.now()).lastInsertRowid,
+        .prepare("INSERT INTO runs (user_id, kind, day, questions, started_at) VALUES (?, 'recall', ?, ?, ?)")
+        .run(id, today, picks, Date.now()).lastInsertRowid,
     );
   });
   await page.evaluate((run) => sessionStorage.setItem("almanac.showing", String(run)), run);
 }
 
-/** Makes the player's finished games ones that ended `days` days ago, straight in the test server's database: games
- * of another day, as a duel's card still lists them. */
-export async function endedBefore(page: Page, days: number): Promise<void> {
-  await inDB(page, (db, id) => {
-    db.prepare(
-      `UPDATE runs SET started_at = started_at - ?1, finished_at = finished_at - ?1
-        WHERE user_id = ?2 AND finished_at IS NOT NULL`,
-    ).run(days * 86_400_000, id);
-  });
+/** Opens the game dealt (`dealt`) at its first question: /recall, „Продължи“, its count cut short. */
+export async function playDealt(page: Page): Promise<void> {
+  await page.goto("/recall");
+  await page.getByRole("button", { name: "Продължи", exact: true }).click();
+  await page.getByRole("button", { name: "Веднага" }).click();
 }
 
 /** Makes the player's games count as a person's for the others (a test plays quicker than a person: play/fair.go),
@@ -309,8 +297,8 @@ export async function ranked(page: Page, level = 3, ink: Record<string, number> 
   });
 }
 
-/** Днес as the server sends it, changed by `change`: in the page's boot and in GET /api/day (a national day, a duel
- * waiting, a game's score). */
+/** Днес as the server sends it, changed by `change`: in the page's boot and in GET /api/day (a national day, a game's
+ * score). */
 export async function dayAs(page: Page, change: (day: Record<string, unknown>) => void): Promise<void> {
   await page.route(
     (url) => url.pathname === "/",
@@ -390,16 +378,6 @@ async function inDB(page: Page, f: (db: DatabaseSync, id: number) => void): Prom
   }
 }
 
-/** A player still with the name drawn for them, about to meet others for the first time on this device (a duel sent to
- * a friend: screens/name.ts), is asked for a name first: given `name`, or kept as drawn („Не сега“). */
-export async function meetAs(page: Page, name?: string): Promise<void> {
-  const sheet = page.getByRole("dialog", { name: "Как да те виждат останалите?" });
-  if (!name) return sheet.getByRole("button", { name: "Не сега" }).click();
-  await sheet.getByRole("textbox", { name: "Име" }).fill(name);
-  await sheet.getByRole("button", { name: "Готово" }).click();
-  await expect(sheet).toBeHidden();
-}
-
 /** Two players made friends the one way there is: `b` asks `a` by `a`'s username (each made a player first, if not
  * yet, and `b` one who has finished a game, as a guest asks only then), and `a` says yes in Приятели. */
 export async function befriend(a: Page, b: Page): Promise<void> {
@@ -434,8 +412,8 @@ export function mailedCode(email: string): string {
 }
 
 /** A player kept a while, as their places show them: a grade in every chapter, a friend of a long name with seals too,
- * a duel with the friend played to its end, the keys to /admin. Returns the friend's username and the duel. */
-export async function keptPlayer(page: Page, browser: Browser): Promise<{ tag: string; duel: number }> {
+ * the keys to /admin. Returns the friend's username. */
+export async function keptPlayer(page: Page, browser: Browser): Promise<{ tag: string }> {
   const other = await (await browser.newContext()).newPage();
   await page.goto("/");
   await ranked(page);
@@ -457,15 +435,8 @@ export async function keptPlayer(page: Page, browser: Browser): Promise<{ tag: s
   const friend = await other.evaluate(
     async () => (await (await fetch("/api/me")).json()).user as { id: number; tag: string },
   );
-  const made = await (await page.request.post("/api/duels", { data: { friend: friend.id } })).json();
-  const duel = made.duel as { id: number; runId?: number };
-  const mine =
-    duel.runId ?? (await (await page.request.post(`/api/duels/${duel.id}/play`, { data: {} })).json()).duel.runId;
-  await givenUp(page, mine);
-  const theirs = (await (await other.request.post(`/api/duels/${duel.id}/play`, { data: {} })).json()).duel.runId;
-  await givenUp(other, theirs);
   await other.context().close();
-  return { tag: friend.tag, duel: duel.id };
+  return { tag: friend.tag };
 }
 
 /** A player's name as a link, one rule everywhere (web/src/app.css, .name-words): never underlined at rest, as no
@@ -495,9 +466,7 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
     // A name in a wide row whole: never clipped or ended with „…“. A name set inline (its words wrapping in its row)
     // has no box of its own to be cut in: its row's box is the one measured (and an inline box's own widths are
     // nothing to go by: Chromium has none, Firefox its words' run against a clientWidth of 0).
-    for (const el of document.querySelectorAll(
-      ".friend-name, .duel-card-name, .me-who h1, .seal-row-name, .toc-name",
-    )) {
+    for (const el of document.querySelectorAll(".friend-name, .me-who h1, .seal-row-name, .toc-name")) {
       let box: Element = el;
       while (box.parentElement && getComputedStyle(box).display === "inline") box = box.parentElement;
       const style = getComputedStyle(box);
@@ -508,7 +477,7 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
     for (const el of document.querySelectorAll(".friend-tag:not(.same)"))
       if ((el as HTMLElement).offsetParent !== null) out.push(`a tag shown ${say(el)}`);
     // Inside its card: a seal's name, a friend's day, a chapter's words, a line of the book's contents.
-    for (const card of document.querySelectorAll(".seal-row, .friend, .duel-card, .ch-head, .entry, .way, .toc a")) {
+    for (const card of document.querySelectorAll(".seal-row, .friend, .ch-head, .entry, .way, .toc a")) {
       const box = card.getBoundingClientRect();
       for (const el of card.querySelectorAll("*")) {
         // What shows of it: a box that clips (a bar's fill) cuts it to its own.

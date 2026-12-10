@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -14,7 +13,7 @@ import (
 )
 
 // Friends are two players who joined up: one asked and the other said yes. Asked by tag or by email; never without
-// both. Each friend sees how the other did on the day's questions, and they keep a record of their duels.
+// both. Each friend sees how the other did on the day's questions.
 
 var (
 	// ErrSelf is a player asking themselves to be friends.
@@ -313,27 +312,15 @@ func (g *Game) Withdraw(ctx context.Context, userID, requestID int64) error {
 	return err
 }
 
-// newsReach is how long after it was made a duel can still end: its first side's DuelFor, then the friend's, and a day
-// for the sweep that ends it (SettleDue). FriendsNews looks no further back than that before the player's last look.
-const newsReach = 2*DuelFor + 24*time.Hour
-
 // FriendsNews says whether something has come to Приятели since the player last looked there (SawFriends), on any
-// device: a friend request to them; a duel a friend sent them that they haven't begun (one begun, they know of); a
-// result of a duel with a friend, one they sent (played back, or its time run out) or one sent to them whose time ran
-// out. What they did themselves (a duel they played back) isn't news to them. It's the dot on Приятели: news, not a
-// list of what waits (a duel to play stays first in Приятели until it's played). One query, each part on an index and
-// within newsReach of the last look: light enough for a page to ask every half minute.
+// device: a friend request to them. It's the dot on Приятели: news, not a list of what waits. One query, on an index:
+// light enough for a page to ask every half minute.
 func (g *Game) FriendsNews(ctx context.Context, userID int64) (bool, error) {
 	var news bool
 	err := g.DB.Read.QueryRowContext(ctx, `SELECT
 		EXISTS (SELECT 1 FROM friend_requests r WHERE (r.to_id = u.id OR r.to_email = u.email) AND NOT r.declined
 			AND r.at > u.friends_seen_at)
-		OR EXISTS (SELECT 1 FROM duels d WHERE d.a_id = u.id AND d.created_at > u.friends_seen_at - ?2
-			AND d.ended_at > u.friends_seen_at)
-		OR EXISTS (SELECT 1 FROM duels d WHERE d.b_id = u.id AND d.created_at > u.friends_seen_at - ?2
-			AND (d.sent_at > u.friends_seen_at AND d.b_run IS NULL
-				OR d.ended_at > u.friends_seen_at AND d.ended_at >= d.expires_at))
-		FROM users u WHERE u.id = ?1`, userID, newsReach.Milliseconds()).Scan(&news)
+		FROM users u WHERE u.id = ?1`, userID).Scan(&news)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -388,43 +375,11 @@ func (g *Game) ToldAccepted(ctx context.Context, userID, friendID int64) error {
 	return nil
 }
 
-// Unfriend ends a friendship, for both, and the duels open between them with it: their time is up now, and each ends
-// at once as one whose time ran out does (endOne: a side left half-way counts as it stood, one never started lapses,
-// one never sent goes), so that neither is left a „Твой ред“ that can't be played. The record between them stays. Only
-// their duels: another pair's whose time is up are the sweep's (SettleDue), as is one of theirs whose ending fails here.
+// Unfriend ends a friendship, for both.
 func (g *Game) Unfriend(ctx context.Context, userID, friendID int64) error {
-	var open []due
-	err := g.DB.Tx(ctx, func(tx *sql.Tx) error {
-		open = nil
-		if _, err := tx.Exec(`DELETE FROM friends WHERE (user_id = ?1 AND friend_id = ?2)
-			OR (user_id = ?2 AND friend_id = ?1)`, userID, friendID); err != nil {
-			return err
-		}
-		rows, err := tx.Query(`UPDATE duels SET expires_at = min(expires_at, ?3) WHERE ended_at IS NULL
-			AND ((a_id = ?1 AND b_id = ?2) OR (a_id = ?2 AND b_id = ?1))
-			RETURNING id, sent_at IS NOT NULL, coalesce(b_run, 0)`, userID, friendID, store.Ms(g.Now()))
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var d due
-			if err := rows.Scan(&d.id, &d.sent, &d.bRun); err != nil {
-				return err
-			}
-			open = append(open, d)
-		}
-		return rows.Err()
-	})
-	if err != nil {
-		return err
-	}
-	for _, d := range open {
-		if err := g.endOne(ctx, d); err != nil {
-			slog.Error("ending a duel with a friendship", "duel", d.id, "err", err)
-		}
-	}
-	return nil
+	_, err := g.DB.Write.ExecContext(ctx, `DELETE FROM friends WHERE (user_id = ?1 AND friend_id = ?2)
+		OR (user_id = ?2 AND friend_id = ?1)`, userID, friendID)
+	return err
 }
 
 // Friend returns a friend's name, or ErrNotFriends.
@@ -438,103 +393,73 @@ func (g *Game) Friend(ctx context.Context, userID, friendID int64) (string, erro
 	return name, err
 }
 
-// Friend is a friend as the player's list shows them: who they are, and the duels between the two (owner, 2026-11-22:
-// not their day, which is the day's board's).
+// Friend is a friend as the player's list shows them: who they are (not their day, which is the day's board's).
 type Friend struct {
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`
 	Tag   string `json:"tag"`
 	Since int64  `json:"since"`
 	Look
-	// The duels between the two, from the player's side.
-	Won   int `json:"won"`
-	Lost  int `json:"lost"`
-	Drawn int `json:"drawn"`
-	// Full is that DuelsToOne duels the player sent wait for this friend to play them: no new one until they play one
-	// (DuelFriend: ErrDuelsToOne). Not while one of them is the player's own to finish: „Дуел“ goes on with it.
-	Full bool `json:"full,omitempty"`
+	// Month is the player's month against them (TalliesOf); none before they played a day of it together.
+	Month *Tally `json:"month,omitempty"`
+	// Today is their right answers in today's issue, as others see it (othersSee); none before they finish it.
+	Today *int `json:"today,omitempty"`
 }
 
-// FriendsOf lists a player's friends by name (how each did today is the day's board's: FriendsBoard).
+// FriendsOf lists a player's friends, each with the month against them and today's right answers: those who played
+// today first, the best first, then the rest by name.
 func (g *Game) FriendsOf(ctx context.Context, userID int64) ([]Friend, error) {
 	db := g.DB.Read
-	rows, err := db.QueryContext(ctx, `SELECT u.id, u.name, u.tag, f.since, `+faceColumn+`
+	rows, err := db.QueryContext(ctx, `SELECT u.id, u.name, u.tag, f.since, `+faceColumn+`, t.rights
 		FROM friends f JOIN users u ON u.id = f.friend_id
-		WHERE f.user_id = ?`, userID)
+		LEFT JOIN runs t ON t.user_id = u.id AND t.kind = 'day' AND t.day = ?2 AND t.finished_at IS NOT NULL
+			AND `+othersSee("t")+`
+		WHERE f.user_id = ?1`, userID, g.Today())
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	var list []Friend
-	at := map[int64]int{}
 	for rows.Next() {
 		var f Friend
 		var face int
-		if err := rows.Scan(&f.ID, &f.Name, &f.Tag, &f.Since, &face); err != nil {
-			rows.Close()
+		var today sql.NullInt64
+		if err := rows.Scan(&f.ID, &f.Name, &f.Tag, &f.Since, &face, &today); err != nil {
 			return nil, err
 		}
 		f.Look = Look{Face: face}
-		at[f.ID] = len(list)
+		if today.Valid {
+			n := int(today.Int64)
+			f.Today = &n
+		}
 		list = append(list, f)
 	}
-	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	rows, err = db.QueryContext(ctx, `SELECT other, outcome, count(*) FROM `+duelResults+`
-		WHERE other IS NOT NULL GROUP BY other, outcome`, userID)
+	tallies, err := g.TalliesOf(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		var outcome string
-		var n int
-		if err := rows.Scan(&id, &outcome, &n); err != nil {
-			return nil, err
-		}
-		i, ok := at[id]
-		if !ok {
-			continue // a duel with someone who isn't a friend (any more)
-		}
-		switch outcome {
-		case "won":
-			list[i].Won = n
-		case "lost":
-			list[i].Lost = n
-		default:
-			list[i].Drawn = n
+	for i := range list {
+		if t, ok := tallies[list[i].ID]; ok {
+			list[i].Month = &t
 		}
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows.Close()
-	rows, err = db.QueryContext(ctx, `SELECT b_id FROM duels WHERE a_id = ? AND b_id IS NOT NULL AND ended_at IS NULL
-		GROUP BY b_id HAVING count(*) >= ? AND count(*) FILTER (WHERE sent_at IS NULL) = 0`, userID, DuelsToOne)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		if i, ok := at[id]; ok {
-			list[i].Full = true
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	// By name, as a list of people is read (the day's ranking is the board's): Latin before Cyrillic, each in its
+	// Today's first, best first; then by name, as a list of people is read: Latin before Cyrillic, each in its
 	// alphabet's order, which lower case in Unicode keeps for Bulgarian.
 	slices.SortStableFunc(list, func(a, b Friend) int {
+		switch {
+		case a.Today != nil && b.Today != nil && *a.Today != *b.Today:
+			return *b.Today - *a.Today
+		case a.Today != nil && b.Today == nil:
+			return -1
+		case a.Today == nil && b.Today != nil:
+			return 1
+		}
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
-	return list, rows.Err()
+	return list, nil
 }
 
 // FriendsBoard is the day's board among a player and their friends: everyone of them who finished it, best first,
@@ -562,7 +487,8 @@ func (g *Game) friendsBoard(ctx context.Context, day string, userID int64, trail
 	}
 	defer rows.Close()
 	var board []Score
-	var runs []int64 // each row's game
+	var runs []int64  // each row's game
+	var users []int64 // and its player
 	others, played := false, false
 	for rows.Next() {
 		var s Score
@@ -573,7 +499,7 @@ func (g *Game) friendsBoard(ctx context.Context, day string, userID int64, trail
 		}
 		s.Me, s.Look = id == userID, Look{Face: face}
 		others, played = others || !s.Me, played || s.Me
-		board, runs = append(board, s), append(runs, run)
+		board, runs, users = append(board, s), append(runs, run), append(users, id)
 	}
 	if err := rows.Err(); err != nil || !others {
 		return nil, err
@@ -582,6 +508,16 @@ func (g *Game) friendsBoard(ctx context.Context, day string, userID int64, trail
 	placed(board)
 	if !played {
 		return board, nil
+	}
+	// The month against each friend, up to the day (talliesTo).
+	tallies, err := g.talliesTo(ctx, userID, day)
+	if err != nil {
+		return nil, err
+	}
+	for i, id := range users {
+		if t, ok := tallies[id]; ok && !board[i].Me {
+			board[i].Month = &t
+		}
 	}
 	// The trails, in one read: the first rows', and the player's own wherever it is.
 	at := map[int64]int{}

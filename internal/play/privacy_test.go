@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // ranked is whether any of a player's ranks is reached.
@@ -31,8 +32,9 @@ func TestProfileShowsRanks(t *testing.T) {
 	if p, err = w.g.ProfileOf(ctx, "player1", 0); err != nil || !ranked(p.Ranks) {
 		t.Fatalf("after a day: %+v %v", p, err)
 	}
-	// A chapter's game, under way: nothing of it shows.
-	s, err := w.g.startChapter(ctx, ana, MixChapter)
+	// The next day's game, under way: nothing of it shows.
+	w.wait(24 * time.Hour)
+	s, err := w.g.StartDay(ctx, ana)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +43,7 @@ func TestProfileShowsRanks(t *testing.T) {
 		t.Fatalf("a game under way moved the profile: %+v, was %+v", again.Ranks, p.Ranks)
 	}
 	out, _ := json.Marshal(p)
-	for _, total := range []string{`"days"`, `"games"`, `"answers"`, `"right"`, `"duels"`, `"won"`, `"mastery"`, `"best"`, `"ended"`, `"forgiven"`, `"spare"`, `"left"`, `"since"`} {
+	for _, total := range []string{`"days"`, `"games"`, `"answers"`, `"right"`, `"won"`, `"mastery"`, `"best"`, `"ended"`, `"forgiven"`, `"spare"`, `"left"`, `"since"`} {
 		if strings.Contains(string(out), total) {
 			t.Errorf("the profile says %s: %s", total, out)
 		}

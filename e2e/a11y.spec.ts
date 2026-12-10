@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { answer, moveOn, openGame, playRun, startDay } from "./play.ts";
+import { answer, moveOn, playRun, startDay } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 /** Text on a chapter's sheet (`.leaf`) in anything but the sheet's own ink: the page's greys (--ink-2, --ink-3,
@@ -29,16 +29,7 @@ async function greyOnSheets(page: Page): Promise<string[]> {
 for (const scheme of ["light", "dark"] as const) {
   test.describe(scheme, () => {
     test.use({ colorScheme: scheme });
-    for (const path of [
-      "/",
-      "/me",
-      "/friends",
-      "/settings",
-      "/almanac",
-      "/almanac/history",
-      "/privacy",
-      "/play/geography",
-    ]) {
+    for (const path of ["/", "/me", "/friends", "/settings", "/almanac", "/almanac/history", "/privacy"]) {
       test(`${path} is accessible`, async ({ page }) => {
         const check = async () => {
           const { violations } = await new AxeBuilder({ page }).analyze();
@@ -48,13 +39,6 @@ for (const scheme of ["light", "dark"] as const) {
         await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
         await check();
         expect(await greyOnSheets(page)).toEqual([]);
-        // A chapter opened by its address: „Започни“ first, its count, then a question.
-        if (path === "/play/geography") {
-          await page.getByRole("button", { name: "Започни", exact: true }).click();
-          await page.getByRole("button", { name: "Веднага" }).click();
-          await expect(page.locator(".split, .options, .keypad, .tf-options, .match").first()).toBeVisible();
-          await check();
-        }
       });
     }
   });
@@ -66,7 +50,8 @@ for (const scheme of ["light", "dark"] as const) {
   test(`a run is read out: the question takes the focus, the verdict is said (${scheme})`, async ({ page }) => {
     test.setTimeout(60_000);
     await page.emulateMedia({ colorScheme: scheme });
-    await openGame(page, "/play/history");
+    await page.goto("/");
+    await startDay(page);
     const region = page.locator(".run > [role=status]");
     await expect(region).toHaveCount(1);
     for (let n = 0; n < 2; n++) {
@@ -107,75 +92,6 @@ for (const scheme of ["light", "dark"] as const) {
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     // The score's sheet in the sheet's ink.
     expect(await greyOnSheets(page)).toEqual([]);
-  });
-}
-
-// A played duel's card in Приятели, as one won against a friend today has it (the server's answers for it
-// made here): the two face to face, the score, the two rows of marks, and its questions on a sheet.
-for (const scheme of ["light", "dark"] as const) {
-  test(`a duel's card and its questions are accessible (${scheme})`, async ({ page }) => {
-    const side = (name: string, tag: string, rights: number[]) => ({
-      name,
-      tag,
-      rights: rights.filter((p) => p === 1).length,
-      done: true,
-      look: { face: 3 },
-      marks: rights.map((p) => ({ right: p === 1, close: p === 2 })),
-    });
-    const duel = {
-      id: 1,
-      state: "won",
-      you: side("Заек 817", "", [1, 1, 0, 1, 1, 2, 1, 1, 1, 1]),
-      opponent: side("Мария", "maria", [1, 0, 1, 1, 1, 0, 1, 0, 1, 0]),
-      runId: 1,
-      first: true,
-      createdAt: Date.now(),
-      endedAt: Date.now(),
-    };
-    // One right for both, one that parted them.
-    const asked = (n: number, right: boolean) => ({
-      n,
-      chapter: "history",
-      view: { type: "truefalse", text: "София е столица на България от 1879 г." },
-      reveal: { id: `q${n}`, truth: true, fact: "София става столица на 3 април 1879 г." },
-      given: { truth: right },
-      right,
-    });
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.goto("/");
-    expect((await page.request.post("/api/guest", { data: {} })).ok()).toBe(true);
-    await page.route("**/api/duels", (r) => r.fulfill({ json: { yours: [], theirs: [], played: [duel] } }));
-    await page.route("**/api/runs/1/review", (r) =>
-      r.fulfill({ json: { questions: [asked(0, true), asked(1, false)] } }),
-    );
-    await page.goto("/friends?duel=1");
-    const card = page.locator(".duel-card.landed");
-    await expect(card.locator(".duel-chip")).toHaveText("✓ Победа");
-    // Whatever moves, at its end. Waited for, not cut short by a key: a key would be the page's first touch, which
-    // starts the audio (lib/sound.ts) just as axe reads the page, and Firefox on CI's Linux crashed under that now and
-    // then.
-    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-    await expect(card.locator(".duel-card-score")).toHaveText("8:6");
-    // The two rows of marks, ten small squares each, right filled and близо half: nothing says how fast.
-    await expect(card.locator(".duel-card-row")).toHaveCount(2);
-    await expect(card.locator(".mini > i")).toHaveCount(20);
-    await expect(card.locator(".mini > i.right")).toHaveCount(14);
-    await expect(card.locator(".mini > i.partial")).toHaveCount(1);
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
-
-    // Its questions in their dialog, each with how it went for the two, its answers and its fact: a button over the
-    // card, named for them; no name a link on a played card.
-    await expect(card.getByRole("link")).toHaveCount(0);
-    await card.getByRole("button", { name: "Въпросите от дуела с Мария" }).click();
-    const sheet = page.locator("dialog.review-sheet");
-    await expect(sheet.locator(".reviewed")).toHaveCount(2);
-    await expect(sheet.locator(".duel-q-side")).toHaveCount(4);
-    await expect(sheet.locator(".fact")).toHaveCount(2);
-    await expect(sheet.getByRole("complementary", { name: "Знаеше ли? Въпрос 2" })).toBeVisible();
-    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-    const rows = await new AxeBuilder({ page }).analyze();
-    expect(rows.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   });
 }
 

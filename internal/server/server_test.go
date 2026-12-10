@@ -354,14 +354,16 @@ func TestRefusesOtherSites(t *testing.T) {
 func TestPages(t *testing.T) {
 	g := start(t)
 	for path, want := range map[string]int{
-		"/": 200, "/play": 404, "/play/history": 200, "/me": 200, "/duel/new": 404, "/duel/12": 404, "/duel/other": 404, "/duel": 404,
-		"/play/mix": 404, "/play/bulgaria": 404, "/play/nosuch": 404, "/players/nobody": 404, "/nowhere": 404, "/api/nowhere": 404,
+		"/": 200, "/play": 404,
+		// Chapter games and duels went: an old link goes to the chapter in the book, a duel's to Приятели.
+		"/play/history": 200, "/duel/12": 200, "/duels": 200, "/me": 200, "/recall": 200, "/players/nobody": 404, "/nowhere": 404,
+		"/api/nowhere":                404,
 		"/qimg/edf5f1c42d5e21e8.webp": 200, "/qimg/../../go.mod": 404, "/qimg/0000000000000000.webp": 404,
 		"/privacy": 200, "/.well-known/security.txt": 200,
 		// An app's page with a slash after it is that page; the slash after anything else isn't, but for the privacy
 		// notice, the one page apart from the app's a link may well end in a slash (its canonical stays /privacy).
 		"/almanac/": 200, "/almanac/history/": 200, "/almanac/nosuch/": 404, "/nowhere/": 404, "/privacy/": 200,
-		// Every chapter at once and Bulgaria's are no game and no chapter of the book.
+		// Every chapter at once and Bulgaria's are no chapter of the book.
 		"/almanac/mix": 404, "/almanac/bulgaria": 404,
 	} {
 		res, err := http.Get(g.url + path)
@@ -414,7 +416,7 @@ func TestSearchEngines(t *testing.T) {
 	if res, _ := get("/privacy"); res.Header.Get("X-Robots-Tag") != "" {
 		t.Errorf("/privacy: X-Robots-Tag %q", res.Header.Get("X-Robots-Tag"))
 	}
-	for _, path := range []string{"/me", "/friends", "/play/history", "/players/someone", "/nowhere"} {
+	for _, path := range []string{"/me", "/friends", "/almanac/history", "/players/someone", "/nowhere"} {
 		res, body := get(path)
 		if res.Header.Get("X-Robots-Tag") != "noindex" || strings.Contains(body, "canonical") {
 			t.Errorf("%s: X-Robots-Tag %q", path, res.Header.Get("X-Robots-Tag"))
@@ -1415,15 +1417,14 @@ func TestPeoplePushesCapped(t *testing.T) {
 	}
 }
 
-// Anyone may see a player's profile by their tag; a signed-in viewer also sees how they stand with them, and only a
-// friend gets the id to call them to a duel.
+// Anyone may see a player's profile by their tag; a signed-in viewer also sees how they stand with them.
 func TestProfilesOverHTTP(t *testing.T) {
 	g := start(t)
 	ana, bo := g.player(), g.player()
 	_, a := ana.call("POST", "/api/guest", map[string]any{})
 	bo.call("POST", "/api/guest", map[string]any{})
 	anaTag := a["user"].(map[string]any)["tag"].(string)
-	_, run := ana.call("POST", "/api/chapter", map[string]string{"chapter": "music"})
+	_, run := ana.call("POST", "/api/day", map[string]any{})
 	id := strconv.Itoa(int(run["id"].(float64)))
 	for n := range 10 {
 		ana.call("POST", "/api/runs/"+id+"/show", map[string]any{})
@@ -1432,7 +1433,7 @@ func TestProfilesOverHTTP(t *testing.T) {
 	}
 
 	status, p := g.player().call("GET", "/api/players/@"+strings.ToUpper(anaTag), nil)
-	if status != http.StatusOK || p["name"] != name(a) || p["tag"] != anaTag || p["best"] != nil || p["streak"] != nil ||
+	if status != http.StatusOK || p["name"] != name(a) || p["tag"] != anaTag || p["best"] != nil || p["streak"] != float64(1) ||
 		p["friend"] != nil || p["id"] != nil || p["me"] != nil {
 		t.Fatalf("Ana's profile, to someone not signed in: %d %v", status, p)
 	}
@@ -1459,7 +1460,7 @@ func TestProfilesOverHTTP(t *testing.T) {
 		t.Errorf("/api/me/progress: %d", status)
 	}
 
-	// Bo asks; Ana sees he asks, he sees he asked; once she accepts, they're friends and he may call her to a duel.
+	// Bo asks; Ana sees he asks, he sees he asked; once she accepts, they're friends.
 	played(bo)
 	bo.call("POST", "/api/friends/requests", map[string]string{"to": "@" + anaTag})
 	if _, p := bo.call("GET", "/api/players/"+anaTag, nil); p["friend"] != "asked" || p["request"] == nil {
@@ -1473,7 +1474,7 @@ func TestProfilesOverHTTP(t *testing.T) {
 	}
 	ana.call("POST", fmt.Sprintf("/api/friends/requests/%d/accept", int64(p["request"].(float64))), map[string]any{})
 	_, p = bo.call("GET", "/api/players/"+anaTag, nil)
-	if p["friend"] != "yes" || p["id"] == nil || p["id"] != a["user"].(map[string]any)["id"] || p["record"] == nil {
+	if p["friend"] != "yes" || p["id"] != nil {
 		t.Fatalf("Ana, to her friend Bo: %v", p)
 	}
 
@@ -1693,5 +1694,15 @@ func TestRenameIsWhole(t *testing.T) {
 	}
 	if status, out := p.call("PATCH", "/api/me", map[string]string{"tag": "@"}); status != 400 {
 		t.Fatalf("no tag at all: %d %v", status, out)
+	}
+}
+
+// A page that went goes where it was: a chapter's game to the chapter in the book, a duel to Приятели.
+func TestGonePages(t *testing.T) {
+	for path, want := range map[string]string{"/play/history": "/almanac/history", "/play/history/": "/almanac/history",
+		"/duel/12": "/friends", "/duels": "/friends", "/duelist": "", "/play": "", "/almanac/history": ""} {
+		if got := gone(path); got != want {
+			t.Errorf("%s goes to %q, want %q", path, got, want)
+		}
 	}
 }

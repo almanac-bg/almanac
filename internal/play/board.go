@@ -20,8 +20,7 @@ import (
 // came. Players tell their day as „8 от 10“, so nine right are never under eight; there are no points, and time never
 // counts (DECISIONS.md, „The direction“). Games still equal share a place (1, 2, 2, 4: placed), shown in an order
 // that isn't speed: the viewer first among their equals, so that their own row is never behind one it ties with,
-// then by the game (resultOrder). A duel is decided the same way, and is a draw where the board shares a place
-// (duels.go).
+// then by the game (resultOrder).
 
 // FriendTrails is how many of the best on the friends' board carry how each of the ten went (FriendsBoard).
 const FriendTrails = 20
@@ -45,6 +44,9 @@ type Score struct {
 	// breaks a tie (placed).
 	Place int  `json:"place,omitempty"`
 	Me    bool `json:"me,omitempty"`
+	// Month is, on the friends' board once the viewer has finished the day, the viewer's month against this friend up
+	// to the day: days won and lost (TalliesOf).
+	Month *Tally `json:"month,omitempty"`
 	Look
 	// Trail is how each of the ten went, on the friends' board once the viewer has finished the day (FriendsBoard):
 	// the first FriendTrails rows' and the viewer's own.
@@ -176,7 +178,7 @@ func (d *countedBoard) due() bool {
 	return time.Since(d.counted) >= min(boardStale, time.Duration(boardPatience)*d.took)
 }
 
-// tiebreak is what decides between games of the same right answers, on a board and in a duel: how close the hard
+// tiebreak is what decides between games of the same right answers on a board: how close the hard
 // number came (its score, in thousandths: a number short of right still came near or didn't), and nothing else (no
 // time). A run keeps it (runs.closeness), as it keeps its right answers.
 type tiebreak struct {

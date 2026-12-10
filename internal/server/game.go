@@ -154,15 +154,6 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 			}
 			out["befriended"] = has
 		}
-		// A friend's duel waiting for the player: on the cover under the streak, and the result's action once the day
-		// is played (DECISIONS.md, owner 2026-11-23).
-		waiting, err := s.game.DuelsWaiting(ctx, u.ID)
-		if err != nil {
-			return nil, err
-		}
-		if waiting != nil {
-			out["duel"] = waiting
-		}
 	}
 	return out, nil
 }
@@ -182,27 +173,6 @@ func (s *Server) startDay(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	s.markPlayed(w, st.Day)
-	return ok(w, st)
-}
-
-func (s *Server) startChapter(w http.ResponseWriter, r *http.Request) error {
-	u, err := s.mustUser(r)
-	if err != nil {
-		return err
-	}
-	var in struct {
-		Chapter string `json:"chapter"`
-	}
-	if err := readJSON(r, &in); err != nil {
-		return err
-	}
-	if !s.limits.allow("chapter:"+strconv.FormatInt(u.ID, 10), 120, time.Hour) {
-		return errTooMany
-	}
-	st, err := s.game.StartChapter(r.Context(), u.ID, in.Chapter)
-	if err != nil {
-		return err
-	}
 	return ok(w, st)
 }
 
@@ -345,4 +315,21 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return ok(w, st)
+}
+
+// almanac is a page of the player's book: of a chapter (?chapter=, or all), from where the page before ended (?from=,
+// its next) or by its number (?page=, from 0), its facts found by words (?q=).
+func (s *Server) almanac(w http.ResponseWriter, r *http.Request) error {
+	u, err := s.mustUser(r)
+	if err != nil {
+		return err
+	}
+	q := r.URL.Query()
+	page, _ := strconv.Atoi(q.Get("page"))
+	a, err := s.game.AlmanacOf(r.Context(), u.ID, play.AlmanacQuery{Chapter: q.Get("chapter"), From: q.Get("from"),
+		Search: q.Get("q"), Fact: q.Get("fact"), Page: min(max(page, 0), 10_000), Limit: play.AlmanacPage})
+	if err != nil {
+		return err
+	}
+	return ok(w, a)
 }

@@ -465,14 +465,6 @@ export function stakeLine(days: number, spare: boolean): Child {
   return h("p", { class: "day-stake" }, () => stakeWords(days, spare, hour()));
 }
 
-/** Duels between two players, the way it's said to one of them: „печелиш 2, губиш 1, 1 равенство“, by verbs, so whose
- * wins they are is never in doubt (each part only when there are some; „2 победи“ under a friend's name read as
- * theirs as well as one's own). */
-export const record = (won: number, lost: number, drawn: number) =>
-  [won ? `печелиш ${won}` : "", lost ? `губиш ${lost}` : "", drawn ? count(drawn, "равенство", "равенства") : ""]
-    .filter(Boolean)
-    .join(", ");
-
 /** How a player shows to others: their face (its number: art/face.ts). */
 export interface Look {
   face?: number;
@@ -521,7 +513,7 @@ export function rosette(): SVGSVGElement {
 /** Whether a tag is the player's own (tags are lower case on the server: account.NormalTag). */
 export const isOwnTag = (tag: string) => !!tag && tag.toLowerCase() === user.peek()?.tag?.toLowerCase();
 
-/** Where a player's profile is: by their tag; one's own is Профил, wherever it's named (a board, friends, a duel). */
+/** Where a player's profile is: by their tag; one's own is Профил, wherever it's named (a board, friends). */
 export const profileHref = (tag: string) => (isOwnTag(tag) ? "/me" : `/players/${tag}`);
 
 const latinVowel = /[aeiouyàáâãäåæèéêëìíîïòóôõöøùúûüý]/i;
@@ -654,7 +646,7 @@ export function who(name: Child, look: Look = {}, extra: Child = null, plainName
 
 /** A player's row, a friend's or a board's (Приятели's lists, Днес's friends): what comes before the avatar (a board's
  * place), the avatar, the name across the row (a way to their profile; on a second line rather than
- * cut), their day on a line under it, and what comes after (a friend's duel). */
+ * cut), their day on a line under it, and what comes after (removing a friend). */
 export function playerRow(
   cls: string,
   look: { name: string; face?: number },

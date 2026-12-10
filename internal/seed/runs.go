@@ -172,90 +172,22 @@ func (w *world) dayRun(p *player) error {
 	return nil
 }
 
-// chapterRun is a game of a chapter, maybe left half-way; it says the run.
-func (w *world) chapterRun(p *player) (play.State, error) {
-	cats := w.b.Categories
-	if len(cats) == 0 {
-		return play.State{}, nil
-	}
-	chapter := cats[w.r.IntN(len(cats))].ID
-	s, err := w.g.StartChapter(w.as(p), p.id, chapter)
-	if errors.Is(err, play.ErrNoQuestion) {
-		return s, nil
-	}
-	if err != nil {
-		return s, fmt.Errorf("chapter %q: %w", chapter, err)
-	}
-	stop := -1
-	if w.chance(0.05) {
-		stop = w.r.IntN(play.Length)
-	}
-	s, err = w.playRun(p, s, stop)
-	if err != nil {
-		return s, fmt.Errorf("chapter %q: %w", chapter, err)
-	}
-	return s, nil
-}
-
-// friendDuel is a duel a player starts with a friend: their side played, so it's sent (play.Game.DuelFriend). Past
-// the game's limits, it isn't started.
-func (w *world) friendDuel(p, o *player) error {
-	id, err := w.g.DuelFriend(w.as(p), p.id, o.id)
-	if errors.Is(err, play.ErrDuelsToOne) || errors.Is(err, play.ErrDuelsADay) || errors.Is(err, play.ErrNoQuestion) {
+// recallRun is the player's Повторение after the day's ten, if facts are back (play.Game.StartRecall), maybe left
+// half-way.
+func (w *world) recallRun(p *player) error {
+	s, err := w.g.StartRecall(w.as(p), p.id)
+	if errors.Is(err, play.ErrNoRecall) {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("duel: %w", err)
+		return fmt.Errorf("recall: %w", err)
 	}
-	return w.playDuel(p, id)
-}
-
-// playDuel plays the player's side of a duel to its end.
-func (w *world) playDuel(p *player, id int64) error {
-	run, err := w.g.PlayDuel(w.ctx, p.id, id)
-	if err != nil {
-		return fmt.Errorf("duel %d: %w", id, err)
+	stop := -1
+	if w.chance(0.05) {
+		stop = w.r.IntN(max(1, s.Total))
 	}
-	s, err := w.g.State(w.as(p), p.id, run)
-	if err != nil {
-		return fmt.Errorf("duel %d: %w", id, err)
-	}
-	if _, err := w.playRun(p, s, -1); err != nil {
-		return fmt.Errorf("duel %d: %w", id, err)
+	if _, err := w.playRun(p, s, stop); err != nil {
+		return fmt.Errorf("recall: %w", err)
 	}
 	return nil
-}
-
-// duelsWaiting are the duels a player's friends sent them, played as they come by: most of them, the rest left for
-// later (some to lapse). One whose time runs out while the ones before it are played is over when it's reached, as
-// it would be for a player: it's left.
-func (w *world) duelsWaiting(p *player) error {
-	d, err := w.g.DuelsOf(w.ctx, p.id)
-	if err != nil {
-		return err
-	}
-	for _, v := range d.Yours {
-		if !v.First && w.chance(0.3) {
-			continue
-		}
-		if err := w.playDuel(p, v.ID); err != nil && !errors.Is(err, play.ErrDuelOver) {
-			return err
-		}
-	}
-	return nil
-}
-
-// friendToDuel is one of the player's friends to send a duel to, at random; nil for none.
-func (w *world) friendToDuel(p *player) (*player, error) {
-	ids, err := w.friendIDs(p)
-	if err != nil || len(ids) == 0 {
-		return nil, err
-	}
-	id := ids[w.r.IntN(len(ids))]
-	for _, o := range w.players {
-		if o.id == id {
-			return o, nil
-		}
-	}
-	return nil, nil
 }

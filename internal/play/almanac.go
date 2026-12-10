@@ -11,13 +11,13 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// The Алманах is a player's book: a chapter for each of the bank's. A game across chapters (a duel's, or one of every
-// chapter kept from before) has its facts in their own chapters, never one list of them all. A chapter holds the fact
+// The Алманах is a player's book: a chapter for each of the bank's. A game across chapters (the day's ten, a recall)
+// has its facts in their own chapters, never one list of them all. A chapter holds the fact
 // behind every question the player has met, in ink where it was a right answer in the issue the first time they met it,
 // else in grey (ink.go), and says one number, its ink.
 
 // Learned is one fact in a player's almanac: the question (its picture too), its answer, and the fact behind it; in
-// ink or in grey (ink.go); when it was written, and where: the day's ten (its issue), a chapter's game, a duel. A
+// ink or in grey (ink.go); when it was written, and where: the day's ten (its issue), or a recall. A
 // statement to judge true or not has no question: its answer is the statement itself, Untrue if it isn't so (the bank
 // keeps no corrected one).
 type Learned struct {
@@ -32,7 +32,8 @@ type Learned struct {
 	Fact   string   `json:"fact"`
 	Ink    bool     `json:"ink,omitempty"`
 	At     int64    `json:"at"`
-	// Kind is the game it was learned in ("day", "chapter", "duel"), and Issue the day's, for one of the day's ten.
+	// Kind is the game it was learned in ("day", "recall"; none for a game of a kind that went: a chapter's, a duel's),
+	// and Issue the day's, for one of the day's ten.
 	Kind  string `json:"kind,omitempty"`
 	Issue int    `json:"issue,omitempty"`
 	// Image is a picture question's picture (bank.Picture: a choice of pictures', its answer's), as the play screen
@@ -97,10 +98,13 @@ type learnedAt struct {
 // learnedAs is a written question as its almanac shows it.
 func learnedAs(q bank.Question, at learnedAt, ink bool) Learned {
 	l := Learned{ID: q.Base().ID, Chapter: q.Base().Category, Question: q.Base().Text, Answer: bank.AnswerText(q),
-		Lines: bank.AnswerLines(q), Fact: q.Extra().Fact, At: at.at, Kind: at.kind, Ink: ink}
+		Lines: bank.AnswerLines(q), Fact: q.Extra().Fact, At: at.at, Ink: ink}
 	l.Image, l.Credit = bank.Picture(q)
-	if at.kind == "day" {
-		l.Issue = Issue(at.day)
+	switch at.kind {
+	case "day":
+		l.Kind, l.Issue = at.kind, Issue(at.day)
+	case "recall":
+		l.Kind = at.kind
 	}
 	if tf, ok := q.(*bank.TrueFalse); ok {
 		l.Question, l.Answer, l.Untrue = "", tf.Text, !tf.Answer

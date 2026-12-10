@@ -31,13 +31,29 @@ import (
 // first paint is in at once, in its head and in a Link header (files.link).
 var appPaths = []*regexp.Regexp{
 	regexp.MustCompile(`^/$`),
-	regexp.MustCompile(`^/play/[a-z]+$`),
 	regexp.MustCompile(`^/almanac/[a-z]+$`),
 	regexp.MustCompile(`^/(me|friends|settings|almanac|recall)$`),
+	regexp.MustCompile(`^/groups/[a-z2-9]{8}$`),
 	regexp.MustCompile(`^/signin$`),
-	regexp.MustCompile(`^/duel/[0-9]{1,12}$`),
 	regexp.MustCompile(`^/players/[A-Za-z0-9_.]{3,20}$`),
 	sharePath, // a shared day (share.go)
+}
+
+// gonePlay and goneDuel are the pages of chapter games and duels, gone with them.
+var (
+	gonePlay = regexp.MustCompile(`^/play/([a-z]+)/?$`)
+	goneDuel = regexp.MustCompile(`^/duels?(/|$)`)
+)
+
+// gone is where a page that went is now: a chapter's game, its chapter in the book; a duel, Приятели. "" for any other.
+func gone(path string) string {
+	if m := gonePlay.FindStringSubmatch(path); m != nil {
+		return "/almanac/" + m[1]
+	}
+	if goneDuel.MatchString(path) {
+		return "/friends"
+	}
+	return ""
 }
 
 // isAppPath is whether a path is one of the app's pages (appPaths).
@@ -119,8 +135,8 @@ var shell = template.Must(template.New("shell").Parse(`<!doctype html>
 <div id="app">{{if not .Files.JS}}<p style="padding:2rem;font-family:system-ui">The client isn't built: go run ./cmd/build</p>{{end}}</div>
 <noscript>{{if .Topics}}<p>АЛМАНАХ е безплатна игра с въпроси на български. Всеки ден излизат нови десет въпроса, едни
 и същи за цяла България: по един от всяка от десетте теми ({{.Topics}}), от лесен към труден. Всеки верен отговор в броя
-на деня вписва факта си с мастило в твоя Алманах. Играеш без регистрация, сравняваш резултата си с приятелите си и
-ги предизвикваш на дуел.</p>
+на деня вписва факта си с мастило в твоя Алманах. Играеш без регистрация и сравняваш резултата си с приятелите
+си.</p>
 <p>За да играеш, включи JavaScript в браузъра си. <a href="/privacy">Какво пазим и защо</a></p>{{else}}<p>За да играеш АЛМАНАХ, включи JavaScript в браузъра си.</p>{{end}}</noscript>
 </body>
 </html>
@@ -137,9 +153,15 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	// A page reads what the API does (the day, a player, a duel): within the same budget (mayCall).
+	// A page reads what the API does (the day, a player): within the same budget (mayCall).
 	if !s.mayCall(r) {
 		http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
+		return
+	}
+	// Pages that went with duels and chapter games (2026-12-09): an old link, a bookmark or a notification still in a
+	// phone's tray goes where they were, not to a page that isn't there.
+	if to := gone(r.URL.Path); to != "" {
+		http.Redirect(w, r, to, http.StatusMovedPermanently)
 		return
 	}
 	// A page of the app's with a slash after it (/almanac/) is that page (the client's router drops the slash, and the
@@ -239,31 +261,22 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(out.Bytes())
 }
 
-// there is whether what a page of the app is of is there, where the server can tell: a chapter's games, a duel, a
-// player's well-formed tag (whether it's someone's, preview says). One that isn't is a 404 (as for a path the app doesn't know), which its screen says in words. A failure to
-// tell is taken as there: the screen finds out.
+// there is whether what a page of the app is of is there, where the server can tell: a chapter of the book, a
+// player's well-formed tag (whether it's someone's, preview says). One that isn't is a 404 (as for a path the app
+// doesn't know), which its screen says in words.
 func (s *Server) there(r *http.Request) bool {
-	p, ctx := r.URL.Path, r.Context()
-	var yes bool
-	var err error
+	p := r.URL.Path
 	switch {
-	case strings.HasPrefix(p, "/play/"):
-		return s.game.IsChapter(strings.TrimPrefix(p, "/play/"))
 	case strings.HasPrefix(p, "/almanac/"):
 		// A chapter of the book: one of the bank's chapters.
 		return s.game.IsChapter(strings.TrimPrefix(p, "/almanac/"))
-	case strings.HasPrefix(p, "/duel/"):
-		id, _ := strconv.ParseInt(strings.TrimPrefix(p, "/duel/"), 10, 64)
-		yes, err = s.game.DuelExists(ctx, id)
 	case strings.HasPrefix(p, "/players/"):
 		// Whether the tag is someone's is for the page's one counted lookup to say (preview: profileOf, whose misses
 		// a network may make only so many of), never an uncounted one here.
 		_, e := account.NormalTag(strings.TrimPrefix(p, "/players/"))
 		return e == nil
-	default:
-		return true
 	}
-	return yes || err != nil
+	return true
 }
 
 // preview is what a link to this page shows when it's sent (Viber, Messenger, WhatsApp), and its picture: a player's
@@ -319,7 +332,7 @@ type linkPreview struct {
 }
 
 // Search engines get the front page and the privacy notice, and nothing else: every other page is the game itself,
-// the same empty page until it starts, or something of one player's or one game's (a duel, a profile), so those say "noindex". The API is closed to them. Both files carry the site's own address, so they're
+// the same empty page until it starts, or something of one player's (a profile), so those say "noindex". The API is closed to them. Both files carry the site's own address, so they're
 // drawn here, not kept in web/public.
 var indexed = []string{"/", "/privacy"}
 

@@ -1,7 +1,7 @@
 // What goes wrong is never a dead end: a screen that can't load says why, offers „Опитай пак“ where trying again can
 // help (and tries again by itself as the line comes back), and a way on; a run offline keeps its clock and its frame.
 
-import { answer, moveOn, openGame } from "./play.ts";
+import { answer, moveOn, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
 test("Днес that can't load tries again, by a tap", async ({ page }) => {
@@ -27,8 +27,8 @@ test("a page that isn't there says so, with a way on", async ({ page }) => {
   await page.goto("/c/abc234");
   await expect(page.getByRole("heading", { name: "Няма такава страница" })).toBeVisible();
 
-  // A chapter the game doesn't have (an old link): said so, not a blank page.
-  await page.goto("/play/nothing");
+  // A chapter the book doesn't have (an old link): said so, not a blank page.
+  await page.goto("/almanac/nothing");
   await expect(page.getByRole("heading", { name: "Няма такава страница" })).toBeVisible();
   await page.getByRole("link", { name: "Към днешния брой" }).click();
   await expect(page.locator(".issue")).toBeVisible();
@@ -39,7 +39,8 @@ test("a run offline: the clock runs on while the answer is sent, and the run kee
   context,
 }) => {
   test.setTimeout(60_000);
-  await openGame(page, "/play/history");
+  await page.goto("/");
+  await startDay(page);
   const q = page.locator("article.question");
   await expect(q.locator(".question-head")).toContainText("1 от 10");
   // An answer tapped offline: the clock isn't stopped, and once the quiet tries are over, it says so under the question.
@@ -72,7 +73,8 @@ test("an answer tried again offline, by hand and as the line comes back, goes on
   page.on("response", (r) => {
     if (/\/api\/runs\/\d+\/answer$/.test(r.url())) answers.push(r.status());
   });
-  await openGame(page, "/play/history");
+  await page.goto("/");
+  await startDay(page);
   const q = page.locator("article.question");
   await expect(q.locator(".question-head")).toContainText("1 от 10");
   // Offline: the answer, and „Опитай пак“ tapped twice while the line is still out.
@@ -98,25 +100,4 @@ test("an answer tried again offline, by hand and as the line comes back, goes on
   await moveOn(page);
   await expect(page.locator(".question-head")).toContainText("2 от 10", { timeout: 10_000 });
   expect(answers).toEqual([200]);
-});
-
-test("an answer to a duel past its time says so, with the way to Приятели, where the duel shows how it ended", async ({
-  page,
-}) => {
-  await openGame(page, "/play/history");
-  const q = page.locator("article.question");
-  await expect(q.locator(".question-head")).toContainText("1 от 10");
-  // The server's word on an answer to a duel whose time ran out meanwhile (play.ErrDuelOver), as the API says it.
-  await page.route("**/api/runs/*/answer", (route) =>
-    route.fulfill({
-      status: 410,
-      contentType: "application/json",
-      body: JSON.stringify({ error: "duel_over", message: "Този дуел вече свърши." }),
-    }),
-  );
-  await answer(page);
-  await expect(q.getByRole("alert")).toContainText("Този дуел вече свърши.");
-  await q.getByRole("link", { name: "Към Приятели" }).click();
-  await expect(page).toHaveURL(/\/friends$/);
-  await expect(page.getByRole("heading", { name: "Приятели", level: 1 })).toBeVisible();
 });

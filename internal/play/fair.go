@@ -26,7 +26,7 @@ import (
 //     /admin's counts of answers (FairAnswers).
 //
 // What it isn't left out of: the player's own numbers (their profile, Алманах, streak), which are
-// theirs; and a duel, which is between two who know each other.
+// theirs.
 
 // ShadowScript is a shadow run (runs.shadow; 0: it isn't one): one played at a script's speed (scriptPaced).
 const ShadowScript = 1

@@ -18,13 +18,13 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// A question new to the bank is held for the days the same way (unproven): out of chapter games and duels until a day
-// has dealt it or it is NewHeld days old, so that the issue meets it first.
+// A question new to the bank is held for the days the same way (unproven): out of the Арена until a day has dealt it
+// or it is NewHeld days old, so that the issue meets it first.
 //
 // The days ahead: the day's questions are drawn up to Ahead days before their day, and no other game deals them
 // (dayQuestions), so that the day stays one attempt for everyone. Were only today's ten kept out, a question would
-// reach a chapter game or a duel before its own day, and the players who play most would meet more and
-// more of the day as a rerun, with its answer known. The questions that belong to a date („На този ден“) are kept out
+// reach the Арена before its own day, and the players who play most would meet more and more of the day as a rerun,
+// with its answer known. The questions that belong to a date („На този ден“) are kept out
 // the same way however far off their date is, until a day has dealt them (waiting): a date has only a few, one a year.
 //
 // A day ahead is drawn only while every one of its places has a question that fits it just so (none short in drawDay):
@@ -45,10 +45,10 @@ import (
 //
 // Past the days drawn, the day and the other games keep apart by what they prefer, not by a bar: of the questions
 // that fit, the day takes one nobody has answered (drawn on its morning too: by who had as KeepDays last read it,
-// lastMet, if a player's game draws it first), and a chapter's game or a duel one somebody has (Draw), each while any
-// is left. A question met in another game before an issue deals it is never ink for that player (ink.go), so a
-// player who plays the chapters most would otherwise meet more and more of the days to come there, and lose their
-// ink in the issue for it; this way the other games walk the bank already walked, and leave the untouched to the days.
+// lastMet, if a player's game draws it first), and the Арена one somebody has (drawArena), each while any is left. A
+// question met in the Арена before an issue deals it is never ink for that player (ink.go), so a player who plays it
+// most would otherwise meet more and more of the days to come there, and lose their ink in the issue for it; this way
+// the Арена walks the bank already walked, and leaves the untouched to the days.
 //
 // Ahead is three months, not a year (the owner's call, 16 Nov 2026): long enough that the players who play most meet
 // no day as a rerun, and what the days hold out of every other game is a season's questions, not a year's 3,650; the
@@ -385,9 +385,9 @@ func barsOf(days map[string][]Pick, today string, b *bank.Bank) dayBars {
 
 // NewHeld is how long a question new to the bank is kept out of every game but the day's, unless a day has dealt it
 // before (DECISIONS.md, „The direction“: freshness): its first meeting is the issue's, in ink, for everyone who plays
-// the days, and a chapter's game or a duel never spends it first. NewHeldFrom is the first day it holds for: the bank
-// as it was the day before (nearly all of it written in the month before) plays as it did, or chapter games and duels
-// would have had nothing to deal for months.
+// the days, and the Арена never spends it first. NewHeldFrom is the first day it holds for: the bank as it was the day
+// before (nearly all of it written in the month before) plays as it did, or the other games would have had nothing to
+// deal for months.
 const (
 	NewHeld     = 120
 	NewHeldFrom = "2026-11-21"
@@ -402,8 +402,8 @@ func unproven(q bank.Question, today string) bool {
 
 // waiting is whether a question belongs to a date still to come (bank.Tail.On: every year's, or that year's from today
 // on): it waits for it, out of every other game, until a day has dealt it. „На този ден“ has a few questions a date,
-// each for one year; a chapter game or a duel that dealt one first would leave its date empty a year sooner,
-// and show its answer before its day.
+// each for one year; the Арена dealing one first would leave its date empty a year sooner, and show its answer before
+// its day.
 func waiting(q bank.Question, today string) bool {
 	for _, d := range q.Extra().On {
 		if len(d) != len(time.DateOnly) || d >= today {

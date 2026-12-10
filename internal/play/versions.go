@@ -18,8 +18,7 @@ import (
 // deals that version, from the bank in play while it's still that, else as the game kept it. The game keeps every
 // version of every question it has played (question_versions, Keep), so this holds over a restart too, and for good:
 // a game is gone over (Review) with the versions it showed however long ago, and the bank's copies keep their
-// pictures for as long (bank.Copy). A duel's second side is dealt the first's picks, versions and all, so the two
-// play the same ten. The day's ten are pinned
+// pictures for as long (bank.Copy). The day's ten are pinned
 // as their day begins, the same for everyone that day, and one changed or found untrue during it counts for nobody
 // (day.go).
 //
@@ -171,8 +170,7 @@ func (g *Game) deal(db querier, p Pick) (bank.Dealt, bool) {
 	return q.Deal(p.Seed), true
 }
 
-// Deal deals a pick as a run has it: the version it showed, if it did (a duel's, played second), else as the
-// bank has it now. False if it can't be.
+// Deal deals a pick as a run has it: the version it showed, if it did, else as the bank has it now. False if it can't be.
 func (g *Game) Deal(p Pick) (bank.Dealt, bool) { return g.deal(g.DB.Read, p) }
 
 // pastVersion is a version of a question no longer in the bank, as the game kept it, read through db: a caller that

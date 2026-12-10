@@ -12,7 +12,7 @@
 //   text every control a scroll away; a row's sign, a punctuation mark or a short word never on a line of its own.
 //   On a laptop's short screen too (1366 × 650; a laptop has no touch screen, here as at 1366 × 900): its action in
 //   sight, the answer beside it.
-// - A kept player's places (seals, a friend of a long name, duels, /admin) and a new player's: nothing sideways, no
+// - A kept player's places (seals, a friend of a long name, /admin) and a new player's: nothing sideways, no
 //   name cut, nothing over another.
 //
 // And what plays along with them: the sounds start with a tap (and come back from the background), and a question
@@ -33,6 +33,7 @@ import {
   mailedCode,
   moveOn,
   own,
+  playDealt,
   playedBefore,
   playRun,
   ranked,
@@ -342,13 +343,13 @@ async function offSyllable(page: Page, selector: string): Promise<string[]> {
 }
 
 /** What of a place is wrong at this size: the page sideways, a name cut or run into its neighbour (play.ts), a short
- * word of a name or a button broken, a friend's „Дуел“, a tab or a duel's card past the screen's edge, a place's name
- * at the foot cut („Алмана…“). */
+ * word of a name or a button broken, a friend's „Премахни“ or a tab past the screen's edge, a place's name at the foot
+ * cut („Алмана…“). */
 async function placeFlaws(page: Page): Promise<string[]> {
-  const names = ".friend-name, .duel-card-name, .segmented button, .friend-act, .places-foot a";
+  const names = ".friend-name, .segmented button, .friend-act, .places-foot a";
   const off = await page.evaluate(() => {
     const out: string[] = [];
-    for (const e of document.querySelectorAll(".friend-act, .segmented button, .duel-card"))
+    for (const e of document.querySelectorAll(".friend-act, .segmented button"))
       if (e.getBoundingClientRect().right > innerWidth + 1) out.push(`off the screen's edge: ${e.textContent}`);
     for (const a of document.querySelectorAll(".places-foot a"))
       if (a.scrollWidth > a.clientWidth + 1 || getComputedStyle(a).textOverflow === "ellipsis")
@@ -552,12 +553,9 @@ for (const size of sizes)
           await textIs(page, text);
           await dealt(
             page,
-            "history",
             all.map((k) => k.q.id),
           );
-          await page.goto("/play/history");
-          await page.getByRole("button", { name: "Продължи", exact: true }).click();
-          await page.getByRole("button", { name: "Веднага" }).click();
+          await playDealt(page);
           const shot = async (name: string) => {
             const dir = process.env.FIT_SHOTS;
             if (dir)
@@ -621,20 +619,11 @@ for (const size of sizes)
 
       test("a kept player's places: nothing sideways, no name cut, nothing over another", async ({ page, browser }) => {
         test.setTimeout(150_000);
-        // A seal in every chapter, facts in the book, a streak, a friend of a long name with a duel played and one
-        // asked, the keys to /admin.
+        // A seal in every chapter, facts in the book, a streak, a friend of a long name, the keys to /admin.
         if (big) await textAt(page, text);
         const kept = await keptPlayer(page, browser);
         await knows(page, ["his-002", "mov-001"], Date.now(), true);
         await daysPlayed(page, 1, 2, 3, 4);
-        const friend = await page.evaluate(
-          async (tag) =>
-            ((await (await fetch("/api/friends")).json()).friends as { id: number; tag: string }[]).find(
-              (f) => f.tag === tag,
-            )?.id,
-          kept.tag,
-        );
-        await page.request.post("/api/duels", { data: { friend } });
         const places = [
           "/",
           "/me",
@@ -643,8 +632,6 @@ for (const size of sizes)
           "/almanac",
           "/almanac/history",
           "/almanac/literature",
-          // A played duel's card, first of the played (its old page goes there).
-          `/friends?duel=${kept.duel}`,
           "/admin",
           "/settings",
         ];
@@ -655,8 +642,8 @@ for (const size of sizes)
           for (const path of places) {
             await page.goto(path);
             await expect(page.locator("main :is(h1, h2)").first()).toBeVisible();
-            // The friend and the duels in, before what they look like is measured.
-            if (path.startsWith("/friends")) await expect(page.locator(".friend, .duel-card").first()).toBeVisible();
+            // The friend in, before what they look like is measured.
+            if (path.startsWith("/friends")) await expect(page.locator(".friend").first()).toBeVisible();
             if (path === "/") await textIs(page, percent);
             await settled(page);
             expect.soft(await byDayAndNight(page, () => placeFlaws(page)), `${path}${at}`).toEqual([]);
@@ -706,8 +693,7 @@ for (const size of sizes)
         }
       });
 
-      // What a fresh game never draws: the cover on the longest national day with a friend's duel waiting, a chapter of
-      // several pages, and the day's two big moments at once (ten of ten, a best grade risen to „Много добър 5“, the
+      // What a fresh game never draws: the cover on the longest national day, a chapter of several pages, and the day's two big moments at once (ten of ten, a best grade risen to „Много добър 5“, the
       // longest grade's name), the player's name ending in figures beside „ти“ on the day's board.
       test("a long-time player's moments: a national day, a chapter's pages, ten of ten and a best grade risen", async ({
         page,
@@ -716,7 +702,6 @@ for (const size of sizes)
         if (big) await textAt(page, text);
         await dayAs(page, (day) => {
           day.national = longestNational;
-          day.duel = { id: 1, from: { name: "Maximilian von Bulgarien", look: { face: 0 } }, more: 2 };
           const run = day.run as { total: number; rights: number; trail: unknown[] } | null;
           if (run) [run.rights, run.trail] = [run.total, run.trail.map(() => ({ right: true }))];
         });
@@ -750,24 +735,16 @@ for (const size of sizes)
           const at = big ? `, ${percent} %` : "";
           await page.goto("/");
           await expect(page.locator(".issue-national")).toHaveText(longestNational);
-          await expect(page.locator(".duel-waiting")).toBeVisible();
           await textIs(page, percent);
           await settled(page);
           expect.soft(await byDayAndNight(page, () => placeFlaws(page)), `the national cover${at}`).toEqual([]);
           const cover = await page.evaluate(() => {
             const bar = document.querySelector(".places-foot")?.getBoundingClientRect();
             const go = document.querySelector(".issue-go")?.getBoundingClientRect();
-            const words = document.querySelector(".duel-waiting-text");
-            const em = words ? Number.parseFloat(getComputedStyle(words).fontSize) : 1;
-            return {
-              go: go ? [go.top, go.bottom - (bar?.height ? bar.top : innerHeight)] : [],
-              duel: (words?.getBoundingClientRect().width ?? 0) / em,
-            };
+            return { go: go ? [go.top, go.bottom - (bar?.height ? bar.top : innerHeight)] : [] };
           });
           expect.soft(cover.go[0] ?? -1, `„Играй“ over the screen's top${at}`).toBeGreaterThanOrEqual(0);
           expect.soft(cover.go[1] ?? 1, `„Играй“ under the places' bar${at}`).toBeLessThanOrEqual(1);
-          // The duel's line a line's width, not a word or two to a line.
-          expect.soft(cover.duel, `the duel's line in em${at}`).toBeGreaterThanOrEqual(5);
           await page.goto("/almanac/geography");
           await expect(page.locator(".chapter-facts .pages")).toBeVisible();
           await settled(page);
@@ -943,10 +920,8 @@ test.describe("every kind of question at a phone's own large text, 24 and 32px, 
       // Then one of each kind, a picture's too.
       await page.goto("/");
       const ids = kinds().map((k) => k.q.id);
-      await dealt(page, "history", ids);
-      await page.goto("/play/history");
-      await page.getByRole("button", { name: "Продължи", exact: true }).click();
-      await page.getByRole("button", { name: "Веднага" }).click();
+      await dealt(page, ids);
+      await playDealt(page);
       for (let n = 0; n < ids.length; n++) {
         await expect(page.locator(".question-head")).toContainText(`${n + 1} от ${ids.length}`, { timeout: 10_000 });
         await each(`question ${n + 1}`);
@@ -969,12 +944,9 @@ test.describe("on a laptop, 1366 × 650", () => {
       await page.goto("/");
       await dealt(
         page,
-        "history",
         all.map((k) => k.q.id),
       );
-      await page.goto("/play/history");
-      await page.getByRole("button", { name: "Продължи", exact: true }).click();
-      await page.getByRole("button", { name: "Веднага" }).click();
+      await playDealt(page);
       for (const [n, { name, q }] of all.entries()) {
         const where = `${name} (${q.id})`;
         await expect(page.locator(".question-head")).toContainText(`${n + 1} от ${all.length}`, { timeout: 10_000 });
@@ -1014,10 +986,9 @@ test.describe("a number's pad on a 375 × 812 phone", () => {
     await page.goto("/");
     await dealt(
       page,
-      "history",
       all.map((k) => k.q.id),
     );
-    await page.goto("/play/history");
+    await page.goto("/recall");
     await page.getByRole("button", { name: "Продължи", exact: true }).click();
     await page.locator(".get-ready .btn.primary").click();
     for (const [n, { name, q }] of all.entries()) {
@@ -1094,12 +1065,12 @@ test.describe("a tablet, 768 × 1024", () => {
   });
 });
 
-// The pages of a list (a chapter's facts, every duel played) at twice the text on a phone: „Страница 2 от 4“ on a line
+// The pages of a list (a chapter's facts) at twice the text on a phone: „Страница 2 от 4“ on a line
 // of its own, „По-нови“ and „По-стари“ under it, whole, nothing sideways.
 test.describe("a list's pages, twice the text, 375 × 667", () => {
   test.use({ viewport: { width: 375, height: 667 }, bypassCSP: true });
 
-  test("a chapter's pages and the duels played turn whole on the screen", async ({ page }) => {
+  test("a chapter's pages turn whole on the screen", async ({ page }) => {
     await textAt(page, 200);
     const found = 95;
     await page.route(/\/api\/almanac\?/, async (route) => {
@@ -1115,23 +1086,6 @@ test.describe("a list's pages, twice the text, 375 × 667", () => {
       }));
       await route.fulfill({ json: { facts, found, ink: { geography: 0 } } });
     });
-    const duel = (id: number) => ({
-      id,
-      state: "won",
-      you: { name: "Заек 817", rights: 7, done: true, look: { face: 3 } },
-      opponent: { name: `Мария ${id}`, tag: `maria${id}`, rights: 5, done: true, look: { face: 0 } },
-      runId: id,
-      first: true,
-      createdAt: Date.now(),
-      endedAt: Date.now(),
-    });
-    const ids = (from: number, n: number) => Array.from({ length: n }, (_, i) => duel(from - i));
-    await page.route("**/api/duels", (r) =>
-      r.fulfill({ json: { yours: [], theirs: [], played: ids(23, 10), playedAll: 23 } }),
-    );
-    await page.route("**/api/duels/played?page=*", (r) =>
-      r.fulfill({ json: { duels: ids(23, 10), page: 1, pages: 3 } }),
-    );
     await page.goto("/");
     await knows(page, ["geo-961"]);
     await page.goto("/almanac/geography");
@@ -1149,11 +1103,6 @@ test.describe("a list's pages, twice the text, 375 × 667", () => {
             .map((e) => e.textContent),
         );
     expect(await whole(".chapter-facts .pages > *"), "a chapter's pages").toEqual([]);
-    await page.goto("/friends");
-    await page.getByRole("button", { name: /^Всички завършени дуели/ }).click();
-    const box = page.getByRole("dialog", { name: "Завършени дуели" });
-    await expect(box.locator(".pages")).toBeAttached();
-    expect(await whole(".duels-all .pages > *"), "the duels played").toEqual([]);
   });
 });
 
@@ -1178,9 +1127,8 @@ test.describe("a short wide window with a mouse, 640 × 400", () => {
   });
 });
 
-// A phone on its side: from Днес's „Играй“, the count's „Отказ“, and a duel's „Започни“ in sight, the screen's height
-// not grown past by the ring centred for an upright phone, nor by the faces over a duel's start (the review of #712
-// found both below it).
+// A phone on its side: from Днес's „Играй“, the count's „Отказ“ in sight, the screen's height not grown past by the
+// ring centred for an upright phone (the review of #712 found it below it).
 for (const viewport of [
   { width: 568, height: 320 },
   { width: 844, height: 390 },
@@ -1194,24 +1142,11 @@ for (const viewport of [
         return r ? r.bottom <= innerHeight + 1 : false;
       }, selector);
 
-    test("the count's „Отказ“ and a duel's „Започни“ within the screen", async ({ page, browser }) => {
+    test("the count's „Отказ“ within the screen", async ({ page }) => {
       await page.goto("/");
       await page.getByRole("button", { name: "Играй", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
       expect(await inSight(page, ".get-ready .actions .btn:last-child"), "„Отказ“").toBe(true);
-
-      const other = await (await browser.newContext()).newPage();
-      await befriend(page, other);
-      const me = await page.evaluate(async () => (await (await fetch("/api/me")).json()).user.id as number);
-      const made = await (await other.request.post("/api/duels", { data: { friend: me } })).json();
-      const run =
-        made.duel.runId ??
-        (await (await other.request.post(`/api/duels/${made.duel.id}/play`, { data: {} })).json()).duel.runId;
-      await givenUp(other, run); // sent once its first player has played it
-      await other.context().close();
-      await page.goto(`/duel/${made.duel.id}`);
-      await expect(page.getByRole("button", { name: "Започни", exact: true })).toBeVisible();
-      expect(await inSight(page, ".get-ready .btn.primary"), "„Започни“").toBe(true);
     });
   });
 }
@@ -1354,12 +1289,9 @@ test.describe("the questions gone over, twice the text, 320 × 568", () => {
     await page.goto("/");
     await dealt(
       page,
-      "history",
       all.map((k) => k.q.id),
     );
-    await page.goto("/play/history");
-    await page.getByRole("button", { name: "Продължи", exact: true }).click();
-    await page.getByRole("button", { name: "Веднага" }).click();
+    await playDealt(page);
     for (const [n, { q }] of all.entries()) {
       await expect(page.locator(".question-head")).toContainText(`${n + 1} от ${all.length}`, { timeout: 10_000 });
       await expect(page.locator("article.question .answering")).toBeVisible();

@@ -1,7 +1,7 @@
 // Another player's profile, by their tag (/players/tag), laid out as Профил is (screens/me.ts: one column, on a big
 // screen too): the same head (their avatar, their name and tag, and their streak as it is now under them, never an
 // ended one's), a card of how you stand with
-// them under it (friends: the duels between you and „Дуел“; or the request either way), and the same „Оценки“ (ui.ts:
+// them under it (friends, or the request either way), and the same „Оценки“ (ui.ts:
 // profileHead, sealsSection). Nothing that's only theirs (play/profile.go: no week's forgiving), and nothing that's
 // only one's own (Смени, Настройки). One's own, opened by its tag, is Профил: the page goes there (ui.ts, profileHref,
 // links there already).
@@ -9,10 +9,8 @@
 import { api, errorText } from "../lib/api.ts";
 import { type Child, h, lifetime, signal } from "../lib/dom.ts";
 import { go, title } from "../lib/router.ts";
-import { withWord } from "../lib/words.ts";
 import { checkNews, user } from "../state.ts";
 import { avatar, type ChapterRank, isOwnTag, nameWords, profileHead, sealsSection } from "../ui.ts";
-import { startDuel } from "./duel.ts";
 
 interface Profile {
   name: string;
@@ -24,9 +22,6 @@ interface Profile {
   streak?: number;
   friend?: "yes" | "asked" | "asks";
   request?: number;
-  record?: { won: number; lost: number; drawn: number };
-  // Theirs, to call them to a duel: told only to a friend.
-  id?: number;
 }
 
 export function playerProfile([tag]: string[]): Child {
@@ -77,19 +72,8 @@ export function playerProfile([tag]: string[]): Child {
   });
 }
 
-/** One count of the duels between two, as the card says it: a heavy numeral, its word under it. */
-function tally(n: number, one: string, many: string): Child {
-  return h(
-    "span",
-    { class: "player-stat" },
-    h("b", { class: "player-n" }, String(n)),
-    h("span", { class: "player-stat-word" }, n === 1 ? one : many),
-  );
-}
-
 /** How the viewer stands with them, a card under the head: a kicker that names it („Приятели“, or the request); as
- * friends, the duels between the two (wins and losses as numerals, draws where there are any, or that there are none
- * yet) and „Дуел“, the card's one action; else ask to be friends, or answer their asking. */
+ * friends, that you see each other's day; else ask to be friends, or answer their asking. */
 function relation(p: Profile, reload: () => Promise<unknown>): Child {
   const busy = signal(false);
   const note = signal<{ text: string; bad?: boolean } | null>(null);
@@ -104,42 +88,17 @@ function relation(p: Profile, reload: () => Promise<unknown>): Child {
       busy.set(false);
     }
   };
-  const button = (label: string, cls: string, fn: () => Promise<unknown>, aria?: string) =>
-    h(
-      "button",
-      { class: `btn ${cls}`, type: "button", disabled: busy, "aria-label": aria, onclick: () => act(fn) },
-      label,
-    );
+  const button = (label: string, cls: string, fn: () => Promise<unknown>) =>
+    h("button", { class: `btn ${cls}`, type: "button", disabled: busy, onclick: () => act(fn) }, label);
   const line = (text: string) => h("p", { class: "player-relation" }, text);
 
   let kicker: string;
   let body: Child;
   let actions: Child;
   if (p.friend === "yes") {
-    const r = p.record ?? { won: 0, lost: 0, drawn: 0 };
-    const id = p.id;
     kicker = "Приятели";
-    body =
-      r.won + r.lost + r.drawn
-        ? h(
-            "p",
-            { class: "player-record" },
-            tally(r.won, "твоя победа", "твои победи"),
-            tally(r.lost, "твоя загуба", "твои загуби"),
-            r.drawn ? tally(r.drawn, "равенство", "равенства") : null,
-          )
-        : line("Още нямате дуели.");
-    actions = id
-      ? button(
-          "Дуел",
-          "primary",
-          async () => {
-            const d = await startDuel(id);
-            if (d) go(`/duel/${d.id}`);
-          },
-          `Дуел ${withWord(p.name)}`,
-        )
-      : null;
+    body = line("Виждате резултатите си всеки ден.");
+    actions = null;
   } else if (p.friend === "asks") {
     kicker = "Покана за приятелство";
     body = line(`${p.name} иска да сте приятели.`);

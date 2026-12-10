@@ -38,7 +38,7 @@ test("a part holds it only while it says the game is under way, and lets go with
   assert.equal(playing.peek(), false);
   phase.set("question");
   assert.equal(playing.peek(), true);
-  // Two holders at once (a duel's screen and its question): both must go.
+  // Two holders at once (a game's screen and its question): both must go.
   const [, other] = scope(() => playingWhile());
   dispose();
   await moment();

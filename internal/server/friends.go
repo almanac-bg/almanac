@@ -15,7 +15,7 @@ import (
 	"github.com/almanac-bg/almanac/internal/push"
 )
 
-// Pushes that other players cause (a friend request, a duel sent or played back) are what a stranger could turn into a flood: so one from one
+// Pushes that other players cause (a friend request) are what a stranger could turn into a flood: so one from one
 // player goes once a day at most (asking again after a no included), and a player gets at most peoplePushes of them a
 // day, whoever they're from.
 const peoplePushes = 20
@@ -58,8 +58,16 @@ func (s *Server) friends(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	groups, err := s.game.GroupsOf(r.Context(), u.ID)
+	if err != nil {
+		return err
+	}
+	if groups == nil {
+		groups = []play.Group{}
+	}
 	return ok(w, map[string]any{
 		"friends":  list,
+		"groups":   groups,
 		"requests": map[string]any{"in": in, "out": out},
 		"accepted": accepted,
 	})

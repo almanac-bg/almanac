@@ -6,8 +6,7 @@
 // none behind it in the app (router.ts, hold), so that back comes to the question's guard; at its end the entry goes
 // and the page keeps its result (a reload or a back to it shows the result again, not a new count). A question's time
 // runs on the server: come back to it on the device that showed it (a reload), the run goes straight back in; on
-// another device (or tab), the screen waits for „Продължи“. A chapter's game goes on only in the tab that played it
-// (tabRun): left for another page, it's over, and the chapter starts a new one.
+// another device (or tab), the screen waits for „Продължи“.
 // A question given up by leaving shows its answer and fact once the run comes back, on this device, before the
 // next one: what the player missed, without points.
 
@@ -44,7 +43,7 @@ import {
   type Stage,
   wholeWords,
 } from "./questions.ts";
-import type { Answer, Mark, Result, Reveal, Shown, State, TheirMark, View } from "./types.ts";
+import type { Answer, Mark, Result, Reveal, Shown, State, View } from "./types.ts";
 
 /** Where the run whose question this tab showed last is kept (this tab's, for as long as it's open). */
 const showingKey = "almanac.showing";
@@ -59,7 +58,7 @@ export function shownHere(run: number): boolean {
   }
 }
 
-/** The run whose question this tab showed last, if any: a chapter's game the page reloaded comes back to. */
+/** The run whose question this tab showed last, if any: a game the page reloaded comes back to. */
 export function tabRun(): number | null {
   try {
     return Number(sessionStorage.getItem(showingKey)) || null;
@@ -77,19 +76,9 @@ function showing(run: number): void {
 }
 
 /** Plays a run from where it stands; `done` draws what comes after its last answer, and `ending` hears that answer is
- * in (while it shows: what comes after can be asked for meanwhile). A duel is named over each question as its page
- * names it (`versus`: „Дуел с Мария“); played second (the run's
- * `against`), how the other's answer went (`them`, their name) shows once the player's own is in, never when they gave
- * it: a duel isn't a race. Played on a page opened at a shared day's link, its answers say it (`via`, „13-k4f2m7qa“): a new
+ * in (while it shows: what comes after can be asked for meanwhile). Played on a page opened at a shared day's link, its answers say it (`via`, „13-k4f2m7qa“): a new
  * player's first game, ended, counts as one who came by a link, and nothing else is kept of it (server/game.go). */
-export function playRun(
-  initial: State,
-  done: (s: State) => Child,
-  versus = "",
-  them = "",
-  ending: () => void = () => {},
-  via = "",
-): Child {
+export function playRun(initial: State, done: (s: State) => Child, ending: () => void = () => {}, via = ""): Child {
   const screen = slot();
   hold();
 
@@ -144,14 +133,6 @@ export function playRun(
   onCleanup(() => {
     gone = true;
     if (seen) document.removeEventListener("visibilitychange", seen);
-    // A chapter's game left for another page is over: no longer this tab's to come back to (a reload never gets here).
-    if (initial.kind === "chapter" && tabRun() === initial.id) {
-      try {
-        sessionStorage.removeItem(showingKey);
-      } catch {
-        // no storage here: nothing kept to come back to
-      }
-    }
   });
   // Under way until its end shows.
   const over = signal(initial.done);
@@ -180,9 +161,7 @@ export function playRun(
           q,
           next,
           reload,
-          versus,
           say,
-          them,
           (now) => {
             last = now;
             if (now.done) ending();
@@ -321,16 +300,13 @@ export function starting(heat: Heat = "h1"): Child {
 
 /** A game come to without a tap (a reload, back or forward, a link from outside): nothing starts by itself. What it is
  * (`what`, `lead`), where it stopped if it was left half-way (`left`: its pips, and the next question), and the gold
- * button that starts it (its count) or goes on with it (`button`, if it says another word). A chapter's game on the
- * chapter's sheet; a duel on a card, the two players' faces (`faces`) over its words, as the chapter's glyph is. */
+ * button that starts it (its count) or goes on with it (`button`, if it says another word). */
 export function startScreen(
   what: string,
   lead: string,
   left: { at: number; total: number; marks?: Mark[]; leftMs?: number } | null,
   start: () => void,
   button = left ? "Продължи" : "Започни",
-  chapter = "",
-  faces: Child = null,
 ): Child {
   const go = h("button", { class: "btn primary big", type: "button", onclick: start }, button);
   const words = [
@@ -339,14 +315,9 @@ export function startScreen(
   ];
   return h(
     "div",
-    { class: chapter ? "screen get-ready start-screen start-chapter" : "screen get-ready start-screen" },
-    // A chapter's game on its sheet, with its glyph, as the chapter's page has it.
-    chapter
-      ? leaf(chapter, [glyph(chapter, 72), h("div", { class: "intro" }, words)], "start-leaf")
-      : faces
-        ? h("div", { class: "card start-card" }, faces, h("div", { class: "intro" }, words))
-        : h("div", { class: "intro" }, words),
-    left?.marks ? trail(left.marks, left.total, left.at, chapter) : null,
+    { class: "screen get-ready start-screen" },
+    h("div", { class: "intro" }, words),
+    left?.marks ? trail(left.marks, left.total, left.at) : null,
     h("div", { class: "actions" }, go),
   );
 }
@@ -398,14 +369,10 @@ function stuckAt(s: State, err: unknown, retry: () => void): Child {
   );
 }
 
-/** Where a run that can't go on leads: a day's run past its day (play.ErrDayOver), to Днес and today's questions; a
- * duel's past its time (play.ErrDuelOver), to Приятели, where the duel shows how it ended; otherwise nowhere but the
- * run's own arrow out. */
+/** Where a run that can't go on leads: a day's run past its day (play.ErrDayOver), to Днес and today's questions;
+ * otherwise nowhere but the run's own arrow out. */
 function wayOut(err: unknown): [href: string, label: string] | null {
-  const code = (err as ApiError).code;
-  if (code === "day_over") return ["/", "Към Днес"];
-  if (code === "duel_over") return ["/friends", "Към Приятели"];
-  return null;
+  return (err as ApiError).code === "day_over" ? ["/", "Към Днес"] : null;
 }
 
 /** A run's progress: a pip for each question, marked by how it went (and the one being asked, if any, in its chapter's
@@ -496,33 +463,20 @@ export function guardLeaving(
   return layer;
 }
 
-/** The top of a question: the way out, what's played (the day's issue, or the chapter: `aside`; in a duel, with whom:
- * `versus`), and which one of how many. A game has the whole screen, the header with it, so the
- * way out is here: a cross to the place the game is played from (`out`): Днес for the day's ten and a duel (on Днес
- * itself too: it opens afresh, the day waiting there), the Алманах for a chapter's game, where the
- * game left shows with the way to go on. The way back (router.ts): back in the history where that place is the page
- * before. */
-export function questionHead(
-  n: number,
-  total: number,
-  aside: string,
-  versus: Child = null,
-  out: [href: string, label: string] = ["/", "Към Днес"],
-): Child {
+/** The top of a question: the way out, what's played (the day's issue, or the chapter: `aside`), and which one of how
+ * many. A game has the whole screen, the header with it, so the way out is here: a cross to Днес, where the game is
+ * played from (on Днес itself too: it opens afresh, the day waiting there). The way back (router.ts): back in the
+ * history where Днес is the page before. */
+export function questionHead(n: number, total: number, aside: string): Child {
   return h(
     "header",
     { class: "question-head" },
     h(
       "a",
-      { class: "game-leave", href: out[0], "data-back": true, "aria-label": out[1], title: out[1] },
+      { class: "game-leave", href: "/", "data-back": true, "aria-label": "Към Днес", title: "Към Днес" },
       h("span", { class: "i i-close", "aria-hidden": "true" }),
     ),
-    h(
-      "div",
-      { class: "head-side" },
-      versus ? h("p", { class: "kicker versus" }, versus) : null,
-      h("p", { class: "kicker" }, aside),
-    ),
+    h("div", { class: "head-side" }, h("p", { class: "kicker" }, aside)),
     // „4/10“ to the eye, „4 от 10“ read aloud and in the page's words.
     h(
       "p",
@@ -636,9 +590,7 @@ function question(
   q: Shown,
   next: () => void,
   reload: () => void,
-  versus: string,
   say: Say,
-  them: string,
   taken: (now: State) => void,
   via: string,
 ): Child {
@@ -651,9 +603,6 @@ function question(
   onCleanup(() => {
     over = true;
   });
-  // Played second: how it went for the other once the player's own answer is in (theirLine), never when they answered:
-  // a duel isn't a race.
-
   // Moving on, once the answer has shown for a while: never into a question nobody's looking at (a tab in the
   // background), as its time would run unseen.
   let due: (() => void) | null = null;
@@ -770,7 +719,6 @@ function question(
       for (const step of marks) step();
       crowd = waiting(crowdLine(q.view.type, res.reveal.crowd, res.right));
       rest = [
-        theirLine(them, res.state.against?.[q.n]),
         // Ink, said where it was written, as the server says it was (in the issue, met there first, or recalled); a
         // fact the book has in pencil after it, of the issue or a recall, that it comes back (play/recall.go).
         res.ink && res.reveal.fact ? filed(q.chapter) : null,
@@ -782,15 +730,7 @@ function question(
         ),
         res.reveal.credit ? pictureCredit(res.reveal.credit) : null,
         res.reveal.credits?.length ? h("p", { class: "credit" }, creditsWords(res.reveal.credits)) : null,
-        upNext(
-          lasts,
-          // A duel has no result page: its end is on its card in Приятели (DECISIONS.md).
-          res.state.done
-            ? versus
-              ? "Към дуела след малко…"
-              : "Резултатът идва след малко…"
-            : `Въпрос ${q.n + 2} идва след малко…`,
-        ),
+        upNext(lasts, res.state.done ? "Резултатът идва след малко…" : `Въпрос ${q.n + 2} идва след малко…`),
         // „Напред“ on a foot of its own, opaque to the panel's edge: what scrolls in the panel never shows under it.
         h(
           "div",
@@ -805,7 +745,7 @@ function question(
                 moveOn();
               },
             },
-            res.state.done ? (versus ? "Към дуела" : "Към резултата") : "Напред",
+            res.state.done ? "Към резултата" : "Напред",
           ),
         ),
       ].map(waiting);
@@ -843,7 +783,7 @@ function question(
       const focus = document.activeElement;
       if (!focus || focus === document.body || !focus.isConnected || (focus as HTMLElement).offsetParent === null)
         after.querySelector<HTMLElement>(".up-next-go")?.focus({ preventScroll: true });
-      // A run's result sounds its own end as it lands (results.ts), a duel's its verdict (screens/duelcards.ts).
+      // A run's result sounds its own end as it lands (results.ts).
       due = res.state.done ? reload : next;
     });
   };
@@ -868,19 +808,16 @@ function question(
 
   // Leaving while the question's time runs would cost it, as the time runs on the server: a way out (the arrow, back,
   // a place in the header) asks first. Leaving gives the question up, so the run waits between two questions, where
-  // the player comes back to it („Продължи“). Once the answer is in, leaving costs nothing and asks nothing. A
-  // chapter's game left is over (tabRun): the ask says so, and nothing is given up, as nothing comes back to it.
-  const chapter = s.kind === "chapter";
+  // the player comes back to it („Продължи“). Once the answer is in, leaving costs nothing and asks nothing.
   const leaveAsk = guardLeaving(
-    chapter ? "Ако излезеш сега, играта свършва." : "Ако излезеш сега, въпросът остава без отговор.",
-    // A run that can't go on (its day or its duel over: wayOut) costs nothing to leave: its way out just goes.
+    "Ако излезеш сега, въпросът остава без отговор.",
+    // A run that can't go on (its day over: wayOut) costs nothing to leave: its way out just goes.
     () => {
       const p = ans.problem();
       return !ans.locked() && !(p && wayOut(p.err));
     },
     async (on) => {
       leaving = true;
-      if (chapter) return on();
       // Given up (unless an answer is on its way or in): its time runs out on the server all the same if this
       // doesn't get through.
       const res = await ans.send(null);
@@ -906,8 +843,6 @@ function question(
       q.n,
       s.total,
       s.kind === "day" && s.day ? `Брой ${issueOf(s.day)}` : chapterName(s.chapter ?? q.chapter),
-      versus,
-      s.kind === "chapter" && !versus ? ["/almanac", "Към Алманаха"] : undefined,
     ),
     progress,
     timer(q.leftMs, q.limitMs, ans.left, ans.stopped),
@@ -951,15 +886,6 @@ function laidTop(el: HTMLElement): number {
   let y = 0;
   for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
   return y;
-}
-
-/** How a question went for the other side of a duel, as a line under the player's verdict: „Мария: вярно“ (never how
- * long it took: time never counts). Their mark for it comes with the player's own answer (play.State.Against): none,
- * nothing to say. */
-function theirLine(name: string, m: TheirMark | undefined): Child {
-  if (!name || !m) return null;
-  const how = m.right ? "вярно" : m.close ? "близо" : m.missed ? "без отговор" : "грешно";
-  return h("p", { class: `their-line${m.right ? " right" : ""}` }, h("b", null, `${name}: `), how);
 }
 
 /** A choice missed (or let run out): the right answer in words in the panel, „Вярно е: Съединението.“, besides its

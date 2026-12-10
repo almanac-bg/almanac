@@ -13,15 +13,14 @@ import (
 	"github.com/almanac-bg/almanac/internal/store"
 )
 
-// After a run: once its last answer is kept, a run has more to do, each in a write of its own: a duel's run sends its
-// duel (the first side) or settles it (the second: settleRun), and a day's issue or a recall keeps what it brought
-// (afterRun: the grades counted again from the book). Nothing else follows a run; settling a duel doesn't make its other side's due again.
-// The transaction that finishes the run notes that it's due (runs_after, afterDue), so none of it is lost to a closed connection or a restart in between: the request that finished the run settles it at
-// once, on a context of its own that the player leaving doesn't cancel (finished: the result shows the duel's outcome), and
-// hands the rest to the background (afterLater), so that the last answer doesn't wait for the player's history to be
-// read again; the game's news waits for it instead (AfterWait: NewsOf, Днес), and gets it as soon as it's
+// After a run: once its last answer is kept, a day's issue or a recall keeps what it brought (afterRun: the grades
+// counted again from the book), in a write of its own. Nothing else follows a run.
+// The transaction that finishes the run notes that it's due (runs_after, afterDue), so none of it is lost to a closed
+// connection or a restart in between: the request that finished the run hands it to the background (afterLater), on a
+// context of its own that the player leaving doesn't cancel, so that the last answer doesn't wait for the player's
+// history to be read again; the game's news waits for it instead (AfterWait: NewsOf, Днес), and gets it as soon as it's
 // done. The sweep each minute does whatever that left (AfterDue), a few times more, waiting longer each time, before
-// it gives up. All of it may be done again safely: a duel is settled once, a note kept once.
+// it gives up. All of it may be done again safely: a note is kept once.
 //
 // What a run earned is judged by the run, never by the clock it's looked at on: the ink of a run of the day's questions
 // is its own day's though its last answer came after midnight (DayGrace; ink.go, writtenIn), and so is the sweep's
@@ -30,7 +29,7 @@ import (
 // It never fails the request that finished the run: the answer is kept, whatever happens after it.
 
 const (
-	// afterFor is the most the request that finished a run gives what follows it.
+	// afterFor is the most what follows a run is given, each time it is tried.
 	afterFor = 30 * time.Second
 	// afterOwn is how long what follows a run is the finishing request's alone, before the sweep may take it.
 	afterOwn = time.Minute
@@ -47,18 +46,10 @@ func (g *Game) afterDue(tx *sql.Tx, runID int64) error {
 	return err
 }
 
-// finished does what follows a run that has just ended (by an answer, or by its clock in settle):
-// its duel settled before the answer or the run goes back, so that the screen with the result has it,
-// and the rest in the background (afterLater). The player leaving doesn't cut it short, and what fails is left to the
-// sweep (AfterDue).
-func (g *Game) finished(ctx context.Context, userID, runID int64) {
-	settle, cancel := context.WithTimeout(context.WithoutCancel(ctx), afterFor)
-	defer cancel()
-	err := g.settleRun(settle, runID)
-	if err != nil {
-		slog.Error("after a run: settling it", "run", runID, "err", err)
-	}
-	g.afterLater(userID, runID, err == nil)
+// finished does what follows a run that has just ended (by an answer, or by its clock in settle), in the background
+// (afterLater). The player leaving doesn't cut it short, and what fails is left to the sweep (AfterDue).
+func (g *Game) finished(userID, runID int64) {
+	g.afterLater(userID, runID)
 }
 
 // afterWorkers is how many runs' follow-ups are done at once in the background: each is a few reads over the
@@ -79,9 +70,8 @@ type later struct {
 	done chan struct{}
 }
 
-// afterLater does what follows a run (after; but its settling, once settled) in the background, afterWorkers at
-// once, within afterFor.
-func (g *Game) afterLater(userID, runID int64, settled bool) {
+// afterLater does what follows a run (after) in the background, afterWorkers at once, within afterFor.
+func (g *Game) afterLater(userID, runID int64) {
 	l := &g.later
 	l.mu.Lock()
 	if l.by == nil {
@@ -108,11 +98,7 @@ func (g *Game) afterLater(userID, runID int64, settled bool) {
 		defer func() { <-slots }()
 		ctx, cancel := context.WithTimeout(context.Background(), afterFor)
 		defer cancel()
-		do := g.after
-		if settled {
-			do = g.afterSettled
-		}
-		if err := do(ctx, userID, runID); err != nil {
+		if err := g.after(ctx, userID, runID); err != nil {
 			slog.Error("after a run", "run", runID, "err", err)
 		}
 	})
@@ -174,14 +160,6 @@ func (g *Game) AftersDone(ctx context.Context) {
 
 // after does what follows a finished run, and once it's all done, crosses it off.
 func (g *Game) after(ctx context.Context, userID, runID int64) error {
-	if err := g.settleRun(ctx, runID); err != nil {
-		return err
-	}
-	return g.afterSettled(ctx, userID, runID)
-}
-
-// afterSettled does what follows a finished run once it's settled, and crosses it off.
-func (g *Game) afterSettled(ctx context.Context, userID, runID int64) error {
 	p, err := g.playedOf(ctx, userID, runID)
 	switch {
 	case errors.Is(err, ErrNoRun): // gone with its player: nothing to keep

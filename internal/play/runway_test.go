@@ -149,33 +149,6 @@ func TestDayNumberIsAnEstimate(t *testing.T) {
 	}
 }
 
-// A chapter's game finishes on an estimate too, where its chapter has one left.
-func TestChapterNumberIsAnEstimate(t *testing.T) {
-	b := biggerSample(t, 20)
-	var estimates []string
-	for i, n := range hardNumbers(b) {
-		if n.Category != "history" {
-			continue
-		}
-		if i%2 == 0 {
-			n.Unit = ""
-		} else {
-			estimates = append(estimates, n.ID)
-		}
-	}
-	if len(estimates) == 0 {
-		t.Fatal("no estimate left in history")
-	}
-	for seed := range uint64(30) {
-		picks := Draw(b, "history", 0, nil, nil, nil, rand.New(rand.NewPCG(seed, 5)))
-		for _, p := range picks {
-			if q, _ := b.Get(p.ID); q.Base().Type == "number" && q.Base().Difficulty == bank.Hard && !slices.Contains(estimates, p.ID) {
-				t.Fatalf("seed %d: the number is %s, not an estimate", seed, p.ID)
-			}
-		}
-	}
-}
-
 // No day takes a question due for review on or before it; a day before its date may.
 func TestDayPassesOverdueQuestions(t *testing.T) {
 	b := biggerSample(t, 20)

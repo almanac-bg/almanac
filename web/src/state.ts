@@ -14,7 +14,7 @@ export interface User {
   tag: string;
   email?: string;
   admin?: boolean;
-  /** Still the name drawn for them (an animal and three digits): asked for one of their own (screens/name.ts). */
+  /** Still the name drawn for them (an animal and three digits): in Профил they may give one of their own. */
   drawn?: boolean;
   /** Their face (its number: art/face.ts), theirs alone. */
   face: number;
@@ -35,7 +35,7 @@ effect(() => {
   whose = id;
 });
 export const chapters: Chapter[] = boot.chapters ?? [];
-/** Every chapter at once (play.MixChapter): what a duel draws from, and a game of all of them kept from before. */
+/** Every chapter at once: the name and glyph of a question whose chapter isn't told (a tile not yet dealt). */
 const mix: Chapter = { id: "mix", name: "Всички теми" };
 /** Every chapter a game can be of, the bank's and every chapter at once: for naming a game's chapter. */
 export const chaptersAndMix: Chapter[] = [...chapters, mix];
@@ -72,7 +72,7 @@ export const cover = signal(false);
 export const notice = signal("");
 
 /** Whether something has come to Приятели since the player last looked there, on any device (play.FriendsNews): a
- * friend request, a duel sent to them, a result of one of their duels. The dot on Приятели: news, not what waits there. */
+ * friend request. The dot on Приятели: news, not what waits there. */
 export const friendsNews = signal(false);
 
 /** How many looks at Приятели have gone to the server (sawFriends), and the last on its way: a look for news begun

@@ -85,8 +85,8 @@ func (b *Bank) InCategory(category string) []Question {
 }
 
 // Off are the kinds the game doesn't deal, each with the day it went off. Their questions stay in the bank as they
-// are, and a play already dealt one (today's issue drawn before, a duel's second side, a review) still shows it; but
-// no draw takes one (Live leaves them out: the day, the chapter games, duels), nothing counts them (the balance, the
+// are, and a play already dealt one (today's issue drawn before, a review) still shows it; but
+// no draw takes one (Live leaves them out: the day, the Арена), nothing counts them (the balance, the
 // day's runway, the plan), and no new one is written (check.go, add.go). The rules still read them (newLintBank), so
 // that they stay ready, their waivers with them. „Подсказки“ went off on 2026-11-23 (the owner, DECISIONS.md): with
 // an answer only right or wrong, waiting for a clue was pointless. Switching a kind back on is taking it out of here:

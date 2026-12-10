@@ -18,17 +18,11 @@ func overlap(picks []Pick, questions map[string]bool) int {
 	return n
 }
 
+// The day's ten are among the questions kept out of every other game (the Арена's: TestArenaDeck).
 func TestDayQuestionsKeptOut(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
-	ana, bo := w.user(), w.user()
-
-	// Before anyone plays the day, a chapter run draws it, and keeps out of it.
-	chapter, err := w.g.startChapter(ctx, bo, MixChapter)
-	if err != nil {
-		t.Fatal(err)
-	}
-	day, err := w.g.StartDay(ctx, ana)
+	day, err := w.g.StartDay(ctx, w.user())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,41 +31,12 @@ func TestDayQuestionsKeptOut(t *testing.T) {
 	if err != nil || overlap(w.picks(day.ID), today) != Length {
 		t.Fatalf("today's questions: %v %v", today, err)
 	}
-	if n := overlap(w.picks(chapter.ID), today); n != 0 {
-		t.Fatalf("a chapter run drawn before the day dealt %d of its questions", n)
-	}
-
-	w.play(ana, day.ID, repeat(w.right, Length)...)
-	w.befriend(ana, bo)
-
-	// No draw deals them: chapters, duels.
-	for range 20 {
-		for _, c := range []string{MixChapter, "science"} {
-			s, err := w.g.startChapter(ctx, bo, c)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if n := overlap(w.picks(s.ID), today); n != 0 {
-				t.Fatalf("a chapter run (%q) dealt %d of today's questions", c, n)
-			}
-		}
-		duel, err := w.g.DuelFriend(ctx, ana, bo)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if n := overlap(w.picks(w.playSide(ana, duel, nil)), today); n != 0 {
-			t.Fatalf("a duel dealt %d of today's questions", n)
-		}
-		if _, err := w.db.Write.Exec(`DELETE FROM duels WHERE id = ?`, duel); err != nil {
-			t.Fatal(err)
-		}
-	}
 }
 
 func TestRunEndedByTheClock(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
-	ana, vi, gal := w.user(), w.user(), w.user()
+	ana := w.user()
 	// lastRunsOut plays a run to its last question, shows it and lets its time run out; the next look ends the run.
 	lastRunsOut := func(user, runID int64, answer func(int64, int) json.RawMessage) {
 		w.play(user, runID, repeat(answer, Length-1)...)
@@ -90,33 +55,6 @@ func TestRunEndedByTheClock(t *testing.T) {
 	lastRunsOut(ana, day.ID, w.right)
 	if s, _ := w.g.StreakOf(ctx, ana); s.Days != 1 {
 		t.Fatal("a day ended by the clock earned nothing")
-	}
-
-	// A duel between Ana and Vi, Vi's side ended by the clock, has its result; settled again (both sides at once):
-	// nothing more, and no error.
-	duel := w.duel(ana, vi, repeat(w.right, Length), nil)
-	lastRunsOut(vi, w.playSide(vi, duel, nil), w.wrong)
-	if d, _ := w.g.DuelsOf(ctx, vi); len(d.Played) != 1 || d.Played[0].State != DuelLost {
-		t.Fatalf("Vi's duel: %+v", d)
-	}
-	if err := w.g.settleDuel(ctx, duel, false); err != nil {
-		t.Fatalf("a duel settled twice: %v", err)
-	}
-	if d, _ := w.g.DuelsOf(ctx, vi); len(d.Played) != 1 || d.Played[0].State != DuelLost {
-		t.Fatalf("Vi's duel, settled twice: %+v", d)
-	}
-
-	// One finished and not settled then (a restart in between) gets its result once its time is up.
-	duel = w.duel(ana, gal, repeat(w.right, Length), repeat(w.wrong, Length))
-	_, _ = w.db.Write.Exec(`UPDATE duels SET ended_at = NULL, outcome = NULL WHERE id = ?`, duel)
-	w.wait(DuelFor)
-	if err := w.g.SettleDue(ctx); err != nil {
-		t.Fatal(err)
-	}
-	var outcome string
-	_ = w.db.Read.QueryRow(`SELECT outcome FROM duels WHERE id = ?`, duel).Scan(&outcome)
-	if outcome != "a" && outcome != "b" && outcome != "draw" {
-		t.Fatalf("a duel played out left unsettled: %q", outcome)
 	}
 }
 
@@ -150,16 +88,6 @@ func TestMergeBringsProgress(t *testing.T) {
 			t.Errorf("%s after: %+v, want level %d", r.Chapter, r, want)
 		}
 	}
-}
-
-// mustStart starts a chapter run for a player, its id.
-func mustStart(t *testing.T, w *world, user int64) int64 {
-	t.Helper()
-	s, err := w.g.startChapter(t.Context(), user, MixChapter)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s.ID
 }
 
 // Each question has its own floor: three orders put down in a second each are no person's; three statements judged in

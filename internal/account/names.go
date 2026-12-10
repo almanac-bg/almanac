@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// Names are shown to strangers: on the boards, in duels, on a player's page. So a name
+// Names are shown to strangers: on the boards, in the Арена, on a player's page. So a name
 // is plain letters of the two scripts players here write in, Cyrillic and Latin, each word in one of them (a Latin
 // „A“ inside „АЛМАНАХ“ is how a fake looks real), with no dot between letters (a name isn't a web address), and
 // nothing that reads as the game or its people (reservedRoots): checked over two skeletons of the name, one by how
@@ -514,4 +514,18 @@ func containsAny(s string, roots []string) bool {
 
 func hasAnyPrefix(s string, roots []string) bool {
 	return slices.ContainsFunc(roots, func(root string) bool { return strings.HasPrefix(s, root) })
+}
+
+// GroupName is a group's name (play/groups.go) as its members and whoever has its link see it: checked as a player's
+// name is (normalName: its letters, no web address, nothing rude), and never the game's own or its people's
+// (Reserved). Its error is normalName's, or ErrBadName for a reserved one.
+func GroupName(s string) (string, error) {
+	s, err := normalName(s)
+	if err != nil {
+		return "", err
+	}
+	if Reserved(s) {
+		return "", ErrBadName
+	}
+	return s, nil
 }

@@ -13,8 +13,8 @@ import (
 
 // The Арена (almanac.bg/arena) is a match of twenty: the people in its room and, in the seats nobody took, others the
 // server plays, three rounds from nought and a final of two, every question on a 15-second clock (ArenaClock). It
-// counts apart from the rest of the game: it writes nothing in the Алманах, and adds nothing to the day, its board, the streak, the chapters or the
-// duels. What it keeps is the player's опит (experience), their numbers, and the questions it served them
+// counts apart from the rest of the game: it writes nothing in the Алманах, and adds nothing to the day, its board, the
+// streak or the chapters. What it keeps is the player's опит (experience), their numbers, and the questions it served them
 // (arena_answers, answered or watched). Those are met, as a question played anywhere is: no game deals them to the
 // player again while the bank has others (seenBy; the days ahead prefer questions nobody met there: ahead.go), and
 // one met there and later right in a day's issue is grey, never ink (metBefore, arenaMetRule: ink.go). It never
@@ -133,7 +133,7 @@ type arenaSeat struct {
 	New   bool    `json:"new,omitempty"`
 	Match int64   `json:"match,omitempty"`
 	Sat   int64   `json:"sat"`
-	Theta float64 `json:"theta,omitempty"` // what it knows: its ability, on the game's scale (mastery.go)
+	Theta float64 `json:"theta,omitempty"` // what it knows: its ability, on the game's scale (hardness.go)
 	WPS   float64 `json:"wps,omitempty"`   // words read a second
 	Face  *int    `json:"face,omitempty"`  // its face: one no player had as it sat (a person's is theirs, never kept here)
 	// A person's: no longer in the match (left, closed, done watching); left it while in (Left: counted as left, or,
@@ -377,7 +377,7 @@ func arenaSlots() []bank.Difficulty {
 }
 
 // The simulated seats know and answer as people do (arenaPlanOf), on the game's own scale of what players know
-// (mastery.go: an ability against a question's hardness, nought for the average player): a seat's ability is drawn
+// (hardness.go: an ability against a question's hardness, nought for the average player): a seat's ability is drawn
 // round arenaMid, a little under the average person, arenaWide either way, and its опит says it (arenaOpponent).
 const (
 	// arenaClockKnown is the share of what one knows of a question that comes through against the Арена's clock: the

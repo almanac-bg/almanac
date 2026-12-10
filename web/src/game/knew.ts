@@ -45,3 +45,9 @@ export function groupWords(names: string[]): string {
   const short = names.map(shortName);
   return short.length <= 3 ? listWords(short) : `${short[0]}, ${short[1]} и още\u00a0${short.length - 2}`;
 }
+
+/** Friends' names as Днес says them: the first name (shortName), unless two share one: then theirs are whole. */
+export function firstNames(names: string[]): string[] {
+  const firsts = names.map(shortName);
+  return names.map((n, i) => (firsts.filter((f) => f === firsts[i]).length > 1 ? n : (firsts[i] ?? n)));
+}

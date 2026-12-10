@@ -1,7 +1,7 @@
 # АЛМАНАХ — almanac.bg
 
 Десет въпроса на ден, едни и същи за цяла България. Всеки верен отговор в броя пише факт с мастило в твоя
-Алманах, а печатът на всяка глава казва колко от нея държиш. Приятели, класация на деня и дуели, всеки по свое време.
+Алманах, а печатът на всяка глава казва колко от нея държиш. Приятели: днешните съперници, месецът с всеки от тях и групи по връзка в чата. Повторение: фактите в молив се връщат след седмица.
 Играй на **[almanac.bg](https://almanac.bg)**.
 
 Свободен софтуер под [AGPL-3.0](LICENSE).
@@ -26,7 +26,7 @@ internal/bank    въпросите: видовете, банката на ди�
 internal/store   SQLite и миграциите (internal/store/migrations)
 internal/account гости, вход с код по имейл, сесии, имена
 internal/mail    пощата: опашка в базата, SMTP
-internal/play    играта: броят, мастилото и печатите, главите, серията, приятелите, дуелите, класацията
+internal/play    играта: броят, мастилото и печатите, главите, серията, приятелите и групите, повторението, класацията
 internal/push    известията (Web Push)
 internal/card    картинката на споделен ден и на сайта (PNG)
 internal/backup  копията на базата в R2
@@ -228,6 +228,6 @@ Stack):
 
 ALMANAC (АЛМАНАХ) is a Bulgarian quiz game at [almanac.bg](https://almanac.bg): ten questions a day, the same for
 everyone in Bulgaria; each right answer writes its fact in ink in your book, and each chapter's seal says how much of it
-you hold; friends, the day's board and duels in each one's own time. One Go program (the standard library, a pure-Go
+you hold; friends, the day's rivals, a month against each and groups by a link; facts in pencil back a week later. One Go program (the standard library, a pure-Go
 SQLite driver, age and x/image) serves a plain TypeScript client with no framework. Run it with `go run ./cmd/build &&
 DEV=1 go run ./cmd/almanac serve`. Free software under the AGPL-3.0; issues and pull requests in English are welcome.

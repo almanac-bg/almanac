@@ -2,7 +2,6 @@ package play
 
 import (
 	"database/sql"
-	"slices"
 	"testing"
 	"time"
 
@@ -82,7 +81,7 @@ func TestMergeCarriesTheRest(t *testing.T) {
 		`INSERT INTO reports (question_id, user_id, text, at) VALUES ('his-001', ?2, 'Грешен отговор', 1)`,
 		`INSERT INTO push_reminded (user_id, day, at) VALUES (?2, '2026-11-11', 1), (?1, '2026-11-11', 2), (?2, '2026-11-10', 3)`,
 		`INSERT INTO push_queue (user_id, kind, message, day, next_at, until) VALUES
-			(?2, 'day', '{}', '2026-11-12', 1, 9), (?1, 'day', '{}', '2026-11-12', 1, 9), (?2, 'duel', '{}', NULL, 1, 9)`,
+			(?2, 'day', '{}', '2026-11-12', 1, 9), (?1, 'day', '{}', '2026-11-12', 1, 9), (?2, 'friends', '{}', NULL, 1, 9)`,
 	} {
 		if _, err := w.db.Write.Exec(q, owner, guest); err != nil {
 			t.Fatal(q, err)
@@ -123,8 +122,8 @@ func TestMergeCarriesTheRest(t *testing.T) {
 	}
 }
 
-// A player who deletes their account takes what's theirs, and nothing of others': the other side of each duel keeps
-// it, with its result, their counts and what they've earned toward; but the player's name and address stay nowhere.
+// A player who deletes their account takes what's theirs, and nothing of others': their name and address stay
+// nowhere, and their friends keep their own games.
 func TestForgetKeepsOthersHistory(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
@@ -135,16 +134,11 @@ func TestForgetKeepsOthersHistory(t *testing.T) {
 	}
 	accounts := &account.Accounts{DB: w.db, Forget: []func(*sql.Tx, int64) error{Forget}}
 
-	// Ana beats Bo; the next day Bo beats her; a third duel, Ana's, waits for Bo.
-	l := w.duel(ana, bo, repeat(w.right, Length), repeat(w.wrong, Length))
-	w.wait(24 * time.Hour)
-	w.duel(bo, ana, repeat(w.right, Length), repeat(w.wrong, Length))
-	under, err := w.g.DuelFriend(ctx, ana, bo)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.playSide(ana, under, repeat(w.right, Length))
-	// Cy asked Bo to be friends by his address; a mail to him is on its way.
+	// Ana and Bo are friends, and both played the day; Cy asked Bo to be friends by his address; a mail to him is on
+	// its way.
+	w.befriend(ana, bo)
+	w.dayGame(ana, nil)
+	w.dayGame(bo, nil)
 	if _, err := w.g.Request(ctx, cy, email, true); err != nil {
 		t.Fatal(err)
 	}
@@ -152,45 +146,9 @@ func TestForgetKeepsOthersHistory(t *testing.T) {
 		`{"to":"`+email+`","subject":"Серия","text":"Здравей"}`); err != nil {
 		t.Fatal(err)
 	}
-	results := func() (n, won int) {
-		return w.count(`SELECT count(*) FROM `+duelResults, ana),
-			w.count(`SELECT count(*) FROM `+duelResults+` WHERE outcome = 'won'`, ana)
-	}
-	n, won := results()
-	if n != 2 || won != 1 {
-		t.Fatalf("Ana's duels before: %d won of %d", won, n)
-	}
 
 	if err := accounts.Delete(ctx, bo); err != nil {
 		t.Fatal(err)
-	}
-	if n2, won2 := results(); n2 != n || won2 != won {
-		t.Fatalf("Ana's duels after Bo went: %d won of %d, not %d of %d", won2, n2, won, n)
-	}
-	duels, err := w.g.DuelsOf(ctx, ana)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var states []string
-	if n := w.count(`SELECT count(*) FROM duels WHERE id = ?`, under); n != 0 {
-		t.Fatal("the duel waiting for Bo is still there") // nothing of it played by both (TestGoneMidDuel)
-	}
-	if len(duels.Yours)+len(duels.Theirs) != 0 {
-		t.Fatalf("Ana's open duels: %+v", duels)
-	}
-	for _, d := range duels.Played {
-		// Their game went with them: said so (their score isn't known), never a 0 they didn't score.
-		if d.Opponent == nil || d.Opponent.Name != GoneName || !d.Opponent.Gone {
-			t.Fatalf("the other in a duel with Bo: %+v", d.Opponent)
-		}
-		states = append(states, d.State)
-	}
-	if slices.Sort(states); !slices.Equal(states, []string{"lost", "won"}) {
-		t.Fatalf("Ana's duels: %v", states)
-	}
-	if d, err := w.g.DuelOf(ctx, ana, l); err != nil || d.State != DuelWon || d.Opponent.Name != GoneName ||
-		!d.Opponent.Gone {
-		t.Fatalf("the first duel: %+v (%v)", d, err)
 	}
 	// Nothing anywhere has his name or address.
 	for _, s := range []string{name, email} {
@@ -198,65 +156,12 @@ func TestForgetKeepsOthersHistory(t *testing.T) {
 			t.Errorf("%q is still in %v", s, where)
 		}
 	}
-	var left int
-	_ = w.db.Read.QueryRow(`SELECT count(*) FROM duels WHERE a_id IS NULL AND b_id IS NULL`).Scan(&left)
-	if left != 0 {
-		t.Fatalf("%d duels of nobody's", left)
+	if friends, err := w.g.FriendsOf(ctx, ana); err != nil || len(friends) != 0 {
+		t.Fatalf("Ana's friends after Bo went: %+v %v", friends, err)
 	}
-
-	// Ana goes too: what's left of the two of them goes with her.
-	if err := accounts.Delete(ctx, ana); err != nil {
-		t.Fatal(err)
+	if n := w.count(`SELECT count(*) FROM runs WHERE user_id = ? AND finished_at IS NOT NULL`, ana); n != 1 {
+		t.Fatalf("Ana's games after Bo went: %d", n)
 	}
-	_ = w.db.Read.QueryRow(`SELECT count(*) FROM duels WHERE coalesce(a_id, b_id) IS NULL OR a_id IN (?1, ?2)
-		OR b_id IN (?1, ?2)`, ana, bo).Scan(&left)
-	if left != 0 {
-		t.Fatalf("%d duels left of two players gone", left)
-	}
-}
-
-// One who goes (deletes their account) takes the duels not over yet that they're in: a friend's sent to them, theirs
-// waiting for a friend. Nothing of those is played by both; the other's game stays theirs, a game like any other.
-func TestGoneMidDuel(t *testing.T) {
-	w := setup(t)
-	ctx := t.Context()
-	accounts := &account.Accounts{DB: w.db, Forget: []func(*sql.Tx, int64) error{Forget}}
-	gone := func(id int64) {
-		t.Helper()
-		if err := accounts.Delete(ctx, id); err != nil {
-			t.Fatal(err)
-		}
-	}
-	there := func(duel int64) bool {
-		t.Helper()
-		yes, err := w.g.DuelExists(ctx, duel)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return yes
-	}
-
-	// Ana's duel waits for Bo, who goes; Cy's for Di, who's halfway through it, and Cy goes.
-	ana, bo, cy, di := w.user(), w.user(), w.user(), w.user()
-	w.befriend(ana, bo)
-	w.befriend(cy, di)
-	sent, _ := w.g.DuelFriend(ctx, ana, bo)
-	run := w.playSide(ana, sent, repeat(w.right, Length))
-	gone(bo)
-	if there(sent) {
-		t.Fatal("the duel sent to one gone is still there")
-	}
-	if s, err := w.g.State(ctx, ana, run); err != nil || !s.Done {
-		t.Fatalf("Ana's game went with it: %+v %v", s, err)
-	}
-	halfway, _ := w.g.DuelFriend(ctx, cy, di)
-	w.playSide(cy, halfway, repeat(w.right, Length))
-	w.playSide(di, halfway, repeat(w.right, 3))
-	gone(cy)
-	if there(halfway) {
-		t.Fatal("the duel of one gone is still there")
-	}
-
 }
 
 // holding are the table.column where some row holds s.

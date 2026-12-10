@@ -57,8 +57,7 @@ test("the book: its title page's sums, its contents a line a chapter with its in
   await expect(page.getByRole("heading", { level: 1, name: "Кино и телевизия" })).toBeVisible();
   await expect(page.locator(".entry")).toHaveCount(7);
   await expect(page.locator(".entry-when").first()).toHaveText(/^Знам го ·\s/);
-  // Its game, a tap away, and the way back to the contents.
-  await expect(page.getByRole("link", { name: "Играй 10 въпроса" })).toHaveAttribute("href", "/play/movies");
+  // The way back to the contents.
   await expect(page.locator(".chapter-book > a.back")).toHaveText(/Съдържание/);
   // A chapter with no ink yet: how far its first grade is, and what writes it.
   await page.goto("/almanac/geography");
@@ -191,10 +190,10 @@ test("a chapter finds its facts by their words", async ({ page }) => {
   await expect(page.getByText("Нищо не е намерено. Опитай с друга дума.")).toBeVisible();
 });
 
-test("a game is of one chapter: every chapter at once and Bulgaria's are no page and no game", async ({ page }) => {
+test("a page is of one chapter: every chapter at once and Bulgaria's are no page", async ({ page }) => {
   await page.goto("/");
   await knows(page, ["his-002", "geo-961"]);
-  for (const path of ["/almanac/mix", "/almanac/bulgaria", "/play/mix", "/play/bulgaria"]) {
+  for (const path of ["/almanac/mix", "/almanac/bulgaria"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1, name: "Няма такава страница" })).toBeVisible();
   }
@@ -241,7 +240,7 @@ test("a chapter opened at facts shows them marked for a moment, and its address 
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto("/");
   const day = 24 * 3600 * 1000;
-  // The day's two, in ink, under a chapter's game played since (in pencil): they're down the page.
+  // The day's two, in ink, under facts met since (in pencil): they're down the page.
   await knows(page, ["his-002", "his-960"], Date.now() - day, true);
   await knows(
     page,
@@ -333,12 +332,9 @@ test("on a big screen a chapter's entries are one column, the latest first, top 
   expect(new Set(boxes.map((b) => Math.round(b.left))).size).toBe(1);
   // One under the other, ruled apart: none over the one before it.
   for (const [i, b] of boxes.slice(1).entries()) expect(b.top).toBeGreaterThanOrEqual((boxes[i]?.bottom ?? 0) - 0.5);
-  // One leaf, nothing beside it: its head and its „Играй“ over the facts, in the same column.
-  const [head, play] = [
-    await page.locator(".ch-head").boundingBox(),
-    await page.getByRole("link", { name: "Играй 10 въпроса" }).boundingBox(),
-  ];
-  expect(head && play && head.y + head.height <= play.y && play.y + play.height <= (boxes[0]?.top ?? 0)).toBe(true);
+  // One leaf, nothing beside it: its head over the facts, in the same column.
+  const head = await page.locator(".ch-head").boundingBox();
+  expect(head && head.y + head.height <= (boxes[0]?.top ?? 0)).toBe(true);
   expect(Math.abs((head?.x ?? 0) - (boxes[0]?.left ?? 0))).toBeLessThanOrEqual(24);
   // No line runs too long: the chapter is one leaf, at most 47.5rem.
   expect(boxes[0]?.width).toBeLessThanOrEqual(47.5 * 16 + 1);

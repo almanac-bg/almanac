@@ -40,26 +40,25 @@ var (
 
 // playerErrors are the errors a player may cause, as the API answers them.
 var playerErrors = map[error]*apiError{
-	play.ErrNoRun:       {http.StatusNotFound, "no_run", "Няма такава игра."},
-	play.ErrNoChapter:   {http.StatusNotFound, "no_chapter", "Няма такава тема."},
-	play.ErrNoRecall:    {http.StatusConflict, "no_recall", "Днес няма какво да повториш."},
-	play.ErrOutOfStep:   {http.StatusConflict, "out_of_step", "Играта е продължила другаде. Зареждаме я наново."},
-	play.ErrBadAnswer:   {http.StatusBadRequest, "bad_answer", "Този отговор не е за този въпрос."},
-	play.ErrNoQuestion:  {http.StatusServiceUnavailable, "no_questions", "В момента няма въпроси за игра."},
-	play.ErrDayOver:     {http.StatusGone, "day_over", "Денят на тази игра свърши. Днешният брой те чака."},
-	play.ErrReviewOver:  {http.StatusGone, "review_over", "Въпросите на една игра могат да се преглеждат само в деня, в който е играна."},
-	play.ErrNotShared:   {http.StatusConflict, "not_shared", "Споделя се само завършен брой."},
-	play.ErrSelf:        {http.StatusConflict, "self", "Това си ти. Добави друг играч."},
-	play.ErrNotFriends:  {http.StatusNotFound, "not_friends", "Не сте приятели в играта."},
-	play.ErrManyFriends: {http.StatusConflict, "many_friends", "Списъкът с приятели е пълен: побира до 200 души."},
-	play.ErrNotice:      {http.StatusBadRequest, "no_notice", "Няма такова известие."},
-	play.ErrNoPlayer:    {http.StatusNotFound, "no_player", "Няма играч с такова потребителско име."},
-	play.ErrNoDuel:      {http.StatusNotFound, "no_duel", "Този дуел не е в този профил."},
-	play.ErrDuelGone:    {http.StatusNotFound, "duel_gone", "Този дуел вече го няма."},
-	play.ErrDuelOver:    {http.StatusGone, "duel_over", "Този дуел вече свърши."},
-	play.ErrDuelsToOne: {http.StatusConflict, "duels_to_one",
-		"Три твои дуела с този приятел вече чакат. Изчакай да бъде изигран някой от тях."},
-	play.ErrDuelsADay:    {http.StatusTooManyRequests, "duels_a_day", "Днес започна твърде много дуели. Утре можеш да започнеш нови."},
+	play.ErrNoRun:        {http.StatusNotFound, "no_run", "Няма такава игра."},
+	play.ErrNoRecall:     {http.StatusConflict, "no_recall", "Днес няма какво да повториш."},
+	play.ErrOutOfStep:    {http.StatusConflict, "out_of_step", "Играта е продължила другаде. Зареждаме я наново."},
+	play.ErrBadAnswer:    {http.StatusBadRequest, "bad_answer", "Този отговор не е за този въпрос."},
+	play.ErrNoQuestion:   {http.StatusServiceUnavailable, "no_questions", "В момента няма въпроси за игра."},
+	play.ErrDayOver:      {http.StatusGone, "day_over", "Денят на тази игра свърши. Днешният брой те чака."},
+	play.ErrReviewOver:   {http.StatusGone, "review_over", "Въпросите на една игра могат да се преглеждат само в деня, в който е играна."},
+	play.ErrNotShared:    {http.StatusConflict, "not_shared", "Споделя се само завършен брой."},
+	play.ErrSelf:         {http.StatusConflict, "self", "Това си ти. Добави друг играч."},
+	play.ErrNotFriends:   {http.StatusNotFound, "not_friends", "Не сте приятели в играта."},
+	play.ErrManyFriends:  {http.StatusConflict, "many_friends", "Списъкът с приятели е пълен: побира до 200 души."},
+	play.ErrNoGroup:      {http.StatusNotFound, "no_group", "Тази група вече я няма."},
+	play.ErrGroupFull:    {http.StatusConflict, "group_full", "Групата е пълна: побира до 50 души."},
+	play.ErrManyGroups:   {http.StatusConflict, "many_groups", "Вече си в 20 групи. Излез от някоя, за да влезеш в нова."},
+	play.ErrGroupName:    {http.StatusBadRequest, "group_name", "Името на групата е до 24 знака: букви, цифри и интервали."},
+	play.ErrNotInGroup:   {http.StatusNotFound, "not_in_group", "Не си в тази група."},
+	play.ErrInGroupOnce:  {http.StatusConflict, "in_group", "Вече си в тази група."},
+	play.ErrNotice:       {http.StatusBadRequest, "no_notice", "Няма такова известие."},
+	play.ErrNoPlayer:     {http.StatusNotFound, "no_player", "Няма играч с такова потребителско име."},
 	play.ErrNoRequest:    {http.StatusNotFound, "no_request", "Поканата вече я няма."},
 	play.ErrManyRequests: {http.StatusConflict, "many_requests", "Твърде много покани чакат отговор. Изчакай да отговорят на някоя от тях."},
 	play.ErrManyWaiting: {http.StatusConflict, "many_waiting",
@@ -152,7 +151,7 @@ func (s *Server) apiHandler(h func(http.ResponseWriter, *http.Request) error) ht
 // rest of the limits are per action; this is the floor under all of them.
 //
 // Reads (a GET or a HEAD) have a budget of their own, as generous: the read pool is a few connections, and one client
-// asking for its book or its duels in a loop would hold them all (audit 2026-11-24, С3). A page asks for a few things
+// asking for its book or its friends in a loop would hold them all (audit 2026-11-24, С3). A page asks for a few things
 // as it opens and Приятели once every 15 seconds; a network of a few hundred players opening pages fits many times.
 const (
 	callsPer      = 10 * time.Second

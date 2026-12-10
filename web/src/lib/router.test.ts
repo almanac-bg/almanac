@@ -127,10 +127,9 @@ router.start(
   root as unknown as Element,
   [
     { path: /^\/$/, view: page("Днес") },
-    { path: /^\/play\/([a-z]+)$/, view: page("chapter") },
+    { path: /^\/game\/([a-z]+)$/, view: page("game") },
     { path: /^\/friends$/, view: page("Приятели") },
     { path: /^\/settings$/, view: page("Настройки") },
-    { path: /^\/duel\/([0-9]+)$/, view: page("duel") },
     // A screen that sends the player on as it's drawn (an old link): the page sent to is what shows.
     {
       path: /^\/gone$/,
@@ -178,7 +177,7 @@ test("a tap opens a page over the one it's tapped on; back comes to that one aga
 });
 
 test("a game holds an entry of its own: back mid-game asks, stays on „Остани“, and leaves on „Излез“", async () => {
-  router.go("/play/history");
+  router.go("/game/history");
   router.hold(true);
   assert.equal(router.entry().game, true);
   const at = index;
@@ -199,18 +198,18 @@ test("a game holds an entry of its own: back mid-game asks, stays on „Оста
   unguard();
   await tick();
   assert.equal(index, at - 1);
-  assert.deepEqual(drawn, ["chapter"]);
+  assert.deepEqual(drawn, ["game"]);
 });
 
 test("a game over gives back its entry, and the page under it keeps its result", async () => {
-  router.go("/play/science");
+  router.go("/game/science");
   router.hold(true);
   drawn.length = 0;
   router.release({ result: 42 });
   await tick();
   assert.equal(router.entry().game, undefined);
   assert.equal(router.entry().result, 42);
-  assert.equal(location.pathname, "/play/science");
+  assert.equal(location.pathname, "/game/science");
   assert.deepEqual(drawn, [], "the result stays on screen as it is");
 });
 
@@ -285,11 +284,11 @@ function fromOutside(url: string): void {
 }
 
 test("a game opened from outside has Днес under it: back asks, and „Излез“ leaves the game for Днес", async () => {
-  fromOutside("/duel/7");
+  fromOutside("/game/later");
   const at = index;
   router.hold();
   assert.equal(router.entry().game, true);
-  assert.equal(location.pathname, "/duel/7", "the game keeps its address");
+  assert.equal(location.pathname, "/game/later", "the game keeps its address");
   assert.equal(entries[at]?.url, "/", "Днес under it");
   let ask: (() => void) | null = null;
   const unguard = router.beforeLeaving((proceed) => {
@@ -311,16 +310,16 @@ test("a game opened from outside has Днес under it: back asks, and „Изл
 });
 
 test("a game opened from outside, over: the page under it takes its address, renamed or not, and its result", async () => {
-  fromOutside("/play/history");
+  fromOutside("/game/history");
   const at = index;
   router.hold();
-  router.rename("/duel/7"); // given another address while it plays
+  router.rename("/game/later"); // given another address while it plays
   assert.equal(router.entry().game, true, "still the game's own entry");
   drawn.length = 0;
   router.release({ result: 9 });
   await tick();
   assert.equal(index, at);
-  assert.equal(location.pathname, "/duel/7");
+  assert.equal(location.pathname, "/game/later");
   assert.equal(router.entry().result, 9);
   assert.equal(router.entry().game, undefined);
   assert.equal(router.entry().from, undefined, "still the first page: back from it leaves");
@@ -328,24 +327,24 @@ test("a game opened from outside, over: the page under it takes its address, ren
 });
 
 test("a game opened from outside, over, that opens its result's page at once: that page, in place of the game", async () => {
-  // A friend's duel from its notification: its end goes to its card in Приятели (screens/duel.ts), asked before the
+  // A game from a notification whose end goes to another page (here Приятели), asked before the
   // way back out of the game's own entry has arrived.
-  fromOutside("/duel/7");
+  fromOutside("/game/later");
   const at = index;
   router.hold();
   drawn.length = 0;
   router.release({ result: 9 });
-  router.go("/friends?duel=7", true);
+  router.go("/friends?game=7", true);
   await tick();
   await tick();
   assert.equal(index, at, "one step back, not two");
-  assert.equal(location.pathname + location.search, "/friends?duel=7");
+  assert.equal(location.pathname + location.search, "/friends?game=7");
   assert.equal(router.entry().game, undefined);
   assert.deepEqual(drawn, ["Приятели"]);
 });
 
 test("renamed as its game ends, before the way back has arrived: the page under it takes the new address", async () => {
-  router.go("/play/science");
+  router.go("/game/science");
   router.hold(true);
   const at = index;
   router.release({ result: 5 });
@@ -356,7 +355,7 @@ test("renamed as its game ends, before the way back has arrived: the page under 
   assert.equal(index, at - 1);
   assert.equal(location.pathname, "/");
   assert.equal(router.entry().result, 5);
-  assert.equal(entries[at]?.url, "/play/science", "the entry left keeps its own address");
+  assert.equal(entries[at]?.url, "/game/science", "the entry left keeps its own address");
 });
 
 test("a screen that sends the player on as it's drawn: the page it sends to shows", async () => {
@@ -395,14 +394,14 @@ test("a page put back where it was stops being held there once another screen op
 
 test("„Отказ“ on a game's count: back where it was come from; opened from outside, its start again in place", async () => {
   const from = location.pathname;
-  router.go("/play/history");
+  router.go("/game/history");
   router.hold(); // come to by a tap: nothing held
   let stayed = 0;
   router.backOut("/", () => stayed++);
   await tick();
   assert.equal(location.pathname, from, "back where the tap was");
   assert.equal(stayed, 0);
-  fromOutside("/play/science");
+  fromOutside("/game/science");
   const at = index;
   router.hold();
   assert.equal(router.entry().game, true);
@@ -411,7 +410,7 @@ test("„Отказ“ on a game's count: back where it was come from; opened fr
   await tick();
   assert.equal(stayed, 1, "its start shown again");
   assert.equal(index, at);
-  assert.equal(location.pathname, "/play/science", "not Днес");
+  assert.equal(location.pathname, "/game/science", "not Днес");
   assert.equal(router.entry().game, undefined);
   assert.deepEqual(drawn, [], "nothing drawn over it");
 });

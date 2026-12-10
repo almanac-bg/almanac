@@ -1,64 +1,17 @@
-// The end of a game: how it went, then what to do next (another game, the questions to go over with their answers),
-// laid out the same on every result screen. The questions gone over are one dialog for every game (reviewSheet): the
-// day's issue, a chapter's game, a duel.
+// The end of a game: its moment as it lands, and its questions to go over with their answers. The questions gone over are one dialog for every game (reviewSheet): the
+// day's issue, Повторение.
 
 import { petal } from "../art/pictures.ts";
 import * as feel from "../feel.ts";
-import { api, errorText } from "../lib/api.ts";
+import { errorText } from "../lib/api.ts";
 import { type Child, h, signal } from "../lib/dom.ts";
 import { calm } from "../lib/prefs.ts";
 import { play } from "../lib/sound.ts";
-import { avatar, chapterName, chip, fact, type Look, leaf, markPetals, sheet, tiles, who } from "../ui.ts";
+import { avatar, chip, fact, type Look, markPetals, sheet, who } from "../ui.ts";
 import { type FriendDay, fewFriends, friendsLine, groupWords, markAt, shortName } from "./knew.ts";
-import { closeLine, closeWords } from "./numbers.ts";
 import { answered, crowdLine, picture } from "./questions.ts";
 import { report } from "./report.ts";
-import { trail } from "./run.ts";
-import type { Answer, Reviewed, Score, State, TheirMark, View } from "./types.ts";
-
-/** A finished run: the score as the screen's big number (its right answers), a line about it (the place), and the
- * marks; right under it what to do next (`next`: the gold action, then „Прегледай въпросите“ and the others, as
- * buttons, or with `quiet` as plain links in a line); then whatever the screen adds (`more`: what the game earned).
- * The questions open in their dialog (reviewSheet): by the button, by a tap on the score's card, and by a tile, at its
- * question. A chapter's game (`chapter`) is a spread on a big screen, as the day's result is: its sheet on the left
- * page, the ways on and what it wrote on the right. */
-export function summary(
-  s: State,
-  line: Child,
-  next: { main: Child; also?: Child[]; quiet?: boolean },
-  more: Child[] = [],
-  moment = true,
-  chapter = "",
-): Child {
-  let asked: Promise<Reviewed[]> | null = null;
-  const load = () => {
-    asked ??= api<{ questions: Reviewed[] }>("GET", `/api/runs/${s.id}/review`).then((r) => r.questions);
-    // One that failed is asked again when the dialog next opens.
-    asked.catch(() => {
-      asked = null;
-    });
-    return asked;
-  };
-  const of = `${chapter ? `${chapterName(chapter)} · ` : ""}${s.rights} от ${outOf(s)}`;
-  const open = (at?: number) => reviewSheet({ load, of, at });
-  const button = h(
-    "button",
-    { class: "btn", type: "button", "aria-haspopup": "dialog", onclick: () => open() },
-    "Прегледай въпросите",
-  );
-  const perfect = outOf(s) > 0 && s.rights === outOf(s);
-  const hero = chapter ? chapterCard(s, chapter, open) : scoreCard(s, line);
-  opensReview(hero, open);
-  if (moment) land(hero, s.id, perfect, s.kind === "day");
-  const steps = next.quiet
-    ? [h("div", { class: "actions" }, next.main), quietSteps([button, ...(next.also ?? [])])]
-    : nextSteps(next.main, [button, ...(next.also ?? [])]);
-  if (chapter) {
-    hero.classList.add("page-1");
-    return h("section", { class: "summary spread" }, hero, h("div", { class: "page-2 stack" }, steps, more));
-  }
-  return h("section", { class: "summary" }, hero, steps, more);
-}
+import type { Answer, Reviewed, Score, View } from "./types.ts";
 
 /** A result's card opens the game's questions: a tap anywhere on it but on a control of its own (a tile opens them at
  * its question: ui.ts, tiles; a link on the card is its own). The way by keys is the button beside it, „Прегледай
@@ -70,75 +23,8 @@ export function opensReview(card: HTMLElement, open: () => void): void {
   });
 }
 
-/** A finished game's score, as its result has it: the right answers big (the close ones beside them), a line about
- * it, and the marks. */
-export function scoreCard(s: State, line: Child) {
-  const perfect = outOf(s) > 0 && s.rights === outOf(s);
-  return h(
-    "div",
-    { class: "card hero" },
-    // Ten of ten: the mark drawn large beside the score, and the words.
-    perfect ? perfectHead() : null,
-    h(
-      "div",
-      { class: "score-row" },
-      h(
-        "h1",
-        { class: "score" },
-        h("b", { class: "score-n" }, String(s.rights)),
-        h(
-          "span",
-          { class: "score-of" },
-          h("span", { class: "num-word" }, "от "),
-          String(outOf(s)),
-          h("span", { class: "num-word" }, closeWords(s.trail)),
-        ),
-      ),
-    ),
-    line,
-    trail(s.trail, s.total),
-  );
-}
-
-/** A chapter's game, as its result has it: on the chapter's sheet, its chip (the glyph and the name), the right
- * answers big, and the tiles in its colour, each a way to its question gone over (`open`). */
-export function chapterCard(s: State, chapter: string, open?: (at: number) => void): HTMLElement {
-  const perfect = outOf(s) > 0 && s.rights === outOf(s);
-  return leaf(
-    chapter,
-    [
-      perfect ? perfectHead() : null,
-      h("div", { class: "score-kicker" }, chip(chapter)),
-      h(
-        "h1",
-        { class: "score" },
-        h("b", { class: "score-n" }, String(s.rights)),
-        h("span", { class: "score-of" }, `от ${outOf(s)}`),
-        closeLine(s.trail) ? h("span", { class: "score-close" }, closeLine(s.trail)) : null,
-      ),
-      tiles(
-        s.trail,
-        Array.from({ length: s.total }, () => chapter),
-        s.total,
-        "Как мина играта",
-        open,
-      ),
-    ],
-    "result-score score-leaf chapter-score",
-  );
-}
-
-/** How many questions a game's right answers are out of: all but those that count for nobody (Mark.void). */
-const outOf = (s: State) => s.total - (s.void ?? 0);
-
 /** What the game's feel (feel.ts) needs of the app, as it is now. */
-export const hands = () => ({ calm: calm.peek(), play, format: (n: number) => String(n) });
-
-/** Each game's result moment, while it plays: what waits for it to land (the streak rolling on). */
-const moments = new Map<number, Promise<void>>();
-
-/** When a game's result has landed: at once if it had no moment. */
-export const landed = (run: number): Promise<void> => moments.get(run) ?? Promise.resolve();
+const hands = () => ({ calm: calm.peek(), play });
 
 /** A game's result as a moment as it ends (feel.ts: the pips, the score, the motif), once: never again on its way
  * back to the screen; the day's pips a little slower. */
@@ -150,10 +36,7 @@ export function land(hero: HTMLElement, run: number, perfect: boolean, day: bool
   } catch {
     // no storage: the moment plays, as it would the first time
   }
-  moments.set(
-    run,
-    new Promise((done) => requestAnimationFrame(() => feel.result(hero, perfect, hands(), day ? 85 : 60).then(done))),
-  );
+  requestAnimationFrame(() => void feel.result(hero, perfect, hands(), day ? 85 : 60));
 }
 
 /** Ten of ten, the result's one big moment besides a rank risen: the game's mark drawn large beside the score (feel.ts
@@ -185,27 +68,12 @@ function perfectMark(): SVGElement {
   return svg;
 }
 
-/** The ways on after a game's one action, as quiet links in a line (a button among them drawn as a link). */
-function quietSteps(ways: Child[]): Child {
-  for (const w of ways) if (w instanceof HTMLElement && w.classList.contains("btn")) w.className = "link tap";
-  return h("p", { class: "result-links" }, ways);
-}
-
-/** What to do after a game, right under its result: the one gold action, then the others, plain and the same size,
- * side by side where they fit. */
-export function nextSteps(main: Child, others: Child[]): Child {
-  const rest = others.filter(Boolean);
-  return h("div", { class: "actions" }, main, rest.length ? h("div", { class: "result-actions" }, rest) : null);
-}
-
 /** What a game's questions gone over are of, and how they open. */
 export interface ReviewOf {
   /** The game's questions, asked for as the dialog opens. */
   load: () => Promise<Reviewed[]>;
-  /** Whose questions they are, under the heading: the issue and its score, the chapter, a duel's two. */
+  /** Whose questions they are, under the heading: the issue and its score, Повторение and its score. */
   of: string;
-  /** A duel's two sides: each question says how it went for both. */
-  versus?: Versus;
   /** The day's issue: how the player's friends who finished it did, asked for as the dialog opens (play.FriendsOn);
    * each question says it under how Bulgaria did. Without them (none came), the questions as they are. */
   friends?: () => Promise<FriendDay[]>;
@@ -213,10 +81,9 @@ export interface ReviewOf {
   at?: number;
 }
 
-/** A game's questions gone over, the one dialog for every game (the day's issue, a chapter's game, a duel), on the
+/** A game's questions gone over, the one dialog for every game (the day's issue, Повторение), on the
  * game's sheet over the page: „Въпросите“ and „Затвори“ at its head, which stays as the list scrolls under it, whose
- * they are under it, then each question with its answers (the player's and the right one; in a duel how it went for
- * the other side too) and its fact (reviewed). Opened at a question (`at`), that one is at the top and tinted in its
+ * they are under it, then each question with its answers (the player's and the right one) and its fact (reviewed). Opened at a question (`at`), that one is at the top and tinted in its
  * chapter's colour for a moment (app.css, .lit). Esc, „Затвори“ or a tap beside it puts it away. */
 export function reviewSheet(o: ReviewOf): void {
   const all = signal<Reviewed[] | null>(null);
@@ -226,7 +93,7 @@ export function reviewSheet(o: ReviewOf): void {
     h("p", { class: "muted review-of" }, o.of),
     () => {
       const list = all();
-      if (list) return reviewed(list, o.versus, friends);
+      if (list) return reviewed(list, friends);
       return error() ? h("p", { class: "bad", role: "alert" }, error()) : h("p", { class: "muted" }, "…");
     },
   ]);
@@ -251,15 +118,6 @@ export function reviewSheet(o: ReviewOf): void {
   );
 }
 
-/** A duel's two sides, for its questions gone over (reviewSheet): each one's avatar, the other's name, and how each
- * question went for the other (none: a duel that ran out, a player gone since). */
-export interface Versus {
-  mine?: number;
-  theirs?: number;
-  name: string;
-  marks: TheirMark[];
-}
-
 /** How a question went: its sign where it stands alone, and its word. Right is „Точно“, wrong „Грешно“, as the tiles'
  * marks say it; neither reads as a true-or-not statement's answer („Вярно“, „Невярно“). */
 const verdicts = {
@@ -282,33 +140,16 @@ export function verdictWord(kind: Verdict, view: View, given?: Answer | null, va
   return exact ? verdicts.right[1] : "Вярно";
 }
 
-/** One side of a duel on one question: whose (the avatar; the name for a screen reader) and how it went. */
-function side(name: string, look: number | undefined, kind: Verdict, word: string): Child {
-  const sign = verdicts[kind][0];
-  return h(
-    "span",
-    { class: kind === "right" ? "duel-q-side right" : "duel-q-side" },
-    avatar(look, { size: "s", name }),
-    h("span", { class: "sr" }, `${name}: `),
-    h("span", { class: "duel-q-sign", "aria-hidden": "true" }, sign),
-    word,
-  );
-}
-
 /** A game's questions gone over: each a card with its number and chapter and how it went, the question, the answers
  * as they were given with the right one, how others answered, the fact behind it, and a word about the question if
- * something's wrong with it. A duel's (`versus`): how it went for the two side by side under the question, in place of
- * the one word. */
-function reviewed(all: Reviewed[], versus?: Versus, friends: FriendDay[] = []): Child {
+ * something's wrong with it. */
+function reviewed(all: Reviewed[], friends: FriendDay[] = []): Child {
   return h(
     "section",
     { class: "review" },
     all.map((it) => {
       const kind = it.void ? "void" : it.right ? "right" : it.close ? "close" : it.given ? "wrong" : "missed";
       const word = verdictWord(kind, it.view, it.given, it.reveal.value);
-      const theirs = versus?.marks[it.n];
-      const theirKind =
-        theirs && (theirs.right ? "right" : theirs.close ? "close" : theirs.missed ? "missed" : "wrong");
       // Each fact a note of its own name among the ten („Знаеше ли? Въпрос 3“): ten of one name tell a screen reader
       // nothing apart.
       const note = fact(it.reveal.fact, it.reveal.day);
@@ -318,29 +159,19 @@ function reviewed(all: Reviewed[], versus?: Versus, friends: FriendDay[] = []): 
         "article",
         { class: `reviewed ${kind === "missed" ? "wrong" : kind} ch-${it.chapter}`, "data-n": it.n },
         // Its number and its chapter's chip (the glyph and the name: wherever a chapter is, its glyph is), and how
-        // it went with its sign, as a duel's sides say it.
+        // it went with its sign.
         h(
           "p",
           { class: "reviewed-head" },
           h("span", { class: "reviewed-at" }, h("span", { class: "reviewed-n" }, String(it.n + 1)), chip(it.chapter)),
-          versus
-            ? null
-            : h(
-                "span",
-                { class: kind === "right" ? "reviewed-says right" : "reviewed-says" },
-                h("span", { class: "duel-q-sign", "aria-hidden": "true" }, verdicts[kind][0]),
-                word,
-              ),
+          h(
+            "span",
+            { class: kind === "right" ? "reviewed-says right" : "reviewed-says" },
+            h("span", { class: "q-sign", "aria-hidden": "true" }, verdicts[kind][0]),
+            word,
+          ),
         ),
         h("h3", { class: "ask" }, it.view.text),
-        versus
-          ? h(
-              "p",
-              { class: "duel-q-sides" },
-              side("Ти", versus.mine, kind, word),
-              theirKind ? side(versus.name, versus.theirs, theirKind, verdictWord(theirKind, it.view)) : null,
-            )
-          : null,
         picture(it.view),
         answered(it.view, it.reveal, it.given, it.right ? "right" : it.close ? "partial" : "wrong"),
         crowdLine(it.view.type, it.reveal.crowd, it.right),
@@ -354,7 +185,7 @@ function reviewed(all: Reviewed[], versus?: Versus, friends: FriendDay[] = []): 
 
 /** How the player's friends who finished the day did with its question `n`, under how Bulgaria did (knew.ts says
  * the words): a line, then up to four friends each by name, their sign beside it, right in ink and the rest quieter
- * as a duel's sides are; more, and two rows, those who got it and those who didn't, each a few faces and names, which
+ * as the review's own sign is; more, and two rows, those who got it and those who didn't, each a few faces and names, which
  * opens to its whole list. Nothing for a question that counts for nobody, or with no friend finished. */
 function friendsOn(friends: FriendDay[], n: number, view: View): Child {
   const played = friends.filter((f) => f.marks.length > n && markAt(f, n) !== "void");
@@ -371,15 +202,15 @@ function friendsOn(friends: FriendDay[], n: number, view: View): Child {
     played.length <= fewFriends
       ? h(
           "p",
-          { class: "duel-q-sides friends-few" },
+          { class: "q-sides friends-few" },
           played.map((f) => {
             const kind = markAt(f, n) as "right" | "close" | "wrong";
             const [sign, word] = [verdicts[kind][0], verdictWord(kind, view)];
             return h(
               "span",
-              { class: kind === "right" ? "duel-q-side right" : "duel-q-side" },
+              { class: kind === "right" ? "q-side right" : "q-side" },
               avatar(f.face, { size: "s", name: f.name }),
-              h("span", { class: "duel-q-sign", "aria-hidden": "true" }, sign),
+              h("span", { class: "q-sign", "aria-hidden": "true" }, sign),
               shortName(f.name),
               h("span", { class: "sr" }, `: ${word}`),
             );
@@ -420,7 +251,7 @@ function friendsGroup(list: FriendDay[], knew: boolean, n: number): Child {
         { class: "friends-faces", "aria-hidden": "true" },
         list.slice(0, 5).map((f) => avatar(f.face, { size: "s", name: f.name })),
       ),
-      h("span", { class: "duel-q-sign", "aria-hidden": "true" }, knew ? "✓" : "✕"),
+      h("span", { class: "q-sign", "aria-hidden": "true" }, knew ? "✓" : "✕"),
       h("span", { class: "sr" }, knew ? "Познаха: " : "Не познаха: "),
       h("span", { class: "friends-names" }, groupWords(list.map((f) => f.name))),
 
@@ -435,7 +266,7 @@ function friendsGroup(list: FriendDay[], knew: boolean, n: number): Child {
           "li",
           { class: "friends-chip" },
           avatar(f.face, { size: "s", name: f.name }),
-          close ? h("span", { class: "duel-q-sign", "aria-hidden": "true" }, verdicts.close[0]) : null,
+          close ? h("span", { class: "q-sign", "aria-hidden": "true" }, verdicts.close[0]) : null,
           f.name,
           close ? h("span", { class: "sr" }, `: ${verdicts.close[1]}`) : null,
         );
