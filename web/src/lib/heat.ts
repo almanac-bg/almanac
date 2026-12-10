@@ -1,8 +1,9 @@
 // The stage's heat (web/DESIGN.md, „The stage“): the colour a screen is played on. The day climbs as its run does,
 // blue for its first three questions, pink for the next three, fire for three more, black for the tenth, and the cover
 // before it is blue. The Алманах is the book's night blue; a recall (Повторение) pencil's quiet grey; Вечерта, the live
-// hall at 21:00, the night, near black, lit red from its middle. A screen drawn on the stage says which heat it is in while it's up; screens not yet on the stage
-// say none, and keep the page's own look.
+// hall at 21:00, the night, near black, lit red from its middle. A screen says which heat it is in while it's up; a part
+// of it (its count, a question, its result) may say its own while that part is up, and when it goes, whatever replaces
+// it is on the screen's heat again, never off the stage (what went wrong too: heat.test.ts).
 
 import { onCleanup } from "./dom.ts";
 
@@ -28,24 +29,36 @@ export const stageColour: Record<Heat, string> = {
   night: "#0b0712",
 };
 
-/** The latest screen to go on the stage: one going leaves the stage only if no later one has come on. */
-let latest = 0;
+/** What is on the stage now, the latest last: the heat shown is the latest's still up. */
+const up: { heat: Heat }[] = [];
 
-/** The browser's bar as the page had it before the stage (lib/prefs.ts, by Day and by Night), given back after it. */
+/** The browser's bar as the page had it before the stage (the server's, by the device's Day or Night), given back
+ * after it. */
 let bars: [HTMLMetaElement, string][] | null = null;
 
-/** Puts the screen being drawn on the stage in `h`, until it goes. */
+/** Puts what is being drawn (a screen, or a part of one) on the stage in `h`, until it goes. */
 export function onStage(h: Heat): void {
-  const root = document.documentElement;
-  const mine = ++latest;
-  root.dataset.heat = h;
-  const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
-  bars ??= metas.map((m) => [m, m.content]);
-  for (const m of metas) m.content = stageColour[h];
+  const mine = { heat: h };
+  up.push(mine);
+  show();
   onCleanup(() => {
-    if (latest !== mine) return;
-    delete root.dataset.heat;
-    for (const [m, content] of bars ?? []) m.content = content;
-    bars = null;
+    const at = up.indexOf(mine);
+    if (at >= 0) up.splice(at, 1);
+    show();
   });
+}
+
+function show(): void {
+  const root = document.documentElement;
+  const heat = up.at(-1)?.heat;
+  const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
+  if (heat) {
+    root.dataset.heat = heat;
+    bars ??= metas.map((m) => [m, m.content]);
+    for (const m of metas) m.content = stageColour[heat];
+    return;
+  }
+  delete root.dataset.heat;
+  for (const [m, content] of bars ?? []) m.content = content;
+  bars = null;
 }

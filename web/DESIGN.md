@@ -30,9 +30,9 @@ redrawn keeps the rules after this section until its turn. On the stage:
   white on every heat, red on the night with its middle one out, none in the book; under them the glow from above
   (`--glow`, 14 % at most: white text holds 4.5:1 under it, `contrast.test.ts`). The stage's colour is the page's,
   however long it is.
-- **Ден and Нощ** don't touch the stage: a page on it is the one look the mockup has, whatever the player picked
-  (`:root[data-heat]` sets its own tokens and `color-scheme: dark`, outside the layer). The choice applies only to a
-  page not yet redrawn.
+- **The device's Day or Night** doesn't touch the stage: a page on it is the one look the mockup has
+  (`:root[data-heat]` sets its own tokens and `color-scheme: dark`, outside the layer). The game offers no choice of
+  its own: every page is on the stage, so one would change nothing.
 - **Every word reads on what's under it** (`e2e/stage.spec.ts`): at rest, under a pointer, in a sheet, 3:1 at the
   least. A word's colour on the stage is a token (`--ink`: white on the stage, ink on paper), never a literal white
   that would follow it onto paper.
@@ -314,19 +314,17 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   one's own.
 - **Настройки** (`/settings`), on the book's night blue: „‹ Алманах“, „Настройки“ big, then a sheet of paper a part,
   its name in the display face: the name and the @username (ruled fields, a refusal said at its field), „Известия“
-  (the game's own switches, ink on paper, gold when on), „Изглед“ (the three words in the display face, the chosen in
-  ink over the player's gold), the email, sign-out, the profile's deletion. Where no email may be asked for (an app's
-  browser that reads what's typed: `noEmail`), the title page and Настройки offer none, only the line that says so.
+  and „Звук“ (the game's own switches, ink on paper, gold when on), the email, sign-out, the profile's deletion.
+  Where no email may be asked for (an app's browser that reads what's typed: `noEmail`), the title page and
+  Настройки offer none, only the line that says so.
 - **Pages with little on them** (a page that isn't there, the server's own: privacy, a mail's „no more of these“):
   the way back and the page's name big on the stage, the words on one sheet of paper.
 
 ## Colour
 
-Day is on `:root`. Night replaces it under `prefers-color-scheme: dark` unless Day is chosen, and wherever Night is
-chosen („Изглед“ in Настройки: `data-scheme` on `<html>`, `lib/prefs.ts`). So each Night rule is written twice:
-`:root:not([data-scheme="day"])` under the media query, and `:root[data-scheme="night"]` outside it (`scheme.test.ts`
-holds them equal). Never call this choice „Тема“: a „тема“ is what questions are about. A rule never holds a literal
-colour but `#fff` and `#16132b` on a chapter's colour (which are the same in both themes); it takes a token.
+Off the stage, Day is on `:root`, and Night replaces it under `prefers-color-scheme: dark`, as the device is set. A
+rule never holds a literal colour but `#fff` and `#16132b` on a chapter's colour (which are the same in both themes);
+it takes a token.
 
 | Token                      | Day                   | Night                 | Use                                                    |
 | -------------------------- | --------------------- | --------------------- | ------------------------------------------------------ |
@@ -459,11 +457,8 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
   ringed in ink, its words heavy; those to come faded. On a grade risen. Sized by the ladder's own width (a container
   query), so that under 24rem only the reached one is named; every seal stays.
 - **Buttons:** `.btn` (outlined in `--line-2`), `.btn.primary` (the one action), `.btn.danger`, `.link` (`.tap` for a
-  finger's height). Fields (`input`) are white boxes with a 2px `--line-2` frame, a button's height. `.segmented`: tabs
-  or a setting's few choices on a well, the chosen one a raised surface, both fully round (pills), of one width unless
-  a word needs more (never broken inside one); on a phone the well is the screen's width, its choices sharing it. A
-  switch is a 52 × 30 track, its knob white by day (on: the action's colours). Never a native select, radio or
-  checkbox.
+  finger's height). Fields (`input`) are white boxes with a 2px `--line-2` frame, a button's height. A switch is a
+  52 × 30 track, its knob white by day (on: the action's colours). Never a native select, radio or checkbox.
 - **Sheets over the page** (`sheet()`, `.sheet`, a `<dialog>`): a surface with round top corners over a scrim, from the foot on a
   phone, centred on a big screen (a name asked for, the share, a way out of a game, the avatars, an entry's picture,
   a game's questions gone over);

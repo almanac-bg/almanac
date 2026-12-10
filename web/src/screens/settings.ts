@@ -1,5 +1,5 @@
 // Настройки: the name and tag (saved as they're left), the account and its email, reminders, and the data the game
-// keeps; and this device's look (Night or Day), sound and access, with a profile or without one.
+// keeps; and this device's sound and access, with a profile or without one.
 
 import { type ApiError, api, errorText } from "../lib/api.ts";
 import { type Child, computed, effect, h, onCleanup, type Signal, signal, untracked, when } from "../lib/dom.ts";
@@ -20,7 +20,7 @@ import {
 import { go, title } from "../lib/router.ts";
 import { quietWhenSilent, setSound, soundOn } from "../lib/sound.ts";
 import { notice, type User, user } from "../state.ts";
-import { back, emailWords, inSight, schemeSwitch, textWords } from "../ui.ts";
+import { back, emailWords, inSight, textWords } from "../ui.ts";
 import { type MailPrefs, mailAsk } from "./keep.ts";
 import { noEmail, signIn } from "./signin.ts";
 
@@ -52,7 +52,6 @@ export function settings() {
           { class: "settings" },
           nameForm(),
           reminders(),
-          looks(),
           sounds(),
           account(),
           h(
@@ -88,7 +87,6 @@ export function settings() {
                   ),
             signIn({ form: "settings", done: (said) => signedIn.set(said) }),
           ),
-          looks(),
           sounds(),
         ),
     ),
@@ -308,21 +306,10 @@ function sounds(): Child {
     "section",
     null,
     h("h2", null, "Звук"),
-    // That it holds for this device is said once, over Изглед, the first of the three.
+    h("p", { class: "muted" }, "Звукът важи за това устройство."),
     quietWhenSilent() ? h("p", { class: "muted" }, "Когато телефонът е в безшумен режим, звуци няма.") : null,
     switchRow("Звуци", "Часовникът, отговорите, серията.", soundOn, setSound),
     switchRow("Тиктакане", "Последните секунди на въпроса.", tickOn, setTick),
-  );
-}
-
-/** Изглед: Night or Day, for this device; as the device is set until chosen. */
-function looks(): Child {
-  return h(
-    "section",
-    null,
-    h("h2", null, "Изглед"),
-    h("p", { class: "muted" }, "Изгледът и звукът важат за това устройство."),
-    schemeSwitch(),
   );
 }
 

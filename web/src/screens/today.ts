@@ -188,11 +188,10 @@ export function today() {
   // the address at once and taken here (takeHand), not in an app's browser (the one it came from, reloaded).
   const hand = handToken(location.hash);
   if (hand) history.replaceState(history.state, "", `${location.pathname}${location.search}`);
-  // Днес comes on the stage at once: its first paint never flashes the old page before the cover.
-  const screen = slot(() => {
-    onStage("h1");
-    return h("p", { class: "muted" }, "…");
-  });
+  // Днес comes on the stage at once, and stays there under whatever it shows (a game brought here, what went wrong):
+  // its first paint never flashes the old page before the cover.
+  onStage("h1");
+  const screen = slot(() => h("p", { class: "muted" }, "…"));
   // When yesterday's issue, offered first (lateView), can no longer be finished.
   let lateEnds: ReturnType<typeof setTimeout> | undefined;
   // How many times Днес has asked the day again since yesterday's time was over, and still had it (a question shown

@@ -188,7 +188,7 @@ func TestNachaloHasTheDayInItsPage(t *testing.T) {
 }
 
 // A page asks at once for its style, its script (the whole client) and its first fonts: in its head, and in a Link
-// header. The player's Night or Day is on it before its first paint (scheme.js).
+// header.
 func TestPagesAskForTheirFilesAtOnce(t *testing.T) {
 	g := start(t)
 	g.srv.client = fstest.MapFS{
@@ -206,7 +206,6 @@ func TestPagesAskForTheirFilesAtOnce(t *testing.T) {
 	}
 	res, body := get("/settings")
 	for _, want := range []string{
-		`<script src="/scheme.js"></script>`,
 		`<link rel="preload" href="/assets/sofia-sans-F.woff2" as="font" type="font/woff2" crossorigin>`,
 		`<link rel="stylesheet" href="/assets/app-C.css">`,
 		`<script type="module" src="/assets/app-J.js"></script>`,

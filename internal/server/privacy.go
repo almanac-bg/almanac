@@ -26,7 +26,6 @@ var plainPage = template.Must(template.New("page").Parse(frame + `<!doctype html
 {{end}}{{with .Canonical}}<link rel="canonical" href="{{.}}">
 {{end}}<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 {{if .CSS}}<link rel="stylesheet" href="/{{.CSS}}">{{end}}
-<script src="/scheme.js"></script>
 </head>
 <body>
 <div id="app">

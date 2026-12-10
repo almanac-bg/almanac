@@ -17,7 +17,8 @@ function tokens(block: string): Record<string, string> {
 
 const dayAt = css.indexOf(":root {");
 const day = tokens(css.slice(dayAt, css.indexOf("@media (prefers-color-scheme: dark)", dayAt)));
-const nightAt = css.indexOf(':root[data-scheme="night"] {\n    --bg');
+const nightAt = css.indexOf("@media (prefers-color-scheme: dark) {\n    :root {\n      --bg");
+assert.ok(nightAt > dayAt, "app.css's Night tokens not found: the check no longer reads the style?");
 const night = { ...day, ...tokens(css.slice(nightAt, css.indexOf("}", nightAt))) };
 
 function luminance(hex: string): number {

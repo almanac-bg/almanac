@@ -55,7 +55,7 @@
 }
 
 @layer app {
-  /* ---- Tokens: Day first, then Night: for a dark system, or chosen (data-scheme: prefs.ts). Night is a deep
+  /* ---- Tokens: Day first, then Night, as the device is set. Night is a deep
      violet-blue page with the same vivid chapters; a chapter's large sheet is darkened by night as far as its ink
      still holds 4.5:1 (--s-<chapter>). Text holds 4.5:1 on --bg, --surface and --surface-2 in both; control lines
      (--line-2) 3:1. ---- */
@@ -169,7 +169,7 @@
   }
 
   @media (prefers-color-scheme: dark) {
-    :root:not([data-scheme="day"]) {
+    :root {
       --bg: #0e0c1d;
       --surface: #1a1730;
       --surface-2: #262243;
@@ -210,58 +210,6 @@
       --s-nature: #29a662;
       --s-mix: #a19db2;
     }
-  }
-
-  /* Night or Day chosen (Настройки: prefs.ts, scheme) whatever the device says: the browser's own parts
-     (scrollbars, fields) go with it, and Night's tokens, the same as above (scheme.test.ts holds them equal). */
-  :root[data-scheme="day"] {
-    color-scheme: light;
-  }
-
-  :root[data-scheme="night"] {
-    color-scheme: dark;
-  }
-
-  :root[data-scheme="night"] {
-    --bg: #0e0c1d;
-    --surface: #1a1730;
-    --surface-2: #262243;
-    --surface-3: #312c54;
-    --ink: #f5f3ff;
-    --ink-2: #cdc9e6;
-    --ink-3: #a7a3c6;
-    --grey: #9a96bb;
-    --line: #34305a;
-    --line-2: #7f7aa8;
-    --action: #f5f3ff;
-    --on-action: #16132b;
-    --knob: #cdc9e6;
-    --danger: #ff8f80;
-    --petal: #f5f3ff;
-    --scrim: rgb(0 0 0 / 0.6);
-    --lift: 0 4px 0 rgb(0 0 0 / 0.5);
-    --d-general: #ffc21a;
-    --d-science: #22ccc4;
-    --d-history: #ff7f63;
-    --d-geography: #6aa3ff;
-    --d-movies: #ec7eea;
-    --d-music: #a893ff;
-    --d-sports: #ff9a2e;
-    --d-technology: #a3db2e;
-    --d-literature: #ff89b9;
-    --d-nature: #33cf7a;
-    --d-mix: #c9c4de;
-    --s-general: #cc9b15;
-    --s-science: #1ba39d;
-    --s-history: #e05e41;
-    --s-geography: #427fe0;
-    --s-movies: #cc57cb;
-    --s-music: #8873e0;
-    --s-sports: #cc7b25;
-    --s-technology: #82af25;
-    --s-literature: #cc5f8b;
-    --s-nature: #29a662;
-    --s-mix: #a19db2;
   }
 
   /* A chapter's colours, on whatever is of it (.ch-<chapter>): --tv vivid, --td deep, --ts its sheet. Its art
@@ -993,7 +941,6 @@
       box-shadow: inset 0 0 0 2px currentcolor;
     }
 
-    .segmented button:not([aria-selected="true"], [aria-checked="true"]):hover,
     .link:hover:not(:disabled),
     :is(.news-facts, .ink-row, .ink-chapter):hover {
       color: var(--ink);
@@ -3632,85 +3579,6 @@
     }
   }
 
-  /* Tabs that switch what a screen shows: a well, the chosen one a raised surface, both pills; a setting's few choices
-     the same, as radios. */
-  /* Its choices of one width, unless one's longest word needs more („Като устройството“): that one wider, its words
-     whole, never broken inside one (on a phone each as wide as its words, below). */
-  .segmented {
-    display: inline-grid;
-    grid-auto-columns: minmax(min-content, 1fr);
-    grid-auto-flow: column;
-    justify-self: start;
-    gap: 4px;
-    padding: 4px;
-    border-radius: var(--radius-full);
-    background: var(--surface-2);
-  }
-
-  /* On a phone a switch is the screen's width, its choices sharing it: a target the thumb finds, not a pill on the
-     left. */
-  /* Each choice as wide as its words, the room left shared among them: one of equal thirds broke „Като устройството“
-     onto two lines. */
-  @media (max-width: 47.99rem) {
-    .segmented {
-      display: grid;
-      grid-auto-columns: auto;
-      justify-self: stretch;
-    }
-  }
-
-  .segmented button {
-    appearance: none;
-    position: relative;
-    min-height: 2.5rem;
-    padding: 0 16px;
-    border: 0;
-    border-radius: var(--radius-full);
-    background: none;
-    color: var(--ink-3);
-    font: 800 0.9375rem / 1.1 var(--font-sans);
-    cursor: pointer;
-  }
-
-  /* A phone: a little less room either side of a choice's words, so that the three fit a 320px phone whole. */
-  @media (max-width: 47.99rem) {
-    .segmented button {
-      padding-inline: 12px;
-    }
-  }
-
-  /* The narrowest phones, the switch on a card (Настройки): less again. */
-  @media (max-width: 22.5rem) {
-    .segmented button {
-      padding-inline: 8px;
-    }
-
-    /* „Като устройството“ whole (a few px short with Linux's fonts broke it in two); with large text the switch
-       wraps its choices instead (.tight, below). */
-    :root:not(.tight) .segmented button {
-      white-space: nowrap;
-    }
-
-    .segmented {
-      gap: 2px;
-      padding: 3px;
-    }
-  }
-
-  .segmented button:is([aria-selected="true"], [aria-checked="true"]) {
-    background: var(--surface);
-    box-shadow: 0 1px 0 var(--line);
-    color: var(--ink);
-    font-weight: 900;
-  }
-
-  /* A choice has 44px to tap, whatever it's drawn at. */
-  .segmented button::after {
-    content: "";
-    position: absolute;
-    inset: -2px 0;
-  }
-
   /* A list a page at a time (a chapter's facts): „По-нови“ and „По-стари“ either side of where the
      page is. */
   .pages {
@@ -4211,18 +4079,11 @@
   }
 
   @media (prefers-color-scheme: dark) {
-    :where(:root:not([data-scheme="day"])) .pic {
+    :where(:root) .pic {
       --k4: color-mix(in srgb, var(--tone, var(--gold)) 55%, #fff);
       --k5: color-mix(in srgb, var(--tone, var(--gold)) 18%, #fff);
       --kt: 0.16;
     }
-  }
-
-  /* The same, chosen whatever the device says (prefs.ts: scheme; scheme.test.ts holds the two equal). */
-  :where(:root[data-scheme="night"]) .pic {
-    --k4: color-mix(in srgb, var(--tone, var(--gold)) 55%, #fff);
-    --k5: color-mix(in srgb, var(--tone, var(--gold)) 18%, #fff);
-    --kt: 0.16;
   }
 
   /* A picture fills its box unless its own class sizes it (no weight here, so that one always wins). */
@@ -5675,13 +5536,8 @@
     }
   }
 
-  /* A narrow phone: a chapter's longest word still fits its tile whole. */
+  /* A narrow phone: a board's row gives its gaps to the name. */
   @media (max-width: 22.5rem) {
-    .segmented button {
-      font-size: 0.8125rem;
-    }
-
-    /* A board's row gives its gaps to the name. */
     .row {
       gap: var(--space-2);
     }
@@ -6480,20 +6336,6 @@
   .tight .row > :nth-child(n + 3) {
     grid-column: 2;
     justify-self: end;
-  }
-
-  /* Choices in a switch go on to a second line rather than out of the screen. */
-  .tight .segmented {
-    display: flex;
-    flex-wrap: wrap;
-    border-radius: var(--r-1);
-  }
-
-  /* Its choices' corners its own drawn 4px in (10 − 4). */
-  .tight .segmented button {
-    flex: 1 1 auto;
-    padding-inline: var(--space-3);
-    border-radius: 6px;
   }
 
   /* An answer gone over: its words on the first line beside its letter, how it went (✓, ✕, the share who gave it,
@@ -8576,36 +8418,6 @@
     font-weight: 800;
   }
 
-  /* A choice of a few (Изглед): its words in the display face, the chosen one in ink with the player's gold under
-     it, as the places are; no box round them. */
-  :where(:root[data-heat]) .settings .segmented {
-    display: flex;
-    flex-wrap: wrap;
-    justify-self: start;
-    gap: 4px 22px;
-    padding: 0;
-    border-radius: 0;
-    background: none;
-  }
-
-  :where(:root[data-heat]) .settings .segmented button {
-    min-height: 2.75rem;
-    padding: 0 0 4px;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    color: var(--ink-3);
-    font: italic 900 1.375rem / 1 var(--display);
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  :where(:root[data-heat]) .settings .segmented button:is([aria-selected="true"], [aria-checked="true"]) {
-    background: none;
-    box-shadow: inset 0 -4px 0 var(--gold);
-    color: var(--ink);
-  }
-
   /* Настройки: the way back and its name on the stage, a sheet a part, its name in the display face. */
   .settings-page {
     display: grid;
@@ -8846,11 +8658,6 @@
 
   :where(:root[data-heat]) .rankup .ladder > .now .seal {
     outline-color: var(--ink);
-  }
-
-  /* Large text: a choice's words wrap in it, never past the sheet (at 320 px, 200 %). */
-  .tight .settings .segmented button {
-    white-space: normal;
   }
 
   /* A shared link's question (game/link.ts): the dare over it, on the stage, whose name in bold. */
