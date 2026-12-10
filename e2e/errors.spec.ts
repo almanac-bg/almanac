@@ -1,8 +1,9 @@
 // What goes wrong is never a dead end: a screen that can't load says why, offers „Опитай пак“ where trying again can
 // help (and tries again by itself as the line comes back), and a way on; a run offline keeps its clock and its frame.
 
-import { answer, moveOn, startDay } from "./play.ts";
-import { expect, test } from "./test.ts";
+import { answerAs, kinds } from "./kinds.ts";
+import { answer, dealt, moveOn, playDealt, startDay } from "./play.ts";
+import { expect, type Page, test } from "./test.ts";
 
 test("Днес that can't load tries again, by a tap", async ({ page }) => {
   // Днес's page comes with the day in it, and Днес come back to is drawn from it (or from the day asked last): the
@@ -141,23 +142,76 @@ test("the server's trouble is said as its own while an answer is sent again", as
   await expect(page.locator(".q-word")).toBeVisible({ timeout: 10_000 });
 });
 
-test("an answer given in time that reached the server too late says so, never „Времето изтече“", async ({ page }) => {
-  // The server's word on an answer that came past the time it takes one in (play/late.go): no answer, its time out.
-  await page.route(/\/api\/runs\/\d+\/answer$/, async (route) => {
-    const res = await route.fetch();
-    const s = await res.json();
-    Object.assign(s, { timedOut: true, right: false, exact: false, score: 0 });
-    delete s.given;
-    await route.fulfill({ response: res, json: s });
+// What became of an answer, as the server has it, the screen says whole: its word, its fact's card and its mark in
+// the run's trail agree (the server's, never one of them made up on the way: a test's reply edited by hand once
+// showed „Не стигна“ over a fact in ink and a ✓).
+test.describe("what became of an answer, every part of the screen agreeing", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+  const choice = () => {
+    const k = kinds().find((k) => k.q.type === "choice" && !k.q.pictures);
+    if (!k) throw new Error("no choice of words in the bank");
+    return k.q;
+  };
+  const q = (page: Page) => page.locator("article.question");
+  const mark = (page: Page) => page.locator(".q-rail li").first();
+  const open = async (page: Page) => {
+    await page.goto("/");
+    await dealt(page, [choice().id]);
+    await playDealt(page);
+    await expect(q(page).locator(".choices")).toBeVisible();
+  };
+
+  test("taken right, its reply lost and the answer sent again: right, as the server has it", async ({ page }) => {
+    let first = true;
+    await page.route(/\/api\/runs\/\d+\/answer$/, async (route) => {
+      if (!first) return route.continue();
+      first = false;
+      await route.fetch(); // in at the server, its reply lost on the way back
+      await route.abort("connectionreset");
+    });
+    await open(page);
+    await answerAs(page, choice(), "right");
+    await expect(q(page).locator(".q-next")).toBeVisible({ timeout: 15_000 });
+    expect(first).toBe(false);
+    await expect(q(page).locator(".q-word")).not.toHaveText("Не стигна");
+    await expect(q(page).locator(".options > .option.right")).toHaveCount(1);
+    await expect(mark(page)).toHaveClass(/\bright\b/);
   });
-  await page.goto("/");
-  await startDay(page);
-  await expect(page.locator(".question-head")).toContainText("1 от 10");
-  await answer(page);
-  await expect(page.locator(".q-word")).toHaveText("Не стигна");
-  await expect(page.locator(".q-known")).toHaveText("Отговорът ти не стигна до нас навреме.");
-  // Nothing marked as the player's: it isn't the answer the server has.
-  await expect(page.locator(".options > .option.wrong, .tf-options > .option.wrong")).toHaveCount(0);
+
+  test("tapped in time, at the server only past the time it takes one in: „Не стигна“, in pencil, no ✓", async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    let down = true;
+    await page.route(/\/api\/runs\/\d+\/answer$/, (route) =>
+      down ? route.abort("connectionrefused") : route.continue(),
+    );
+    await open(page);
+    await answerAs(page, choice(), "right");
+    // Sent again and again until the screen says it's past the time (play/late.go), and a little more: then through.
+    await expect(q(page).getByRole("alert")).toHaveText("Отговорът ти не стигна до нас навреме.", { timeout: 90_000 });
+    await page.waitForTimeout(3000);
+    down = false;
+    await expect(q(page).locator(".q-next")).toBeVisible({ timeout: 15_000 });
+    await expect(q(page).locator(".q-word")).toHaveText("Не стигна");
+    await expect(q(page).locator(".q-known")).toHaveText("Отговорът ти не стигна до нас навреме.");
+    await expect(q(page).locator(".q-fact.ink")).toHaveCount(0);
+    await expect(q(page).locator(".q-fact")).toHaveCount(1);
+    await expect(mark(page)).not.toHaveClass(/\bright\b/);
+    // Nothing marked as the player's: it isn't an answer the server has; the right one shown, as it is.
+    await expect(q(page).locator(".options > .option.wrong")).toHaveCount(0);
+    await expect(q(page).locator(".options > .option.right")).toHaveCount(1);
+  });
+
+  test("no answer before the time ran out: „Времето изтече“, in pencil, no ✓", async ({ page }) => {
+    test.setTimeout(150_000);
+    await open(page);
+    await expect(q(page).locator(".q-next")).toBeVisible({ timeout: 90_000 });
+    await expect(q(page).locator(".q-word")).toHaveText("Времето изтече");
+    await expect(q(page).locator(".q-fact.ink")).toHaveCount(0);
+    await expect(mark(page)).not.toHaveClass(/\bright\b/);
+    await expect(q(page).locator(".options > .option.wrong")).toHaveCount(0);
+  });
 });
 
 test("„Напред“ pressed on a slow line stays pressed until the next question comes", async ({ page }) => {
