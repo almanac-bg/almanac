@@ -717,3 +717,41 @@ func TestLatestIsTheServersCopy(t *testing.T) {
 		}
 	}
 }
+
+// A table a migration new since the copy before empties on purpose falls with nothing said, and is weighed from its
+// new rows for the rest of the day; another table that falls at once is still told.
+func TestAMigrationsFallIsNoProblem(t *testing.T) {
+	w := newWorld(t)
+	b := w.backer(w.db.Read)
+	b.Emptied = func(names []string) []string {
+		if slices.Contains(names, "9999_fewer_ranks.sql") {
+			return []string{"ranks"}
+		}
+		return nil
+	}
+	w.at = time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
+	if _, err := w.db.Write.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 400)
+		INSERT INTO ranks (user_id, chapter, level, ink) SELECT 1, 'c' || i, 1, i FROM n`); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := b.Once(t.Context()); err != nil || len(r.Warnings) != 0 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	// The migration runs: ranks loses most of its rows as it means to.
+	for _, q := range []string{`DELETE FROM ranks WHERE ink > 120`, `INSERT INTO schema_migrations (name, applied_at) VALUES ('9999_fewer_ranks.sql', 0)`} {
+		if _, err := w.db.Write.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r, err := b.Once(t.Context()); err != nil || len(r.Warnings) != 0 {
+		t.Fatalf("the migration's fall: %+v %v", r, err)
+	}
+	// Later the same day ranks halves again, with no migration: that is told, against the rows the migration left.
+	if _, err := w.db.Write.Exec(`DELETE FROM ranks WHERE ink > 50`); err != nil {
+		t.Fatal(err)
+	}
+	r, err := b.Once(t.Context())
+	if err != nil || len(r.Warnings) != 1 || !strings.Contains(r.Warnings[0], "ranks fell from 120 rows to 50") {
+		t.Fatalf("a fall after it: %+v %v", r, err)
+	}
+}
