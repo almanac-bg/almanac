@@ -122,9 +122,13 @@ func (s *Server) headers(next http.Handler) http.Handler {
 		h.Set("Content-Security-Policy", csp)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
-		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+		// The site as served (HTTPS) keeps its window apart from any other's, and holds the browser to HTTPS. Not over
+		// plain HTTP, the browser tests' server: a page's first load there comes from a blank tab, a move to another
+		// browsing context group that WebKit now and then never finishes (bugs.webkit.org/show_bug.cgi?id=327297), and a
+		// test waited a minute on a page that never came (CI, December 2026). TestSecurityHeaders holds both.
 		if s.secure {
+			h.Set("Cross-Origin-Opener-Policy", "same-origin")
 			h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload")
 		}
 		next.ServeHTTP(w, r)
