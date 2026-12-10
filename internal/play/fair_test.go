@@ -67,7 +67,9 @@ func (w *world) oldGame(user int64, right func(n int) bool) int64 {
 				return err
 			}
 		}
-		_, err = tx.Exec(`UPDATE runs SET at = ?, rights = ?, finished_at = ? WHERE id = ?`, Length, rights, now, r.id)
+		// A game whose answers write in pencil, as the book has them: a day's issue played in pencil, of no day.
+		_, err = tx.Exec(`UPDATE runs SET kind = 'day', pencil = 1, at = ?, rights = ?, finished_at = ? WHERE id = ?`,
+			Length, rights, now, r.id)
 		return err
 	})
 	if err != nil {

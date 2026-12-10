@@ -116,7 +116,7 @@ func (w *world) book(user int64) map[string]bool {
 // book in grey, as the answer wrote it.
 func (w *world) met(user int64, id string) {
 	w.t.Helper()
-	res, err := w.db.Write.Exec(`INSERT INTO runs (user_id, kind, questions, started_at, finished_at) VALUES (?, 'chapter', '[]', 0, 0)`, user)
+	res, err := w.db.Write.Exec(`INSERT INTO runs (user_id, kind, pencil, questions, started_at, finished_at) VALUES (?, 'day', 1, '[]', 0, 0)`, user)
 	if err != nil {
 		w.t.Fatal(err)
 	}

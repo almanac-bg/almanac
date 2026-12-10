@@ -1020,7 +1020,7 @@ func TestAlmanacPages(t *testing.T) {
 		t.Fatalf("pages with a fact learned between them: %v", got)
 	}
 	if a, _ := w.g.AlmanacOf(ctx, ana, AlmanacQuery{Limit: 1}); len(a.Facts) != 1 || a.Facts[0].ID != fresh ||
-		a.Found != len(ids)+1 || a.Facts[0].Ink || a.Facts[0].Kind != "" {
+		a.Found != len(ids)+1 || a.Facts[0].Ink || a.Facts[0].Kind != "day" {
 		t.Fatalf("the latest fact first: %+v", a)
 	}
 	// Found by its words, as they're written or not: a word of its answer finds it, in its chapter and in all; „Микс“ is
