@@ -38,7 +38,8 @@ packages' doc comments; this file holds only what must not drift.
   the issue writes its fact in ink in their Алманах; their grade in a chapter says how much of it the book holds in ink;
   played alone, with friends, and beside all of Bulgaria.* Not to drift:
   - **Three places:** Днес (the issue and, on its result, the day's rivals), Алманах (the book), Приятели (friends).
-    Профил and Настройки open from the avatar. Nothing else gets a place. The day among friends is about the day's
+    The bar's face opens the player's Алманах (2026-12-10, v7: Профил went into the book's title page, `/me` goes to
+    `/almanac`); Настройки opens from its foot. Nothing else gets a place. The day among friends is about the day's
     issue, so it is Днес's (2026-11-22), and Приятели is what it says, the people, on one page with no tabs: who asks
     to be friends, and the friends. The day has no board of its own and no page of its own (see „The day after play“).
   - **The issue is asked once.** Its score is the number right out of 10; a close answer is „близо“, not right. No
@@ -67,15 +68,15 @@ packages' doc comments; this file holds only what must not drift.
     card too. Nothing else changes for a name day.
   - **Повторение** (the owner, 2026-12-09, v7): what a player has in pencil comes back a week after they last met it,
     after the day's ten, three a day at most, the longest waiting first, on pencil's quiet grey. Answered right, it's
-    written in ink („Записано с мастило“) and counts toward its grade as the issue's ink does; missed, it stays in
-    pencil and comes back a week after („Остава в молив · ще се върне след седмица“). One a day, the day's result's
+    written in ink („Сега го знаеш!“, „Вече е с мастило“) and counts toward its grade as the issue's ink does; missed, it stays in
+    pencil and comes back a week after („Остава в молив още седмица“). One a day, the day's result's
     action while it waits; no score of its own, nothing for the streak or the rivals. A fact missed in the issue says
-    so as it's missed („В молив · ще се върне след седмица“): the week, never a date it might miss.
+    so as it's missed („В молив“, „Повторение след седмица“): the week, never a date it might miss.
   - **Each chapter's seal (печат) is its grade** (the owner, 2026-12-09, the v7 redesign, replacing the book-named
     ranks Бележка to Летопис): a teacher's mark from its ink, never falling, Среден 3 at 5 facts, Добър 4 at 20,
     Много добър 5 at 50, Отличен 6 at 150, the highest; under 5, none (an empty ring). The seal is wax in the chapter's
     colour with the grade pressed in it. A grade risen is told once, the first too („Нова оценка“). The way to the
-    next grade is said in words on the chapter („Още 15 факта с мастило до Добър 4.“) and as a bar on Профил; a
+    next grade is said in words on the chapter („Още 15 факта с мастило до Добър 4.“), never as a bar (2026-12-10, v7); a
     player's grades are on their profile and in their Алманах, never with their name nor on their face (the owner,
     2026-11-22, „махни печата от аватара навсякъде“); no seal is worn, none chosen. No check against guessing: a grade
     claims nothing a count doesn't hold. A seal's reward is the seal itself: it unlocks no face.
@@ -89,12 +90,15 @@ packages' doc comments; this file holds only what must not drift.
     These are the only levels, titles and unlocks; nothing else adds up across games (no XP, currencies, goals,
     achievements, notes as rewards, lifetime totals, rating, divisions, leagues, rooms). Anything live stays out until
     the owner reopens it: he reopened it once, for Вечерта (2026-12-09, v7, below), which keeps a place and nothing else.
-    Профил names the book's whole ink beside „Оценки“ (2026-11-22): it is ink, summed, earned only by the day's issue,
+    The book's title page names its whole ink („знам“; 2026-11-22, then on Профил, which v7 folded into it): ink, summed, earned only by the day's issue,
     so it adds no second score. No statistics of one's answers on it (2026-11-22, the owner: a chapter's „% верни“ on
     the profile was mocked up and declined, „не ме кефи, остави“): not to be proposed again.
   - **The streak counts days the issue was played** and forgives up to two missed days a week by itself; an ended
-    streak's number is never named. Днес shows it from its first day (2026-11-23, the owner: a player's second day,
-    the one that decides whether they stay, showed nothing of the first), and on the result too.
+    streak's number is never named. The result shows it from its first day (2026-11-23, the owner: a player's second
+    day, the one that decides whether they stay, showed nothing of the first): „30 дни поред“ under the dial. It reads
+    „N дни поред“, „1 ден поред“ everywhere (the title page, a player's page, the result), as the v7 mockup draws it.
+    The cover has no streak block (the owner's v7 mockup, 2026-12-10: the date, the dial, what waits): it says the
+    streak only in a line of what waits, when a missed day was forgiven or it ends at midnight without the day.
   - **Duels and chapter games went (the owner, 2026-12-09, v7):** the day's ten, Повторение, the Алманах, friends
     and the Арена are the game; a duel's and a chapter's past games stay the players' history, their facts in the book.
   - **Приятели is the month among friends, and groups** (the owner, 2026-12-09, v7): every friend who plays the day's
@@ -120,7 +124,8 @@ packages' doc comments; this file holds only what must not drift.
   - **Приятели's dot is news since the player last looked there** (2026-11-21), on any device: a friend request.
     Opening Приятели clears it: it isn't a to-do count.
   - **Sharing:** the score and its tiles, never the answers, with a way into the same ten. A request by the link
-    (Friends) names nobody to its sender until it's accepted (2026-11-24).
+    (Friends) names nobody to its sender until it's accepted (2026-11-24); the one who asks sees whom they ask by the
+    link's first name and face („Добави Мария в приятели“, v7), „Някой“'s link as before.
   - **A shared link is a question** (the owner, 2026-12-09, v7, replacing „unsigned“): the link carries one of the
     sharer's right questions, the one fewest got right in the issue when it was shared (ties: the earlier; one asked
     by its picture only if all are, as the card and the preview have only words), kept with the link; a day with none right carries none and works as before, naming nobody, as do links made before. One that carries
@@ -128,7 +133,8 @@ packages' doc comments; this file holds only what must not drift.
     of their day, straight away, no cover, no sign-in: „Мария го знаеше. Само 41 % го знаят. А ти?“ over it (no
     number under 100 answers to it that day; „Само“ only under half); answered, the link's result (got it, in ink; or
     „Мария го знаеше. Ти още не.“, in pencil; how the sharer did, „Играй срещу Мария“), then the other nine in the
-    issue's order, and „По връзката: 7 от 10“ on the result. Opened later, by one who began, or by the sharer: as
+    issue's order, and „Мария изкара 7 от 10.“ on the result (a player with no friends yet has Мария as the day's
+    rival there instead, the ten side by side, and the ask to be friends). Opened later, by one who began, or by the sharer: as
     before. Its card is the question on paper, how many know it, the dare and the dial lit by it; its preview's text is
     the question. Never the answer, on the card, in its address or in the preview. Chosen in building it: the run
     keeps the question's place in the issue for every answer (a friend's ten, the review, the void, the tie go by the
@@ -273,15 +279,23 @@ packages' doc comments; this file holds only what must not drift.
   stage“, holds the rules.
 - **Every player has a face of their own** (owner, 2026-12-09, in the same prototype, replacing the animals): the
   Арена's faces, bold shapes on a dark disc, everywhere a player shows, no two players alike. A new player is given
-  the first free one; a tap on it on Профил gives another free one, as many times as they like. Nothing on a face,
+  the first free one; a tap on it on the Алманах's title page gives another free one, as many times as they like. Nothing on a face,
   ever (no seal).
+- **A drawn name reads as a person's nickname** (2026-12-10, the v7 clean-up: an animal and a number, „ЕЛЕН 891“ in
+  the month's capitals, read as a bot): two Bulgarian words, a likeness and a thing of the land or the sky („Тиха
+  река“, „Мъдро перо“), never an animal, a person or an English word; a number only once the pairs run short. The
+  animals drawn before are drawn again as the server starts (never chosen, so nobody loses a name; the face stays).
+  A drawn tag is „n“ and digits, no word; one drawn before stays (someone may have written it down).
 - **The day after play** (owner, 2026-12-09, the same prototype, replacing the day's board): the result is the cover
-  played, on the stage (black, the climb's top, once the last question that counts was right; else blue): the masthead, and the score in the middle of the issue's dial,
+  played, on the stage (black, the climb's top, for 7 right or more; else blue: the v7 mockup): the masthead, and the score in the middle of the issue's dial,
   its ten round it as they went. Beside it „Днешните съперници“: each friend who played, by first name and face, the
   player's score against theirs („7:9“) and who won, decided by right answers, then the closer number
   (still equal, a draw), the first opened to the ten side by side; then „Средно за България днес: 6,2“, and one line,
   „В България: 312-о място от 2418“, said whatever the place (the owner's prototype says a low one too). No board of
-  everyone, no tabs, no spread: the day is played against friends and beside the country.
+  everyone, no tabs, no spread: the day is played against friends and beside the country. The v7 mockup (2026-12-10)
+  adds, under the dial, „Знаеш 8. Другите 2 са в молив…“ and the streak; a grade risen on paper; the day's card as it
+  goes, with „Изпрати“; the friends who haven't played („Деси и Тодор още не са играли.“, „Прати им въпроса“); and one
+  ask at a time at the foot (a group come by its link first).
 - **Art never changes the rules.** Asked for pictures, draw pictures; a drawing doesn't change what the game gives
   because it exists (#234, undone in #236).
 - **The mark is the rosette, leaning** (owner, 2026-12-09: its four petals at 45°, the upper right gold): abstract, not a

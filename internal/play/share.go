@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/almanac-bg/almanac/internal/account"
 	"github.com/almanac-bg/almanac/internal/bank"
@@ -30,7 +31,7 @@ import (
 // the one the fewest have got right in the issue so far, the earlier of two alike (linkPick), and keeps it (its place
 // in the issue: shares.question). Opened, it says that question (its chapter, its words for the card), how many in a
 // hundred of the day's players know it now (Asked.Known, from KnownFrom of them), and the sharer's first name, the one
-// they play under (FirstName; none for a name drawn for them: the link says „Някой“). Never the answer, nor anything
+// they play under (FirstName; none for a name drawn for them: the link says „Някой“), with their face beside it. Never the answer, nor anything
 // else of whose it is. A day's run begun on its page, the same day, deals that question first (linkFirst), the other
 // nine after it in the issue's order.
 //
@@ -54,6 +55,8 @@ type Share struct {
 	// Name is the sharer's first name as the link says it (FirstName): "" for a name drawn for them, never chosen,
 	// whom the link calls „Някой“.
 	Name string `json:"name,omitempty"`
+	// Face is the named sharer's face (Look.Face), beside their name in the dare: none with no name.
+	Face *int `json:"face,omitempty"`
 	// Asked is the question the link carries: nil for a link made before links did, a day with nothing right, or a
 	// question that has come to count for nobody since (day.go).
 	Asked *Asked `json:"asked,omitempty"`
@@ -148,12 +151,22 @@ func (g *Game) Share(ctx context.Context, userID, runID int64) (Share, error) {
 	if err != nil {
 		return Share{}, err
 	}
+	// Made already (the result asks for its link on every visit): a read, no write.
+	var asked sql.NullInt64
+	err = g.DB.Read.QueryRowContext(ctx, `SELECT code, question FROM shares WHERE run_id = ?`, runID).
+		Scan(&sh.Code, &asked)
+	if err == nil {
+		return sh, g.linkOf(ctx, &sh, picks, asked)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return Share{}, err
+	}
 	pick, err := g.linkPick(ctx, st.Day, picks, sh.Shape)
 	if err != nil {
 		return Share{}, err
 	}
-	var asked sql.NullInt64
 	err = g.DB.Tx(ctx, func(tx *sql.Tx) error {
+		// Made meanwhile, in another tab: that one.
 		err := tx.QueryRow(`SELECT code, question FROM shares WHERE run_id = ?`, runID).Scan(&sh.Code, &asked)
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
@@ -179,6 +192,24 @@ func (g *Game) Share(ctx context.Context, userID, runID int64) (Share, error) {
 		return Share{}, err
 	}
 	return sh, g.linkOf(ctx, &sh, picks, asked)
+}
+
+// Sent marks a player's shared day as sent (shares.sent: „Изпрати“ used, the first time), which /admin counts as a
+// day shared: its link is made already for the result's card (Share), which counts for nothing. A read when it's
+// marked already; ErrNoRun for a day of someone else's or one with no link.
+func (g *Game) Sent(ctx context.Context, userID, runID int64) error {
+	var sent bool
+	err := g.DB.Read.QueryRowContext(ctx, `SELECT s.sent IS NOT NULL FROM shares s JOIN runs r ON r.id = s.run_id
+		WHERE s.run_id = ? AND r.user_id = ?`, runID, userID).Scan(&sent)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNoRun
+	}
+	if err != nil || sent {
+		return err
+	}
+	_, err = g.DB.Write.ExecContext(ctx, `UPDATE shares SET sent = ? WHERE run_id = ? AND sent IS NULL`,
+		g.Now().UnixMilli(), runID)
+	return err
 }
 
 // Shared is the day a link shares (its issue and code: the link's path, /d/<issue>-<code>), as it stands: ErrNoRun
@@ -330,11 +361,14 @@ func (g *Game) linkOf(ctx context.Context, sh *Share, picks []Pick, asked sql.Nu
 		return nil
 	}
 	var name string
-	if err := g.DB.Read.QueryRowContext(ctx, `SELECT name FROM users WHERE id = ?`, sh.Owner).Scan(&name); err != nil {
+	var face int
+	if err := g.DB.Read.QueryRowContext(ctx, `SELECT u.name, `+faceColumn+` FROM users u WHERE u.id = ?`, sh.Owner).
+		Scan(&name, &face); err != nil {
 		return err
 	}
 	if !(account.User{ID: sh.Owner, Name: name}).Drawn() {
 		sh.Name = FirstName(name)
+		sh.Face = &face
 	}
 	p := int(asked.Int64)
 	if p < 0 || p >= len(picks) || picks[p].Void {
@@ -361,37 +395,40 @@ func KnownShare(n, right int) int {
 }
 
 // FirstName is a player's name as a link and Днес say it: its first word („Мария“ of „Мария Петрова“), but with the
-// next where that's a number („Лисица 936“: the word alone names nobody); web/src/game/knew.ts, shortName, the same
-// (both answer testdata/first_names.json).
+// next where that's a number („Мила 85“: the word alone names nobody), and whole where the next word is in small
+// letters (a name drawn, „Тиха река“: the first word alone is no name); never parted at a line's end.
+// web/src/game/knew.ts, shortName, the same (both answer testdata/first_names.json).
 func FirstName(name string) string {
 	words := strings.Fields(name)
 	switch {
 	case len(words) == 0:
 		return ""
 	case len(words) > 1 && strings.Trim(words[1], "0123456789") == "":
-		return words[0] + "\u00a0" + words[1] // never parted at a line's end
+		return words[0] + "\u00a0" + words[1]
+	case len(words) > 1 && unicode.IsLower([]rune(words[1])[0]):
+		return strings.Join(words, "\u00a0")
 	}
 	return words[0]
 }
 
 // linkFirst is the place in today's issue (its picks) of the question that a new day's run begun on a page opened at
 // a shared link (ByLink) deals first: the link's, if it's a link to today's issue that carries one, and of someone
-// else's day; -1 for none (the issue's order).
-func linkFirst(ctx context.Context, tx *sql.Tx, userID int64, today string, picks []Pick) (int, error) {
+// else's day; -1 for none (the issue's order). With it, the link's code, which the run keeps (runs.via: Answered).
+func linkFirst(ctx context.Context, tx *sql.Tx, userID int64, today string, picks []Pick) (int, string, error) {
 	l, ok := ctx.Value(linkKey{}).(link)
 	if !ok || len(l.code) != CodeLength || IssueDay(l.issue) != today {
-		return -1, nil
+		return -1, "", nil
 	}
 	var p int
 	err := tx.QueryRow(`SELECT s.question FROM shares s JOIN runs o ON o.id = s.run_id
 		WHERE s.code = ? AND o.day = ? AND o.user_id <> ? AND s.question IS NOT NULL`, l.code, today, userID).Scan(&p)
 	if errors.Is(err, sql.ErrNoRows) {
-		return -1, nil
+		return -1, "", nil
 	}
 	if err != nil || p < 0 || p >= len(picks) || picks[p].Void {
-		return -1, err
+		return -1, "", err
 	}
-	return p, nil
+	return p, l.code, nil
 }
 
 // SharerAsks is how many people one shared link may bring its owner friend requests from (AskSharer): enough for the

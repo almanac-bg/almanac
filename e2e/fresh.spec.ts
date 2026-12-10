@@ -23,13 +23,13 @@ test("a page loaded before a deploy opens its next screen by loading anew, and n
   await mark(page);
   // The answer's reply says another version: the game goes on in place, the page as it is.
   await answer(page);
-  await expect(page.locator(".verdict")).toBeVisible();
+  await expect(page.locator(".q-word")).toBeVisible();
   expect(await marked(page)).toBe(true);
 
   // Out of the game, to another screen: it comes with the page loaded anew.
   await page.goto("/friends");
   // Приятели is an answer of the server's: the page is behind.
-  await expect(page.locator(".friends .friends-none")).toHaveText(/^Още нямаш приятели тук\./);
+  await expect(page.locator(".friends .month-none")).toHaveText(/^Първо изиграй днешните 10\./);
   await mark(page);
   const loaded = page.waitForEvent("load");
   await page.locator("nav.places-foot a[href='/almanac']").click();
@@ -90,7 +90,7 @@ test("a profile deleted in one tab: another tab of it loads anew as no one's", a
   await a.goto("/");
   await startDay(a);
   await expect(a.locator(".question-head")).toContainText("1 от 10"); // playing made a guest
-  await a.goto("/me");
+  await a.goto("/almanac");
   await expect(a.getByRole("heading", { level: 1 })).toBeVisible();
   await mark(a);
 
@@ -102,6 +102,7 @@ test("a profile deleted in one tab: another tab of it loads anew as no one's", a
 
   await a.bringToFront();
   await expect.poll(() => marked(a).catch(() => false)).toBe(false);
-  // Профил of no one's is the way in.
-  await expect(a).toHaveURL(/\/signin$/);
+  // The book of no one's is the book as it starts.
+  await expect(a).toHaveURL(/\/almanac$/);
+  await expect(a.getByRole("heading", { level: 1, name: "Алманахът ти" })).toBeVisible();
 });

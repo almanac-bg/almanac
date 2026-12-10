@@ -49,11 +49,17 @@ test("a link opened is its question first, then the link's result, then the othe
   const ask = hit || rights > 9 ? "Останалите 9 те чакат." : `Ще стигнеш ли ${rights} в другите 9?`;
   await expect.poll(() => readText(result.locator(".names").first())).toBe(`Мария изкара ${rights} от 10 днес. ${ask}`);
   await expect(result).toContainText("Без регистрация.");
+  // As the cover: the frame bare, the places not yet the newcomer's (the v7 mockup's stranger).
+  await expect(visitor.getByRole("navigation", { name: "Основна навигация" })).toHaveCount(0);
   await result.getByRole("button", { name: "Играй срещу Мария" }).click();
 
-  // The other nine, from the second, and the score shared on the result.
+  // The other nine, from the second; on the result, with no friends yet, Мария is the day's rival, and the way to
+  // ask her by her name.
   await playRun(visitor, 1);
-  await expect(visitor.locator(".result-head")).toContainText(`По връзката: ${rights} от 10`);
+  const rival = visitor.locator(".rivals .match-list > li");
+  await expect(rival.locator(".m-name")).toHaveText("Мария");
+  await expect(rival.locator(".m-score")).toHaveText(new RegExp(`^\\d+:${rights}$`));
+  await expect(visitor.getByRole("button", { name: "Добави Мария в приятели" })).toBeVisible();
   // The result's dial has all ten, as many right as the score (in the issue's order: link.ts, issueMarks).
   const score = Number(await visitor.locator(".score-n").textContent());
   await expect(visitor.locator(".result-dial .seg")).toHaveCount(10);

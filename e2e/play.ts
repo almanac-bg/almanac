@@ -30,7 +30,7 @@ export async function answer(page: Page): Promise<void> {
   if (await q.locator(".keypad").count()) {
     for (const k of "1900") await q.locator(".keypad").getByRole("button", { name: k, exact: true }).click();
     await expect(q.locator(".typed")).toHaveText("1900");
-    await q.getByRole("button", { name: "Отговори" }).click();
+    await q.getByRole("button", { name: "Готово" }).click();
   } else if (await q.locator(".sortable-list").count()) {
     await uncover(page);
     const rows = q.locator(".sortable-list .option");
@@ -154,19 +154,15 @@ export async function playRun(page: Page, from = 0): Promise<void> {
   await expect(page.locator(".summary, .screen h1").first()).toBeVisible({ timeout: 10_000 });
 }
 
-/** After an answer: its verdict shows; with a fact to read, a tap moves on (as a quick reader would), else the game
- * moves on by itself. */
+/** After an answer: its verdict shows, then the paper „Напред“ (on the last question „Виж деня си“) in the page's flow
+ * under the answers; the game waits for it (no question moves on by itself). */
 export async function moveOn(page: Page): Promise<void> {
-  await expect(page.locator(".verdict")).toBeVisible();
+  await expect(page.locator(".q-word")).toBeVisible();
   // The answer shows in steps: the way on comes with the fact, a moment after the verdict.
-  await expect(page.locator(".after .up-next").or(page.locator(".summary"))).toBeVisible();
-  // This answer's own button, and only it: the game moves on by itself a few seconds after it shows, and a tap that
-  // comes later (a busy machine) must not wait for the next question's button and press that one, which would skip
-  // the next question unanswered.
-  const go = page.locator(".after").getByRole("button", { name: /^(Напред|Към резултата)$/ });
-  const button = (await go.count()) ? await go.elementHandle({ timeout: 1000 }).catch(() => null) : null;
-  await button?.click({ timeout: 5000 }).catch(() => {}); // gone already: the game moved on
-  await button?.dispose();
+  const go = page.locator("article.question.revealed .q-next");
+  await expect(go).toBeVisible();
+  await expect(go).toHaveText(/^(Напред|Виж деня си)$/);
+  await go.click();
 }
 
 /** Makes the player (a guest, made now if there's none) one who finished a game on each of the `days` days before
@@ -200,18 +196,18 @@ export async function daysPlayed(page: Page, ...back: number[]): Promise<void> {
   });
 }
 
-/** Deals the player (a guest, made now if there's none) today's Повторение with these questions, in this order,
+/** Deals the player (a guest, made now if there's none) today's Повторение (or day) with these questions, in this order,
  * straight in the test server's database, as this tab's game: started now and not finished, /recall come to without a
  * tap offers to go on with it („Продължи“), as after a reload (screens/play.ts, tabRun): playDealt opens it. */
-export async function dealt(page: Page, ids: string[]): Promise<void> {
+export async function dealt(page: Page, ids: string[], kind: "recall" | "day" = "recall"): Promise<void> {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(Date.now());
   let run = 0;
   await inDB(page, (db, id) => {
     const picks = JSON.stringify(ids.map((q, i) => ({ id: q, seed: i + 1 })));
     run = Number(
       db
-        .prepare("INSERT INTO runs (user_id, kind, day, questions, started_at) VALUES (?, 'recall', ?, ?, ?)")
-        .run(id, today, picks, Date.now()).lastInsertRowid,
+        .prepare("INSERT INTO runs (user_id, kind, day, questions, started_at) VALUES (?, ?, ?, ?, ?)")
+        .run(id, kind, today, picks, Date.now()).lastInsertRowid,
     );
   });
   await page.evaluate((run) => sessionStorage.setItem("almanac.showing", String(run)), run);
@@ -288,7 +284,7 @@ export const chapters = [
 const gradeFrom = [0, 5, 20, 50, 150];
 
 /** Makes the player (a guest, made now if there's none) one with a grade of `level` in every chapter (1 Среден 3, 2
- * Добър 4, 3 Много добър 5, 4 Отличен 6), its rank told, straight in the test server's database: Профил's grades, a
+ * Добър 4, 3 Много добър 5, 4 Отличен 6), its rank told, straight in the test server's database: the book's grades, a
  * long name („Изкуство и литература“) among them. Each chapter's ink is its grade's first, or as `ink` gives it. */
 export async function ranked(page: Page, level = 3, ink: Record<string, number> = {}): Promise<void> {
   await inDB(page, (db, id) => {
@@ -379,21 +375,24 @@ async function inDB(page: Page, f: (db: DatabaseSync, id: number) => void): Prom
   }
 }
 
+/** Makes the page's player a guest, if it has no player yet (as playing the day would), and leaves it on Приятели,
+ * opened anew (the player known to it). */
+export async function aGuest(page: Page): Promise<void> {
+  if (!page.url().startsWith("http")) await page.goto("/friends");
+  await page.evaluate(async () => {
+    const me = await (await fetch("/api/me")).json();
+    if (!me.user) await fetch("/api/guest", { method: "POST", headers: { "Content-Type": "application/json" } });
+  });
+  await page.goto("/friends");
+}
+
 /** Two players made friends the one way there is: `b` asks `a` by `a`'s username (each made a player first, if not
- * yet, and `b` one who has finished a game, as a guest asks only then), and `a` says yes in Приятели. */
+ * yet, and `b` one who has finished a game, as a guest asks only then: Приятели has the field to add one only
+ * then), and `a` says yes in Приятели. */
 export async function befriend(a: Page, b: Page): Promise<void> {
-  for (const p of [a, b]) {
-    await p.goto("/friends");
-    // Not yet a player: „Добави приятел“ makes them one first. Either shows once the page has loaded, not at once
-    // (looked for at once, a slow engine had neither yet, and the field never came): looked for till one does.
-    const make = p.locator(".friends").getByRole("button", { name: "Добави приятел" });
-    const field = p.getByLabel("Потребителско име или имейл на приятел");
-    await expect(async () => {
-      if (await make.isVisible()) await make.click({ timeout: 1000 });
-      await expect(field).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 10_000 });
-  }
+  for (const p of [a, b]) await aGuest(p);
   await playedBefore(b, 1);
+  await b.goto("/friends");
   const tag = await a.evaluate(async () => (await (await fetch("/api/me")).json()).user.tag as string);
   await b.getByLabel("Потребителско име или имейл на приятел").fill(`@${tag}`);
   await b.getByRole("button", { name: "Добави", exact: true }).click();
@@ -467,7 +466,7 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
     // A name in a wide row whole: never clipped or ended with „…“. A name set inline (its words wrapping in its row)
     // has no box of its own to be cut in: its row's box is the one measured (and an inline box's own widths are
     // nothing to go by: Chromium has none, Firefox its words' run against a clientWidth of 0).
-    for (const el of document.querySelectorAll(".friend-name, .me-who h1, .seal-row-name, .toc-name")) {
+    for (const el of document.querySelectorAll(".friend-name, .title-page h1, .toc-name")) {
       let box: Element = el;
       while (box.parentElement && getComputedStyle(box).display === "inline") box = box.parentElement;
       const style = getComputedStyle(box);
@@ -477,8 +476,8 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
     // A friend's @username only where two share a name.
     for (const el of document.querySelectorAll(".friend-tag:not(.same)"))
       if ((el as HTMLElement).offsetParent !== null) out.push(`a tag shown ${say(el)}`);
-    // Inside its card: a seal's name, a friend's day, a chapter's words, a line of the book's contents.
-    for (const card of document.querySelectorAll(".seal-row, .friend, .ch-head, .entry, .way, .toc a")) {
+    // Inside its card: a friend's day, a chapter's words, a line of the book's contents.
+    for (const card of document.querySelectorAll(".friend, .ch-head, .entry, .way, .toc-row")) {
       const box = card.getBoundingClientRect();
       for (const el of card.querySelectorAll("*")) {
         // What shows of it: a box that clips (a bar's fill) cuts it to its own.
@@ -496,7 +495,7 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
       }
     }
     // The seals side by side, never over each other.
-    const seals = [...document.querySelectorAll(".seal-list > li")].map((li) => li.getBoundingClientRect());
+    const seals = [...document.querySelectorAll(".toc-row > .seal")].map((s) => s.getBoundingClientRect());
     for (const [i, a] of seals.entries())
       for (const b of seals.slice(i + 1))
         if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)

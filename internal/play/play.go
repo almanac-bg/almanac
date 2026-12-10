@@ -357,6 +357,9 @@ type Shown struct {
 	StartsMs int64 `json:"startsMs,omitempty"`
 	// OnThisDay is a day's question that belongs to its date („На този ден“: bank.Tail.On).
 	OnThisDay bool `json:"onThisDay,omitempty"`
+	// Pencilled is, of a recall's question, the day its fact was last met before the recall, in pencil since then
+	// („В молив от 29 ноември“: recall.go, pencilledSince).
+	Pencilled string `json:"pencilled,omitempty"`
 }
 
 // Result is how an answer went, the answer itself, and the run after it.
@@ -376,9 +379,12 @@ type Result struct {
 	// Taken is, of an answer sent again (again), the answer the server took the first time, as it shows (null: none,
 	// the time up or the question given up), which the screen shows: it may not be the one sent now (the same question
 	// answered in another tab first).
-	Taken  json.RawMessage `json:"taken,omitempty"`
-	Reveal any             `json:"reveal"`
-	State  State           `json:"state"`
+	Taken json.RawMessage `json:"taken,omitempty"`
+	// Recall is, of the day's ten answered to their end, how many facts in pencil come back today (RecallDue): the
+	// last question's way on is Повторение then, straight away. Set by the server's answer, not here.
+	Recall int   `json:"recall,omitempty"`
+	Reveal any   `json:"reveal"`
+	State  State `json:"state"`
 }
 
 // state builds what a player sees of a run.
@@ -422,6 +428,11 @@ func (g *Game) state(tx *sql.Tx, r *run) (State, error) {
 			}
 			if since < 0 { // waiting for its pictures: those only, until its time runs
 				s.Question.View, s.Question.MoreMs = bank.PicturesView(d), 0
+			}
+			if r.kind == "recall" {
+				if s.Question.Pencilled, err = pencilledSince(tx, r, d.Question().Base().ID); err != nil {
+					return s, err
+				}
 			}
 		}
 	}

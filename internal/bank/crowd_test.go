@@ -53,8 +53,9 @@ func TestSpread(t *testing.T) {
 	if s.Lo != 2325 || s.Hi != 3525 || s.Below != 0.25 || s.Above != 0.25 {
 		t.Fatalf("spread %+v", s)
 	}
-	if s.Bins[SpreadBins/2] != 0.5 {
-		t.Fatalf("the answer's part has %v", s.Bins)
+	// The answer typed is a point at it, in no part: else the part that starts at the answer holds it, as if above.
+	if s.Exact != 0.5 || s.Bins[SpreadBins/2] != 0 {
+		t.Fatalf("the answer typed: exact %v, parts %v", s.Exact, s.Bins)
 	}
 	// Nothing can be below 0 but a temperature: the range starts at 0.
 	small := &Number{Head: Head{Type: "number"}, Answer: 2, Step: 1, Scale: "linear", Tolerance: 5, Unit: "пъти"}

@@ -698,20 +698,119 @@ func TestRudeNames(t *testing.T) {
 	}
 }
 
-// No name or tag a player is drawn is rude, whatever its number (draw): a number on its own isn't letters written
-// with digits („Лисица 381“ isn't „еби“).
-func TestDrawnNamesArentRude(t *testing.T) {
-	for _, an := range Animals {
-		for n := 100; n <= 999; n++ {
-			if name := fmt.Sprintf("%s %d", an.Name, n); Rude(name) {
-				t.Errorf("the drawn name %q is rude", name)
+// No name or tag a player is drawn is rude, nor reserved, whatever its number (draw): a number on its own isn't
+// letters written with digits; each is a drawn one (Drawn), and only those are.
+func TestDrawnNames(t *testing.T) {
+	all := DrawnNames()
+	if len(all) < 2000 {
+		t.Fatalf("only %d names to draw", len(all))
+	}
+	for _, name := range all {
+		name = capital(name)
+		for _, n := range []string{"", " 10", " 99", " 1000", " 9999"} {
+			if Rude(name+n) || Reserved(name+n) || !(User{Name: name + n}).Drawn() {
+				t.Errorf("the drawn name %q", name+n)
 			}
 		}
-		for n := 1000; n <= 9999; n++ {
-			if tag := fmt.Sprintf("%s%d", an.Tag, n); Rude(tag) {
-				t.Errorf("the drawn tag @%s is rude", tag)
-			}
+	}
+	for n := 10000000; n <= 99999999; n += 99991 {
+		if tag := fmt.Sprintf("n%d", n); Rude(tag) || !(User{Tag: tag}).TagDrawn() {
+			t.Errorf("the drawn tag @%s", tag)
 		}
+	}
+	for _, name := range []string{"Тиха Река", "тиха река", "Тих река", "Тиха река 05", "Тиха река 1а", "Тиха", "Мария"} {
+		if (User{Name: name}).Drawn() {
+			t.Errorf("%q is taken for drawn", name)
+		}
+	}
+}
+
+// The animals drawn before are drawn again as the server starts, and only they: a name chosen, or a drawn one of
+// today's, stays.
+func TestRedraw(t *testing.T) {
+	a, db, _, _ := setup(t)
+	ctx := t.Context()
+	var us []User
+	for range 3 {
+		u, _, err := a.Guest(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		us = append(us, u)
+	}
+	old := oldAnimalOf(us[0].ID).name + " 439"
+	chosen := oldAnimalOf(us[2].ID+1).name + " 123" // another's animal: chosen, not drawn
+	for i, name := range []string{old, us[1].Name, chosen} {
+		if _, err := db.Write.Exec(`UPDATE users SET name = ?, name_key = ? WHERE id = ?`, name, NameKey(name), us[i].ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := a.Redraw(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, u := range us {
+		var name string
+		if err := db.Read.QueryRow(`SELECT name FROM users WHERE id = ?`, u.ID).Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, name)
+	}
+	if !drawnPair(names[0]) || names[1] != us[1].Name || names[2] != chosen {
+		t.Fatalf("after: %q", names)
+	}
+}
+
+// A group's name with a rude word hidden by its punctuation, a star for a letter, or a Latin look-alike in a Cyrillic
+// word is refused; what chats are called with punctuation stays.
+func TestGroupNameHidden(t *testing.T) {
+	for bad, want := range map[string]error{
+		"Е.Б.А.Х група": ErrNameRude, "е-б-и група": ErrNameRude, "п*тка група": ErrNameRude, "пиш-ка група": ErrNameRude,
+		"Е!Б!И група": ErrNameRude, "пиkка група": ErrNameScripts,
+	} {
+		if _, err := GroupName(bad); !errors.Is(err, want) {
+			t.Errorf("%q: %v, want %v", bad, err, want)
+		}
+	}
+	for _, good := range []string{"Приятели!", `Отбор "Левски"`, "Хор „Св. Никола“", "Ф-ка Ел.Мрежа", "Колеги (офис)",
+		"Клас 12Б", "По-по-добрите", "Пи*а и бира", "Rock & Roll", "Мама и татко"} {
+		if _, err := GroupName(good); err != nil {
+			t.Errorf("%q: %v", good, err)
+		}
+	}
+}
+
+// With every pair taken, a name is drawn with digits after a few tries, not dozens of failed writes: a new guest
+// costs little however full the pool, and so does Redraw.
+func TestDrawnNameFullPool(t *testing.T) {
+	a, db, _, _ := setup(t)
+	ctx := t.Context()
+	u, _, err := a.Guest(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.Write.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	// Every pair without a number taken: such a write changes nothing, counted.
+	for _, q := range []string{
+		`CREATE TEMP TABLE tried (n INTEGER)`,
+		`CREATE TEMP TRIGGER pairs_taken BEFORE UPDATE OF name ON users WHEN NEW.name NOT GLOB '*[0-9]'
+			BEGIN INSERT INTO tried VALUES (1); SELECT RAISE(IGNORE); END`,
+	} {
+		if _, err := tx.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	name, err := drawName(tx, u.ID)
+	if err != nil || !regexp.MustCompile(` [1-9][0-9]$`).MatchString(name) {
+		t.Fatalf("drawn: %q %v", name, err)
+	}
+	var tries int
+	if err := tx.QueryRow(`SELECT count(*) FROM tried`).Scan(&tries); err != nil || tries != 3 {
+		t.Fatalf("pairs tried: %d %v", tries, err)
 	}
 }
 
@@ -727,7 +826,7 @@ func TestResetName(t *testing.T) {
 		t.Fatal(err)
 	}
 	name, tag, err := a.ResetName(ctx, u.ID)
-	if err != nil || !strings.HasPrefix(name, AnimalOf(u.ID).Name+" ") || !strings.HasPrefix(tag, AnimalOf(u.ID).Tag) {
+	if err != nil || !drawnPair(name) || !strings.HasPrefix(tag, "n") {
 		t.Fatalf("reset: %q @%s %v", name, tag, err)
 	}
 	if s, _, _ := a.Session(ctx, token); s == nil || s.Name != name || s.Tag != tag || !s.Drawn() {
@@ -851,8 +950,11 @@ func TestDrawnName(t *testing.T) {
 	if data, _ := json.Marshal(u); !strings.Contains(string(data), `"drawn":true`) {
 		t.Fatalf("sent as %s", data)
 	}
-	other := AnimalOf(u.ID+1).Name + " 123"
-	for _, name := range []string{AnimalOf(u.ID).Name + " 12", AnimalOf(u.ID).Name + " 12а", other, "Мария"} {
+	if !(User{ID: u.ID, Name: oldAnimalOf(u.ID).name + " 123"}).Drawn() {
+		t.Error("an animal drawn before isn't drawn")
+	}
+	other := oldAnimalOf(u.ID+1).name + " 123"
+	for _, name := range []string{oldAnimalOf(u.ID).name + " 12", oldAnimalOf(u.ID).name + " 12а", other, "Мария"} {
 		if (User{ID: u.ID, Name: name}).Drawn() {
 			t.Errorf("%q is taken for drawn", name)
 		}
@@ -1133,7 +1235,7 @@ func TestKeyNames(t *testing.T) {
 		us = append(us, u)
 	}
 	long := strings.Repeat("Я", NameMax)
-	drawn := AnimalOf(us[3].ID).Name + " 123"
+	drawn := "Тиха река 77"
 	before := []string{"Ицо Иванов", "ицо-иванов", drawn, drawn, long, long, "Мария"}
 	// as they were kept before names were keyed: us[2] chose the name us[3] had drawn, and keeps it, younger or not
 	for i, u := range us {

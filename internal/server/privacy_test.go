@@ -88,7 +88,7 @@ func TestRequestLog(t *testing.T) {
 // (review 2026-11-18, S25).
 func TestPagesPrivate(t *testing.T) {
 	g := start(t)
-	for _, path := range []string{"/", "/me", "/privacy", "/nothing-here"} {
+	for _, path := range []string{"/", "/almanac", "/privacy", "/nothing-here"} {
 		res, err := http.Get(g.url + path)
 		if err != nil {
 			t.Fatal(err)

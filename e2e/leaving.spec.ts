@@ -65,7 +65,7 @@ test("while it asks, keys are the ask's: none answers the question behind it, of
   const unanswered = async (n: number) => {
     await page.evaluate(() => new Promise((on) => setTimeout(on, 300)));
     expect(sent).toEqual([]);
-    await expect(page.locator(".verdict")).toHaveCount(0);
+    await expect(page.locator(".q-word")).toHaveCount(0);
     await expect(page.locator(".question-head")).toContainText(`${n} от 3`);
   };
 
@@ -91,7 +91,7 @@ test("while it asks, keys are the ask's: none answers the question behind it, of
   await page.keyboard.press("Escape");
   await expect(page.getByText(asked)).toBeHidden();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".verdict")).toBeVisible();
+  await expect(page.locator(".q-word")).toBeVisible();
   expect(sent).toHaveLength(1);
   sent.length = 0;
   await moveOn(page);
@@ -108,7 +108,7 @@ test("while it asks, keys are the ask's: none answers the question behind it, of
     await page.keyboard.press("Escape");
     await expect(page.getByText(asked)).toBeHidden();
     await page.keyboard.press("1");
-    await expect(page.locator(".verdict")).toBeVisible();
+    await expect(page.locator(".q-word")).toBeVisible();
     expect(sent).toHaveLength(1);
     sent.length = 0;
     if (n === 2) await moveOn(page);
@@ -145,26 +145,26 @@ test("„Отказ“ on the count of Повторение opened from outside 
 test("the ways back pop the history; back comes to a page and its board where they were", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => fetch("/api/guest", { method: "POST", body: "{}" }));
-  await page.goto("/me");
+  await page.goto("/almanac");
   const length = await page.evaluate(() => history.length);
   await page.getByRole("link", { name: "Настройки" }).click();
   await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
-  await page.locator("a.back").filter({ hasText: "Профил" }).click();
-  await expect(page).toHaveURL(/\/me$/);
-  // Back to Профил by its own way is back in the history: nothing piled up (back now leaves, not to Настройки).
+  await page.locator("a.back").filter({ hasText: "Алманах" }).click();
+  await expect(page).toHaveURL(/\/almanac$/);
+  // Back to the book by its own way is back in the history: nothing piled up (back now leaves, not to Настройки).
   expect(await page.evaluate(() => history.length)).toBe(length + 1);
   expect(await page.evaluate(() => history.state?.from)).toBeUndefined();
 
   // A page back where it was.
-  await page.setViewportSize({ width: 360, height: 320 }); // short, for Профил to scroll
+  await page.setViewportSize({ width: 360, height: 320 }); // short, for the book to scroll
   await page.goto("/friends");
   await expect(page.getByRole("heading", { name: "Приятели", level: 1 })).toBeVisible();
-  await page.getByRole("link", { name: "Профил" }).first().click();
-  await expect(page).toHaveURL(/\/me$/);
+  await page.getByRole("link", { name: "Алманах", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/almanac$/);
   await expect(page.getByRole("link", { name: "Настройки" })).toBeVisible();
-  // What Профил loads after it opens, in: scrolled before, the page would move as it comes (the browser keeps what's
+  // What the book loads after it opens, in: scrolled before, the page would move as it comes (the browser keeps what's
   // in view), and be kept where it moved to.
-  await expect(page.locator(".me-seals")).toBeVisible();
+  await expect(page.locator(".toc-n:not(:empty)").first()).toBeVisible();
   await page.evaluate(() => scrollTo(0, 200));
   const y = await page.evaluate(() => scrollY);
   expect(y).toBeGreaterThan(0);
@@ -173,7 +173,7 @@ test("the ways back pop the history; back comes to a page and its board where th
   await page.goBack();
   await expect(page).toHaveURL(/\/friends$/);
   await page.goForward();
-  await expect(page).toHaveURL(/\/me$/);
+  await expect(page).toHaveURL(/\/almanac$/);
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
 });
 

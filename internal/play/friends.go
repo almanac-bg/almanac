@@ -99,6 +99,10 @@ func (g *Game) befriend(tx *sql.Tx, a, b int64) error {
 type Sent struct {
 	Friends bool   `json:"friends,omitempty"`
 	Name    string `json:"name,omitempty"` // whom it went to, when asked by tag (an email's owner stays unknown)
+	// Now is friends made by this request (the other had asked too), not friends from before.
+	Now bool `json:"now,omitempty"`
+	// Waiting is a request by tag sent before and still waiting: asked again, it only waits on.
+	Waiting bool `json:"waiting,omitempty"`
 	// New is a request to a player (To) made now, not one sent before and waiting still: theirs to hear of.
 	New bool  `json:"-"`
 	To  int64 `json:"-"`
@@ -188,11 +192,11 @@ func (g *Game) Request(ctx context.Context, from int64, to string, byEmail bool)
 	case err != nil:
 		return Sent{}, err
 	case crossed:
-		return Sent{Friends: true, Name: name}, nil
+		return Sent{Friends: true, Now: true, Name: name}, nil
 	case byEmail:
 		return Sent{}, nil
 	}
-	return Sent{Name: name, New: !waiting, To: other}, nil
+	return Sent{Name: name, New: !waiting, Waiting: waiting, To: other}, nil
 }
 
 // FriendRequest is a friend request as one of the two sees it: who asked (to the one asked), or whom it went to (to
@@ -469,6 +473,62 @@ func (g *Game) FriendsOf(ctx context.Context, userID int64) ([]Friend, error) {
 // as Днес shows them beside the result; before that, nothing of how the others' went.
 func (g *Game) FriendsBoard(ctx context.Context, day string, userID int64) ([]Score, error) {
 	return g.friendsBoard(ctx, day, userID, FriendTrails)
+}
+
+// NotPlayed is the names of a player's friends who haven't finished the day yet, in no order: Днес's result says them
+// under the rivals („Деси, Тодор и Ивана още не са играли.“), with the way to send them the day's question. Nobody's
+// game is told by it that Приятели doesn't tell already (today's right answers beside each friend).
+func (g *Game) NotPlayed(ctx context.Context, day string, userID int64) ([]string, error) {
+	rows, err := g.DB.Read.QueryContext(ctx, `SELECT u.name FROM friends f JOIN users u ON u.id = f.friend_id
+		WHERE f.user_id = ?1 AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.user_id = f.friend_id AND r.kind = 'day'
+			AND r.day = ?2 AND r.finished_at IS NOT NULL)
+		ORDER BY u.id`, userID, day)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		names = append(names, n)
+	}
+	return names, rows.Err()
+}
+
+// LinkAnswer is a friend's answer to the question a player's shared link carries: who, and whether they knew it.
+type LinkAnswer struct {
+	Name string `json:"name"`
+	Look
+	Right bool `json:"right"`
+}
+
+// Answered is the latest answer a friend gave to the question the player's shared link carries (a link of theirs to
+// the issue of `day` or the one before it), dealt to the friend first by that link (runs.via: never by another's link
+// that carries the same question, which isn't the player's to hear of): Днес's cover says it („Мария отговори на въпроса ти: знаеше го.“). Nil for none. A friend's ten are the
+// player's to see once both have played (FriendsBoard): this is one of them, said sooner.
+func (g *Game) Answered(ctx context.Context, day string, userID int64) (*LinkAnswer, error) {
+	var a LinkAnswer
+	var face int
+	err := g.DB.Read.QueryRowContext(ctx, `SELECT u.name, `+faceColumn+`, a.is_right
+		FROM runs m
+		JOIN shares s ON s.run_id = m.id AND s.question IS NOT NULL
+		JOIN friends f ON f.user_id = m.user_id
+		JOIN runs r ON r.user_id = f.friend_id AND r.kind = 'day' AND r.day = m.day AND r.via = s.code
+		JOIN answers a ON a.run_id = r.id AND a.n = s.question
+		JOIN users u ON u.id = r.user_id
+		WHERE m.user_id = ?1 AND m.kind = 'day' AND m.day IN (?2, ?3)
+		ORDER BY a.at DESC LIMIT 1`, userID, day, DayShift(day, -1)).Scan(&a.Name, &face, &a.Right)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	a.Look = Look{Face: face}
+	return &a, nil
 }
 
 // friendsBoard is FriendsBoard with the trails of its first `trails` rows (and the player's own).

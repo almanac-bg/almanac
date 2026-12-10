@@ -12,8 +12,13 @@ export interface LinkDare {
   n: number;
   known: number;
   name: string;
+  /** The named sharer's face, beside their name (none for „Някой“). */
+  face?: number;
   rights: number;
   of: number;
+  /** The day, and its name if it has one (bank.DayName): the link's result's masthead. */
+  day?: string;
+  national?: string;
 }
 
 /** Whoever shared it, as the link says them: their first name, or „Някой“. */

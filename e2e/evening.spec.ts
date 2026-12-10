@@ -66,9 +66,9 @@ test("three players through an evening: the hall, a round, the final and their p
     });
   tonight(Date.now() + 5 * 60_000);
 
-  // The day first.
+  // The day first, under the hall.
   await a.goto("/evening");
-  await expect(a.locator(".eve-first")).toContainText("Първо изиграй днешните 10");
+  await expect(a.locator(".eve-first")).toContainText("Изиграй днешните 10 и влез.");
 
   await Promise.all(
     [a, b, c].map(async (p) => {
@@ -109,7 +109,7 @@ test("three players through an evening: the hall, a round, the final and their p
   await answers(a, 1, true);
   await b.locator(".eve-line").click();
   await answers(b, 1, false);
-  await expect(c.locator(".eve-watch")).toContainText("Гледаш");
+  await expect(c.locator(".eve-said")).toHaveText("Гледаш");
   await expect(c.locator(".eve-question .answering button").first()).toHaveAttribute("aria-disabled", "true");
 
   // The end: each one's place.

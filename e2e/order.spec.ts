@@ -92,7 +92,7 @@ test("an order answered: its rows only show, so a pointer over one neither outli
 }) => {
   await anOrder(page, 0);
   await page.getByRole("button", { name: "Готово" }).click();
-  await expect(page.getByText("Верният ред:")).toBeVisible();
+  await expect(page.locator("article.question.revealed .q-next")).toBeVisible();
   const row = page.locator(".sortable-list > .option").first();
   const look = () =>
     row.evaluate((r) => {

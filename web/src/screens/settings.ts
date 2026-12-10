@@ -4,6 +4,7 @@
 import { type ApiError, api, errorText } from "../lib/api.ts";
 import { type Child, computed, effect, h, onCleanup, type Signal, signal, untracked, when } from "../lib/dom.ts";
 import { reportProblem } from "../lib/errors.ts";
+import { onStage } from "../lib/heat.ts";
 import { setTick, tickOn } from "../lib/prefs.ts";
 import {
   needsHomeScreen,
@@ -19,7 +20,7 @@ import {
 import { go, title } from "../lib/router.ts";
 import { quietWhenSilent, setSound, soundOn } from "../lib/sound.ts";
 import { notice, type User, user } from "../state.ts";
-import { back, emailWords, inSight, schemeSwitch } from "../ui.ts";
+import { back, emailWords, inSight, schemeSwitch, textWords } from "../ui.ts";
 import { type MailPrefs, mailAsk } from "./keep.ts";
 import { noEmail, signIn } from "./signin.ts";
 
@@ -33,10 +34,15 @@ export function settings() {
   notice.set("");
   signedOut = signal(false);
   signedIn = signal("");
+  // On the book's night blue, as the Алманах it opens from: each section a sheet of paper.
+  onStage("book");
+  // „започни да играеш“: the way to the day's ten, a link wherever it's said.
+  const play = () => h("a", { class: "link", href: "/" }, "започни да играеш");
   return h(
     "section",
-    { class: "screen narrow" },
-    h("div", { class: "intro" }, () => (user() ? back("/me", "Профил") : null), h("h1", null, "Настройки")),
+    { class: "screen settings-page" },
+    () => (user() ? back("/almanac", "Алманах") : null),
+    h("h1", { class: "page-h" }, "Настройки"),
     // What's this device's (sounds, less motion) is there with a profile or without one.
     when(
       () => user(),
@@ -69,14 +75,16 @@ export function settings() {
                 ? h(
                     "p",
                     { class: "lead", role: "status" },
-                    "Излезе от профила си. Влез пак с имейла си или започни да играеш.",
+                    "Излезе от профила си. Влез пак с имейла си или ",
+                    play(),
+                    ".",
                   )
                 : h(
                     "p",
                     { class: "lead" },
                     noEmail
-                      ? "Още нямаш профил. Започни да играеш."
-                      : "Още нямаш профил. Влез с имейл или започни да играеш.",
+                      ? ["Още нямаш профил. ", h("a", { class: "link", href: "/" }, "Започни да играеш"), "."]
+                      : ["Още нямаш профил. Влез с имейл или ", play(), "."],
                   ),
             signIn({ form: "settings", done: (said) => signedIn.set(said) }),
           ),
@@ -100,7 +108,8 @@ function nameForm(): Child {
     });
   });
   const busy = signal(false);
-  const note = signal<{ text: string; bad?: boolean } | null>(null);
+  // What came of the last save: „Запазено.“, or why not, said at the field it's about (`field`).
+  const note = signal<{ text: string; bad?: boolean; field?: "name" | "tag" } | null>(null);
   let form: HTMLFormElement | null = null;
   let nameField: HTMLInputElement | undefined;
   let tagField: HTMLInputElement | undefined;
@@ -115,6 +124,12 @@ function nameForm(): Child {
     note.set(null);
   };
   const save = async () => {
+    // No name at all: said here, at once, in a few words (the server's rule is for a name that's there).
+    if (!name.peek().trim()) {
+      note.set({ text: "Напиши име.", bad: true, field: "name" });
+      nameField?.focus();
+      return;
+    }
     busy.set(true);
     note.set(null);
     try {
@@ -125,9 +140,10 @@ function nameForm(): Child {
       note.set({ text: "Запазено." });
     } catch (err) {
       // Why not, in the server's words (the rule, said the same everywhere), and the field it's about, to change.
-      note.set({ text: errorText(err), bad: true });
       const code = (err as ApiError).code ?? "";
-      (code === "bad_tag" || code === "tag_taken" ? tagField : code.endsWith("_name") ? nameField : undefined)?.focus();
+      const field = code === "bad_tag" || code === "tag_taken" ? "tag" : code.endsWith("_name") ? "name" : undefined;
+      note.set({ text: errorText(err), bad: true, field });
+      (field === "tag" ? tagField : field === "name" ? nameField : undefined)?.focus();
     } finally {
       busy.set(false);
     }
@@ -138,6 +154,13 @@ function nameForm(): Child {
     if (!busy.peek() && changed()) save();
   };
   onCleanup(saveIfChanged);
+  // Why a field was refused, at it (the field marked too); anything else, under „Запази“.
+  const said = (field?: "name" | "tag") => () => {
+    const n = note();
+    if (!n || n.field !== field) return null;
+    return h("p", { class: n.bad ? "bad" : "muted", role: n.bad ? "alert" : "status" }, n.text);
+  };
+  const wrong = (field: "name" | "tag") => () => (note()?.field === field ? "true" : null);
   return h(
     "form",
     {
@@ -162,6 +185,7 @@ function nameForm(): Child {
         name: "name",
         "aria-label": "Име",
         "aria-describedby": "name-how",
+        "aria-invalid": wrong("name"),
         autocomplete: "nickname",
         ref: (el) => {
           nameField = el as HTMLInputElement;
@@ -172,6 +196,7 @@ function nameForm(): Child {
         oninput: typed(name.set),
       }),
       // Seen by everyone (the boards, friends, a link's preview): no more than a player means to show.
+      said("name"),
       h("small", { class: "muted", id: "name-how" }, "Виждат го всички в играта. Стига прякор или малкото ти име."),
     ),
     h(
@@ -186,6 +211,7 @@ function nameForm(): Child {
           name: "tag",
           "aria-label": "Потребителско име",
           "aria-describedby": "tag-how",
+          "aria-invalid": wrong("tag"),
           autocomplete: "username",
           autocapitalize: "none",
           spellcheck: false,
@@ -197,18 +223,16 @@ function nameForm(): Child {
           oninput: typed(tag.set),
         }),
       ),
+      said("tag"),
       // One player's only, but never private: it's on their page for anyone to see (account.NormalTag's rule after).
       h(
         "small",
         { class: "muted", id: "tag-how" },
-        "Никой друг няма същото. По него те намират приятелите и го виждат в профила ти. Латински букви, цифри, точка и долна черта.",
+        "Никой друг няма същото. По него те намират приятелите и го виждат в Алманаха ти. Латински букви, цифри, точка и долна черта.",
       ),
     ),
-    h("button", { class: "btn", disabled: busy }, "Запази"),
-    () => {
-      const n = note();
-      return n && h("p", { class: n.bad ? "bad" : "muted", role: n.bad ? "alert" : "status" }, n.text);
-    },
+    h("button", { class: "btn primary", disabled: busy }, "Запази"),
+    said(),
   );
 }
 
@@ -256,7 +280,12 @@ function switchRow(label: string, about: string, on: () => boolean, set: (v: boo
   return h(
     "label",
     { class: "switch-row" },
-    h("span", { class: "switch-text" }, h("b", null, label), h("span", { class: "muted", id: said }, about)),
+    h(
+      "span",
+      { class: "switch-text" },
+      h("b", null, textWords(label)),
+      h("span", { class: "muted", id: said }, textWords(about)),
+    ),
     h(
       "button",
       {
@@ -520,6 +549,8 @@ async function signOut() {
   await api("POST", "/api/auth/signout", {}).catch(() => {});
   signedOut.set(true);
   user.set(null);
+  // The page shorter now, its top in sight: what was done is said there.
+  scrollTo(0, 0);
 }
 
 /** Signing out of the profile everywhere else (a phone lost, a computer left signed in): this device stays in. */

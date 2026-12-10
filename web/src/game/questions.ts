@@ -6,7 +6,7 @@ import { ordinal } from "../lib/ordinal.ts";
 import { play } from "../lib/sound.ts";
 import { hyphenate, keepShort, listWords, withWord } from "../lib/words.ts";
 import { formatNumber, formatValue, type VerdictKind } from "../ui.ts";
-import { percent, rare, withOwn } from "./numbers.ts";
+import { barsOf, closerThan, middleHalf, percent, rare, widen, withOwn } from "./numbers.ts";
 import { optionSizes, overSizes } from "./sizes.ts";
 import type {
   Answer,
@@ -221,24 +221,24 @@ export function picture(view: View, fit = false): Child {
     decoding: "async",
   });
   if (fit) {
-    // The answering part follows the picture; the room it leaves is the screen's height less the question's height
-    // without the picture (as if the page were at its top, where a question opens), and a margin under it. Where the
-    // answering part is set at the screen's foot (a run on a phone), the room between them is the picture's too.
+    // The picture is in the question's head, the answers at the screen's foot (or beside it, on a laptop): it takes
+    // the room between them, and gives back what the page runs past the screen. Answered, it stays as it was.
     const size = () => {
-      const below = img.nextElementSibling;
-      // Answered, it stays as it was.
-      if (!img.isConnected || !below || img.closest(".answered")) return;
+      const head = img.closest(".q-head");
+      const col = head?.parentElement?.querySelector(":scope > .a-col");
+      if (!img.isConnected || img.closest(".revealed")) return;
       const box = img.getBoundingClientRect();
-      const under = below.getBoundingClientRect();
-      // Beside the answers (a laptop's spread): the screen's height under the picture's top is its own.
-      if (under.left >= box.right - 1) {
-        img.style.setProperty("--fit", `${Math.max(pictureFloor, Math.floor(innerHeight - box.top - scrollY - 16))}px`);
+      if (head && col && col.getBoundingClientRect().left >= box.right - 1) {
+        // Beside the answers (a laptop's spread): the head's column to the screen's foot.
+        const room = innerHeight - 16 - head.getBoundingClientRect().bottom;
+        img.style.setProperty("--fit", `${Math.max(pictureFloor, Math.floor(box.height + room))}px`);
         return;
       }
-      const gap = Number.parseFloat(getComputedStyle(img.parentElement ?? img).rowGap) || 0;
-      const spare = Math.max(0, under.top - box.bottom - gap);
-      const end = under.bottom + scrollY - box.height - spare;
-      img.style.setProperty("--fit", `${Math.max(pictureFloor, Math.floor(innerHeight - end - 16))}px`);
+      if (!head || !col) return;
+      const grid = Number.parseFloat(getComputedStyle(head.parentElement as Element).rowGap) || 0;
+      const spare = Math.max(0, col.getBoundingClientRect().top - head.getBoundingClientRect().bottom - grid);
+      const over = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+      img.style.setProperty("--fit", `${Math.max(pictureFloor, Math.floor(box.height + spare - over))}px`);
     };
     requestAnimationFrame(size);
     listen(window, "resize", size);
@@ -358,7 +358,7 @@ function choice(view: ChoiceView, submit: (a: Answer) => void, locked: Signal<bo
         // them (app.css). A picture's in its corners and under its name.
         const end = () =>
           b.querySelector(":scope > .row-end") ?? b.appendChild(h("span", { class: "row-end" }) as HTMLElement);
-        if (how === "wrong") names[i] ? names[i].append("\u00a0", yours()) : end().append(yours());
+        if (how === "wrong" && display) names[i] ? names[i].append("\u00a0", yours()) : end().append(yours());
         if (how !== "dim") (b.querySelector(".pic-frame") ?? end()).append(sign());
       };
       const own = buttons[mine];
@@ -368,7 +368,7 @@ function choice(view: ChoiceView, submit: (a: Answer) => void, locked: Signal<bo
         buttons.forEach((b, i) => {
           if (b !== own) mark(b, i);
         });
-        crowd = crowdOnAll(buttons, reveal.crowd, mine);
+        if (display) crowd = crowdOnAll(buttons, reveal.crowd, mine);
         // Gone over, the pictures' credits under them; in a game, in the answer's panel (run.ts), where nothing
         // covers them.
         if (display && reveal.credits?.length) {
@@ -381,22 +381,34 @@ function choice(view: ChoiceView, submit: (a: Answer) => void, locked: Signal<bo
   };
 }
 
-/** A choice of pictures' credits, in a line: „Снимки: А … (CC BY-SA 4.0) · Б …“. */
+/** A choice of pictures' credits, in one line, each author once: „Снимки: неизвестен автор (PD)“ where all four are
+ * the same one's, else the pictures each author's by their letters, „Снимки: А, В Иван Иванов (CC BY-SA 4.0) · Б, Г
+ * неизвестен автор (PD)“; each author a link to the first of their pictures' sources. */
 export function creditsWords(credits: Credit[]): Child[] {
+  const by = new Map<string, { c: Credit; at: number[] }>();
+  credits.forEach((c, i) => {
+    const key = `${c.credit}\u0000${c.license}`;
+    const had = by.get(key);
+    if (had) had.at.push(i);
+    else by.set(key, { c, at: [i] });
+  });
+  const all = by.size === 1;
   return [
     "Снимки: ",
-    ...credits.flatMap((c, i) => [
-      i ? " · " : "",
-      h("a", { href: c.source, target: "_blank", rel: "noopener" }, `${letters[i]} ${c.credit}`),
+    ...[...by.values()].flatMap(({ c, at }, k) => [
+      k ? " · " : "",
+      all ? "" : `${at.map((i) => letters[i]).join(", ")} `,
+      h("a", { href: c.source, target: "_blank", rel: "noopener" }, c.credit),
       ` (${c.license})`,
     ]),
   ];
 }
 
-/** The keys of the number pad, row by row ("" is a gap, "," a decimal comma). */
+/** The keys of the number pad, row by row: „⌫“, „0“ and „Готово“ under the digits ("" is „Готово“'s place); with a
+ * decimal comma, „,“, „0“ and „⌫“, and „Готово“ the whole row under them. */
 function keys(view: NumberView): string[] {
-  const decimal = view.step < 1;
-  return ["1", "2", "3", "4", "5", "6", "7", "8", "9", decimal ? "," : "", "0", "⌫"];
+  const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+  return view.step < 1 ? [...digits, ",", "0", "⌫", ""] : [...digits, "⌫", "0", ""];
 }
 
 /** A number, typed on a pad of its own (no phone keyboard over the question) or on a computer's keys. */
@@ -475,7 +487,11 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
       { class: "keypad" },
       keys(view).map((k) =>
         k === ""
-          ? h("span", { "aria-hidden": "true" })
+          ? h(
+              "button",
+              { class: "key ok", type: "button", disabled: () => locked() || value() === null, onclick: send },
+              "Готово",
+            )
           : h(
               "button",
               {
@@ -489,7 +505,6 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
             ),
       ),
     ),
-    h("button", { class: "btn primary big", disabled: () => locked() || value() === null, onclick: send }, "Отговори"),
   );
   const unit = view.unit ? ` ${view.unit}` : "";
   const result = h("div", { class: "number-result", hidden: true });
@@ -505,6 +520,26 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
       const answer = reveal.value ?? 0;
       const mine = given && "value" in given ? given.value : null;
       const said = (v: number) => `${v < 0 ? "−" : ""}${formatNumber(Math.abs(v), view.step)}`;
+      // In a game: the answer big on its lime slip, and under it what the player said and how far it was („Ти: 1953 ·
+      // на 2 години“); the scale or everyone's guesses go with the verdict (numberPlot).
+      if (!display) {
+        append(result, [
+          h(
+            "div",
+            { class: "number-big" },
+            h("span", { class: "number-big-t" }, said(answer), view.unit ? h("small", null, ` ${view.unit}`) : null),
+            sign(),
+          ),
+          h(
+            "p",
+            { class: "number-yours" },
+            mine === null
+              ? "Без отговор"
+              : ["Ти: ", h("b", null, said(mine)), view.unit ? ` ${view.unit}` : "", farWords(mine, answer, view)],
+          ),
+        ]);
+        return;
+      }
       append(result, [
         // What the player said, as they typed it; then the answer, and both on a scale.
         h(
@@ -542,13 +577,21 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
 /** The player's number beside the answer on a scale running a little past both (as far again as they are apart), its
  * two ends named: the answer a filled square; the player's a disc, filled when it was near enough to be right, half
  * filled when it was close („близо“), hollow when not. */
-function scale(answer: number, mine: number, how: VerdictKind | undefined, view: NumberView): HTMLElement {
+function scale(
+  answer: number,
+  mine: number,
+  how: VerdictKind | undefined,
+  view: NumberView,
+  game = false,
+): HTMLElement {
   const right = how === "right" || how === "exact";
   const near = how === "partial";
   const mark = right ? "right" : near ? "near" : "mine";
   const gap = Math.abs(answer - mine);
   let lo = Math.min(answer, mine) - gap;
-  const hi = Math.max(answer, mine) + gap;
+  let hi = Math.max(answer, mine) + gap;
+  // In a game its ends are round numbers.
+  if (game) [lo, hi] = roundOut(lo, hi, view.step);
   // A scale of a count or a size starts no lower than nothing, as the answer can't be under it.
   if (lo < 0 && Math.min(answer, mine) >= 0) lo = 0;
   // Where a value is on the scale (0 to 1): its mark there, its number over it held within the scale (app.css).
@@ -570,18 +613,120 @@ function scale(answer: number, mine: number, how: VerdictKind | undefined, view:
       h("span", { class: "near-end lo" }, word(lo)),
       h("span", { class: "near-end hi" }, `${word(hi)}${unit}`),
     ),
-    h(
-      "p",
-      { class: "near-key", "aria-hidden": "true" },
-      h("span", null, h("i", { class: "answer" }), "верният отговор"),
+    // In a game the marks' colours say which is which: the answer's lime, as its slip; the player's gold, as „Ти“.
+    game
+      ? null
+      : h(
+          "p",
+          { class: "near-key", "aria-hidden": "true" },
+          h("span", null, h("i", { class: "answer" }), "верният отговор"),
+          h(
+            "span",
+            null,
+            h("i", { class: mark }),
+            right ? "твоят отговор, вярно" : near ? "твоят отговор, близо" : "твоят отговор",
+          ),
+        ),
+  );
+}
+
+/** How far the player's number was from the answer, after it: „ · на 2 години“ (a year asked for, its unit none), „ · на
+ * 12 км“; a count without a unit, „ · с 2 повече“ or „ · с 2 по-малко“; nothing when it was the answer. */
+function farWords(mine: number, answer: number, view: NumberView): string {
+  const d = Math.abs(mine - answer);
+  if (!d) return "";
+  const n = formatNumber(d, view.step);
+  const one = d === 1;
+  if (view.unit) return ` · на ${n} ${one ? (singular[view.unit] ?? view.unit) : view.unit}`;
+  if (/годин|кога/i.test(view.text)) return ` · на ${n} ${one ? "година" : "години"}`;
+  return ` · ${withWord(n)} ${mine > answer ? "повече" : "по-малко"}`;
+}
+
+/** A unit counted in the plural, as one of it. */
+const singular: Record<string, string> = { години: "година", дни: "ден", души: "човек", месеца: "месец", века: "век" };
+
+/** A number answered in a game, beside its verdict: how everyone guessed (guessBars), where the question has had
+ * enough guesses to say; else the player's own number and the answer on a scale. Nothing for no answer, or the
+ * answer itself, with no guesses to show. */
+export function numberPlot(view: View, reveal: Reveal, given: Answer | null, how?: VerdictKind): Child {
+  if (view.type !== "number") return null;
+  const answer = reveal.value ?? 0;
+  const mine = given && "value" in given ? given.value : null;
+  const guesses = reveal.crowd?.guesses;
+  if (guesses) return guessBars(guesses, answer, mine, view);
+  if (mine === null || mine === answer) return null;
+  return scale(answer, mine, how, view, true);
+}
+
+/** Where a scale starts and ends, rounded outward to round numbers („500–4 500“, not „765–4 257“): to half its power
+ * of ten, never finer than the question's own step. */
+function roundOut(lo: number, hi: number, step: number): [number, number] {
+  const span = hi - lo || Math.abs(hi) || 1;
+  const unit = Math.max(step, 10 ** Math.floor(Math.log10(span)) / 2);
+  return [Math.floor(lo / unit) * unit, Math.ceil(hi / unit) * unit];
+}
+
+/** How everyone guessed a number, in a game: a bar for each part of the range the guesses fell in, the answer's lime
+ * with the answer over it, the player's gold with „Ти“ over it; over them „Как гадае България“ and where the middle
+ * half of the guesses fell („Половината казват 1950–1954“), under them the range, and under that how many the player
+ * was closer than („Ти си по-близо от 78 % от България.“). */
+function guessBars(all: Spread, answer: number, mine: number | null, view: NumberView): Child[] {
+  // The bars on a range that takes the player's own number in, their gold „Ти“ beside the answer's lime (widen), those
+  // who typed the answer in the lime one (barsOf); where the half fell (middleHalf), and how many they were closer than
+  // (closerThan), by every guess as it came, the right ones too.
+  const s = mine === null ? all : widen(all, mine);
+  const { bins, truth, bin } = barsOf(s, answer);
+  const log = !!s.log && s.lo > 0;
+  const value = (x: number) => (log ? s.lo * (s.hi / s.lo) ** x : s.lo + x * (s.hi - s.lo));
+  const top = Math.max(...bins, 0.001);
+  const word = (v: number) => {
+    const r = Math.round(v / view.step) * view.step;
+    return `${r < 0 ? "−" : ""}${formatNumber(Math.abs(r), view.step)}`;
+  };
+  // The player's own bar where their number is (within the range now, widened for it).
+  const yours = mine === null || mine < s.lo || mine > s.hi ? -1 : bin(mine);
+  const bars = h(
+    "div",
+    { class: "guess-cols", "aria-hidden": "true" },
+    bins.map((x, i) =>
       h(
-        "span",
-        null,
-        h("i", { class: mark }),
-        right ? "твоят отговор, вярно" : near ? "твоят отговор, близо" : "твоят отговор",
+        "i",
+        {
+          class: [i === truth && "true", i === yours && "you"].filter(Boolean).join(" ") || undefined,
+          style: { height: `${Math.max(3, (x / top) * 100)}%` },
+        },
+        i === truth ? h("em", { class: "true" }, word(answer)) : null,
+        i === yours && i !== truth ? h("em", { class: "you" }, "Ти") : null,
       ),
     ),
   );
+  // The player's answer typed: „Позна точно.“; else how many guessed further off (closerThan), said only where it
+  // rounds to 1 % or more.
+  const exact = mine === answer;
+  const closer = mine === null || exact ? 0 : closerThan(all, answer, mine);
+  const unit = view.unit ? ` ${view.unit}` : "";
+  const [from, to] = middleHalf(all, answer).map(word);
+  const half = from === to ? from : `${from}–${to}`;
+  return [
+    h(
+      "figure",
+      { class: "guess-plot", role: "img", "aria-label": `Половината отговори са ${half}${unit}.` },
+      h("figcaption", null, h("b", null, "Как гадае България"), h("span", null, `Половината казват ${half}`)),
+      bars,
+      h(
+        "div",
+        { class: "guess-range", "aria-hidden": "true" },
+        h("span", null, word(s.lo)),
+        h("span", null, word(value(0.5))),
+        h("span", null, `${word(s.hi)}${unit}`),
+      ),
+    ),
+    exact
+      ? h("p", { class: "guess-closer" }, "Позна точно.")
+      : mine !== null && Math.round(closer * 100) >= 1
+        ? h("p", { class: "guess-closer" }, `Ти си по-близо от ${percent(closer)} от България.`)
+        : null,
+  ];
 }
 
 /** Where everyone's guesses at a number fell: a bar for each part of the range a guess scores in, one at each end for
@@ -880,11 +1025,32 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
     // The right order, as the answer; on each thing, whether the player had it in its place, and if not, where.
     // Nothing put in order (the time ran out first): the right order alone.
     reveal(reveal, given) {
+      done.hidden = true;
+      const mine = given && "order" in given ? given.order : null;
+      // In a game, the player's own order: each in its place with its ✓, each out of it with its ✕ and where it
+      // belongs („мястото му е 3-то“).
+      if (!display && mine) {
+        hint.hidden = true;
+        const right = reveal.order ?? [];
+        list.replaceChildren(
+          ...mine.map((item, place) => {
+            const at = right.indexOf(item);
+            const ok = at === place;
+            return h(
+              "li",
+              { class: ok ? "option right" : "option wrong" },
+              h("span", { class: "letter" }, String(place + 1)),
+              h("span", { class: "row-words" }, wholeWords(view.items[item] ?? "")),
+              ok || at < 0 ? null : h("span", { class: "belongs" }, `мястото му е ${ordinal(at + 1, "n")}`),
+              sign(),
+            );
+          }),
+        );
+        return;
+      }
       // The line over the list stays, saying what it shows now, so the answers don't move under the player's eye.
       hint.replaceChildren("Верният ред:");
       hint.hidden = false;
-      done.hidden = true;
-      const mine = given && "order" in given ? given.order : null;
       const unit = reveal.unit ? ` ${reveal.unit}` : "";
       // Values that are only the places (1, 2, 3…) aren't said again beside the places' own numbers.
       const said = !!unit || (reveal.order ?? []).some((item, place) => reveal.values?.[item] !== place + 1);
@@ -964,14 +1130,14 @@ function truefalse(
         if (truth === mine) b.classList.add("mine");
         const line = b.querySelector(".tf-line");
         if (how !== "dim") line?.append(sign());
-        if (how === "wrong") line?.after(yours());
+        if (how === "wrong" && display) line?.after(yours());
       };
       if (mine !== null) mark(mine ? yes : no, mine);
       let crowd = () => {};
       at(beats.right, () => {
         if (mine !== true) mark(yes, true);
         if (mine !== false) mark(no, false);
-        crowd = crowdOnAll([yes, no], reveal.crowd, mine === null ? -1 : mine ? 0 : 1);
+        if (display) crowd = crowdOnAll([yes, no], reveal.crowd, mine === null ? -1 : mine ? 0 : 1);
       });
       at(beats.crowd, () => crowd());
     },
@@ -1445,7 +1611,7 @@ function clues(
         // „ти“, the share and the ✓ or ✕ in one box at the row's end, as a choice's (choice).
         if (how === "dim") return;
         const end = h("span", { class: "row-end" }) as HTMLElement;
-        if (how === "wrong") end.append(yours());
+        if (how === "wrong" && display) end.append(yours());
         end.append(sign());
         b.append(end);
       };
@@ -1456,7 +1622,7 @@ function clues(
         buttons.forEach((b, i) => {
           if (b !== own) mark(b, i);
         });
-        crowd = crowdOnAll(buttons, reveal.crowd, mine);
+        if (display) crowd = crowdOnAll(buttons, reveal.crowd, mine);
       });
       at(beats.crowd, () => crowd());
     },

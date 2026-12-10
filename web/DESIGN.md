@@ -26,8 +26,41 @@ redrawn keeps the rules after this section until its turn. On the stage:
   asked, each its heat with its chapter's glyph; answered, a right one keeps its heat with a ✓, a missed one turns to
   pencil with a ✕. Its middle holds what it frames: „Играй“ (`.issue-go`) on Днес.
 - **The mark leans** (`rosette()`, the icons, `favicon.svg`): four petals at 45°, pushed apart, the upper right gold.
-- **Buttons:** the one action a slab of paper; the others a white outline; the places words in the display face, the
-  one here underlined in the player's yellow.
+- **The light** (`.lights`, in the frame, app.ts): three beams from above sweeping slowly (still with less motion),
+  white on every heat, red on the night with its middle one out, none in the book; under them the glow from above
+  (`--glow`, 14 % at most: white text holds 4.5:1 under it, `contrast.test.ts`). The stage's colour is the page's,
+  however long it is.
+- **Ден and Нощ** don't touch the stage: a page on it is the one look the mockup has, whatever the player picked
+  (`:root[data-heat]` sets its own tokens and `color-scheme: dark`, outside the layer). The choice applies only to a
+  page not yet redrawn.
+- **Every word reads on what's under it** (`e2e/stage.spec.ts`): at rest, under a pointer, in a sheet, 3:1 at the
+  least. A word's colour on the stage is a token (`--ink`: white on the stage, ink on paper), never a literal white
+  that would follow it onto paper.
+
+### The pieces on the stage
+
+The classes every page on the stage builds with (app.css, „The stage's pieces“, at its end); the mockup's
+(`site-arena/src/v5.css`) by the same names, display type growing at half the rate the text does.
+
+| Class                            | What                                                                                                                                                           |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.page-h`                        | A page's heading: display italic 900, 44–84px (13vw), capitals, a 4px hard shadow of `--deep` („ПРИЯТЕЛИ“)                                                     |
+| `.section-h`                     | A section's heading: display italic 900 26px, capitals („ГРУПИ“); `.sect-head > h2` on the stage is the same                                                   |
+| `.masthead`                      | A line of capitals between two rules (2px over, 1px under), its parts as spans joined by „·“                                                                   |
+| `.label`                         | A kicker: display italic 800 14px, capitals, 0.08em                                                                                                            |
+| `.body-text`, `.body-text.quiet` | Body text, 17px / 1.4; a quieter line, 15px at 78 %                                                                                                            |
+| `.paper`                         | Paper: `--paper`, set in ink, radius 6px, a 6px hard shadow of `--deep`                                                                                        |
+| `.slab`                          | The one action: 64px, display italic 900 30px, capitals; `.paper.slab` on the stage, a slab of the stage (its colour, white words, `--deep` under it) on paper |
+| `.ghost` (`.wide`, `.sm`)        | Any other button: a 2px outline of its own words' colour (white on the stage, ink on paper), 52px, display 21px                                                |
+| `.quiet-link`                    | A quiet way (back, „Отказ“): display italic 900 20px, capitals, no line until a pointer is on it                                                               |
+
+The pages' own buttons take these looks on the stage: `.btn.primary` the slab, `.btn` the ghost, a sheet's „Отказ“
+(`.sheet-skip`) and „Затвори“ the quiet link.
+
+- **Sheets over the page** (`sheet()`, the ask to leave a game) on the stage are paper: from the foot on a phone, in the
+  middle on a big screen on a hard black shadow, over the stage's dark; the heading display italic 900 30px in
+  capitals; the action a slab of the stage, never ink; the rest ghosts and quiet links. Everything in one is in the
+  paper's ink.
 
 ## Principles
 
@@ -52,90 +85,90 @@ redrawn keeps the rules after this section until its turn. On the stage:
   (`guardLeaving()`).
 - **Phone first, a spread on a big screen.** Every screen fits a 320px phone with no sideways scroll, at the usual
   text size and at twice it. From 56.25rem a place is two pages side by side (`.spread`, `.page-1`, `.page-2`); short of
-  that (a tablet, a laptop with its text at twice its size) the phone's column, 40rem in the middle, the places' bar as
-  wide, never a phone's page stretched from edge to edge.
+  that (a tablet, a laptop with its text at twice its size) the phone's column, 40rem in the middle, the places' words
+  as wide in the bar at the foot, never a phone's page stretched from edge to edge.
 
 ## Places and their budgets
 
 Three places: **Днес** (`/`, the day's board on its result), **Алманах** (`/almanac`), **Приятели** (`/friends`).
-Профил and Настройки open from the avatar in the bar (`/me`, `/settings`). Each screen holds its budget, in this order **in the HTML** (a big screen
+The player's own things (the face, the @username, Настройки) are on the Алманах's title page, which the face in the bar
+opens (`/almanac`; `/me` goes there: 2026-12-10, v7). Each screen holds its budget, in this order **in the HTML** (a big screen
 places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/layout.spec.ts` holds Днес's).
 
-- **The frame** (`app.ts`): the bar holds the rosette and „АЛМАНАХ“ in the display face (a way to Днес); on a big
-  screen the three places as an icon and a word (`.places`; Днес a calendar, Алманах a book, Приятели two people),
-  their words in the display face on every page, on the stage or off it, so that they never move between them; the player's avatar
-  (`.bar-me`), or „Вход“ (the sign-in page, `/signin`); in the bar too on any short wide screen (a phone on its side, a
-  laptop at 200 % zoom: one at the foot covered Днес's action). On a phone upright the places float at the foot (`.places-foot`): a
-  pill clear of every edge, its icon over its name, the current one on a well, a dot on Приятели while something has come there since the player last looked (a request),
-  gone as it opens. One frame, the same everywhere: the mark is always at the left. It
+- **The frame** (`app.ts`, the v7 mockup's): the bar across the top, the page's whole width, holds the rosette (28px)
+  and „АЛМАНАХ“ in the display face, italic 900 25px (a way to Днес), at the left; the player's face (36px, `.bar-me`: the way to their Алманах, „Твоят Алманах“, on every page; Настройки on its title page)
+  or „Влез“ (display italic 900 20px, capitals, underlined: the sign-in page, `/signin`) at the right. The three places are words alone, no icons: display italic 900
+  19px in capitals, white at 72 %, the one here white and underlined 4px in the player's yellow (`--bar-you`), a yellow
+  dot on Приятели while something has come there since the player last looked (a request), gone as it opens. From
+  56.25rem (and on any short wide screen: a phone on its side, a laptop at 200 % zoom) they are in the middle of the
+  bar (`.places`), 26px apart; on a phone upright in a flat bar across the foot (`.places-foot`), in the stage's dark
+  (`--bar`: `--deep`, black on the night; off the stage the blue stage's), spread over it (in the middle 40rem of a
+  tablet), and the page ends clear of it (`--foot-h`). The same on every page, on the stage or off it. It
   steps aside in a game (`html.playing`); on a new visitor's cover and on the sign-in page it is bare (`html.bare`):
-  the mark where it always is and no places, „Вход“ at the right on the cover, nothing at the right on the sign-in page.
-- **Вход** (`/signin`, `signInPage` in `screens/signin.ts`): under the bare frame, „Назад“ (to the page it was come
-  from, else Днес), „Влез в профила си“, and the form, nothing else but „Какво пазим и защо“ under it, a quiet link (the email is asked for here; its way back is to Вход): the email and „Прати ми код“, then the code
-  (`signIn`, the same steps and words as everywhere a code is asked for). Signed in, back to that page (Днес or Профил
-  says what came of it). Every way in by name points here: the bar's and the cover's „Вход“, Профил's „Имаш профил?
-  Влез“, a player's page's „Влез“. A player signed in already who opens it lands on Профил; Профил with nobody on the
-  device is this page. The forms that keep a guest's game with an email stay where they are asked.
-- **Днес** (`screens/today.ts`), on the stage (`h1`): the issue, its action in its dial, the streak.
-  - The issue (`.issue`): its masthead between two rules (`.masthead`: „Брой N · сряда“, a national day's name after
-    them), the date set large in the display face („9 декември“, `.issue-date`), the issue's dial with „Играй“ in its
+  the mark where it always is and no places, „Влез“ at the right on the cover, nothing at the right on the sign-in page.
+- **Вход** (`/signin`, `signInPage` in `screens/signin.ts`), on the stage (`h1`): under the bare frame, „‹ Назад“ (to
+  the page it was come from, else Днес), „Вход“ big in the display face, the form on one sheet of paper, nothing else
+  but „Какво пазим и защо“ under it, a quiet link (the email is asked for here; its way back is to Вход): the email and
+  „Прати ми код“, then the code (`signIn`, the same steps and words as everywhere a code is asked for). Signed in,
+  back to that page (Днес or the Алманах says what came of it). Every way in by name points here: the bar's and the
+  cover's „Влез“, the guest's slip on the title page („Имаш профил? Влез“), a player's page's „Влез“. A player signed
+  in already who opens it lands on the Алманах. The forms that keep a guest's game with an email stay where they are
+  asked.
+- **Днес** (`screens/today.ts`), on the stage (`h1`), the v7 mockup's cover: the issue, its action in its dial, what
+  waits.
+  - The issue (`.issue`): its masthead between two rules (`dayMasthead`: „Четвъртък · Днес е Никулден“, the day's
+    name where it has one, else „Брой 29“; a narrow screen breaks it after the „·“), the date set large in the display face („9 декември“, `.issue-date`), the issue's dial with „Играй“ in its
     middle, then „Едни и същи 10 въпроса за цяла България“ (`.issue-deck`) and the friends who have played today by
     their first names in the alphabet's order, never how they did („Васил и Мария вече играха“; from five, „и още N“; with none, „Днес играха N
     души“ from 100 players). Left half-way: the dial with the answers so far, „Продължи“ in it, and „Следва въпрос 4
     от 10.“; yesterday's left so just before midnight, while the game lets it be finished (`play.DayGrace`), comes
-    first, with its date and „Вчерашният брой. Довърши го до 00:15.“ Come by a shared link: „Някой позна 7 от 10. А
-    ти?“ over the dial, the dial with the shared answers.
+    first, with its date and „Вчерашният брой. Довърши го до 00:15.“ Come by a shared link: the sharer's face and „Мария позна 7 от
+    10. А ти?“ over the dial, the dial with the shared answers.
   - On a national day (`bank.NationalDays`) its name is in the masthead, and the share and the card say it after the
     issue; nothing else marks it. The questions dated to the day come first in its draw, but the issue stays one
     question a chapter, never a themed ten, and those of them on the date have their „На този ден“, as any day's. On
     a name day (the best-known saints' days, fixed or moving with Easter: `bank.DayName`, „Никулден“, „Цветница“) its
     name is there the same way, a national day's first; its draw doesn't change for it (the v7 redesign, 2026-12-09).
-  - The streak (`.streak-chip`): the flame (unlit while the day waits: its outline alone, hollow), the
-    number (two digits wide, so the words stay put) and „дни без прекъсване“ (one: „ден“), from its first day (owner,
-    2026-11-23: a player's second day showed nothing of the first; now „1 ден без прекъсване · С днешния брой серията
-    ти става 2.“); under it one line: what came of the days just missed (told once), a day the week forgave, or while
-    the day waits what it makes of the streak (`stakeLine`). With no streak running, what came of the days just missed
-    is that line on its own, in the streak's place (`.streak-notice`).
-  - Under the dial, on the stage, a line between hairlines: the streak.
+  - What waits (`.waits`), under the dial on the stage, a line each with a face or a mark, nothing boxed: a friend's
+    answer to the question the player shared („Мария отговори на въпроса ти: знаеше го.“), the facts in pencil that
+    come back after the ten („3 факта в молив се връщат след десетте.“), last night's place in Вечерта („Снощи във
+    Вечерта: 4-то място от 37.“; first: „Снощи спечели Вечерта.“; no live dot), and the streak only when something
+    came of it: what came of the days just missed (told once), or from the evening that it ends at midnight without
+    the day. No streak block on the cover: its number is on the result. Nothing at all when nothing waits.
   - A new visitor: the cover and under it „Без регистрация.“ In an app's own browser, one line under the dial: on
     Android „Имаш игра в браузъра? Отвори я там“, a tap that opens it; on an iPhone, where no link can, „Имаш игра в
     браузъра? Отвори я там: ··· → Отвори в Safari“, no button (`coverExit`).
   - Nothing over the issue but what came of the player's own step (a profile signed in to, a game brought here).
     Others' news is Приятели's (its dot for a request since the last look, its line for a friend's yes).
-- **The day's result** (Днес once the day is played), on the stage: black (the tenth's, the climb's top) once the
-  last question that counts was right, else blue (where the climb began); never pink or fire, where muted words don't
+- **The day's result** (Днес once the day is played), on the stage: black (the tenth's, the climb's top) for a good day,
+  7 right or more (the v7 mockup), else blue (where the climb began); never pink or fire, where muted words don't
   read. On a big screen the player's own day (1–5) is the left page and the rivals (6)
   the right one:
   1. The cover, played: its masthead, then the score in the middle of the issue's dial (`.result-dial`), the numeral
-     in the player's yellow, „от 10“ under it, the dial's ten as they went (✓ on its heat, ✕ in pencil), drawn in round
-     from the top as the result lands (feel.ts); „2 близо“ under it if any; „На десетия въпрос вярно отговарят 14 %“
-     (nothing before a crowd: the tenth is always the hardest); come by that day's shared link (or opened it having
-     played), „По връзката: 2 от 10“, for the page's life, nothing kept. Ten of ten: the game's mark drawn large above
-     the dial, „Всички верни“ under it, in white. The dial's ten answered are buttons, each at its own question. The dial opens the day's questions (below). None right: right under the score, „Въпросите“ open
+     in the player's yellow, „от 10“ under it, the dial's ten as they went (✓ on its heat, the tenth turned white; ✕ on
+     the pencil's hatch), drawn in round from the top as the result lands (feel.ts); under it what the day left in the
+     book („Знаеш 8. Другите 2 са в молив и се връщат след седмица.“, „Знаеш и десетте.“, a close one said: „Един от
+     тях беше близо.“; once today's Повторение is played with a fact in ink: „Знаеш 8. Другите 2 са в молив. От
+     повторението: 2 от 3 вече с мастило.“) and the streak with today's (`.streak-line`: „30 дни поред“, the number in the
+     player's yellow, no icon); come by someone's shared link to that day, a player with friends: „Мария изкара 7 от
+     10.“, for the page's life, nothing kept. The dial's ten answered are buttons, each at its own question. The dial opens the day's questions (below). None right: right under the score, „Въпросите“ open
      (`.missed-day`): the first four, each its dashed tile, the question, the right answer (an order, a match, a split
-     in lines) and its fact, and „Прегледай въпросите“ under them; no word of praise. A best grade risen, the big moment, right
-     under the score, on its chapter's sheet: „Нова оценка“, the seal set large, the grade („Много добър 5“), what
-     made it („Вече знаеш 50 факта по История.“), the ladder from Среден 3 to Отличен 6 (`ladder()`), and other
-     grades risen with it in a line.
-  2. On the first results (a guest's first day, a game just brought here, an app's own browser): the action, right
-     under what the day wrote in the book (3: what keeping the game keeps, in the first screen) — keeping the game and being reminded, or the way out to the phone's browser (a button: on Android
-     it opens the phone's browser, elsewhere it copies the link for it; the app's menu named under it, „Или от менюто
-     на приложението: ··· → Отвори в Safari“); sharing then stays a quiet link under the dial („Сподели резултата“).
-  3. What the day wrote in the book, „Днес в Алманаха“ (`game/news.ts`), on a card: the whole of its ink at a glance,
-     „+6 с мастило“ (a tap from the Алманах), and under it the chapters it went to, in the order the issue asked them,
-     a row of their tiles (a right answer's, as the score has them), each with its „+1“ (or „+2“; a tap from those facts in its chapter, marked there for a moment: `/almanac/<chapter>?fact=<id>`); „Един от въпросите вече беше в твоя
-     Алманах и остава в молив.“; grades risen, their seals and one line, each grade once with its chapters, their names
-     the links („Нови оценки: Среден 3 по География и по Технологии и игри.“; one chapter's: its ladder under it). No
-     single question picked out of the ten (the day's ten are all a tap away, in their dialog), and no one chapter's
-     bar beside the day's whole ink: next to it, either reads as the day's ink.
-  4. The action, past the first results: while facts in pencil are back (Повторение), they come first (`recallGo`:
-     „Повторение“, „Три факта в молив се връщат. Познаеш ли ги, влизат с мастило.“, „Повтори трите
-     факта“), sharing then the quiet link under the dial; else „Сподели“. Over it, the streak as the cover has
-     it, lit, with today's in it („30 дни без прекъсване“; owner, 2026-11-23: it grew out of sight).
-  5. Nothing of tomorrow (no „Утре“ card: the result is the day's). Past the first results, a guest's ask to keep the
-     game and the reminder's ask while reminders are off, a player with a profile's too (a plain button, never a second
-     action; three times at most, once a day), in a card of their own with no heading, none when neither is asked.
-     Yesterday's issue finished after midnight has today's in their place („Вече излезе.“, „Към днешния брой“).
+     in lines) and its fact, and „Прегледай въпросите“ under them; no word of praise; each on pencil's grey, as the book has it. A best grade
+     risen, the big moment, right under the score, on paper: the seal set large beside „Нова оценка“, the chapter and
+     its grade („История · Много добър 5“), what made it („Вече знаеш 50 факта по история.“), and other grades risen
+     with it in a line.
+  2. The action: on the first results (a guest's first day, a game just brought here), keeping the game and being
+     reminded, right under the score; in an app's own browser, the way out to the phone's browser; while facts in
+     pencil are back (Повторение), they (`recallGo`: „Три факта в молив се връщат. Познаеш ли ги, влизат с мастило.“,
+     „Повтори трите факта“).
+  3. The day's card as it goes (`.share-card`, drawn as `internal/card` draws it: the question the link carries, how
+     many know it on its dial or the sharer's own day while too few have answered, the question on paper, „Мария го
+     знаеше. А ти?“; a link with none, its picture), and „Изпрати“ under it, a slab while it's the one action, else an
+     outline; on a name day „Днес е Никулден: прати го на някой Никола.“
+  4. „Прегледай въпросите“, an outline. No card of what the day wrote in the book: the line under the dial says it
+     (the v7 mockup), and a grade risen is the paper at 1. Yesterday's issue finished after
+     midnight: today's under it („Брой 30, петък, 11 декември, вече излезе.“, „Към днешния брой“).
+  5. Nothing of tomorrow (no „Утре“ card: the result is the day's).
   6. „Днешните съперници“ (`.rivals`, `rivals()`): each friend who played the day, best first, on one sheet of paper
      (`.match-list`): the first name in the display face (a link to their page), their face, the player's score against
      theirs („7:9“, the player's in dark gold) and under it who won: „Победа“, „Загуба“, „Равно“, and, equal in right
@@ -143,16 +176,19 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
      (`lanes()`: „Ти“ and the friend, ✓ or ✕ each, those they differ on underlined in gold); every row opens and closes
      to them (a `details`). With no friend played: why (no friends yet: „Още нямаш приятели. Добави приятели и всеки
      ден ще виждаш как се справят.“, „Добави приятели“ a link to Приятели; come by someone else's link to that day,
-     „Още нямаш приятели.“ and in its place one `.btn.inline`, „Покани човека, който ти прати връзката“, a quiet line
-     under it, „Ще види поканата в Приятели. Кой е, ще разбереш, ако я приеме.“, then „Поканата е изпратена. Ако я
-     приеме, ще се появи в приятелите ти.“: the request names nobody to its sender (DECISIONS.md, Friends); else „Още
-     никой от приятелите ти не е играл днес.“). Under the sheet, with a crowd, „Средно за България днес: 6,2“ (always
-     to one decimal: „6,0“); then, centred, the player's place in one line, „В България: 312-о място от 2418“, from two
-     players. Nothing of a board of everyone: no list, no tabs, no page. Never for yesterday's issue finished late,
+     the sharer as the day's rival (their name and face, the two scores, the ten side by side) and under it
+     „Добави Мария в приятели“ („Покани човека, който ти прати връзката“ for „Някой“), a quiet line, „Ще види поканата в
+     Приятели.“, then „Поканата е изпратена. Ако Мария я приеме, ще сте приятели.“: the request names nobody to its
+     sender (DECISIONS.md, Friends); else „Още никой от приятелите ти не е играл днес.“). Under the sheet, with a
+     crowd, „Средно за България днес: 6,2“ (always to one decimal: „6,0“); the friends who haven't played („Деси,
+     Тодор и Ивана още не са играли.“; one: „Днешният брой още чака Деси.“) with „Прати им въпроса“, the day's link
+     sent as „Изпрати“ sends it; Вечерта tonight (`eveLine`: its red dot only while it's live); the player's place in
+     one line, „В България: 312-о място от 2418“, from two players; and at the foot one ask at a time: a group come by
+     its link first, else the reminder's (a guest's by mail keeps the game too), none when neither is asked. Nothing of a board of everyone: no list, no tabs, no page. Never for yesterday's issue finished late,
      and never before the day is played: Днес is then the issue alone.
 
-  Everything else is in the questions' dialog, opened by „Прегледай въпросите“ (`.more`: under the action, on the
-  player's own page, never under the rivals), and by a tap on the dial.
+  Everything else is in the questions' dialog, opened by „Прегледай въпросите“ (`.review-go`: on the player's own
+  page, never under the rivals), and by a tap on the dial.
 - **The questions gone over** (`reviewSheet()`, `.review-sheet`): one dialog for every game (the day's issue,
   Повторение), on the game's sheet: „Въпросите“ and „Затвори“ at its head, which stays as the questions scroll under
   it; under it whose they are („Брой 11 · 22 ноември · 7 от 10“, „Повторение · 2 от 3“); then a card a question: its
@@ -166,37 +202,54 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   the facts from its address once (`?fact=<id>`, one for each), opens on the page that holds them, the first of them
   in sight, and the address becomes the chapter's own: a reload or the way back marks nothing.
 - **Алманах:** a book on the stage's night blue (`onStage("book")`), its leaves paper (`.book-leaf`, ink on
-  `--paper`, a hard shadow of `--deep`). The left leaf is its title page (the avatar, „Алманахът на“, the name in the
-  display face, and three numbers: знам, в молив in grey, дни без прекъсване; a visitor's says how ink is written)
-  and „Съдържание“, a line a chapter: its seal (40px), its name in the display face, dots to the right, its grade in
-  words („Добър 4“, none before a first) and its ink, big. The right leaf is the chapter last written in, its head
-  and four latest entries, „Цялата глава ›“, and the book's fore-edge down its side, a band a chapter, as thick as
-  its ink. On a phone the two leaves are one under the other; from 56.25rem a spread, a shadow at the spine.
+  `--paper`, a hard shadow of `--deep`). The left leaf is its title page: the face (a button: a tap gives another
+  nobody has, at once, fading in, as many times as the player likes, ↻ on its corner, on a phone always, on a big
+  screen as the pointer comes over it; never a seal on it), „Алманахът на“, the name in the display face, the
+  @username, and three numbers: знам, в молив in grey, дни поред (what the week forgives is the streak's `title`);
+  under them a guest's slip („Играта ти е само на това устройство. Запази я с имейл · Имаш профил? Влез“) and
+  „Настройки“, quiet; a visitor's says how ink is written. Then „Съдържание“, a line a chapter: its seal, its name in
+  the display face, dots to the right, its grade in words („Добър 4“, its column empty before a first) and its ink,
+  big, always at the line's right end. The right leaf is the chapter last written in, its head and four latest
+  entries, „Цялата глава ›“, and the book's fore-edge down its side, a band a chapter, as thick as its ink; a book
+  with nothing in it, its first page and „Изиграй днешния брой“. On a phone the two leaves are one under the other;
+  from 56.25rem a spread, a shadow at the spine. No bars, no list of past games, no statistics of one's answers.
   The chapters in their numbers' order (Глава 1, 2, …), always: a book's contents, never resorted.
 - **Повторение** (`/recall`, `recall()` in screens/play.ts): the facts in pencil back a week or more after they were
-  last met, three at most, the longest waiting first, on
-  pencil's grey stage (`onStage("pen")`): the count, then the questions as the day's are asked; a miss says „Остава в
-  молив · ще се върне след седмица“ (`.filed.pencilled`, dashed), a right answer „Записано с мастило“. Its end, on the
-  grey too: „Повторение“, the number known now big („2 от 3“), what it wrote in words („Два факта вече са с мастило.
-  Един остава в молив и ще се върне след седмица.“), the news of a grade risen, „Виж деня си“, and „Прегледай
-  въпросите“ quiet. A miss in the issue says it too, „В молив · ще се върне след седмица“.
+  last met, three at most, the longest waiting first, on pencil's grey stage (`onStage("pen")`): the count, then the
+  questions as the day's are asked (Play), each with the day it went into pencil („В молив от 29 ноември“); right,
+  „Сега го знаеш!“ and „Вече е с мастило“ over the fact in ink; missed, „Пак не е това“ and „Остава в молив още
+  седмица“ over it in pencil. It has no end of its own: its last question's „Виж деня си“ goes back to Днес, whose
+  result says under the dial what it inked („От повторението: 2 от 3 вече с мастило.“) and tells its news (a grade
+  risen) once. A miss in the issue says „В молив“ and „Повторение след седмица“. Opened with nothing due, its start
+  says why, with no „Започни“: before the day's ten, „Първо изиграй днешните 10. Повторението идва след тях.“ and
+  „Играй днешните 10“; after them, „Днес няма какво да повториш.“ and „Към Днес“.
 - **Вечерта** (`/evening`, screens/evening.ts), the live hall at 21:00, on the night's stage (`onStage("night")`: near
   black, its hard shadows dark red, lit red from the middle), red only for what's live (`.live`, a dot that pulses
   on the hall's page alone).
-  Shut: the masthead („● Игра на живо · Четвъртък, 21:00“), „Вечерта“ big, its one line („Цяла България, в една
-  зала. Всеки кръг половината продължават, до финал на двама.“), when („Днес в 21:00 · след 3 ч 12 мин“), and
-  Вечерният брой on paper (`.eve-paper`) for one who has played the day; one who hasn't: „Първо изиграй днешните 10.
-  После — Вечерта в 21:00.“ and the way to the issue. Open (from 20:50): the hall (`.hall`), the faces in two staggered
-  rings (one, for twelve or fewer), each sitting down as it comes, the player's ringed in yellow, round a paper disc
-  counting down („4:12 / до началото“), and who is in („Мария и Калин са в залата“, or „В залата сте 37.“). A question:
-  the bar (the cross, „● Вечерта · Кръг 2 от 5“, the seconds; a watcher's „● Гледаш“), the faces still in (24 at
-  most), „19 продължават · половината минават в кръг 3“, the question and its answers as the day's run draws them,
-  marked as it marks them once settled, the verdict under them („Вярно.“). The cut: „Продължаваш. Отпаднаха 18.
+  The masthead is live („● Игра на живо · Четвъртък, 21:00“) while the hall is open or the game on, plain otherwise,
+  the day alone („Четвъртък“): the time is said once, where it counts. Shut: „Вечерта“ big, its one line („Цяла
+  България, в една зала. Всеки кръг половината продължават, до финал на двама.“), the paper disc with the time („21:00
+  / тази вечер“), „Залата отваря в 20:50, след 10 ч 36 мин.“, and Вечерният брой on paper (`.eve-paper`; „Никой не го
+  знаеше.“ at none) for one who has played the day. One who hasn't sees the hall all the same (shut, open, playing),
+  under it „Залата е за изигралите деня. Изиграй днешните 10 и влез.“ (playing: „Играе се сега. Изиграй днешните 10 и
+  гледай до края.“) and „Играй днешните 10“ a paper slab. Open (from 20:50): the hall (`.hall`), big faces (48 px, 56
+  for twelve or fewer) overlapping in two staggered rings round a large paper disc (one ring, for a few), each sitting
+  down as it comes, the player's own first, at the top, ringed in gold, the rest spread round by the golden step
+  (`seatAt`: those still in first, so a cut thins the hall evenly), the disc counting down („4:12 / до началото“), and
+  who is in („Мария и Калин са в залата“, or „В залата сте 37.“). A question has the screen to itself on every screen
+  (no frame, no places): the bar the page's width (the cross, „● Вечерта · Кръг 2 от 5“, the seconds), the faces
+  still in (24 at most, the player's first in gold), „19 продължават · половината минават в кръг 3“, then on a phone
+  the question with its answers at the foot, on a big screen the question on the left and its answers on the right
+  (`.eve-q-grid`). The answer picked is ringed in ink and lifted until the hall's answer comes; then marked as the
+  day's run marks them, the verdict under them („Вярно.“). One watching (out, or come after 21:00) has the answers
+  flat and dimmed, „Гледаш“ where the verdict goes. The cut, under the frame again: „Продължаваш. Отпаднаха 18.
   Следва кръг 2.“ or „Отпадна в кръг 2. 12‑о място от 37.“, the hall again with those out greyed; before the final,
-  „Финал“ and the two faces large. The end: the place big („4‑то“, „място от 37“), the winner's face, who won, „Утре
-  в 21:00“. Too few at 21:00: „Тази вечер в залата си само ти. Утре в 21:00 — доведи приятел.“ and „Сподели залата“.
-  Called off: „Тази вечер играта не можа да започне.“ (or „спря по средата.“) „Грешката е наша. Утре в 21:00.“ A
-  seat the page couldn't take for the player says why over the page, and it tries again by itself.
+  „Финал“ and the two faces large. The end: the place big („4‑то“, „място от 37“), under it the player's own face in
+  gold; the winner beside their face, „Спечели Елена.“; the winner themself a moment of their own (the face larger, in
+  a gold glow, „Ти спечели Вечерта.“); „Утре в 21:00“ and „Към Днес“. Too few at 21:00: „Тази вечер в залата си само
+  ти. Утре в 21:00 — доведи приятел.“, the faces that came round „1 / в залата“, and „Сподели залата“. Called off:
+  „Тази вечер играта не можа да започне.“ (or „спря по средата.“) „Грешката е наша.“, the hall's faces round „21:00 /
+  утре“. A seat the page couldn't take for the player says why over the page, and it tries again by itself.
   On Днес: the result's line under the rivals (`.eve-line`: „● Вечерта“, when; from 20:50 „Залата е отворена“, then
   „Играе се сега“; over, it goes: the result says nothing of tomorrow), and on the next day's cover „● Снощи във Вечерта: 4‑то място от 37.“
 - **A chapter:** one leaf of the book, „‹ Съдържание“ over it: its head (the seal, 64px; „Глава 3“; the name; „Много
@@ -218,57 +271,54 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   glance. What a search found is marked in each entry (its question, headword and fact) in a soft tone of the
   chapter's colour under the full ink, never split by a soft hyphen. Each entry's dateline says which it is: „Знам го · 20 ноем. · Брой 9“ in ink, „В молив · …“ in pencil.
 - **Приятели:** the people (the day's board is Днес's; duels went on 2026-12-09, DECISIONS.md), on one page with no
-  tabs, one column on a big screen too; the page's „Приятели“ is a screen reader's only, each section headed in sight
-  (`.sect-head`), a list's count in brackets after its name. Top to bottom: who asks to be friends (a row each,
-  „Приеми“ and „Откажи“); „Приятели (5)“, „Премахни приятел“ at the right, a friend's yes to a request one line over
-  the friends, told once, then „Всеки приятел, който изиграе днешните 10, ти е съперник за деня. Всеки месец започва
-  от нула.“ and the month on a sheet of paper (`.month-sheet`, on the day's blue stage: Приятели is `onStage("h1")`):
-  a head „Декември · Този месец · Днес“, then a line each friend, those who played today first, best first: face and
-  first name (whole where two share one, as Днес says them; a way to their profile), the month as days won : lost
-  (yours gold, „—“ before a day together) and today's „9 от 10“ or „още не“ (while changing the list, „Премахни“
-  in its place). Then „Групи“: a paper card each (`.group-card`, a chevron): the name, „6 души · мама води декември
-  с 51 верни“ („ти водиш…“, „Мария и Иво водят… с по 47 верни“, „през декември още никой не е играл“), and „Нова
-  група: връзка за чата“ (a sheet: „Как се казва групата?“, „Направи групата“), „Който отвори връзката, става приятел
-  с всички в групата.“ under it. A group's page (`/groups/<code>`, screens/group.ts, on the blue too): „‹ Приятели“,
-  its name big, the same line, its members on the month's sheet („Декември · Верни · Дни“, a place for each who has
-  a right answer, „Ти“ in gold), „Прати връзката в чата“, and „Излез от групата“ quiet (a sheet: „Излизаш ли от
-  „Семейство“?“, „Приятелите ти от групата остават.“, „Излез“). Come by its link and not in it: the line, what
-  joining does, „Влез в групата“; a guest who hasn't played, „Първо изиграй днешните 10. Групата ще те чака след
-  тях.“, „Играй днешните 10“, and the day's result's action is then „Влез в групата“ (`groupGo`, before
-  Повторение). An opened rival on Днес says the month under its ten, „Декември: 2 : 1“ (`.m-month`). With no friends yet, one paragraph says
-  what a friend brings: „Още нямаш приятели тук. С приятел всеки ден ще виждате как сте изиграли днешния брой.
-  Добави приятел по потребителско име или имейл.“ A friend removed only after a sheet asks „Премахваш ли Иво от
-  приятелите си?“, „Премахни“ in red and „Отказ“; then adding, with the player's own name to be added by under the
-  field („Твоето потребителско име е @ivo.“), and the requests sent. Friends are added in one field under „Добави приятел“, „име или
-  имейл“; a request by email says no letter goes („Писмо не пращаме.“) and offers „Сподели“: today's issue and the player's username, for one who doesn't play yet; requests sent wait under „Изпратени покани (2)“, each section headed alike (`.sect-head`); one by a shared link names nobody, „Който ти прати връзката към Брой 13“. A request to the
-  player is a card as every card is, no frame of its own, „Приеми“ and „Откажи“ under the name, on its edge; one by the player's shared link says so under the name, „Иска да сте приятели. По връзката ти от Брой 13.“ Only two friends of one name show their @username.
-- **Профил:** one column, on a big screen too: the player's face with ↻ on its corner (a phone: always; a big screen: as
-  the pointer comes over it, with the tooltip „Друго лице“), the
-  name, the @username and under it the streak as it is now, a quiet line, its number heavy, no flame („Играеш от 58
-  дни без прекъсване“, „Играе от …“ on another's page; never an ended one's, nothing while none runs; no card of its
-  own). No day they started: the streak says how long they've kept at it. What the week
-  forgives is no line of the page: the streak's `title`, for a pointer resting on it (that it's used up, only while a
-  streak runs); a phone is told it where it matters, when a day missed is forgiven. A guest's ways in one quiet line
-  under it („Играта ти е само на това устройство. Запази я с имейл · Имаш профил? Влез“: the first opens its form in
-  the line's place, the second is the sign-in page); „Оценки“, and beside it at the right the book's whole ink, the
-  rows' summed („47 факта с мастило“, „1 факт с мастило“; nothing at none: ink only, so no second score), one list on
-  a card (`sealList()`), a row a chapter with a grade (only those earned), the most ink first, then the bank's order:
-  its seal; its name with its
-  ink at the line's end („27 с мастило“, the book's count; under the name where they don't fit); under them where it
-  stands (`standing()`); a view of the grades: nothing to tap, none ringed, no single chapter's ladder; Настройки
-  last. No way to the page as others see it: it is this one
-  without what's one's own. No list of past games (a
-  game isn't gone over after its day). No duplicate face in the bar's corner on this page. The face is the button: a tap gives
-  another nobody has, at once, fading in, as many times as the player likes; no sheet, no list to choose from (62 400
-  faces). Never a seal on it. Another player's page (`/players/<tag>`) is
-  laid out the same, one column (`profileHead`, `sealsSection`): the same head without a way to change it, their streak under the @username as Профил has it, said of them („Играе
-  от 58 дни без прекъсване“; only as it is now: never the
-  longest nor an ended one's, nothing while none runs, and not what the week forgives: that's theirs), right under
-  the head a card of how you stand: its kicker („Приятели“, „Покана за приятелство“, „Не сте приятели“); as
-  friends a line („Виждате резултатите си всеки ден.“); else a line and its buttons (ask to be friends, answer their asking, call it off); the same seals; nothing of one's own
-  (Смени, Настройки). A link to oneself, wherever one's name is (a board, the friends), goes to Профил
-  (`profileHref`), and one's own page opened by its @username is Профил too (`/me`). Where no email may be asked for (an app's browser that reads what's typed: `noEmail`), Профил and
-  Настройки offer none, only the line that says so.
+  tabs, one column on a big screen too, on the day's blue (`onStage("h1")`), everything paper rows on the stage. Top to
+  bottom: „Приятели“ huge (`.page-h`); who asks to be friends, rows on one sheet of paper (`.asking`: the name and the
+  face after it, a way to their profile, „Иска да сте приятели.“ under it, or „… По връзката ти от Брой 13.“, then
+  „Приеми“ a slab and „Откажи“ quiet); a friend's yes, once, on a paper slip (`.notice`); „Всеки приятел, който изиграе
+  днешните 10, ти е съперник за деня. Всеки месец започва от нула.“; the month on a sheet of paper (`.month-sheet`): a
+  head „Декември · Този месец · Днес“, then a line each friend, those who played today first, best first: the full
+  name, the face after it (a way to their profile; the @username only where two share a name), the month as days won :
+  lost (yours gold, „—“ before a day together) and today's „9 от 10“ or „още не“; „Премахни приятел“ quiet under the
+  sheet (while changing, „Премахни“ in each row, „Готово“). With none yet, the sheet says „Още нямаш приятели тук.
+  Добави някого по потребителско име или имейл.“ A visitor, or a guest who hasn't finished a game, has the sheet say
+  „Първо изиграй днешните 10. После добави приятели по потребителско име.“, „Играй днешните 10“ a slab under it, and
+  nothing more. Then „Групи“ (`.section-h`): a paper card each (`.group-card`, a chevron): the name, „6 души · мама
+  води декември с 51 верни“ („ти водиш…“, „Мария и Иво водят… с по 47 верни“, „през декември още никой не е играл“),
+  „Нова група: връзка за чата“ outlined (a sheet: „Как се казва групата?“, „Направи групата“; a name of letters,
+  digits, punctuation, quotes and one emoji, 24 at most), „Който отвори връзката, става приятел с всички в групата.“
+  Then „Добави приятел“: one field, „потребителско име или имейл“, „Добави“ outlined, what it says under the field
+  (a name typed: „Търси се по потребителско име (например @elena) или по имейл, не по име.“; asked back: „Сега сте
+  приятели с Ана.“; asked twice: „Поканата до Ана още чака отговор.“; by email „Писмо не пращаме.“ and „Сподели“: today's
+  issue and the player's username), the player's own under it („Твоето потребителско име е @ivo.“); then „Изпратени
+  покани“, rows on paper, „Отмени“ quiet; one by a shared link names nobody, „Който ти прати връзката към Брой 13“. A
+  friend removed only after a sheet asks „Премахваш ли Иво от приятелите си?“, „Премахни“ and „Отказ“.
+  A group's page (`/groups/<code>`, screens/group.ts, on the blue too): „‹ Приятели“ (for one in it), its name huge,
+  the line, its members on the month's sheet („Декември · Верни · Игри“, a place for each who has a right answer,
+  first names, „Ти“ in gold), „Прати връзката в чата“ a slab (where the browser can't share: „Връзката е копирана.
+  Постави я в чата.“, or the link on paper to copy), and „Излез от групата“ quiet (a sheet: „Излизаш ли от
+  „Семейство“?“, „Приятелите ти от групата остават.“, „Излез“). Come by its link and not in it: on paper the line and
+  what joining does, „Влез в групата“; a guest who hasn't played, „Първо изиграй днешните 10. Групата ще те чака след
+  тях.“, „Играй днешните 10“, and the day's result's action is then „Влез в групата“ (`groupGo`, before Повторение). A
+  group gone: „Няма такава група“, „Тази група вече я няма: всички излязоха от нея.“, „Към Приятели“. An opened
+  rival on Днес says the month under its ten, „Декември: 2 : 1“ (`.m-month`).
+- **Another player's page** (`/players/<tag>`, `screens/player.ts`), on the book's night blue: „‹ Приятели“, their
+  book's title page (their face, „Алманахът на“, their name, the @username, знам and дни поред, the streak only as it
+  is now: never the longest nor an ended one's, nothing while none runs, and not what the week forgives: that's
+  theirs), how you stand on a strip of paper (its kicker „Приятели“, „Покана за приятелство“, „Не сте приятели“; as
+  friends a line, „Виждате резултатите си всеки ден.“; else a line and its buttons: ask to be friends, answer their
+  asking, call it off), and their contents, read only (`contentsLine` with no link). From 56.25rem the title page and
+  the strip at the left, the contents at the right. Nobody by that @username: „Няма такъв профил“ said big on the
+  stage, a line, „Към Приятели“; a page that couldn't load: why, on a slip of paper, „Опитай пак“. A link to
+  oneself, wherever one's name is (a board, the friends), goes to the Алманах (`profileHref`), and one's own page
+  opened by its @username is the Алманах too. No way to the page as others see it: it is one's own without what's
+  one's own.
+- **Настройки** (`/settings`), on the book's night blue: „‹ Алманах“, „Настройки“ big, then a sheet of paper a part,
+  its name in the display face: the name and the @username (ruled fields, a refusal said at its field), „Известия“
+  (the game's own switches, ink on paper, gold when on), „Изглед“ (the three words in the display face, the chosen in
+  ink over the player's gold), the email, sign-out, the profile's deletion. Where no email may be asked for (an app's
+  browser that reads what's typed: `noEmail`), the title page and Настройки offer none, only the line that says so.
+- **Pages with little on them** (a page that isn't there, the server's own: privacy, a mail's „no more of these“):
+  the way back and the page's name big on the stage, the words on one sheet of paper.
 
 ## Colour
 
@@ -402,12 +452,8 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
   | Отличен 6     | 4     | 150      |
 
   A grade is written with its number held to its word by a no-break space („Много добър 5“). How far towards the next
-  grade: on a chapter's leaf a line („Още 15 факта с мастило до Добър 4.“); on Профил one component, `standing()`, a
-  bar of steps filled for the chapter's ink out of the next grade's (the way halved, and its right end halved again,
-  until five or fewer are left, those one ink each: `barOf`), whole at Отличен; under it at the left the grade held,
-  bold („Добър 4“; before a first „Още без оценка“), at the right what's left („още 8 до „Много добър 5““), nothing at
-  Отличен. With large text the right goes under the left, never cut (`standing.test.ts` holds its colours 3:1). A
-  player's grades are on their profile („Оценки“) and in their Алманах, never beside their name nor on their avatar
+  grade: on a chapter's leaf a line („Още 15 факта с мастило до Добър 4.“), in words only: no bar anywhere (v7,
+  2026-12-10). A player's grades are in their Алманах's contents (and so on their page), never beside their name nor on their avatar
   (the owner, 2026-11-22: a face, nothing over it). A seal's reward is the seal itself: it unlocks nothing.
 - **The ladder** (`ladder()`, `.ladder`): a chapter's four grades in a row, each its seal and its words; the one reached
   ringed in ink, its words heavy; those to come faded. On a grade risen. Sized by the ladder's own width (a container
@@ -441,76 +487,48 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
 
 ## Play
 
-A run (`game/run.ts`) on a phone is a column the screen's height: the head, the pips and the clock at the top (kept in
-sight as the page scrolls, smaller once stuck), the question's sheet under them, what answers it at the foot under the
-thumb. On a laptop (64rem) it's a spread the page's width (1180px): the head and the sheet (and its picture) on the
-left; what answers it on the right, level with the sheet, and the answer right under it, the page moving just enough
-to show it whole; nothing over the question.
+A run (`game/run.ts`) is on the stage, its heat by the question (`onStage`; Повторение on pencil's grey): the frame
+steps aside, and the page is the question's alone. On a phone it's a column the screen's height: the head at the top,
+then the question, what answers it at the foot under the thumb. From 900px it's two columns, centred, 1080px at the
+most: the question (and its picture) on the left, what answers it on the right, level with it, and once answered the
+verdict and the fact under the question on the left, beside the answers; the head the page's whole width over both.
 
-- **The head** (`.question-head`): the cross out („Към Днес“), what's played („Брой 31“, or the chapter), and the number big: „4/10“ to the eye, „4 от 10“ aloud. Nothing counts right answers in a row.
-- **The clock** (`.timer`): a bar under the pips, the seconds at its end; ink and heavier for the last ten seconds;
-  gone once answered. Its sound: silent until ten seconds are left.
-- **The sheet** (`.q-leaf`, no corner): the chip (and on the day's last question „Най-трудният: число“ beside it), then the
-  question. Under 700px of height the sheet is the question with the chapter's glyph beside it (on the day's last, its
-  tag; under 620px the chip's glyph alone beside it), so that a picture, a pad or rows fit under it; under 620px an
-  answer is 52px. Under 680px, while an order or pairs are asked, the question is a size smaller, the rows right under
-  it (not at the foot), and the rows and cells are 44px; from 375px across at the usual text it's cut to as many lines
-  as leave every row and „Готово“ on the screen (two at the least), at a whole word with „…“, the same in every engine
-  (a tap on it reads it all: answering.ts, `clamp`); where the page scrolls anyway (320px, large text) it's whole; the pairs' right
-  column, a cell more, has five ninths of the width. A picture over the question
-  takes at most 30% of the height, and shrinks where the screen is short, never under 120px. A choice of pictures is
-  two by two, each picture whole and centred in its card, the letter and
-  (answered) the ✓ or ✕ in the picture's corners, its name under it across the card once answered (no room kept for
-  it before).
-- **What fits** (21 Nov: the fit machinery kept trading one defect for another): from 375 × 600 up, a question and what answers it fit without scrolling.
-  On a 320 × 568 phone and with twice the text the page may scroll, but nothing is shrunk into uselessness, cut
-  mid-element or covered: what answers it starts in sight, a picture is never under 120px, a cut question ends at a
-  whole word, the page moved for an answer lands on whole edges, and the answer's panel comes under the answers,
-  never over them. „Отговори“ and „Готово“ are in the page's flow, never over what they'd cover. Prefer removing fit logic
-  to adding more.
-- **A cell's words** (`wholeWords()`): a long word breaks only at its syllables (soft hyphens, `lib/words.ts`) and only
-  where it's wider than its cell; a punctuation mark stays with its word. Never `break-all`.
-- **Answers** (`.option`): white, a 2px `--line-2` frame, the letter in a box (А–Г; keys 1–4, or the letters, answer on a computer, never drawn on a button); a
-  choice's words have the row's width while it's asked.
-- **Answered:** the player's own right answer is ink — a dark fill with white text by day, a light fill with dark
-  text by night — and a solid ✓; the right one they didn't give has a 3px ink outline and a ✓ in a ring; their wrong
-  one is hollow and dashed with a ✕ in a dashed ring and „ти“. The rest shrink to their own words, a size smaller (from
-  2.25rem, wrapping, never cut with „…“), so
-  that the player's row and the right row are right under the question; the page moves once, as little as it can
-  (the answer, below), and moved, the head's foot falls between two parts, never across one: no scrap of the sheet,
-  a clue or a row left under it. On a
-  laptop the sheet stays whole under the head however far the page moves. The crowd's shares fill in
-  behind each answer. After a choice's words, in this order: „ти“, the share, the ✓ or ✕, in one box (`.row-end`) on a
-  line with them, or together on the line under them, at the row's end, where they'd squeeze the words (with large
-  text, in the row's foot). An order's value and its ✓ or ✕ are such a box too, never broken.
-- **Each kind:** true-or-not, two side by side, answered with the ✓ or ✕ beside the word and „ти“ under the player's
-  wrong one; order, its four rows of 48px picked up and put down or dragged by their grip, answered as the right order — a row
-  in place with a solid ✓, one out of place hollow and dashed with „при теб: 3-то“ under its words, its value and ✕
-  at its end; match, two columns from their tops, the left lettered А–Г and a right one joined taking its left one's
-  letter (never colour), each letter on its cell's edge where the line joins it (with few words to a line, one column
-  over the other, the letters beside the words, no lines); split, a card sent left or right, each group's arrow beside
-  its name; clues (switched off since 2026-11-23: no game deals new ones, and none is written; the screen stays for a
-  game that dealt one before), coming out as their time does, those still to come in one line („Още 2 подсказки: след
-  10 с и 20 с“); number, typed on the game's own pad (keys
-  44px at the least; with large text what's typed stays in sight under the head), answered as what was said, the
-  answer (not again where it was spot on), and both on a scale with its key (the answer a filled square; „ти,
-  вярно“ a filled disc, „ти, близо“ half filled, „ти“ hollow), nothing else (how everyone guessed is said under the verdict; its chart is the review's: the player's own bar outlined as their disc is, one beyond the chart's range named at its end, „1900 лв. →“). Pairs or groups
-  whose time ran out with nothing given show the right ones with a ✓ in a ring: none of it the player's.
-- **The answer** (`.after`): under the answers, never over them; on a phone at the screen's foot, edge to edge, a
-  surface. The page moves once (run.ts, `settle`), as little as it can: to show the verdict over „Напред“ (under an
-  order's rows, and with large text, the fact's first line too, whole, or where the verdict leaves it no room the fact
-  whole under „Напред“, a scroll away), and the fact's first two lines where that leaves the player's row and the
-  right one (an order's rows) clear of the head. Where the panel goes on past the screen's foot, „Напред“ stays there on a foot of the panel's colour down
-  to its edge (`.after-foot`), what goes on under it fading out over it: nothing shows under it. In it, the verdict,
-  a choice
-  missed its right answer in words („Вярно е: Съединението.“; not a choice of pictures, each named under it, nor
-  where the question names it), how many got it, „Записано с мастило · тема „История““
-  for ink, on a question of the date „На този ден“ and what happened that day, „Знаеше ли?“ and the fact, a picture's credits (a choice of pictures' too, here where nothing covers
-  them), and „Напред“ (the one action).
-- **Verdicts** are a fixed set, never an answer's own word: „Точно!“, „Вярно!“ (a number near enough to count, not
-  spot on), „Не е това.“, „Близо, но не се брои.“, „Времето изтече.“ The verdict's sign is ink: a filled disc with ✓, a half-filled disc, a ✕ or a clock in a dashed
-  ring.
-- **Leaving** while a question's time runs asks in a sheet at the foot („Остани“, „Излез“).
+- **The head** (`.question-head`): the cross out („Към Днес“: a round button of the stage's deep colour), the pips a
+  question each (lime with ✓ right, outlined with ✕ missed, white the one asked, faint the ones to come; Повторение's
+  in grey), and the count big in the display face: „4/10“ to the eye, „4 от 10“ aloud. Nothing counts right answers
+  in a row.
+- **The clock** is the asked pip draining, and nothing more until its last ten seconds (five, for a clock of ten):
+  then the red chip „7 с“ in the count's place, its tick heard. Gone once answered.
+- **The question** (`.q-head`): its chapter's glyph and „Брой 31 · История“ (Повторение: „Повторение · История“, and
+  under it „В молив от 29 ноември“, the day the fact was last met), small capitals in the display face; a true-or-not
+  „Вярно или не?“; then the question, white and big (`.q-text`), whole (on a phone at the usual text from 375 × 600 cut
+  to leave every row in sight, at a whole word with „…“: a tap on it reads it all). A picture under it, never under
+  120px; its credits after the answer, on one line („Снимки: …“, an author once for all of theirs).
+- **Answers** (`.option`) are paper on the stage, 60px rows with a hard shadow of the stage's deep colour, the letter
+  in a box (А–Г; keys 1–4, or the letters, answer on a computer, never drawn on a button). No focus ring before a tap
+  (only `:focus-visible`, the keyboard's). A true-or-not is two big words side by side; a number is typed on the
+  game's own paper pad with „Готово“ in its corner; an order's rows are picked up and put down or dragged; pairs are
+  two columns joined by a line, the right one taking its left one's letter; a split's cards go left or right.
+- **Answered:** the right row lime edge to edge with its ✓ (its letter on the lime), the player's wrong one paper with
+  ✕, its words struck through (never the letter: it isn't the answer), the rest faint. An order says each row's place
+  („мястото му е 2-то“); pairs, the right pairs and what the player gave; a number, the answer big on lime with the
+  player's „Ти: 1990 · на 2 години“ under it, and under the fact „Как гадае България“: a chart of the guesses, the
+  answer's bar lime, the player's gold, „Ти си по-близо от 60 % от България.“
+- **The verdict** (`.q-said`), over the fact: a fixed set in the display face, big, never an answer's own word:
+  „Точно!“, „Вярно!“ (a number near enough to count), „Близо“, „Не е това“, „Времето изтече“; in Повторение
+  „Сега го знаеш!“ and „Пак не е това“. Under it the crowd's line („75 % от България го знаят“), or Повторение's
+  („Вече е с мастило“, „Остава в молив още седмица“), or a question given up's („Излезе, без да отговориш.“).
+- **The fact** (`.q-fact`): ink is a paper card with the chapter's colour down its left edge, „Знаеш го · История“
+  and „+1“ on a tab, the answer in words where a few words hold it, on a question of the date „На този ден.“ and what
+  happened, then the fact. A miss is pencil: the card hatched grey, „В молив · История“ and „Повторение след седмица“.
+- **„Напред“** is a paper slab in the page's flow under the answers, never a sheet stuck over them; nothing moves on
+  by itself: the game waits for it (or Enter). On the last question it says „Виж деня си“: the day's ten go to the
+  result, Повторение back to Днес (it has no end of its own). The page moves for an answer only to bring the verdict
+  into sight, if it's above or below the screen.
+- **Leaving** while a question's time runs asks on a paper sheet („Остани“, „Излез“); the question left comes back
+  first, once, in the run's frame: „Без отговор“, its answer marked, its fact in pencil, „Напред“.
+- **Offline:** the answer is sent again quietly; after a few tries the line under the answers says so, with „Опитай
+  пак“ on paper.
 
 ## Fit and large text
 
@@ -520,8 +538,8 @@ to show it whole; nothing over the question.
   answered right, wrong and close: `e2e/kinds.ts`, `e2e/bank.ts`): nothing scrolls sideways; Днес shows „Играй“
   whole and high; from 375 × 600 a question shows every answer or its pad and its action
   whole; at 320 × 568 every control is a scroll away, under nothing, the first answer in sight; a picture never under
-  120px; once answered, the player's row, the right one, the verdict and „Напред“ are in sight, nothing under „Напред“,
-  nothing under the panel nor a scrap under the head, the panel packed; a row's sign never on a line of its own, nor a punctuation mark.
+  120px; once answered, the verdict is in sight, the right row lime, and „Напред“ in the page's flow under the answers,
+  nothing over it; on a laptop the verdict beside the answers; a row's sign never on a line of its own, nor a punctuation mark.
 - **Large text:** the text grows with the browser's or the phone's setting (up to twice); the game has no size setting of its own. Everything is
   in rem from `<html>`; display type grows at half the rate (half px, half rem) and a big numeral is capped by the
   screen's width or height. One-column grids are `minmax(0, 1fr)`; a row of things wraps. `lib/prefs.ts` puts `tight`

@@ -54,8 +54,8 @@ var (
 	questionCard = regexp.MustCompile(`^([1-9][0-9]{0,4})-([a-z2-9]{8})-(100|[1-9]?[0-9]|x)-([0-9a-f]{6})\.png$`)
 )
 
-// standIn is the header that marks the site's picture sent in a card's place, past its budget: the page sharing the
-// day (game/share.ts, cardFile) shares no card then; a link's preview shows the picture as it is.
+// standIn is the header that marks the site's picture sent in a card's place, past its budget: whatever fetches it
+// can tell it isn't the day's; a link's preview shows the picture as it is.
 const standIn = "X-Stand-In"
 
 // siteImage is the site's own picture (card.Site), drawn once.
@@ -85,8 +85,15 @@ func (s *Server) share(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if !s.limits.allow("share:"+strconv.FormatInt(user, 10), sharesPlayer, time.Hour) ||
-		!s.allowFrom(r, "share", sharesNet, sharesSite, time.Hour) {
+	// The result shows the day's link as its card (the question it carries) on every visit: only a link made anew
+	// counts against the limits, one given again costs a read.
+	var made bool
+	if err := s.db.Read.QueryRowContext(r.Context(), `SELECT EXISTS (SELECT 1 FROM shares WHERE run_id = ?)`, id).
+		Scan(&made); err != nil {
+		return err
+	}
+	if !made && (!s.limits.allow("share:"+strconv.FormatInt(user, 10), sharesPlayer, time.Hour) ||
+		!s.allowFrom(r, "share", sharesNet, sharesSite, time.Hour)) {
 		return errTooMany
 	}
 	sh, err := s.game.Share(r.Context(), user, id)
@@ -94,10 +101,26 @@ func (s *Server) share(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	// The text it's shared with is the client's (game/share.ts): one wording, made where it's shared. With it the card
-	// (the sheet shows and shares the link's own), and what the link says of its sharer: their first name, and whether
-	// it carries a question (the sheet says so).
-	return ok(w, map[string]any{"url": s.cfg.PublicURL + sh.Path(), "card": cardOf(sh, s.cfg.Version),
-		"name": sh.Name, "asked": sh.Asked != nil})
+	// (the link's own), what the link says of its sharer (their first name), and the question it carries, for the
+	// result to show the card as it goes: its chapter, its words, how many in a hundred know it (−1: too few to say).
+	out := map[string]any{"url": s.cfg.PublicURL + sh.Path(), "card": cardOf(sh, s.cfg.Version),
+		"name": sh.Name, "asked": sh.Asked != nil}
+	if a := sh.Asked; a != nil {
+		out["question"] = map[string]any{"chapter": a.Chapter, "text": a.Text, "known": a.Known}
+	}
+	return ok(w, out)
+}
+
+// sent marks the player's shared day as sent („Изпрати“ used: play.Sent), what /admin counts as a day shared.
+func (s *Server) sent(w http.ResponseWriter, r *http.Request) error {
+	user, id, err := s.runOf(r)
+	if err != nil {
+		return err
+	}
+	if err := s.game.Sent(r.Context(), user, id); err != nil {
+		return err
+	}
+	return ok(w, map[string]any{})
 }
 
 // sharedOf is the shared day a page's path is the link to, if it's one that is.
@@ -223,7 +246,7 @@ func (s *Server) card(w http.ResponseWriter, r *http.Request) {
 			}
 			drawing = func() ([]byte, error) {
 				return card.DrawQuestion(card.Question{Date: play.DateWords(day), National: bank.DayName(day),
-					Chapter: sh.Asked.Chapter, Text: sh.Asked.Text, Known: sh.Asked.Known, Name: sh.Name})
+					Chapter: sh.Asked.Chapter, Text: sh.Asked.Text, Known: sh.Asked.Known, Name: sh.Name, Shape: sh.Shape})
 			}
 		} else {
 			chapters, err := s.game.IssueChapters(r.Context(), day)

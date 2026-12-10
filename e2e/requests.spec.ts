@@ -47,7 +47,7 @@ async function once(page: Page, what: string, go: () => Promise<unknown>): Promi
 }
 
 const tab = (page: Page, href: string) =>
-  page.locator(`nav.places-foot a[href='${href}'], .bar a.bar-me[href='${href}']`).first().click();
+  page.locator(`nav.places-foot a[href='${href}'], a.tp-settings[href='${href}']`).first().click();
 
 test("each screen asks the server for each thing once a visit, and a deploy loads the page once", async ({ page }) => {
   test.slow();
@@ -63,8 +63,8 @@ test("each screen asks the server for each thing once a visit, and a deploy load
   home(await once(page, "Днес, loaded", () => page.reload()));
   await once(page, "Приятели", () => tab(page, "/friends"));
   await once(page, "Алманах", () => tab(page, "/almanac"));
-  await once(page, "Профил", () => tab(page, "/me"));
-  home(await once(page, "Днес, from Профил", () => tab(page, "/")));
+  await once(page, "Настройки, from the Алманах", () => tab(page, "/settings"));
+  home(await once(page, "Днес, from Настройки", () => tab(page, "/")));
   // Днес tapped on Днес opens it afresh: once more, not more than that.
   home(await once(page, "Днес, tapped again", () => tab(page, "/")));
   // A chapter of the book.

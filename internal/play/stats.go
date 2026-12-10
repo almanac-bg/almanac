@@ -4,13 +4,13 @@ import (
 	"context"
 )
 
-// Stats is how a player stands, as Профил shows them their own: their face, each chapter's ink (rank.go: Профил's seals), the streak as it is
+// Stats is how a player stands, as the Алманах's title page shows them their own: their face, each chapter's ink (rank.go: its contents), the streak as it is
 // now (never the longest: an ended streak's number is never named). No lifetime totals, and no list of past games: a
 // game isn't gone over after its day (DECISIONS.md, „The direction“ and „Removed to keep the game simple“).
 type Stats struct {
 	Face int `json:"face"` // Look
 	// Ink is each chapter's ink as the book has it now, the number its Алманах card shows (InkOf: an issue still being
-	// played in it too, which the ranks count as it finishes): Профил's seals say it beside each rank.
+	// played in it too, which the ranks count as it finishes): the contents say it beside each grade.
 	Ink      map[string]int `json:"ink,omitempty"`
 	Streak   int            `json:"streak"`
 	Forgiven [7]bool        `json:"forgiven"` // this week's day missed that the streak forgave

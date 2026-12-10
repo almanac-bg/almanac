@@ -14,7 +14,7 @@ export interface User {
   tag: string;
   email?: string;
   admin?: boolean;
-  /** Still the name drawn for them (an animal and three digits): in Профил they may give one of their own. */
+  /** Still the name drawn for them („Тиха река“: account/drawn.go): in Настройки they may give one of their own. */
   drawn?: boolean;
   /** Their face (its number: art/face.ts), theirs alone. */
   face: number;
@@ -67,7 +67,7 @@ export const myFace = (): number | undefined => user()?.face;
  * aside. */
 export const cover = signal(false);
 
-/** What became of the profile just now, said once where the player lands, on Днес or Профил: deleted (Настройки), a
+/** What became of the profile just now, said once where the player lands, on Днес or their Алманах: deleted (Настройки), a
  * game brought from another browser (screens/keep.ts), a profile signed in to (screens/signin.ts, signInPage). */
 export const notice = signal("");
 

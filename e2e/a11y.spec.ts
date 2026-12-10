@@ -29,7 +29,7 @@ async function greyOnSheets(page: Page): Promise<string[]> {
 for (const scheme of ["light", "dark"] as const) {
   test.describe(scheme, () => {
     test.use({ colorScheme: scheme });
-    for (const path of ["/", "/me", "/friends", "/settings", "/almanac", "/almanac/history", "/privacy", "/evening"]) {
+    for (const path of ["/", "/friends", "/settings", "/almanac", "/almanac/history", "/privacy", "/evening"]) {
       test(`${path} is accessible`, async ({ page }) => {
         const check = async () => {
           const { violations } = await new AxeBuilder({ page }).analyze();
@@ -58,14 +58,21 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.locator(".question-head")).toContainText(`${n + 1} от 10`);
       await expect(page.locator("h1.ask")).toBeFocused();
       await answer(page);
-      await expect(region).toHaveText(/^(Точно!|Вярно!|Близо, но не се брои\.|Не е това\.|Времето изтече\.)/);
+      await expect(region).toHaveText(/^(Точно!|Вярно!|Близо\.|Не е това\.|Времето изтече\.)/);
       // The verdict on the screen says nothing by itself: the region says it.
-      await expect(page.locator(".after .verdict")).not.toHaveAttribute("role");
+      await expect(page.locator(".q-word")).not.toHaveAttribute("role");
       if (n === 0) {
-        await expect(page.locator(".after .up-next-go")).toBeVisible();
-        // Once what fades in has (a colour mid-fade isn't one to judge).
+        await expect(page.locator("article.question.revealed .q-next")).toBeVisible();
+        // Once what fades in has (a colour mid-fade isn't one to judge); the stage's light sweeps for good.
         await page.waitForFunction(() =>
-          document.getAnimations().every((a) => !(a instanceof CSSAnimation) || a.playState !== "running"),
+          document
+            .getAnimations()
+            .every(
+              (a) =>
+                !(a instanceof CSSAnimation) ||
+                a.playState !== "running" ||
+                a.effect?.getComputedTiming().endTime === Number.POSITIVE_INFINITY,
+            ),
         );
         const { violations } = await new AxeBuilder({ page }).analyze();
         expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
@@ -83,11 +90,15 @@ for (const scheme of ["light", "dark"] as const) {
     await page.goto("/");
     await startDay(page);
     await playRun(page);
-    await expect(page.locator(".result-share")).toBeVisible();
+    await expect(page.locator(".day-share")).toBeVisible();
     // The rivals in (none yet: why), and the result's moment over (feel.ts: the dial's signs, the score), every part
     // as it stays.
     await expect(page.locator(".rivals")).toContainText("Още нямаш приятели.");
-    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Number.POSITIVE_INFINITY),
+    );
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     // The score's sheet in the sheet's ink.

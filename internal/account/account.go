@@ -71,25 +71,6 @@ var userFace = `coalesce(u.face, u.id % ` + strconv.Itoa(FaceCount) + `)`
 // Guest is a player without an email yet: their progress lives on this browser only.
 func (u *User) Guest() bool { return u.Email == "" }
 
-// Drawn is whether the player still has the name drawn for them (createUser): their animal and three digits.
-func (u User) Drawn() bool {
-	rest, ok := strings.CutPrefix(u.Name, AnimalOf(u.ID).Name+" ")
-	if !ok || len(rest) != 3 && len(rest) != 5 {
-		return false
-	}
-	return strings.Trim(rest, "0123456789") == ""
-}
-
-// TagDrawn is whether the player still has the tag drawn for them (draw): their animal's and four digits, or "new"
-// and nine. Name and tag are chosen apart (Rename), so each is drawn or not on its own.
-func (u User) TagDrawn() bool {
-	number := func(prefix string, n int) bool {
-		rest, ok := strings.CutPrefix(u.Tag, prefix)
-		return ok && len(rest) == n && strings.Trim(rest, "0123456789") == ""
-	}
-	return number(AnimalOf(u.ID).Tag, 4) || number("new", 9)
-}
-
 // MarshalJSON is a player as their own screen knows them: with Drawn, wherever they're sent.
 func (u User) MarshalJSON() ([]byte, error) {
 	type plain User
@@ -336,15 +317,15 @@ func (a *Accounts) Guest(ctx context.Context) (User, string, error) {
 	return u, token, err
 }
 
-// createUser makes a player with a name and a tag drawn for them, until they choose their own (one animal for both,
-// and a number: Animals), and the lowest face nobody has (none past FaceCount).
+// createUser makes a player with a name and a tag drawn for them, until they choose their own (draw: drawn.go), and
+// the lowest face nobody has (none past FaceCount).
 func createUser(tx *sql.Tx, email string) (User, error) {
 	now := store.Now()
 	var mail any
 	if email != "" {
 		mail = email
 	}
-	// The id picks the animal, so the player is made first, under a tag of its own, and named after.
+	// Made first, under a tag of its own, then named.
 	var u User
 	for range 50 {
 		tag := "new" + digits(9)
@@ -377,50 +358,6 @@ func createUser(tx *sql.Tx, email string) (User, error) {
 
 // FaceCount is how many faces there are (play.FaceCount: web/src/art/face.ts draws face n of them).
 const FaceCount = 62400
-
-// draw gives a player the name and tag drawn for them: their animal (Animals) and a
-// number, each free. Every tag of the animal taken, the tag is "new" and nine digits.
-func draw(tx *sql.Tx, id int64) (name, tag string, err error) {
-	if name, err = drawName(tx, id); err != nil {
-		return "", "", err
-	}
-	a := AnimalOf(id)
-	for i := range 60 {
-		tag = a.Tag + digits(4)
-		if i >= 50 {
-			tag = "new" + digits(9)
-		}
-		res, err := tx.Exec(`UPDATE OR IGNORE users SET tag = ? WHERE id = ?`, tag, id)
-		if err != nil {
-			return "", "", err
-		}
-		if n, _ := res.RowsAffected(); n == 1 {
-			return name, tag, nil
-		}
-	}
-	return "", "", errors.New("no free tag")
-}
-
-// drawName gives a player the name drawn for them, one no other player has: their animal and three digits, or, with
-// those hard to find free, five.
-func drawName(tx *sql.Tx, id int64) (string, error) {
-	a := AnimalOf(id)
-	for i := range 60 {
-		n := 3
-		if i >= 30 {
-			n = 5
-		}
-		name := a.Name + " " + digits(n)
-		res, err := tx.Exec(`UPDATE OR IGNORE users SET name = ?, name_key = ? WHERE id = ?`, name, NameKey(name), id)
-		if err != nil {
-			return "", err
-		}
-		if n, _ := res.RowsAffected(); n == 1 {
-			return name, nil
-		}
-	}
-	return "", errors.New("no free name")
-}
 
 // Session finds who a token signs in, and keeps the session alive while it's used: each day it's used (once a day at
 // most) its end moves SessionDays on, and renewed says so, for the browser's cookie to move on with it.
@@ -963,29 +900,4 @@ func (a *Accounts) fold(tx *sql.Tx, from, to int64) error {
 	_, err := tx.Exec(`UPDATE users SET name = ?, name_key = ?, tag = ? WHERE id = ?`, account.Name,
 		NameKey(account.Name), account.Tag, to)
 	return err
-}
-
-// Animal is what a new player is named after, until they choose: a name (with a number) and a tag (with digits).
-type Animal struct {
-	Name string // in Bulgarian, as players read it
-	Tag  string // in Latin letters, as tags are
-}
-
-// Animals are what new players are named after.
-var Animals = []Animal{
-	{"Лисица", "fox"}, {"Мечка", "bear"}, {"Котка", "cat"}, {"Заек", "hare"}, {"Таралеж", "hedgehog"}, {"Куче", "dog"},
-	{"Елен", "deer"}, {"Щъркел", "stork"}, {"Жаба", "frog"},
-}
-
-// AnimalOf is the animal a player is named after, by their id.
-func AnimalOf(userID int64) Animal { return Animals[max(userID, 0)%int64(len(Animals))] }
-
-// digits are n random digits, the first not a zero.
-func digits(n int) string {
-	lo := int64(1)
-	for range n - 1 {
-		lo *= 10
-	}
-	d, _ := rand.Int(rand.Reader, big.NewInt(9*lo))
-	return fmt.Sprint(lo + d.Int64())
 }

@@ -20,6 +20,7 @@
 
 import { answerAs, beside, closeable, flaws, kinds, panelFlaws, type Q, unseenAnswers } from "./kinds.ts";
 import {
+  aGuest,
   befriend,
   cutOrOverlapping,
   dayAs,
@@ -128,28 +129,25 @@ async function sideways(page: Page): Promise<string[]> {
   return wide ? [wide] : [];
 }
 
-/** What's wrong with the question showing, if anything: the clock over the count before an answer; after it, a
- * column of the answer's panel squeezed to nothing, the line of how everyone answered a few letters wide, „Напред“
- * off the screen's sides (#530: a phone's large text matched the on-its-side layout). */
+/** What's wrong with the question showing, if anything: the clock's chip over the count before an answer; after it,
+ * the verdict's column squeezed (the line of how everyone answered a few letters wide), „Напред“ off the screen's
+ * sides (#530: a phone's large text matched the on-its-side layout). */
 async function crowded(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
     const box = (s: string) => document.querySelector(s)?.getBoundingClientRect();
     const meet = (a?: DOMRect, b?: DOMRect) =>
-      !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-    const after = document.querySelector<HTMLElement>(".run-question.answered .after");
-    if (!after) {
-      if (meet(box(".question-head .count"), box(".question-top .timer .secs"))) out.push("the clock over the count");
+      !!a?.width && !!b?.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    if (!document.querySelector("article.qrun.revealed")) {
+      if (meet(box(".question-head .q-n"), box(".question-head .q-secs"))) out.push("the clock over the count");
       return out;
     }
-    const cols = getComputedStyle(after).gridTemplateColumns.split(" ").map(parseFloat);
-    if (cols.some((w) => w < 1)) out.push(`the panel's columns ${cols.join(" ")}`);
-    const crowd = document.querySelector<HTMLElement>(".after .crowd-says");
-    if (crowd) {
-      const wide = crowd.getBoundingClientRect().width / parseFloat(getComputedStyle(crowd).fontSize);
+    const known = document.querySelector<HTMLElement>(".q-said .q-known");
+    if (known) {
+      const wide = known.getBoundingClientRect().width / parseFloat(getComputedStyle(known).fontSize);
       if (wide < 6) out.push(`how everyone answered, ${wide.toFixed(1)} letters wide`);
     }
-    const go = box(".after .up-next-go");
+    const go = box("article.qrun.revealed .q-next");
     if (!go || go.left < 0 || go.right > document.documentElement.clientWidth) out.push("„Напред“ off the screen");
     return out;
   });
@@ -188,27 +186,16 @@ async function askedFits(page: Page, scrolls: boolean): Promise<string[]> {
   }, scrolls);
 }
 
-/** An answer's panel packed (its parts at its gap, none pulled apart, „Напред“ at its own height: a panel stretched
- * to a height of its own swelled it from 56 to 80px), and a choice's „ти“, share and sign beside its words where one
- * line has room for them all (never dropped under one short word: #604's 9rem basis). */
+/** An answer's page packed: „Напред“ at its own height (a slab stretched to a height of its own swelled it from 56 to
+ * 80px), and a choice's sign beside its words where one line has room for them all (never dropped under one short
+ * word: #604's 9rem basis). */
 async function packed(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
-    const after = document.querySelector<HTMLElement>(".after");
-    if (!after) return ["no answer's panel"];
-    const gap = Number.parseFloat(getComputedStyle(after).rowGap) || 0;
-    const flow = [...after.children].filter(
-      (e): e is HTMLElement =>
-        e instanceof HTMLElement && e.offsetHeight > 0 && getComputedStyle(e).position === "static",
-    );
-    flow.slice(1).forEach((e, i) => {
-      const prev = flow[i] as HTMLElement;
-      const apart = e.offsetTop - (prev.offsetTop + prev.offsetHeight);
-      if (e.offsetLeft === prev.offsetLeft && apart > gap + 1) out.push(`${e.className} ${Math.round(apart)}px apart`);
-    });
-    const go = after.querySelector<HTMLElement>(".up-next-go");
-    const tall = Number.parseFloat(getComputedStyle(go ?? after).minHeight) || 0;
-    if (go && go.offsetHeight > tall + 1) out.push(`„Напред“ ${go.offsetHeight}px tall, not ${tall}px`);
+    const go = document.querySelector<HTMLElement>("article.qrun.revealed .q-next");
+    if (!go) return ["no „Напред“"];
+    const tall = Number.parseFloat(getComputedStyle(go).minHeight) || 0;
+    if (go.offsetHeight > tall + 1) out.push(`„Напред“ ${go.offsetHeight}px tall, not ${tall}px`);
     for (const row of document.querySelectorAll<HTMLElement>(".choices > .option:is(.right, .wrong)")) {
       const words = row.querySelector<HTMLElement>(".option-words");
       const end = row.querySelector<HTMLElement>(".row-end");
@@ -237,7 +224,7 @@ async function startsInSight(page: Page, scrolls: boolean): Promise<string[]> {
     const pic = document.querySelector("article.question > .picture")?.getBoundingClientRect();
     if (pic && pic.height < 119) out.push(`the picture shrunk to ${Math.round(pic.height)}px`);
     if (!scrolls) return out;
-    const head = document.querySelector(".question-top")?.getBoundingClientRect().bottom ?? 0;
+    const head = document.querySelector(".question-head")?.getBoundingClientRect().bottom ?? 0;
     const first = document.querySelector(
       `article.question .answering :is(.options > .option, .keypad .key, .match-item, .split-card.top, .tf-options > .option)`,
     );
@@ -366,7 +353,7 @@ async function placeFlaws(page: Page): Promise<string[]> {
   ];
 }
 
-/** Answers whatever question shows, without the pointer's checks: at twice the text „Готово“ and „Отговори“ stay at
+/** Answers whatever question shows, without the pointer's checks: at twice the text „Готово“ stays at
  * the screen's foot over what scrolls under them, which a player scrolls past and a test's click won't. */
 async function answerAnyhow(page: Page): Promise<void> {
   const q = page.locator("article.question");
@@ -374,7 +361,7 @@ async function answerAnyhow(page: Page): Promise<void> {
   const tap = (l: ReturnType<Page["locator"]>) => l.dispatchEvent("click");
   if (await q.locator(".keypad").count()) {
     for (const k of "1900") await tap(q.locator(".keypad").getByRole("button", { name: k, exact: true }));
-    await tap(q.getByRole("button", { name: "Отговори" }));
+    await tap(q.getByRole("button", { name: "Готово" }));
   } else if (await q.locator(".sortable-list").count()) {
     await tap(q.getByRole("button", { name: "Готово" }));
   } else if (await q.locator(".match").count()) {
@@ -396,7 +383,7 @@ async function answerAnyhow(page: Page): Promise<void> {
 /** On to the next question, by „Напред“ (or by itself, if the game moved on first). */
 const next = (page: Page) =>
   page
-    .locator(".after .up-next-go")
+    .locator("article.question.revealed .q-next")
     .dispatchEvent("click", undefined, { timeout: 5000 })
     .catch(() => {}); // moved on by itself
 
@@ -503,7 +490,7 @@ for (const size of sizes)
         const asked = await byDayAndNight(page, async () => [...(await sideways(page)), ...(await crowded(page))]);
         expect.soft(asked, "the day's first question, asked").toEqual([]);
         await answerAnyhow(page);
-        await expect(page.locator(".after .up-next-go")).toBeVisible({ timeout: 40_000 });
+        await expect(page.locator("article.question.revealed .q-next")).toBeVisible({ timeout: 40_000 });
         await settled(page);
         const said = await byDayAndNight(page, async () => [...(await sideways(page)), ...(await crowded(page))]);
         expect.soft(said, "the day's first question, answered").toEqual([]);
@@ -531,7 +518,7 @@ for (const size of sizes)
         expect.soft(ring?.width ?? 0, "the result's dial too small").toBeGreaterThanOrEqual(200);
 
         // A new player's places, the day played.
-        for (const path of ["/almanac", "/me", "/friends", "/settings"]) {
+        for (const path of ["/almanac", "/friends", "/settings"]) {
           await page.goto(path);
           await expect(page.locator("main :is(h1, h2)").first()).toBeVisible();
           await settled(page);
@@ -578,7 +565,7 @@ for (const size of sizes)
             if (n === 3 && how === "right" && browserName === "chromium")
               expect(await questionsKept(page), "the questions over, kept in memory").toEqual([]);
             // At the usual text, what answers it and its action whole in sight; at twice it, each control a scroll
-            // away, never only under „Готово“, „Отговори“ or the head, nor off the screen's side.
+            // away, never only under „Готово“ or the head, nor off the screen's side.
             const asked = await byDayAndNight(page, async () => [
               ...(browserName === "chromium" ? await spaced(page, q) : []),
               ...(await flaws(page)),
@@ -593,7 +580,7 @@ for (const size of sizes)
             expect.soft(asked, `${where}, asked`).toEqual([]);
 
             await answerAs(page, q, how);
-            await expect(page.locator(".after .up-next-go")).toBeVisible({ timeout: 40_000 });
+            await expect(page.locator("article.question.revealed .q-next")).toBeVisible({ timeout: 40_000 });
             await settled(page);
             await shot(`${name}-after-${how}`);
             const said = await byDayAndNight(page, async () => [
@@ -604,7 +591,7 @@ for (const size of sizes)
                 ? [
                     // The panel's parts a scroll of the panel away, „Напред“ at its foot over none of them; the
                     // answers (the right one, the whole order) a scroll of the page away, above the panel.
-                    ...(await outOfReach(page, ".after > :not(.up-next)", ".after")),
+                    ...(await outOfReach(page, "article.qrun.revealed :is(.q-said, .q-fact, .q-next)")),
                     ...(await outOfReach(page, "article.question .options .option")),
                     ...(laptop ? [] : await landed(page)),
                   ]
@@ -626,7 +613,6 @@ for (const size of sizes)
         await daysPlayed(page, 1, 2, 3, 4);
         const places = [
           "/",
-          "/me",
           `/players/${kept.tag}`,
           "/friends",
           "/almanac",
@@ -648,15 +634,6 @@ for (const size of sizes)
             await settled(page);
             expect.soft(await byDayAndNight(page, () => placeFlaws(page)), `${path}${at}`).toEqual([]);
             if (path === "/") {
-              // The streak's words inside its card.
-              const out = await page
-                .locator(".streak-chip")
-                .evaluate((chip) =>
-                  [...chip.querySelectorAll("*")].some(
-                    (e) => e.getBoundingClientRect().right > chip.getBoundingClientRect().right + 1,
-                  ),
-                );
-              expect.soft(out, `the streak's words past its card${at}`).toBe(false);
               // „Играй“ (or „Продължи“) on the first screen, over the places' bar, at every text size.
               const go = await page.evaluate(() => {
                 const bar = document.querySelector(".places-foot")?.getBoundingClientRect();
@@ -759,7 +736,7 @@ for (const size of sizes)
           expect.soft(off, `a chapter's pages past the screen${at}`).toEqual([]);
         }
         // The day played (as the server has it, none right; drawn all right), three chapters risen to „Много добър 5“,
-        // the best grade with them: its ladder the four grades, the one reached named.
+        // the best grade with them on paper, its grade named whole.
         const run = (await (await page.request.post("/api/day", { data: {} })).json()) as { id: number };
         await givenUp(page, run.id);
         for (const percent of passes) {
@@ -767,14 +744,12 @@ for (const size of sizes)
           const at = big ? `, ${percent} %` : "";
           await rose(page, 3, ["history", "movies", "sports"]);
           await page.goto("/");
-          await expect(page.locator(".result .perfect")).toBeVisible();
-          await expect(page.locator(".rankup .rankup-name")).toHaveText(/^Много\sдобър\s5$/);
-          await expect(page.locator(".rankup .ladder > li")).toHaveCount(4);
-          await expect(page.locator(".rankup .ladder > .now .ladder-name")).toHaveText(/^Много\sдобър\s5$/);
+          await expect(page.locator(".result .after-line")).toHaveText("Знаеш и десетте.");
+          await expect(page.locator(".rankup .rankup-grade")).toHaveText(/^Много\sдобър\s5$/);
           await settled(page);
           expect.soft(await byDayAndNight(page, () => placeFlaws(page)), `ten of ten, a grade risen${at}`).toEqual([]);
           const lines = await page.evaluate(() =>
-            [".score-n", ".rankup-name"].map((s) => {
+            [".score-n", ".rankup-grade"].map((s) => {
               const el = document.querySelector(s);
               if (!el) return `${s} missing`;
               const r = el.getBoundingClientRect();
@@ -787,99 +762,54 @@ for (const size of sizes)
       });
     });
 
-/** Where the page landed for an answer with large text on a phone (the panel under the answers, „Напред“ stuck at
- * the screen's foot over what scrolls under it): the head's foot between two parts, never across one; the verdict
- * under the head; the fact's first line whole over „Напред“'s foot (its fade with it), or, where the verdict and what
- * it says leave no room for it, the fact whole under the foot, a scroll away (DESIGN.md, Play). */
+/** Where the page is for an answer with large text on a phone: the verdict there, and „Напред“ in the page's flow
+ * under the answers, never a sheet stuck at the screen's foot over what scrolls under it (DESIGN.md, Play); each a
+ * scroll away (outOfReach). */
 async function landed(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
-    const box = (s: string) => document.querySelector(s)?.getBoundingClientRect();
-    const head = box(".question-top")?.bottom ?? 0;
-    for (const el of document.querySelectorAll(
-      "article.question > :is(.q-leaf, .picture), article.question .answering :is(.option, .hint, .clues > *, .clues-next)",
-    )) {
-      const r = el.getBoundingClientRect();
-      if (r.height && r.top < head - 1 && r.bottom > head + 1)
-        out.push(`cut by the head: ${el.className} [${Math.round(r.top)}–${Math.round(r.bottom)}]`);
-    }
-    const verdict = box(".after > .verdict");
-    const foot = box(".after .after-foot")?.top ?? innerHeight;
-    if (!verdict) return [...out, "no verdict"];
-    if (verdict.top < head - 1) out.push(`the verdict under the head [${Math.round(verdict.top)}]`);
-    const line = document.querySelector<HTMLElement>(".after .fact p:last-child");
-    const told = line
-      ? line.getBoundingClientRect().top + (Number.parseFloat(getComputedStyle(line).lineHeight) || 24)
-      : verdict.bottom;
-    const fact = line?.parentElement?.getBoundingClientRect();
-    const room = told - verdict.top <= foot - head - 12;
-    if (told > foot + 1 && (room || !fact || fact.top < foot - 1))
-      out.push(`the fact's first line under „Напред“ [${Math.round(told)} > ${Math.round(foot)}]`);
+    if (!document.querySelector(".q-said .q-word")) out.push("no verdict");
+    const go = document.querySelector<HTMLElement>("article.qrun.revealed .q-next");
+    if (!go) return [...out, "no „Напред“"];
+    const at = getComputedStyle(go).position;
+    if (at !== "static") out.push(`„Напред“ ${at}, not in the page's flow`);
     return out;
   });
 }
 
-/** Where an answer ended, at the usual text: the player's row and the right one under the head and over „Напред“;
- * nothing over the answers (the panel under them, never across a row: a docked panel cut them); the verdict in sight
- * over „Напред“; the page moved no further than to show the fact's first two lines over it, or on to the edge of
- * what the head would cut there; never a scrap of the sheet, the picture or a row left under the head's foot
- * (DESIGN.md, Play). */
+/** Where an answer ended, at the usual text (DESIGN.md, Play): the verdict in sight on the screen; „Напред“ in the
+ * page's flow under the answers, never a sheet over them; the right row (or rows) lime edge to edge. */
 async function answerInPlace(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
-    const after = document.querySelector(".after") as HTMLElement;
-    const foot = after.querySelector(".after-foot") as HTMLElement;
-    const sticky = getComputedStyle(foot).position === "sticky";
-    const footH = sticky ? foot.getBoundingClientRect().height : 0;
-    const footTop = sticky ? foot.getBoundingClientRect().top : innerHeight;
-    const head = document.querySelector(".question-top")?.getBoundingClientRect().bottom ?? 0;
-    const rows = [...document.querySelectorAll("article.question button.option:is(.right, .wrong)")];
-    for (const row of rows) {
-      const r = row.getBoundingClientRect();
-      if (r.top < head - 1) out.push(`a row under the head: ${row.textContent}`);
-      if (r.bottom > footTop + 1) out.push(`a row under „Напред“: ${row.textContent}`);
+    const word = document.querySelector(".q-said .q-word")?.getBoundingClientRect();
+    if (!word || word.bottom < 0 || word.top > innerHeight) out.push("the verdict out of sight");
+    const go = document.querySelector<HTMLElement>("article.qrun.revealed .q-next");
+    if (!go) return [...out, "no „Напред“"];
+    if (getComputedStyle(go).position !== "static") out.push("„Напред“ out of the page's flow");
+    const answers = document.querySelector("article.qrun .answering")?.getBoundingClientRect();
+    if (answers?.height && go.getBoundingClientRect().top < answers.bottom - 1) out.push("„Напред“ over the answers");
+    const page = document.querySelector("article.qrun");
+    if (!page) return out;
+    const probe = page.appendChild(document.createElement("i"));
+    probe.style.background = "var(--lime)";
+    const lime = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    for (const row of document.querySelectorAll("article.qrun .options > .option.right")) {
+      const bg = getComputedStyle(row).backgroundColor;
+      if (bg !== lime) out.push(`the right row ${bg}, not lime: ${row.textContent}`);
     }
-    const parts = [
-      ...document.querySelectorAll(
-        "article.question > :is(.q-leaf, .picture), article.question .answering :is(.options > *, .clues > *, .clues-next)",
-      ),
-    ].map((el) => ({ el, r: el.getBoundingClientRect() }));
-    for (const { el, r } of parts)
-      if (r.height && r.top < head - 1 && r.bottom > head + 1 && !rows.includes(el))
-        out.push(`a scrap under the head: ${el.className} [${Math.round(r.top)}–${Math.round(r.bottom)}]`);
-    // Nothing over the answers: the panel comes under them.
-    const panel = after.getBoundingClientRect();
-    for (const { el, r } of parts)
-      if (r.height && el.closest(".answering") && r.bottom > panel.top + 1)
-        out.push(`a row under the panel: ${el.className} [${Math.round(r.top)}–${Math.round(r.bottom)}]`);
-    const verdict = after.firstElementChild?.getBoundingClientRect();
-    if (!verdict || verdict.top < head - 1 || verdict.bottom > footTop + 1) out.push("the verdict out of sight");
-    const fact = after.querySelector<HTMLElement>(".fact p:last-child");
-    const lines = fact
-      ? fact.getBoundingClientRect().top + 2 * (Number.parseFloat(getComputedStyle(fact).lineHeight) || 24)
-      : (verdict?.bottom ?? 0);
-    const need = scrollY + lines + footH + 8 - innerHeight;
-    const edge = parts.some(({ r }) => r.height && Math.abs(r.bottom - head) <= 2);
-    // (On a laptop the panel beside the question shows whole: beside, below.)
-    const sheet = document.querySelector("article.question .q-leaf")?.getBoundingClientRect();
-    const besides = !!sheet && panel.left >= sheet.right;
-    if (!besides && scrollY > Math.max(0, need) + 2 && !edge)
-      out.push(`moved ${Math.round(scrollY - need)}px further than it needs`);
     return out;
   });
 }
 
-/** A miss of a choice says the right answer in words, in the panel right under the verdict and how many got it (when
- * that's said); not where the question names it, nor under a choice of pictures, each named under it. */
+/** A miss of a choice of words lights the right row, its words the answer's: the verdict over it says the miss. */
 async function rightSaid(page: Page, q: Q): Promise<void> {
-  if (q.type !== "choice" && q.type !== "clues") return;
-  const word = String(q.answer).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const named = new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, "iu").test(q.text);
-  const said = page.locator(".after .right-said");
-  if (q.pictures || named) return expect.soft(said, `${q.id}: the right answer said again`).toHaveCount(0);
-  await expect
-    .soft(page.locator(".after > .verdict + .right-said, .after > .verdict + .crowd-says + .right-said"), q.id)
-    .toHaveText(`Вярно е: ${q.answer}.`);
+  if (q.type !== "choice" || q.pictures) return;
+  const right = page.locator("article.qrun.revealed .options > .option.right");
+  await expect.soft(right, q.id).toHaveCount(1);
+  const words = await right.evaluate((e) => (e.textContent ?? "").replaceAll("­", "").replace(/\s+/g, " "));
+  expect.soft(words, q.id).toContain(String(q.answer));
 }
 
 /** The browser's own text size (its setting, not the page's): in Chromium the font size it starts every page at,
@@ -909,7 +839,7 @@ test.describe("every kind of question at a phone's own large text, 24 and 32px, 
         await settled(page);
         expect([...(await crowded(page)), ...(await sideways(page))], `${where}, asked`).toEqual([]);
         await answerAnyhow(page);
-        await expect(page.locator(".after .up-next-go")).toBeVisible({ timeout: 40_000 });
+        await expect(page.locator("article.question.revealed .q-next")).toBeVisible({ timeout: 40_000 });
         await settled(page);
         expect([...(await crowded(page)), ...(await sideways(page))], `${where}, answered`).toEqual([]);
       };
@@ -931,7 +861,7 @@ test.describe("every kind of question at a phone's own large text, 24 and 32px, 
 });
 
 // A laptop's short screen (a browser's bars take what's left of 768): every kind, at its longest, has its action
-// („Готово“, „Отговори“) in sight while the clock runs, and its answer beside it, the fact whole in sight.
+// („Готово“) in sight while the clock runs, and its answer beside it, the fact whole in sight.
 test.describe("on a laptop, 1366 × 650", () => {
   test.use({ viewport: { width: 1366, height: 650 }, isMobile: false, hasTouch: false });
 
@@ -953,21 +883,21 @@ test.describe("on a laptop, 1366 × 650", () => {
         await expect(page.locator("article.question .answering")).toBeVisible();
         await settled(page);
         if (["number", "order", "match"].includes(q.type)) {
-          const box = await page.locator(".answering .btn.primary").first().boundingBox();
+          const box = await page.locator(".answering :is(.btn.primary, .key.ok)").first().boundingBox();
           expect.soft(box && box.y + box.height, `${where}: its action below the screen`).toBeLessThanOrEqual(650);
         }
         // A picture over the question: right under its sheet, and whole on the screen with it.
         if (q.image) {
           const at = await page.evaluate(() => {
-            const sheet = document.querySelector(".run-question > .q-leaf")?.getBoundingClientRect();
-            const pic = document.querySelector(".run-question > .picture")?.getBoundingClientRect();
+            const sheet = document.querySelector("article.qrun .q-head .q-text")?.getBoundingClientRect();
+            const pic = document.querySelector("article.qrun .q-head .picture")?.getBoundingClientRect();
             return sheet && pic ? { gap: pic.top - sheet.bottom, bottom: pic.bottom } : null;
           });
           expect.soft(at?.bottom, `${where}: its picture below the screen`).toBeLessThanOrEqual(650);
           expect.soft(at?.gap, `${where}: its picture away from its sheet`).toBeLessThanOrEqual(24);
         }
         await answerAs(page, q, how);
-        await expect(page.locator(".after .up-next-go")).toBeVisible({ timeout: 40_000 });
+        await expect(page.locator("article.question.revealed .q-next")).toBeVisible({ timeout: 40_000 });
         await settled(page);
         expect.soft(await beside(page), `${where}, answered ${how}`).toEqual([]);
         if (how === "wrong") await rightSaid(page, q);
@@ -977,11 +907,11 @@ test.describe("on a laptop, 1366 × 650", () => {
 });
 
 // A number's pad has the most to fit under its question: on a phone of a usual height, the longest number question
-// the bank has (the real bank's too, where it's here) leaves the pad and „Отговори“ whole in sight under it.
+// the bank has (the real bank's too, where it's here) leaves the pad and its „Готово“ whole in sight under it.
 test.describe("a number's pad on a 375 × 812 phone", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 
-  test("the longest number questions: every key and „Отговори“ in sight", async ({ page }) => {
+  test("the longest number questions: every key and „Готово“ in sight", async ({ page }) => {
     const all = kinds().filter((k) => k.q.type === "number");
     await page.goto("/");
     await dealt(
@@ -997,27 +927,9 @@ test.describe("a number's pad on a 375 × 812 phone", () => {
       await settled(page);
       expect.soft(await unseenAnswers(page), `${name} (${q.id})`).toEqual([]);
       await answerAs(page, q, "right");
-      await expect(page.locator(".after .up-next-go")).toBeVisible({ timeout: 40_000 });
+      await expect(page.locator("article.question.revealed .q-next")).toBeVisible({ timeout: 40_000 });
       await next(page);
     }
-  });
-});
-
-test.describe("turned", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-  test.skip(({ browserName }) => browserName === "firefox", "a computer's Firefox has no touch screen");
-
-  test("a phone turned mid-question has the head small on its side, and its size back upright", async ({ page }) => {
-    await page.goto("/");
-    await startDay(page);
-    const head = page.locator(".question-top");
-    await expect(page.locator(".question-head")).toContainText("1 от 10");
-    await expect(head).not.toHaveClass(/stuck/);
-    await page.setViewportSize({ width: 844, height: 390 });
-    await expect(head).toHaveClass(/stuck/);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(head).not.toHaveClass(/stuck/);
-    await expect(head).toHaveCSS("margin-bottom", "0px");
   });
 });
 
@@ -1046,8 +958,8 @@ test("Настройки' three-way switch: every choice on one line, on a 320px
   }
 });
 
-// Between a phone and a laptop (a tablet upright), the page a phone's column in the middle, the places' bar under it
-// as wide: never a phone's page stretched from edge to edge. (A laptop with the browser's text at twice its size is the
+// Between a phone and a laptop (a tablet upright), the page a phone's column in the middle, the places' words in
+// the bar at its foot as wide: never a phone's page stretched from edge to edge. (A laptop with the browser's text at twice its size is the
 // same case, its media queries counted in that text; a style on the page, as textAt sets it, doesn't move them.)
 test.describe("a tablet, 768 × 1024", () => {
   test.use({ viewport: { width: 768, height: 1024 } });
@@ -1056,11 +968,16 @@ test.describe("a tablet, 768 × 1024", () => {
     for (const path of ["/", "/almanac", "/friends"]) {
       await page.goto(path);
       await expect(page.locator("main :is(h1, h2)").first()).toBeAttached();
-      const [main = 0, bar = 0] = await page.evaluate(() =>
-        ["#main", ".places-foot"].map((s) => document.querySelector(s)?.getBoundingClientRect().width ?? 0),
-      );
+      // The bar at the foot spans the screen (the mockup's, flat); its words keep to the column's width in its middle.
+      const [main = 0, words = 0] = await page.evaluate(() => {
+        const links = [...document.querySelectorAll(".places-foot a")].map((a) => a.getBoundingClientRect());
+        return [
+          document.querySelector("#main")?.getBoundingClientRect().width ?? 0,
+          links.length ? Math.max(...links.map((r) => r.right)) - Math.min(...links.map((r) => r.left)) : 0,
+        ];
+      });
       expect.soft(main, `${path}: the column`).toBeLessThanOrEqual(40 * 16 + 1);
-      expect.soft(bar, `${path}: the places' bar`).toBeLessThanOrEqual(40 * 16 + 1);
+      expect.soft(words, `${path}: the places' words`).toBeLessThanOrEqual(40 * 16 + 1);
     }
   });
 });
@@ -1123,7 +1040,7 @@ test.describe("a short wide window with a mouse, 640 × 400", () => {
     expect(await sideways(page)).toEqual([]);
     await startDay(page);
     await expect(page.locator(".question-head")).toContainText("1 от 10");
-    await expect(page.locator(".question-top")).toHaveClass(/stuck/);
+    await expect(page.locator(".question-head")).toBeInViewport();
   });
 });
 
@@ -1141,7 +1058,6 @@ for (const viewport of [
         const r = document.querySelector(selector)?.getBoundingClientRect();
         return r ? r.bottom <= innerHeight + 1 : false;
       }, selector);
-
     test("the count's „Отказ“ within the screen", async ({ page }) => {
       await page.goto("/");
       await page.getByRole("button", { name: "Играй", exact: true }).click();
@@ -1154,7 +1070,7 @@ for (const viewport of [
 test.describe("on a laptop, Настройки and Вход", () => {
   test.use({ viewport: { width: 1366, height: 900 }, isMobile: false, hasTouch: false });
 
-  test("are Профил's width: a field, a switch no further from its words", async ({ page }) => {
+  test("are a sheet's width: a field, a switch no further from its words", async ({ page }) => {
     for (const path of ["/signin", "/settings"]) {
       await page.goto(path);
       await expect(page.locator("main :is(h1, h2)").first()).toBeVisible();
@@ -1202,7 +1118,7 @@ test.describe("a finger's room", () => {
 
   test("every control on its own has 44px to tap", async ({ page }) => {
     test.setTimeout(90_000);
-    for (const path of ["/", "/settings", "/me", "/almanac", "/friends", "/evening"]) {
+    for (const path of ["/", "/settings", "/almanac", "/friends", "/evening"]) {
       await page.goto(path);
       await expect(page.locator("main :is(h1, h2)").first()).toBeVisible();
       expect(await smallTargets(page), path).toEqual([]);
@@ -1222,9 +1138,9 @@ test.describe("a finger's room", () => {
     const asked = await (await browser.newContext()).newPage();
     await page.goto("/");
     await befriend(page, friend);
-    await asks.goto("/friends");
-    await asks.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
+    await aGuest(asks);
     await playedBefore(asks, 1);
+    await asks.goto("/friends");
     const tag = await page.evaluate(async () => (await (await fetch("/api/me")).json()).user.tag as string);
     await asks.getByLabel("Потребителско име или имейл на приятел").fill(`@${tag}`);
     await asks.getByRole("button", { name: "Добави", exact: true }).click();
@@ -1234,8 +1150,7 @@ test.describe("a finger's room", () => {
     await page.getByLabel("Потребителско име или имейл на приятел").fill("someone@example.com");
     await page.getByRole("button", { name: "Добави", exact: true }).click();
     await expect(page.locator(".waiting")).toContainText("someone@example.com");
-    await asked.goto("/friends");
-    await asked.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
+    await aGuest(asked);
     const player = await asked.evaluate(async () => (await (await fetch("/api/me")).json()).user.tag as string);
     await page.getByLabel("Потребителско име или имейл на приятел").fill(`@${player}`);
     await page.getByRole("button", { name: "Добави", exact: true }).click();
@@ -1254,21 +1169,10 @@ test.describe("a finger's room", () => {
     await page.getByRole("button", { name: "Потвърди" }).click();
     await expect(page.getByRole("button", { name: "Излез от другите устройства" })).toBeVisible();
     expect(await smallTargets(page), "/settings").toEqual([]);
-    await page.route("**/api/me/news", (route) =>
-      route.fulfill({
-        json: {
-          ink: 3,
-          chapters: [
-            { chapter: "history", ink: 2, facts: ["his-002", "his-003"] },
-            { chapter: "movies", ink: 1, facts: ["mov-001"] },
-          ],
-        },
-      }),
-    );
     const run = (await (await page.request.post("/api/day", { data: {} })).json()) as { id: number };
     await givenUp(page, run.id);
     await page.goto("/");
-    await expect(page.locator(".ink-row")).toBeVisible();
+    await expect(page.locator(".after-line")).toBeVisible();
     expect(await smallTargets(page), "/, the day played").toEqual([]);
     await friend.context().close();
     await asks.context().close();
@@ -1276,7 +1180,7 @@ test.describe("a finger's room", () => {
   });
 });
 
-// The questions gone over (the review under a game's result), with twice the text on a 320px phone: a number's scale
+// The questions gone over (the review under the day's result), with twice the text on a 320px phone: a number's scale
 // (its numbers, a mark at an end too) and a right answer's long words keep to the screen's width.
 test.describe("the questions gone over, twice the text, 320 × 568", () => {
   test.use({ viewport: { width: 320, height: 568 }, bypassCSP: true });
@@ -1287,11 +1191,14 @@ test.describe("the questions gone over, twice the text, 320 × 568", () => {
     // (Not groups: a kind on its way out, slow to play through in WebKit at this size.)
     const all = kinds().filter((k) => k.q.type !== "split");
     await page.goto("/");
+    // Dealt as the day (only the day's result goes over its questions, on Днес).
     await dealt(
       page,
       all.map((k) => k.q.id),
+      "day",
     );
-    await playDealt(page);
+    await page.goto("/");
+    await startDay(page);
     for (const [n, { q }] of all.entries()) {
       await expect(page.locator(".question-head")).toContainText(`${n + 1} от ${all.length}`, { timeout: 10_000 });
       await expect(page.locator("article.question .answering")).toBeVisible();

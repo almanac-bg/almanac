@@ -1,16 +1,19 @@
-// Another player's profile, by their tag (/players/tag), laid out as Профил is (screens/me.ts: one column, on a big
-// screen too): the same head (their avatar, their name and tag, and their streak as it is now under them, never an
-// ended one's), a card of how you stand with
-// them under it (friends, or the request either way), and the same „Оценки“ (ui.ts:
-// profileHead, sealsSection). Nothing that's only theirs (play/profile.go: no week's forgiving), and nothing that's
-// only one's own (Смени, Настройки). One's own, opened by its tag, is Профил: the page goes there (ui.ts, profileHref,
-// links there already).
+// Another player's Алманах, by their tag (/players/tag), on the book's night blue: „‹ Приятели“, their book's title
+// page (their face, „Алманахът на“, their name and @username, what their book knows and their days in a row as they
+// are now, never an ended streak's), how you stand with them on a paper strip under it (friends, or the request
+// either way), and their contents, read only: a line a chapter, its seal, name, grade and ink (screens/almanac.ts,
+// titlePage and contentsLine). Nothing that's only theirs (play/profile.go: no pencil, no week's forgiving, no
+// entries), nothing that's only one's own (another face, Настройки). One's own, opened by its tag, is one's own book:
+// the page goes there (ui.ts, profileHref, links there already). A tag nobody has is said so; a page that couldn't
+// load is said so too, with „Опитай пак“, never as a tag nobody has.
 
-import { api, errorText } from "../lib/api.ts";
+import { ApiError, api, errorText } from "../lib/api.ts";
 import { type Child, h, lifetime, signal } from "../lib/dom.ts";
+import { onStage } from "../lib/heat.ts";
 import { go, title } from "../lib/router.ts";
-import { checkNews, user } from "../state.ts";
-import { avatar, type ChapterRank, isOwnTag, nameWords, profileHead, sealsSection } from "../ui.ts";
+import { chapters, checkNews, user } from "../state.ts";
+import { avatar, back, type ChapterRank, failure, isOwnTag } from "../ui.ts";
+import { contentsLine, titlePage } from "./almanac.ts";
 
 interface Profile {
   name: string;
@@ -25,55 +28,81 @@ interface Profile {
 }
 
 export function playerProfile([tag]: string[]): Child {
-  // One's own: Профил, the page with what's one's own on it.
+  // One's own: one's own book, the page with what's one's own on it.
   if (isOwnTag(tag ?? "")) {
-    go("/me", true);
+    go("/almanac", true);
     return null;
   }
   title(`@${tag}`);
+  onStage("book");
   const profile = signal<Profile | null>(null);
-  const error = signal("");
-  // The page gone, a profile still on its way does nothing: never Профил in place of the page gone to meanwhile.
+  const failed = signal<unknown>(null);
+  // The page gone, a profile still on its way does nothing: never one's own book in place of the page gone to meanwhile.
   const life = lifetime();
-  const load = () =>
-    api<Profile>("GET", `/api/players/${tag}`).then(
+  const load = () => {
+    failed.set(null);
+    return api<Profile>("GET", `/api/players/${tag}`).then(
       (p) => {
         if (life.aborted) return;
-        // One's own by another spelling of it (the server's word): Профил too.
-        if (p.me) return go("/me", true);
+        // One's own by another spelling of it (the server's word): one's own book too.
+        if (p.me) return go("/almanac", true);
         profile.set(p);
         title(p.name);
       },
-      (err) => error.set(errorText(err)),
+      (err) => {
+        if (life.aborted) return;
+        if (err instanceof ApiError && err.status === 404) title("Няма такъв профил");
+        failed.set(err);
+      },
     );
-  load();
-  return h("section", { class: "screen me" }, (): Child => {
+  };
+  void load();
+  return h("section", { class: "screen book player-book" }, back("/friends", "Приятели"), (): Child => {
     const p = profile();
-    if (error() && !p) {
-      return [
-        h("h1", null, "Няма такъв профил"),
-        h("p", { class: "lead" }, error()),
-        h("a", { class: "btn primary", href: "/friends" }, "Към Приятели"),
-      ];
+    const err = failed();
+    if (err && !p) {
+      if (err instanceof ApiError && err.status === 404)
+        return h(
+          "div",
+          { class: "stage-says" },
+          h("h1", { class: "page-h" }, "Няма такъв профил"),
+          h("p", { class: "lead" }, "Никой не играе с това потребителско име. Може би връзката е стара."),
+          h("a", { class: "btn primary", href: "/friends" }, "Към Приятели"),
+        );
+      return h(
+        "div",
+        { class: "paper slip" },
+        failure(err, () => void load(), ["/friends", "Към Приятели"]),
+      );
     }
-    if (!p) return h("p", { class: "muted" }, "…");
+    if (!p) return null;
+    const ink = p.ranks.reduce((n, r) => n + r.ink, 0);
+    const rankOf = (id: string) => p.ranks.find((r) => r.chapter === id);
     return h(
       "div",
-      { class: "me-intro" },
-      profileHead(
-        h("span", { class: "me-avatar" }, avatar(p.face, { size: "l", name: p.name })),
-        nameWords(p.name),
-        p.tag,
-        () => p.streak,
+      { class: "player-spread" },
+      h(
+        "div",
+        { class: "book-leaf player-title" },
+        titlePage(avatar(p.face, { size: "l", name: p.name }), p.name, p.tag, { ink, streak: p.streak }),
       ),
       relation(p, load),
-      sealsSection(p.ranks, h("p", { class: "seals-none" }, "Още няма оценка.")),
+      h(
+        "div",
+        { class: "book-leaf player-toc" },
+        h("h2", { class: "book-h" }, "Съдържание"),
+        h(
+          "ol",
+          { class: "toc", "aria-label": "Съдържание" },
+          chapters.map((c) => contentsLine(c.id, rankOf(c.id)?.level ?? 0, rankOf(c.id)?.ink ?? 0)),
+        ),
+      ),
     );
   });
 }
 
-/** How the viewer stands with them, a card under the head: a kicker that names it („Приятели“, or the request); as
- * friends, that you see each other's day; else ask to be friends, or answer their asking. */
+/** How the viewer stands with them, a paper strip under their title page: its label („Приятели“, the request, „Не
+ * сте приятели“); as friends, that you see each other's day; else ask to be friends, or answer their asking. */
 function relation(p: Profile, reload: () => Promise<unknown>): Child {
   const busy = signal(false);
   const note = signal<{ text: string; bad?: boolean } | null>(null);
@@ -141,8 +170,8 @@ function relation(p: Profile, reload: () => Promise<unknown>): Child {
   }
   return h(
     "section",
-    { class: "player-actions" },
-    h("h2", { class: "kicker" }, kicker),
+    { class: "paper strip player-actions" },
+    h("h2", { class: "label" }, kicker),
     body,
     actions ? h("div", { class: "player-buttons" }, actions) : null,
     () => {

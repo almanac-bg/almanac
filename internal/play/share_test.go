@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/almanac-bg/almanac/internal/account"
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
@@ -65,7 +64,7 @@ func TestLinkPick(t *testing.T) {
 	if _, err := w.db.Write.Exec(`UPDATE users SET name = 'Ана Петрова' WHERE id = ?`, ana); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.db.Write.Exec(`UPDATE users SET name = ? WHERE id = ?`, account.AnimalOf(bo).Name+" 841", bo); err != nil {
+	if _, err := w.db.Write.Exec(`UPDATE users SET name = ? WHERE id = ?`, "Тиха река", bo); err != nil {
 		t.Fatal(err)
 	}
 	share := func(user int64) Share {
@@ -388,5 +387,111 @@ func TestIssueDay(t *testing.T) {
 	}
 	if DateWords("2026-11-20") != "20 ноември" {
 		t.Error(DateWords("2026-11-20"))
+	}
+}
+
+// Днес's cover says what came of the question the player shared: the latest answer to it by a friend who opened the
+// link (dealt it first), never a stranger's; and the result names the friends who haven't played the day yet.
+func TestAnsweredAndNotPlayed(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, eva, fil, stranger := w.user(), w.user(), w.user(), w.user()
+	w.befriend(ana, eva)
+	w.befriend(ana, fil)
+	s, _ := w.g.StartDay(ctx, ana)
+	w.playLink(ana, s.ID, w.rightAt(2))
+	sh, err := w.g.Share(ctx, ana, s.ID)
+	if err != nil || sh.Asked == nil {
+		t.Fatalf("the link: %v %+v", err, sh)
+	}
+	if a, err := w.g.Answered(ctx, sh.Day, ana); err != nil || a != nil {
+		t.Fatalf("before anyone answered: %v %+v", err, a)
+	}
+	if names, err := w.g.NotPlayed(ctx, sh.Day, ana); err != nil || len(names) != 2 {
+		t.Fatalf("not played: %v %v", err, names)
+	}
+	byLink := ByLink(ctx, sh.Issue, sh.Code)
+	for _, who := range []int64{stranger, eva} {
+		r, err := w.g.StartDay(byLink, who)
+		if err != nil || r.First == nil || *r.First != 2 {
+			t.Fatalf("by the link: %v %+v", err, r)
+		}
+		w.show(who, r.ID)
+		w.wait(3 * time.Second)
+		if _, err := w.answer(who, r.ID, 0, w.right(r.ID, 2)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, err := w.g.Answered(ctx, sh.Day, ana)
+	if err != nil || a == nil || !a.Right || a.Name == "" {
+		t.Fatalf("Eva's answer: %v %+v", err, a)
+	}
+	// Said on the next day's cover too; Eva's day not finished, she hasn't played it yet.
+	if a, err := w.g.Answered(ctx, DayShift(sh.Day, 1), ana); err != nil || a == nil {
+		t.Fatalf("the next day: %v %+v", err, a)
+	}
+	if names, err := w.g.NotPlayed(ctx, sh.Day, ana); err != nil || len(names) != 2 {
+		t.Fatalf("not played, Eva half-way: %v %v", err, names)
+	}
+}
+
+// TestAnsweredOnlyByTheLink: two who share the same question (the same day, the same one right) are each told only of
+// a friend who answered it by their own link, never by the other's.
+func TestAnsweredOnlyByTheLink(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana, bob, eva := w.user(), w.user(), w.user()
+	w.befriend(ana, eva)
+	w.befriend(bob, eva)
+	var links []Share
+	for _, who := range []int64{ana, bob} {
+		s, _ := w.g.StartDay(ctx, who)
+		w.playLink(who, s.ID, w.rightAt(2))
+		sh, err := w.g.Share(ctx, who, s.ID)
+		if err != nil || sh.Asked == nil || sh.Asked.N != 2 {
+			t.Fatalf("the link: %v %+v", err, sh)
+		}
+		links = append(links, sh)
+	}
+	r, err := w.g.StartDay(ByLink(ctx, links[1].Issue, links[1].Code), eva)
+	if err != nil || r.First == nil || *r.First != 2 {
+		t.Fatalf("by Bob's link: %v %+v", err, r)
+	}
+	w.show(eva, r.ID)
+	w.wait(3 * time.Second)
+	if _, err := w.answer(eva, r.ID, 0, w.right(r.ID, 2)); err != nil {
+		t.Fatal(err)
+	}
+	if a, err := w.g.Answered(ctx, links[0].Day, ana); err != nil || a != nil {
+		t.Fatalf("Ana hears of an answer by Bob's link: %v %+v", err, a)
+	}
+	if a, err := w.g.Answered(ctx, links[1].Day, bob); err != nil || a == nil || !a.Right {
+		t.Fatalf("Bob's: %v %+v", err, a)
+	}
+}
+
+// TestShareAgainReads: a day's link asked for again (the result's card, on every visit) is read, never written: it
+// comes with the database's writer gone.
+func TestShareAgainReads(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana := w.user()
+	s, _ := w.g.StartDay(ctx, ana)
+	w.playLink(ana, s.ID, w.rightAt(2))
+	first, err := w.g.Share(ctx, ana, s.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone, err := sql.Open("sqlite", "file::memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone.Close()
+	writer := w.g.DB.Write
+	w.g.DB.Write = gone
+	again, err := w.g.Share(ctx, ana, s.ID)
+	w.g.DB.Write = writer
+	if err != nil || again.Code != first.Code {
+		t.Fatalf("asked again: %v %+v, not %+v", err, again, first)
 	}
 }

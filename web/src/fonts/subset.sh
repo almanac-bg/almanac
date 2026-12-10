@@ -62,6 +62,5 @@ cut() {
     --desubroutinize --output-file="$cards/$1.ttf"
 }
 cut sofia-sans-800 "ofl/sofiasans/SofiaSans%5Bwght%5D.ttf" "wght=800"
-cut sofia-sans-900 "ofl/sofiasans/SofiaSans%5Bwght%5D.ttf" "wght=900"
 cut sofia-sans-extra-condensed-900 "ofl/sofiasansextracondensed/SofiaSansExtraCondensed%5Bwght%5D.ttf" "wght=900"
 ls -l "$cards"/*.ttf

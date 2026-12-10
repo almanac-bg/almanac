@@ -130,6 +130,17 @@ func glyph(dst draw.Image, chapter string, tone color.RGBA, x, y, size, a float6
 	return nil
 }
 
+// grounded paints a chapter's glyph size across at (x, y) with its round ground (kt), as the client's .glyph has it on
+// its own (the dial's marks, the middle of a question's dial).
+func grounded(dst draw.Image, chapter string, tone color.RGBA, x, y, size float64) error {
+	all, err := glyphs()
+	if err != nil {
+		return err
+	}
+	paint(dst, all[chapter], tone, x, y, size, 1)
+	return nil
+}
+
 // paint paints a glyph's layers size across at (x, y), at opacity a.
 func paint(dst draw.Image, layers []layer, tone color.RGBA, x, y, size, a float64) {
 	if layers == nil {

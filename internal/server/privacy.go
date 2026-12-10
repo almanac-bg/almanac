@@ -11,14 +11,16 @@ import (
 // frame is the bar the server's own pages share (plainPage, /admin's: adminFrame), as the app draws it: the mark, and
 // the three places ("places", again at the foot of a plain page).
 const frame = `{{define "header"}}<header class="frame"><div class="bar"><a class="brand" href="/"><svg class="rosette" viewBox="4 5 56 54" aria-hidden="true"><path class="petal gold" d="M32 30.2C24.5 24.7 21.5 14.7 26 9.9c3.2-3.4 8.8-3.4 12 0 4.5 4.8 1.5 14.8-6 20.3z" transform="translate(2.4 0) rotate(45 32 32) translate(0 -2) translate(32 32) scale(1.14) translate(-32 -32)"/><path class="petal" d="M32 30.2C24.5 24.7 21.5 14.7 26 9.9c3.2-3.4 8.8-3.4 12 0 4.5 4.8 1.5 14.8-6 20.3z" transform="translate(-2.4 0) rotate(135 32 32) translate(0 -2) translate(32 32) scale(1.14) translate(-32 -32)"/><path class="petal" d="M32 30.2C24.5 24.7 21.5 14.7 26 9.9c3.2-3.4 8.8-3.4 12 0 4.5 4.8 1.5 14.8-6 20.3z" transform="translate(-2.4 0) rotate(225 32 32) translate(0 -2) translate(32 32) scale(1.14) translate(-32 -32)"/><path class="petal" d="M32 30.2C24.5 24.7 21.5 14.7 26 9.9c3.2-3.4 8.8-3.4 12 0 4.5 4.8 1.5 14.8-6 20.3z" transform="translate(2.4 0) rotate(315 32 32) translate(0 -2) translate(32 32) scale(1.14) translate(-32 -32)"/></svg>АЛМАНАХ</a><nav class="places" aria-label="Основна навигация">{{template "places"}}</nav></div></header>{{end}}
-{{- define "places"}}<a href="/"><span class="i i-today" aria-hidden="true"></span>Днес</a><a href="/almanac"><span class="i i-book" aria-hidden="true"></span>Алманах</a><a href="/friends"><span class="i i-friends" aria-hidden="true"></span>Приятели</a>{{end}}`
+{{- define "places"}}<a href="/">Днес</a><a href="/almanac">Алманах</a><a href="/friends">Приятели</a>{{end}}`
 
-// The server's own pages: plain HTML in the app's style, no script.
+// The server's own pages: plain HTML in the app's style, no script, on the book's night blue (web/src/lib/heat.ts:
+// the stage's „book“), the way back and the title on the stage, the page itself one sheet of paper.
 var plainPage = template.Must(template.New("page").Parse(frame + `<!doctype html>
-<html lang="bg">
+<html lang="bg" data-heat="book">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101634">
 <title>{{.Title}} · АЛМАНАХ</title>
 {{with .Description}}<meta name="description" content="{{.}}">
 {{end}}{{with .Canonical}}<link rel="canonical" href="{{.}}">
@@ -29,9 +31,11 @@ var plainPage = template.Must(template.New("page").Parse(frame + `<!doctype html
 <body>
 <div id="app">
 {{template "header"}}
-<main id="main" class="screen prose">
-<div class="intro">{{with .Back}}<a class="back" href="{{.Href}}"><span class="i i-left back-i" aria-hidden="true"></span>{{.Label}}</a>{{end}}<h1>{{.Title}}</h1></div>
+<main id="main" class="screen plain-page">
+{{with .Back}}<a class="back" href="{{.Href}}"><span class="i i-left back-i" aria-hidden="true"></span>{{.Label}}</a>{{end}}<h1 class="page-h">{{.Title}}</h1>
+<article class="paper prose">
 {{.Body}}
+</article>
 </main>
 <nav class="places-foot" aria-label="Основна навигация">{{template "places"}}</nav>
 </div>
@@ -52,11 +56,11 @@ var privacyBody = template.Must(template.New("privacy").Parse(`
 
 <h2>Данните, които пазим</h2>
 <ul>
-<li><strong>Профилът ти</strong>: името, потребителското име и аватара, а имейла, ако го добавиш: за кода за вход и
+<li><strong>Профилът ти</strong>: името, потребителското име и лицето, а имейла, ако го добавиш: за кода за вход и
 за писмата на играта, които спираш с връзката във всяко от тях.</li>
 <li><strong>Игрите ти</strong>: въпросите, отговорите и времето за тях, серията, споделените дни, Алманахът,
 Вечерта (кога влезе в залата, отговорите ти и мястото ти) и Арената. За резултатите и класациите, и за да виждаме кои въпроси са лесни, трудни или сгрешени, колко играчи се
-връщат и колко идват по споделена връзка (не по чия).</li>
+връщат и колко идват по споделена връзка. Игра на деня, започната по споделена връзка, помни коя е тя: само за да научи този, който я сподели, че приятел е отговорил на въпроса му.</li>
 <li><strong>Приятелите ти</strong> и поканите за приятелство, които пращаш (по потребителско име или имейл), и <strong>групите</strong>, в които влизаш по връзка, с името, което им дава този, който ги направи.</li>
 <li><strong>Известията</strong>, ако ги включиш: адресът, на който браузърът ти ги получава. Минават шифровани през
 услугата за известия на браузъра (на Google, Apple, Mozilla или Microsoft).</li>
@@ -70,9 +74,9 @@ var privacyBody = template.Must(template.New("privacy").Parse(`
 напомним за серията (б. „е“), а за напомнянията по имейл, твоето съгласие, което оттегляш, като ги спреш (б. „а“).</p>
 
 <h2>Какво виждат другите</h2>
-<p>Всеки може да отвори профила ти: името, потребителското име, аватара, серията и оценките по теми. Името и резултатите ти се
-виждат в класациите, а приятелите ти виждат и резултата ти за деня и месеца ви един срещу друг. Който има връзката към група, вижда името ѝ, колко души са в нея и кой води месеца; влезлите в нея виждат и верните отговори на всеки през месеца. Връзката, с която споделяш деня си, показва първото ти име в играта и един от въпросите, на които отговори вярно, без отговора. Във Вечерта
-всеки вижда аватара ти в залата, а приятелите ти — и името ти; ако стигнеш до финала, името ти виждат всички, които са
+<p>Всеки може да отвори Алманаха ти: името, потребителското име, лицето, серията и оценките в него. Името и резултатите ти се
+виждат в класациите, а приятелите ти виждат и резултата ти за деня и месеца ви един срещу друг. Който има връзката към група, вижда името ѝ, колко души са в нея и кой води месеца; влезлите в нея виждат и верните отговори на всеки през месеца. Връзката, с която споделяш деня си, показва първото ти име в играта, лицето ти и един от въпросите, на които отговори вярно, без отговора. Приятел, който ти е пратил въпрос по връзка, вижда дали го знаеше. Във Вечерта
+всеки вижда лицето ти в залата, а приятелите ти — и името ти; ако стигнеш до финала, името ти виждат всички, които са
 изиграли деня. Имейла ти не вижда никой.</p>
 
 <h2>Докога ги пазим</h2>
@@ -90,7 +94,7 @@ var privacyBody = template.Must(template.New("privacy").Parse(`
 <p>Cloudflare и Google пренасят данни в САЩ по Рамката за защита на данните между ЕС и САЩ.</p>
 
 <h2 id="delete">Изтриване на профила</h2>
-<p><a href="/settings">Профил → Настройки → Изтрий профила</a>. Всичко изчезва веднага, а от резервните копия до месец.
+<p><a href="/settings">Алманах → Настройки → Изтрий профила</a>. Всичко изчезва веднага, а от резервните копия до месец.
 Остават само дните с игра в бройките ни и съобщенията ти за грешки, без име и имейл, а при Scaleway адресът ти и кога
 сме ти писали. Ако не
 можеш да влезеш, пиши ни от имейла на профила.</p>

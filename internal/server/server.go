@@ -240,6 +240,7 @@ func (s *Server) routes() http.Handler {
 	api("GET /api/runs/{id}/review", s.review)
 	api("GET /api/runs/{id}/friends", s.reviewFriends)
 	api("POST /api/runs/{id}/share", s.share)
+	api("POST /api/runs/{id}/sent", s.sent)
 	api("POST /api/questions/{id}/report", s.report)
 	api("GET /api/players/{tag}", s.profile)
 	api("GET /api/almanac", s.almanac)

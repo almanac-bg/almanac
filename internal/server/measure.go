@@ -85,11 +85,12 @@ func percent(n, of int) string {
 	return fmt.Sprintf("%d\u00a0%%", int(math.Round(100*float64(n)/float64(of))))
 }
 
-// sharedByDay is how many of each day's issues, from `from` on, were shared: by the day of the game shared, not of the
+// sharedByDay is how many of each day's issues, from `from` on, were sent („Изпрати“ used: shares.sent, never a link
+// made for the result's card alone), by the day of the game shared, not of the
 // sharing (a day shared after midnight is its own day's).
 func (s *Server) sharedByDay(ctx context.Context, from string) (map[string]int, error) {
 	rows, err := s.db.Read.QueryContext(ctx, `SELECT r.day, count(*) FROM shares sh JOIN runs r ON r.id = sh.run_id
-		WHERE r.kind = 'day' AND r.day >= ? GROUP BY r.day`, from)
+		WHERE sh.sent IS NOT NULL AND r.kind = 'day' AND r.day >= ? GROUP BY r.day`, from)
 	if err != nil {
 		return nil, err
 	}

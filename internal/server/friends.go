@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/almanac-bg/almanac/internal/account"
 	"github.com/almanac-bg/almanac/internal/play"
@@ -65,16 +66,30 @@ func (s *Server) friends(w http.ResponseWriter, r *http.Request) error {
 	if groups == nil {
 		groups = []play.Group{}
 	}
+	// A guest who hasn't finished a game yet can't ask anyone (errPlayFirst): the page says to play first instead.
+	asks := u.Email != ""
+	if !asks {
+		if asks, err = s.game.Played(r.Context(), u.ID); err != nil {
+			return err
+		}
+	}
 	return ok(w, map[string]any{
 		"friends":  list,
 		"groups":   groups,
 		"requests": map[string]any{"in": in, "out": out},
 		"accepted": accepted,
+		"asks":     asks,
 	})
 }
 
 // errPlayFirst is a friend request from a guest who has yet to finish a game.
 var errPlayFirst = &apiError{http.StatusForbidden, "play_first", "Първо изиграй една игра, после добавяй приятели."}
+
+// errByName is a request by what reads as a name („Елена“, „Иван Петров“): friends are found by their username or
+// email, never by a name, which is no one's address (names are each one player's, but a stranger's guess at one isn't
+// asking a friend).
+var errByName = &apiError{http.StatusBadRequest, "by_name",
+	"Търси се по потребителско име (например @elena) или по имейл, не по име."}
 
 // errNoLink is a request by a shared link (askSharer) that isn't one, or is of a day that isn't today's (nor
 // yesterday's, in the grace after midnight).
@@ -123,9 +138,12 @@ func (s *Server) requestFriend(w http.ResponseWriter, r *http.Request) error {
 		return s.askSharer(w, r, u, in.Link)
 	}
 	to, byEmail := strings.TrimSpace(in.To), strings.Contains(in.To, "@") && !strings.HasPrefix(strings.TrimSpace(in.To), "@")
-	if byEmail {
+	switch {
+	case byEmail:
 		to, err = account.NormalEmail(to)
-	} else {
+	case byName(to):
+		return errByName
+	default:
 		to, err = account.NormalTag(to)
 	}
 	if err != nil {
@@ -137,6 +155,11 @@ func (s *Server) requestFriend(w http.ResponseWriter, r *http.Request) error {
 	}
 	s.toldOfRequest(r.Context(), u, sent)
 	return ok(w, sent)
+}
+
+// byName is whether what a request is to reads as a name, not a username: a word in Cyrillic, or two words.
+func byName(to string) bool {
+	return strings.ContainsFunc(to, func(r rune) bool { return unicode.Is(unicode.Cyrillic, r) || unicode.IsSpace(r) })
 }
 
 // askSharer asks whoever shared the day by the link the player played it by (play.AskSharer), within the limits of

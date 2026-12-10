@@ -84,19 +84,19 @@ test("a group: made on Приятели, joined by its link, its members friends
   await expect(b.getByRole("button", { name: "Влез в групата" })).toHaveCount(0);
   await expect(b.getByRole("button", { name: "Излез от групата" })).toBeVisible();
 
-  // Now friends: Ana's Приятели has Bo on the month's sheet, the month 1 : 0 to her and his day, and the group's card
+  // Now friends: Ana's Приятели has Bo on the month's sheet by his full name, the month 1 : 0 to her and his day, and the group's card
   // says she leads it.
   await a.goto("/friends");
   const friend = a.locator(".friends .month-sheet .month-row");
   await expect(friend).toHaveCount(1);
-  await expect(friend.locator(".month-who b")).toHaveText("Борис");
+  await expect(friend.locator(".month-who b")).toHaveText(/^Борис Иванов \d+$/);
   await expect.poll(() => readText(friend.locator(".month-tally"))).toBe("1 : 0");
   await expect(friend.locator(".month-today")).toHaveText("0 от 10");
   const card = a.locator(".group-card");
   await expect(card).toHaveCount(1);
   await expect(card).toHaveAttribute("href", `/groups/${code}`);
   await expect(card.locator("b")).toHaveText("Семейство");
-  await expect(card.locator("span")).toHaveText(`2 души · ти водиш ${month} с ${rightWords}`);
+  await expect(card.locator("span").first()).toHaveText(`2 души · ти водиш ${month} с ${rightWords}`);
 
   // And under her rival on Днес's result, opened, the month against him.
   await a.goto("/");
@@ -133,8 +133,8 @@ test("a group by its link to a new guest: the day first, then Днес's result 
   await playRun(c);
 
   // The day's result: the group waiting is its action, and leads to the group's page, where the way in works now.
-  const go = c.locator(".recall-go");
-  await expect(go.locator(".kicker")).toHaveText("Група");
+  const go = c.locator(".result-ask");
+  await expect(go.locator(".label")).toHaveText("Група");
   await expect(go).toContainText("Групата „Съседи“ те чака.");
   await go.getByRole("link", { name: "Влез в групата" }).click();
   await expect(c).toHaveURL(new RegExp(`/groups/${code}$`));
@@ -172,10 +172,17 @@ test("leaving a group: out of it, its friends kept", async ({ browser }) => {
   await expect(a.locator(".group-card")).toHaveCount(0);
   const friend = a.locator(".friends .month-sheet .month-row");
   await expect(friend).toHaveCount(1);
-  await expect(friend.locator(".month-who b")).toHaveText("Борис");
+  await expect(friend.locator(".month-who b")).toHaveText(/^Борис Иванов \d+$/);
 
   // Bo is still in it, alone now.
   await b.goto(`/groups/${code}`);
   await expect(b.locator(".group-said")).toHaveText(/^1 човек · /);
   await expect(b.locator(".group-sheet .month-row")).toHaveCount(1);
+
+  // The last one out: the group is gone, said to whoever has its link in words for everyone.
+  await b.getByRole("button", { name: "Излез от групата" }).click();
+  await b.getByRole("dialog").getByRole("button", { name: "Излез", exact: true }).click();
+  await expect(b).toHaveURL(/\/friends$/);
+  await b.goto(`/groups/${code}`);
+  await expect(b.locator(".group-out")).toHaveText("Тази група вече я няма: всички излязоха от нея.");
 });

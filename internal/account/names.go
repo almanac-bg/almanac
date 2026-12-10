@@ -516,16 +516,97 @@ func hasAnyPrefix(s string, roots []string) bool {
 	return slices.ContainsFunc(roots, func(root string) bool { return strings.HasPrefix(s, root) })
 }
 
-// GroupName is a group's name (play/groups.go) as its members and whoever has its link see it: checked as a player's
-// name is (normalName: its letters, no web address, nothing rude), and never the game's own or its people's
-// (Reserved). Its error is normalName's, or ErrBadName for a reserved one.
+// What a group's name can't be (GroupName).
+var (
+	ErrGroupEmpty  = errors.New("a group with no name")
+	ErrGroupLong   = errors.New("a group's name too long")
+	ErrGroupChars  = errors.New("a group's name with what a name can't have")
+	ErrGroupEmoji  = errors.New("a group's name with more than one emoji")
+	ErrGroupLetter = errors.New("a group's name with no letter")
+)
+
+// GroupNameMax is how long a group's name is at most, in characters.
+const GroupNameMax = 24
+
+// groupMarks are the punctuation and quotes a group's name may have, besides letters, digits and spaces: what chats
+// are called („Хор „Св. Никола““, „Приятели!“, „Ф-ка Ел.Мрежа“).
+const groupMarks = ".,-–—!?'\"„“”«»()&+:;/№#*"
+
+// GroupName is a group's name (play/groups.go) as its members and whoever has its link see it, the way chats are
+// named: letters (Cyrillic or Latin), digits, spaces, punctuation and quotes (groupMarks), and one emoji at most, up to
+// GroupNameMax characters, with a letter in it; no web address (a dot before a Latin letter: ErrNameLink), nothing rude
+// (ErrNameRude), and never the game's own or its people's (ErrNameReserved). Each refusal says what's wrong.
 func GroupName(s string) (string, error) {
-	s, err := normalName(s)
-	if err != nil {
-		return "", err
+	s = strings.Join(strings.Fields(s), " ")
+	switch {
+	case s == "":
+		return "", ErrGroupEmpty
+	case utf8.RuneCountInString(s) > GroupNameMax:
+		return "", ErrGroupLong
 	}
-	if Reserved(s) {
-		return "", ErrBadName
+	letters, emoji := 0, 0
+	word := 0 // the scripts of the word so far: a word in both is a look-alike's („пиkка“)
+	prev := ' '
+	for _, r := range s {
+		switch {
+		case scriptOf(r) != 0:
+			letters++
+			if word |= scriptOf(r); word == cyrillic|latin {
+				return "", ErrNameScripts
+			}
+			if prev == '.' && scriptOf(r) == latin {
+				return "", ErrNameLink
+			}
+		case r == ' ', strings.ContainsRune(groupMarks, r):
+			word = 0
+		case r >= '0' && r <= '9':
+		// what an emoji is drawn with besides its picture: a variation, a skin's tone, a join to the next
+		case r == 0xFE0F, r == 0x200D, r >= 0x1F3FB && r <= 0x1F3FF:
+		case unicode.Is(unicode.So, r):
+			if prev != 0x200D {
+				emoji++
+			}
+		default:
+			return "", ErrGroupChars
+		}
+		prev = r
+	}
+	switch {
+	case emoji > 1:
+		return "", ErrGroupEmoji
+	case letters == 0:
+		return "", ErrGroupLetter
+	case rudeGroup(s):
+		return "", ErrNameRude
+	case Reserved(s):
+		return "", ErrNameReserved
 	}
 	return s, nil
+}
+
+// rudeGroup is whether a group's name is rude (Rude) as it's written, or with its punctuation taken out, the way a
+// word hides in one: „Е.Б.А.Х“, „е-б-и“, „пиш-ка“, „Е!Б!И“; a star for a letter („п*тка“) read as each vowel.
+func rudeGroup(s string) bool {
+	if Rude(s) {
+		return true
+	}
+	bare := func(s string) string {
+		return strings.Map(func(r rune) rune {
+			if strings.ContainsRune(groupMarks, r) {
+				return -1
+			}
+			return r
+		}, s)
+	}
+	if Rude(bare(s)) {
+		return true
+	}
+	if strings.Contains(s, "*") {
+		for _, v := range "аеиоуъюяaeiou" {
+			if Rude(bare(strings.ReplaceAll(s, "*", string(v)))) {
+				return true
+			}
+		}
+	}
+	return false
 }
