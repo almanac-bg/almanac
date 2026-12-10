@@ -2,6 +2,8 @@ package play
 
 import (
 	"errors"
+
+	"github.com/almanac-bg/almanac/internal/account"
 	"strings"
 	"testing"
 	"time"
@@ -14,9 +16,18 @@ func TestGroups(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	ana, bob, cid, dan := w.user(), w.user(), w.user(), w.user()
-	for _, bad := range []string{"", "   ", strings.Repeat("я", 31), "<b>Семейство</b>", "123", "evil.com", "АЛМАНАХ"} {
-		if _, err := w.g.MakeGroup(ctx, ana, bad); !errors.Is(err, ErrGroupName) {
-			t.Errorf("a group named %q: %v", bad, err)
+	for bad, want := range map[string]error{"": account.ErrGroupEmpty, "   ": account.ErrGroupEmpty,
+		strings.Repeat("я", 25): account.ErrGroupLong, "<b>Семейство</b>": account.ErrGroupChars, "123": account.ErrGroupLetter,
+		"evil.com": account.ErrNameLink, "АЛМАНАХ": account.ErrNameReserved, "Мама ❤️ и 🎉": account.ErrGroupEmoji} {
+		if _, err := w.g.MakeGroup(ctx, ana, bad); !errors.Is(err, want) {
+			t.Errorf("a group named %q: %v, want %v", bad, err, want)
+		}
+	}
+	// What chats are called: punctuation, quotes and an emoji.
+	for _, good := range []string{"Приятели!", `Отбор "Левски"`, "Хор „Св. Никола“", "Ф-ка Ел.Мрежа", "Мама и татко ❤️",
+		"Клас 12Б", "Колеги (офис)"} {
+		if _, err := w.g.MakeGroup(ctx, ana, good); err != nil {
+			t.Errorf("a group named %q: %v", good, err)
 		}
 	}
 	code, err := w.g.MakeGroup(ctx, ana, "  Семейство   Петрови ")

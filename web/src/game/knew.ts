@@ -21,12 +21,16 @@ export function markAt(f: FriendDay, n: number): "right" | "close" | "wrong" | "
  * didn't, each opened to its list. */
 export const fewFriends = 4;
 
-/** A name as a short line says it: its first word („Стоян“ of „Стоян Тодоров“), but whole where the next word is a
- * number („Лисица 936“: the animal alone names nobody). The server's play.FirstName is the same (both answer
- * internal/play/testdata/first_names.json). */
+/** A name as a short line says it: its first word („Стоян“ of „Стоян Тодоров“), but with the next where that's a
+ * number („Мила 85“: the word alone names nobody), and whole where the next word is in small letters (a name drawn,
+ * „Тиха река“: the first word alone is no name). Never parted at a line's end. The server's play.FirstName is the same
+ * (both answer internal/play/testdata/first_names.json). */
 export function shortName(name: string): string {
   const words = name.trim().split(/\s+/);
-  return words.length > 1 && /^\d+$/.test(words[1] ?? "") ? `${words[0]} ${words[1]}` : (words[0] ?? "");
+  const next = words[1] ?? "";
+  if (/^\d+$/.test(next)) return `${words[0]} ${next}`;
+  if (/^\p{Ll}/u.test(next)) return words.join(" ");
+  return words[0] ?? "";
 }
 
 /** The line over a question's friends (`knew`: the names of those who got it right, best first; `all`: how many

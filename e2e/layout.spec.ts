@@ -20,6 +20,7 @@
 
 import { answerAs, beside, closeable, flaws, kinds, panelFlaws, type Q, unseenAnswers } from "./kinds.ts";
 import {
+  aGuest,
   befriend,
   cutOrOverlapping,
   dayAs,
@@ -1227,9 +1228,9 @@ test.describe("a finger's room", () => {
     const asked = await (await browser.newContext()).newPage();
     await page.goto("/");
     await befriend(page, friend);
-    await asks.goto("/friends");
-    await asks.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
+    await aGuest(asks);
     await playedBefore(asks, 1);
+    await asks.goto("/friends");
     const tag = await page.evaluate(async () => (await (await fetch("/api/me")).json()).user.tag as string);
     await asks.getByLabel("Потребителско име или имейл на приятел").fill(`@${tag}`);
     await asks.getByRole("button", { name: "Добави", exact: true }).click();
@@ -1239,8 +1240,7 @@ test.describe("a finger's room", () => {
     await page.getByLabel("Потребителско име или имейл на приятел").fill("someone@example.com");
     await page.getByRole("button", { name: "Добави", exact: true }).click();
     await expect(page.locator(".waiting")).toContainText("someone@example.com");
-    await asked.goto("/friends");
-    await asked.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
+    await aGuest(asked);
     const player = await asked.evaluate(async () => (await (await fetch("/api/me")).json()).user.tag as string);
     await page.getByLabel("Потребителско име или имейл на приятел").fill(`@${player}`);
     await page.getByRole("button", { name: "Добави", exact: true }).click();

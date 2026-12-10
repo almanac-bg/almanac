@@ -275,6 +275,11 @@ packages' doc comments; this file holds only what must not drift.
   Арена's faces, bold shapes on a dark disc, everywhere a player shows, no two players alike. A new player is given
   the first free one; a tap on it on Профил gives another free one, as many times as they like. Nothing on a face,
   ever (no seal).
+- **A drawn name reads as a person's nickname** (2026-12-10, the v7 clean-up: an animal and a number, „ЕЛЕН 891“ in
+  the month's capitals, read as a bot): two Bulgarian words, a likeness and a thing of the land or the sky („Тиха
+  река“, „Мъдро перо“), never an animal, a person or an English word; a number only once the pairs run short. The
+  animals drawn before are drawn again as the server starts (never chosen, so nobody loses a name; the face stays).
+  A drawn tag is „n“ and digits, no word; one drawn before stays (someone may have written it down).
 - **The day after play** (owner, 2026-12-09, the same prototype, replacing the day's board): the result is the cover
   played, on the stage (black, the climb's top, once the last question that counts was right; else blue): the masthead, and the score in the middle of the issue's dial,
   its ten round it as they went. Beside it „Днешните съперници“: each friend who played, by first name and face, the

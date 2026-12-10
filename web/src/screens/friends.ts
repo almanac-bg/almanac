@@ -1,7 +1,10 @@
-// Приятели, one of the three places, one page with no tabs: requests, the friends and the way to add one, in the order
-// DESIGN.md („Places“) gives. The day among friends is on Днес's result (today.ts, rivals).
+// Приятели, one of the three places, one page with no tabs, on the day's blue (the v7 mockup): its name big, who asks
+// to be friends, the month against each friend on a sheet of paper, the groups by a link, the way to add one and the
+// requests that wait for an answer, in the order DESIGN.md („Places“) gives. The day among friends is on Днес's
+// result (today.ts, rivals). Every state is paper rows on the stage: a visitor or a guest who hasn't played sees what
+// the page will hold and the day first.
 
-import { firstNames } from "../game/knew.ts";
+import { shortName } from "../game/knew.ts";
 import { shareWordsOut } from "../game/share.ts";
 import { api, errorText, lastOf, setIfNew } from "../lib/api.ts";
 import { type Child, h, lifetime, onCleanup, signal, when } from "../lib/dom.ts";
@@ -9,18 +12,7 @@ import { onStage } from "../lib/heat.ts";
 import { navigate, title } from "../lib/router.ts";
 import { withWord } from "../lib/words.ts";
 import { player, sawFriends, user } from "../state.ts";
-import {
-  avatar,
-  emailWords,
-  failure,
-  formatNumber,
-  inSight,
-  type Look,
-  nameWords,
-  profileHref,
-  sheet,
-  who,
-} from "../ui.ts";
+import { avatar, emailWords, failure, formatNumber, inSight, type Look, profileHref, sheet } from "../ui.ts";
 
 interface Friend {
   id: number;
@@ -85,7 +77,7 @@ function toldOnce(friend: number): boolean {
   return true;
 }
 
-/** A friend said yes to the player's request: said once, in Приятели, over the friends. */
+/** A friend said yes to the player's request: said once, in Приятели, on a slip of paper over the friends. */
 function acceptedLine(a?: Accepted | null): Child {
   if (!a || !toldOnce(a.id)) return null;
   return h("p", { class: "notice accepted-notice", role: "status" }, `${a.name} прие поканата ти за приятелство.`);
@@ -97,7 +89,12 @@ interface Friends {
   requests: { in: Request[]; out: Request[] };
   /** A friend said yes to the player's request: told once (play.AcceptedOf). */
   accepted?: Accepted | null;
+  /** Whether the player may ask anyone: a guest who hasn't finished a game yet may not (the day first). */
+  asks?: boolean;
 }
+
+/** What the page says of the month before anything else, as the mockup has it. */
+const aboutMonth = "Всеки приятел, който изиграе днешните 10, ти е съперник за деня. Всеки месец започва от нула.";
 
 export function friends(): Child {
   title("Приятели");
@@ -105,12 +102,11 @@ export function friends(): Child {
   onStage("h1");
   // Opened: what has come here is seen, on every device, and the dot on Приятели goes.
   if (user.peek()) sawFriends();
-  // The place's name is the page's heading, for a screen reader: its sections are headed in sight.
-  return h("section", { class: "screen" }, h("h1", { class: "sr" }, "Приятели"), page());
+  return h("section", { class: "screen friends-page" }, h("h1", { class: "page-h" }, "Приятели"), page());
 }
 
-/** The page: who asks to be friends, the friends (while changing the list, removing them), the one field to add more
- * and the requests that wait for an answer. */
+/** The page: who asks to be friends, the month against each friend (while changing the list, removing them), the
+ * groups, the one field to add more and the requests that wait for an answer. */
 function page(): Child {
   // Come back to, the page as it was last shown, at once, and anew in place where it has changed (api.ts, lastOf).
   const data = signal<Friends | null>(lastOf<Friends>("/api/friends") ?? null);
@@ -193,159 +189,140 @@ function page(): Child {
   return when(
     () => !user() || data() || failed(),
     () => [invitations(), friendsList(), groupsList(), adding()],
-    () => h("p", { class: "muted" }, "…"),
+    () => h("p", { class: "body-text quiet" }, "…"),
   );
 
-  /** Who asks to be friends, at the page's top: each as every row of players has them (their avatar and name, a way
-   * to their profile), what they ask on a line of its own under the name, and the two answers. */
+  /** Who asks to be friends, at the page's top: rows on one sheet of paper, each their name and face (a way to
+   * their page), what they ask under the name, and the two answers. */
   function invitations(): Child {
-    return () =>
-      (data()?.requests.in ?? []).map((r) =>
-        h(
-          "div",
-          { class: "invitation" },
+    return () => {
+      const asking = data()?.requests.in ?? [];
+      if (!asking.length) return null;
+      return h(
+        "ul",
+        { class: "paper paper-rows asking" },
+        asking.map((r) =>
           h(
-            "div",
-            { class: "invitation-who" },
-            who(r.name ?? "", r.look ?? {}, null, r.name ?? "", r.tag ?? ""),
+            "li",
+            { class: "invitation" },
+            h(
+              "a",
+              { class: "row-who", href: profileHref(r.tag ?? "") },
+              h("b", null, r.name ?? ""),
+              avatar(r.look?.face, { size: "s", name: r.name ?? "" }),
+            ),
             h(
               "p",
               { class: "invitation-line" },
-              r.via ? `Иска да сте приятели. По връзката ти от Брой\u00a0${r.via}.` : "Иска да сте приятели.",
+              r.via ? `Иска да сте приятели. По връзката ти от Брой ${r.via}.` : "Иска да сте приятели.",
             ),
-          ),
-          h(
-            "div",
-            { class: "invitation-actions" },
-            h("button", { class: "btn inline", type: "button", onclick: () => accept(r) }, "Приеми"),
-            h("button", { class: "link tap", type: "button", onclick: () => drop(r) }, "Откажи"),
+            h(
+              "div",
+              { class: "invitation-actions" },
+              h("button", { class: "btn primary", type: "button", onclick: () => accept(r) }, "Приеми"),
+              h("button", { class: "quiet-link", type: "button", onclick: () => drop(r) }, "Откажи"),
+            ),
           ),
         ),
       );
+    };
   }
 
+  /** The month among friends: what it is, then the sheet, a friend a line (or what it will hold, with none yet). A
+   * visitor, or a guest who hasn't played, is shown the day first. */
   function friendsList(): Child {
     return h(
       "section",
-      { class: "sect friends" },
-      h(
-        "div",
-        { class: "sect-head" },
-        h("h2", null, () => {
-          const n = data()?.friends.length ?? 0;
-          return n ? `Приятели (${formatNumber(n)})` : "Приятели";
-        }),
-        () => {
-          const n = data()?.friends.length ?? 0;
-          return n
-            ? h(
-                "span",
-                { class: "sect-note" },
-                h(
-                  "button",
-                  { class: "link muted tap", type: "button", onclick: () => editing.update((e) => !e) },
-                  () => (editing() ? "Готово" : "Премахни приятел"),
-                ),
-              )
-            : null;
-        },
-      ),
+      { class: "friends" },
       yes,
+      h("p", { class: "body-text quiet month-said" }, aboutMonth),
       () => {
         const d = data();
         if (!d && failed()) return failure(failed(), () => void load(), null);
-        if (!d) {
-          // Not a player yet: friends are added once they are.
-          return user()
-            ? null
-            : [
-                h(
-                  "p",
-                  { class: "muted friends-none" },
-                  "Добави приятели, за да виждате всеки ден как сте изиграли днешния брой.",
-                ),
-                h(
-                  "button",
-                  {
-                    class: "btn",
-                    type: "button",
-                    onclick: () =>
-                      act(async () => {
-                        await player();
-                        await load();
-                      }),
-                  },
-                  "Добави приятел",
-                ),
-              ];
-        }
-        const shown = d.friends;
+        const shown = d?.friends ?? [];
         const month = monthName();
-        // As Днес says them: first names, whole where two share one.
-        const names = firstNames(shown.map((f) => f.name));
-        return shown.length
-          ? [
+        const head = h(
+          "li",
+          { class: "month-head", "aria-hidden": "true" },
+          h("span", null, month[0]?.toUpperCase() + month.slice(1)),
+          h("span", null, "Този месец"),
+          h("span", null, "Днес"),
+        );
+        // Not a player yet, or one who hasn't played and has no friend yet: the day comes first, the friends after it.
+        if (!d || (d.asks === false && !shown.length))
+          return [
+            h(
+              "ol",
+              { class: "paper month-sheet" },
+              head,
               h(
-                "p",
-                { class: "month-said" },
-                "Всеки приятел, който изиграе днешните 10, ти е съперник за деня. Всеки месец започва от нула.",
+                "li",
+                { class: "month-none" },
+                "Първо изиграй днешните 10. После добави приятели по потребителско име.",
               ),
-              h(
-                "ol",
-                { class: "month-sheet" },
-                h(
-                  "li",
-                  { class: "month-head", "aria-hidden": "true" },
-                  h("span", null, month[0]?.toUpperCase() + month.slice(1)),
-                  h("span", null, "Този месец"),
-                  h("span", null, "Днес"),
-                ),
-                shown.map((f, i) =>
-                  row(
-                    f,
-                    names[i] ?? f.name,
-                    () => remove(f),
-                    editing,
-                    d.friends.some((o) => o.id !== f.id && o.name === f.name),
-                  ),
-                ),
+            ),
+            h("a", { class: "slab paper day-first", href: "/" }, "Играй днешните 10"),
+          ];
+        if (!shown.length)
+          return h(
+            "ol",
+            { class: "paper month-sheet" },
+            head,
+            h("li", { class: "month-none" }, "Още нямаш приятели тук. Добави някого по потребителско име или имейл."),
+          );
+        return [
+          h(
+            "ol",
+            { class: "paper month-sheet" },
+            head,
+            shown.map((f) =>
+              row(
+                f,
+                () => remove(f),
+                editing,
+                d.friends.some((o) => o.id !== f.id && o.name === f.name),
               ),
-            ]
-          : h(
-              "p",
-              { class: "muted friends-none" },
-              "Още нямаш приятели тук. С приятел всеки ден ще виждате как сте изиграли днешния брой. Добави приятел по потребителско име или имейл.",
-            );
+            ),
+          ),
+          h(
+            "button",
+            { class: "quiet-link friends-edit", type: "button", onclick: () => editing.update((e) => !e) },
+            () => (editing() ? "Готово" : "Премахни приятел"),
+          ),
+        ];
       },
       // Outside the parts drawn again on each look (every 15 s): drawn again, its field would lose the focus mid-word.
       () => error() && errorAt() === "list" && h("p", { class: "bad", role: "alert" }, error()),
     );
   }
 
-  /** The player's groups, each a way to its page with how many are in it and who leads the month, and the way to
-   * make one: its name asked on a sheet, then its page, whose link goes to the chat. */
+  /** The player's groups, each a sheet of paper that leads to its page with how many are in it and who leads the
+   * month, and the way to make one: its name asked on a sheet, then its page, whose link goes to the chat. */
   function groupsList(): Child {
-    return when(data, () =>
-      h(
-        "section",
-        { class: "sect groups" },
-        h("div", { class: "sect-head" }, h("h2", null, "Групи")),
-        () =>
-          (data()?.groups ?? []).map((g) =>
-            h(
-              "a",
-              { class: "group-card", href: `/groups/${g.code}` },
-              h("b", null, g.name),
-              h("span", null, `${peopleWords(g.count)} · ${leadersLine(g.leaders ?? [], user()?.id)}`),
-            ),
-          ),
+    return when(
+      () => data()?.asks,
+      () =>
         h(
-          "button",
-          { class: "btn group-new", type: "button", onclick: () => newGroup() },
-          "Нова група: връзка за чата",
+          "section",
+          { class: "groups" },
+          h("h2", { class: "section-h" }, "Групи"),
+          () =>
+            (data()?.groups ?? []).map((g) =>
+              h(
+                "a",
+                { class: "paper group-card", href: `/groups/${g.code}` },
+                h("b", null, g.name),
+                h("span", null, `${peopleWords(g.count)} · ${leadersLine(g.leaders ?? [], user()?.id)}`),
+                h("span", { class: "chev", "aria-hidden": "true" }, "›"),
+              ),
+            ),
+          h(
+            "button",
+            { class: "ghost wide group-new", type: "button", onclick: () => newGroup() },
+            "Нова група: връзка за чата",
+          ),
+          h("p", { class: "body-text quiet groups-said" }, "Който отвори връзката, става приятел с всички в групата."),
         ),
-        h("p", { class: "muted groups-said" }, "Който отвори връзката, става приятел с всички в групата."),
-      ),
     );
   }
 
@@ -380,7 +357,6 @@ function page(): Child {
           id: "group-name",
           maxlength: 24,
           autocomplete: "off",
-          placeholder: "Семейство",
           oninput: (e: Event) => name.set((e.target as HTMLInputElement).value),
         }),
         () => bad() && h("p", { class: "bad", role: "alert" }, bad()),
@@ -390,51 +366,49 @@ function page(): Child {
     });
   }
 
-  /** Adding a friend, a section of its own headed as every other („Добави приятел“), and under it the requests sent
-   * that wait for an answer („Изпратени покани (2)“), each with „Отмени“. */
+  /** Adding a friend, a section of its own, and under it the requests sent that wait for an answer, rows on paper,
+   * each with „Отмени“. */
   function adding(): Child {
-    return when(data, () => [
-      h(
-        "section",
-        { class: "sect friends-add" },
-        h("div", { class: "sect-head" }, h("h2", null, "Добави приятел")),
-        adder,
-      ),
-      () => {
-        const out = data()?.requests.out ?? [];
-        return out.length
-          ? h(
-              "section",
-              { class: "sect waiting-for" },
-              h("div", { class: "sect-head" }, h("h2", null, `Изпратени покани (${formatNumber(out.length)})`)),
-              h(
-                "ul",
-                { class: "rows waiting" },
-                out.map((r) =>
-                  h(
-                    "li",
-                    null,
-                    r.email
-                      ? h("span", null, emailWords(r.email))
-                      : r.via
-                        ? h("span", null, `Който ти прати връзката към Брой\u00a0${r.via}`)
-                        : h("a", { href: profileHref(r.tag ?? "") }, nameWords(r.name ?? "")),
-                    h("button", { class: "link muted tap", type: "button", onclick: () => drop(r, "sent") }, "Отмени"),
+    return when(
+      () => data()?.asks,
+      () => [
+        h("section", { class: "friends-add" }, h("h2", { class: "section-h" }, "Добави приятел"), adder),
+        () => {
+          const out = data()?.requests.out ?? [];
+          return out.length
+            ? h(
+                "section",
+                { class: "waiting-for" },
+                h("h2", { class: "section-h" }, "Изпратени покани"),
+                h(
+                  "ul",
+                  { class: "paper paper-rows waiting" },
+                  out.map((r) =>
+                    h(
+                      "li",
+                      null,
+                      r.email
+                        ? h("span", { class: "row-who" }, emailWords(r.email))
+                        : r.via
+                          ? h("span", { class: "row-who" }, `Който ти прати връзката към Брой ${r.via}`)
+                          : h("a", { class: "row-who", href: profileHref(r.tag ?? "") }, h("b", null, r.name ?? "")),
+                      h("button", { class: "quiet-link", type: "button", onclick: () => drop(r, "sent") }, "Отмени"),
+                    ),
                   ),
                 ),
-              ),
-            )
-          : null;
-      },
-      () => error() && errorAt() === "sent" && h("p", { class: "bad", role: "alert" }, error()),
-    ]);
+              )
+            : null;
+        },
+        () => error() && errorAt() === "sent" && h("p", { class: "bad", role: "alert" }, error()),
+      ],
+    );
   }
 }
 
-/** Asking someone to be friends: by their tag (@tag) or their email, on a line, „Добави“ beside it; under it, the
- * player's own tag, for a friend to add them by. A request by email is seen only by a player with that address, in
- * the game: no letter goes to it (privacy: one player can't have the game mail a stranger). So it says so, and offers
- * what does bring someone who doesn't play yet: today's issue and the player's username, shared (invite). */
+/** Asking someone to be friends: by their tag (@tag) or their email, on a line, „Добави“ beside it; under it what
+ * came of it, then the player's own tag, for a friend to add them by. A request by email is seen only by a player with
+ * that address, in the game: no letter goes to it (privacy: one player can't have the game mail a stranger). So it
+ * says so, and offers what does bring someone who doesn't play yet: today's issue and the player's username, shared. */
 function addFriend(reload: () => Promise<void>): Child {
   const to = signal("");
   const busy = signal(false);
@@ -465,18 +439,28 @@ function addFriend(reload: () => Promise<void>): Child {
         busy.set(true);
         note.set(null);
         try {
-          const r = await api<{ friends?: boolean; name?: string }>("POST", "/api/friends/requests", { to: who });
+          const r = await api<{ friends?: boolean; now?: boolean; waiting?: boolean; name?: string }>(
+            "POST",
+            "/api/friends/requests",
+            { to: who },
+          );
           const byEmail = who.includes("@") && !who.startsWith("@");
           sent.set("");
           note.set(
             r.friends
-              ? { text: `Вече сте приятели ${withWord(r.name ?? "")}.` }
+              ? {
+                  text: r.now
+                    ? `Сега сте приятели ${withWord(r.name ?? "")}.`
+                    : `Вече сте приятели ${withWord(r.name ?? "")}.`,
+                }
               : byEmail
                 ? {
                     text: "Ако има играч с този имейл, ще види поканата в играта. Писмо не пращаме. Ако още не играе, сподели днешния брой и потребителското си име.",
                     invite: true,
                   }
-                : { text: `Поканата до ${r.name} е изпратена.` },
+                : {
+                    text: r.waiting ? `Поканата до ${r.name} още чака отговор.` : `Поканата до ${r.name} е изпратена.`,
+                  },
           );
           to.set("");
           await reload();
@@ -489,7 +473,7 @@ function addFriend(reload: () => Promise<void>): Child {
     },
     h(
       "span",
-      { class: "add-friend-row join" },
+      { class: "add-friend-row" },
       h("input", {
         name: "to",
         "aria-label": "Потребителско име или имейл на приятел",
@@ -507,45 +491,48 @@ function addFriend(reload: () => Promise<void>): Child {
           field = el as HTMLInputElement;
         },
       }),
-      h("button", { class: "btn inline", disabled: busy }, "Добави"),
+      h("button", { class: "ghost", disabled: busy }, "Добави"),
     ),
-    // One's own, for a friend to add: the one way in is a name or an email, and asked „как те намирам?“, the answer
-    // was two pages away (Профил, Настройки).
-    () => {
-      const tag = user()?.tag;
-      return tag
-        ? h("p", { class: "muted own-tag" }, ["Твоето потребителско име е ", h("b", null, `@${tag}`), "."])
-        : null;
-    },
+    // What came of it, right under the field it's about.
     () => {
       const n = note();
       if (!n) return null;
-      const said = h("p", { class: n.bad ? "bad" : "muted", role: n.bad ? "alert" : "status", ref: inSight }, n.text);
+      const said = h(
+        "p",
+        { class: n.bad ? "bad" : "body-text", role: n.bad ? "alert" : "status", ref: inSight },
+        n.text,
+      );
       if (!n.invite) return said;
       return [
         said,
-        h("button", { class: "btn inline add-friend-invite", type: "button", onclick: invite }, "Сподели"),
-        () => sent() && h("p", { class: "muted", role: "status" }, sent()),
+        h("button", { class: "ghost add-friend-invite", type: "button", onclick: invite }, "Сподели"),
+        () => sent() && h("p", { class: "body-text quiet", role: "status" }, sent()),
       ];
+    },
+    // One's own, for a friend to add: the one way in is a name or an email, and asked „как те намирам?“, the answer
+    // was two pages away (the Алманах, Настройки).
+    () => {
+      const tag = user()?.tag;
+      return tag
+        ? h("p", { class: "body-text quiet own-tag" }, ["Твоето потребителско име е ", h("b", null, `@${tag}`), "."])
+        : null;
     },
   );
 }
 
-/** A friend: their name (with their @username only where another friend has the same name: `same`); while changing
- * the list, „Премахни“ at its end. */
-/** A friend on the month's sheet: their face and name (a way to their profile; the tag beside a name two friends
- * share), the month against them as days won : lost (yours gold, first), and today's right answers or „още не“; while
- * the list is changed, „Премахни“ in place of today's. */
-function row(f: Friend, name: string, remove: () => void, editing: () => boolean, same = false): Child {
+/** A friend on the month's sheet: their name whole, then their face (a way to their page; the tag beside a name two
+ * friends share), the month against them as days won : lost (yours gold, first), and today's right answers or „още
+ * не“; while the list is changed, „Премахни“ in place of today's. */
+function row(f: Friend, remove: () => void, editing: () => boolean, same = false): Child {
   return h(
     "li",
     { class: "friend month-row" },
     h(
       "a",
       { class: "month-who friend-name", href: profileHref(f.tag) },
+      h("b", null, f.name),
       avatar(f.face, { size: "s", name: f.name }),
-      h("b", null, nameWords(name)),
-      same ? h("span", { class: "friend-tag" }, `@${f.tag}`) : null,
+      same ? h("span", { class: "friend-tag same" }, `@${f.tag}`) : null,
     ),
     h(
       "span",
@@ -559,7 +546,7 @@ function row(f: Friend, name: string, remove: () => void, editing: () => boolean
     ),
     () =>
       editing()
-        ? h("button", { class: "link muted tap friend-act", type: "button", onclick: remove }, "Премахни")
+        ? h("button", { class: "ghost sm friend-act", type: "button", onclick: remove }, "Премахни")
         : h("span", { class: "month-today" }, f.today === undefined ? "още не" : `${f.today} от 10`),
   );
 }
@@ -577,17 +564,12 @@ export function leadersLine(leaders: Member[], me: number | undefined, month = m
   const right = first.rights === 1 ? "1 верен" : `${formatNumber(first.rights)} верни`;
   const mine = leaders.find((m) => m.id === me);
   if (leaders.length === 1)
-    return mine ? `ти водиш ${month} ${withWord(right)}` : `${firstName(first.name)} води ${month} ${withWord(right)}`;
+    return mine ? `ти водиш ${month} ${withWord(right)}` : `${shortName(first.name)} води ${month} ${withWord(right)}`;
   // Two or more, equal: the player named first when they're one of them.
   const [a, b] = mine ? [mine, ...leaders.filter((m) => m !== mine)] : leaders;
-  const named = (m: Member | undefined) => (m === mine ? "ти" : firstName(m?.name ?? ""));
+  const named = (m: Member | undefined) => (m === mine ? "ти" : shortName(m?.name ?? ""));
   const who = leaders.length === 2 ? `${named(a)} и ${named(b)}` : `${named(a)} и още ${leaders.length - 1}`;
   return `${who} ${mine ? "водите" : "водят"} ${month} с по ${right}`;
-}
-
-/** A player's first name, as a group's line says it. */
-function firstName(name: string): string {
-  return name.split(" ")[0] ?? name;
 }
 
 /** People counted: „1 човек“, „6 души“. */

@@ -1108,7 +1108,7 @@ func TestReminderNamesAFriend(t *testing.T) {
 		Scan(&rights); err != nil {
 		t.Fatal(err)
 	}
-	if want := fmt.Sprintf("%s позна %d от 10 днес. Серията ти е 1 ден.", anaName, rights); s.reminder(ctx, today, boID).Body != want {
+	if want := fmt.Sprintf("%s позна %d от 10 днес. Серията ти е 1 ден.", play.FirstName(anaName), rights); s.reminder(ctx, today, boID).Body != want {
 		t.Fatalf("with a friend: %q, want %q", s.reminder(ctx, today, boID).Body, want)
 	}
 	// Cy isn't Ana's friend, and has no streak.
@@ -1489,10 +1489,10 @@ func TestProfilesOverHTTP(t *testing.T) {
 	}
 }
 
-// A new player starts as one animal, its name and its tag, with a face nobody else has: the lowest free, and
+// A new player starts with a name and a tag drawn, and a face nobody else has: the lowest free, and
 // another free one for the asking (play.SetFace); one someone has, or none, isn't theirs. The Алманах's first page
 // has the notes in the book, none on a new player's.
-func TestGuestIsOneAnimalWithAFace(t *testing.T) {
+func TestGuestIsDrawnWithAFace(t *testing.T) {
 	g := start(t)
 	var ps []*player
 	for i := range 4 {
@@ -1500,10 +1500,9 @@ func TestGuestIsOneAnimalWithAFace(t *testing.T) {
 		_, out := p.call("POST", "/api/guest", map[string]any{})
 		u, _ := out["user"].(map[string]any)
 		id, _ := u["id"].(float64)
-		a := account.AnimalOf(int64(id))
 		name, _ := u["name"].(string)
 		tag, _ := u["tag"].(string)
-		if !strings.HasPrefix(name, a.Name+" ") || !strings.HasPrefix(tag, a.Tag) {
+		if !(account.User{ID: int64(id), Name: name, Tag: tag}).Drawn() || !(account.User{Tag: tag}).TagDrawn() {
 			t.Fatalf("a guest %q @%s", name, tag)
 		}
 		if _, me := p.call("GET", "/api/me/stats", nil); me["face"] != float64(i) {

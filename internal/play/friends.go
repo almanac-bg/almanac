@@ -99,6 +99,10 @@ func (g *Game) befriend(tx *sql.Tx, a, b int64) error {
 type Sent struct {
 	Friends bool   `json:"friends,omitempty"`
 	Name    string `json:"name,omitempty"` // whom it went to, when asked by tag (an email's owner stays unknown)
+	// Now is friends made by this request (the other had asked too), not friends from before.
+	Now bool `json:"now,omitempty"`
+	// Waiting is a request by tag sent before and still waiting: asked again, it only waits on.
+	Waiting bool `json:"waiting,omitempty"`
 	// New is a request to a player (To) made now, not one sent before and waiting still: theirs to hear of.
 	New bool  `json:"-"`
 	To  int64 `json:"-"`
@@ -188,11 +192,11 @@ func (g *Game) Request(ctx context.Context, from int64, to string, byEmail bool)
 	case err != nil:
 		return Sent{}, err
 	case crossed:
-		return Sent{Friends: true, Name: name}, nil
+		return Sent{Friends: true, Now: true, Name: name}, nil
 	case byEmail:
 		return Sent{}, nil
 	}
-	return Sent{Name: name, New: !waiting, To: other}, nil
+	return Sent{Name: name, New: !waiting, Waiting: waiting, To: other}, nil
 }
 
 // FriendRequest is a friend request as one of the two sees it: who asked (to the one asked), or whom it went to (to
