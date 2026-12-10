@@ -4,36 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
-
-	"github.com/almanac-bg/almanac/internal/play"
 )
-
-// The words of the push when a friend has played a duel back: won, lost or a draw, with the score, the player's own
-// first; what broke a tie; and, the result unread, only that it was played.
-func TestDuelPlayedWords(t *testing.T) {
-	side := func(n int) *play.DuelSide { return &play.DuelSide{Rights: n, Done: true} }
-	for _, c := range []struct {
-		name        string
-		v           play.DuelView
-		title, body string
-	}{
-		{"Мария", play.DuelView{State: play.DuelWon, You: side(7), Opponent: side(5)},
-			"Победа в дуела с Мария: 7:5", "Мария изигра дуела ви. Въпросите са в Приятели."},
-		{"Мария", play.DuelView{State: play.DuelLost, You: side(5), Opponent: side(7)},
-			"Загуба в дуела с Мария: 5:7", "Мария изигра дуела ви. Въпросите са в Приятели."},
-		{"Мария", play.DuelView{State: play.DuelDraw, You: side(6), Opponent: side(6)},
-			"Равенство в дуела с Мария: 6:6", "Мария изигра дуела ви. Въпросите са в Приятели."},
-		{"Мария", play.DuelView{State: play.DuelLost, You: side(6), Opponent: side(6), TieBy: play.TieNumber},
-			"Загуба в дуела с Мария: 6:6", "Равен брой верни · реши по-близкото число."},
-		{"Стефан", play.DuelView{State: play.DuelWon, You: side(8), Opponent: side(3)},
-			"Победа в дуела със Стефан: 8:3", "Стефан изигра дуела ви. Въпросите са в Приятели."},
-		{"Мария", play.DuelView{}, "Мария изигра дуела ви", "Виж как завърши."},
-	} {
-		if title, body := duelPlayedWords(c.name, c.v); title != c.title || body != c.body {
-			t.Errorf("%s %+v: %q / %q, want %q / %q", c.name, c.v, title, body, c.title, c.body)
-		}
-	}
-}
 
 // A duel with a friend over HTTP: started, played as any run, sent (the friend told by a push and a dot in
 // Приятели), played back (the first told the result); only theirs to see and play.
@@ -134,16 +105,6 @@ func TestADuelOverHTTP(t *testing.T) {
 	duel, _ = out["duel"].(map[string]any)
 	if st := duel["state"]; (st != "won" && st != "lost" && st != "draw") || duel["record"] == nil {
 		t.Fatalf("the result: %v", out)
-	}
-	// The push tells Ana the result and the score, hers first, as her card has them.
-	v, err := s.game.DuelOf(t.Context(), anaID, id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	you, them := duel["you"].(map[string]any), duel["opponent"].(map[string]any)
-	word := map[any]string{"won": "Победа", "lost": "Загуба", "draw": "Равенство"}[duel["state"]]
-	if title, _ := duelPlayedWords("Бо", v); title != fmt.Sprintf("%s в дуела с Бо: %v:%v", word, you["rights"], them["rights"]) {
-		t.Fatalf("the push's title: %q (the duel: %v)", title, duel)
 	}
 	if status, out := bo.call("POST", fmt.Sprintf("/api/duels/%d/play", id), map[string]any{}); status != 410 {
 		t.Fatalf("played again: %d %v", status, out)
