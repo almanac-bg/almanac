@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/almanac-bg/almanac/internal/bank"
 	"github.com/almanac-bg/almanac/internal/store"
 )
 
@@ -562,5 +563,29 @@ func TestEveningOneSettlesAtOnce(t *testing.T) {
 	}
 	if e := w.tonight(); e.settled != 1 || len(e.deck) == 0 {
 		t.Errorf("settled %d, dealt %d", e.settled, len(e.deck))
+	}
+}
+
+// Вечерният брой prints words: a question asked by its picture, or one with pictures for options, is never on it.
+func TestEveningPaperHasNoPictures(t *testing.T) {
+	b := setup(t).g.Bank()
+	pictured, words := 0, 0
+	for _, q := range b.Live("", "") {
+		c, choice := q.(*bank.Choice)
+		switch p := paperOf(q); {
+		case q.Extra().Image != nil || choice && len(c.Pictures) > 0:
+			pictured++
+			if p != nil {
+				t.Fatalf("%s, with a picture, on the paper", q.Base().ID)
+			}
+		case choice && p != nil:
+			words++
+			if p.Text != q.Base().Text || p.Right != c.Answer {
+				t.Fatalf("%s on the paper: %+v", q.Base().ID, p)
+			}
+		}
+	}
+	if pictured == 0 || words == 0 {
+		t.Fatalf("the sample has %d questions with pictures, %d choices in words", pictured, words)
 	}
 }
