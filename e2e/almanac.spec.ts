@@ -77,6 +77,22 @@ test("a chapter's grade: in the contents, on its leaf, and what's left to the ne
   await expect(movies.locator("svg.seal")).not.toHaveClass(/\bnone\b/);
   await expect(movies.locator(".seal-grade")).toHaveText("3");
   await expect(page.locator(".toc-grade:not(:empty)")).toHaveCount(10);
+  // On any phone the grade in words goes under the name, which keeps its line (review 2026-12-10: beside it, from
+  // 360 to 414 px it broke the names); on a big screen it stays beside.
+  const under = () =>
+    page.locator(".toc-row").evaluateAll((rows) =>
+      rows.map((r) => {
+        const name = r.querySelector(".toc-name")?.getBoundingClientRect();
+        const grade = r.querySelector(".toc-grade")?.getBoundingClientRect();
+        return (grade?.top ?? 0) >= (name?.bottom ?? 0) - 1;
+      }),
+    );
+  for (const width of [360, 414]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await under()).toEqual(Array(10).fill(true));
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  expect(await under()).toEqual(Array(10).fill(false));
   await page.goto("/almanac/movies");
   await expect(page.locator(".ch-sub")).toHaveText(/^Среден\s3 · 7\sзнам$/);
   await expect(page.locator(".ch-next")).toHaveText(/^Още 13\sфакта с мастило до Добър\s4\.$/);

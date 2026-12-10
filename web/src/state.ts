@@ -1,7 +1,7 @@
 // What the whole app shares: who's playing, and the chapters. The server puts both in the page (lib/boot.ts); who's
 // playing is kept true to the session's cookie by fresh.ts.
 
-import { api, forget } from "./lib/api.ts";
+import { ApiError, api, forget } from "./lib/api.ts";
 import { boot } from "./lib/boot.ts";
 import { effect, onCleanup, signal, untracked } from "./lib/dom.ts";
 import { path } from "./lib/router.ts";
@@ -45,18 +45,34 @@ export const pushKey = boot.push ?? "";
 /** A guest on its way: one, however many ask for the player meanwhile (a double tap on a first „Започни“). */
 let making: Promise<User> | null = null;
 
-/** The player, made a guest first if they have no account yet (the first time they play). */
+/** Said where the browser keeps no cookies: the game can't know who plays there, nor sign anyone in. */
+export const noCookies =
+  "Браузърът ти не пази бисквитки, а без тях играта не помни кой играе. Разреши бисквитките за almanac.bg и опитай пак.";
+
+/** Whether this page found the browser keeping no cookies (player): no more guests made from it. */
+let cookieless = false;
+
+/** The player, made a guest first if they have no account yet (the first time they play). Where the browser keeps no
+ * cookies (a private mode in some apps, strict settings), none: the browser says so, or the guest just made isn't
+ * known to the next answer (review 2026-12-10: every tap made a guest that no one would see again, and said „Първо влез
+ * в профила си.“). Then the page says why, and makes none again. */
 export function player(): Promise<User> {
   const u = user.peek();
   if (u) return Promise.resolve(u);
-  making ??= api<{ user: User }>("POST", "/api/guest", {})
-    .then((r) => {
-      user.set(r.user);
-      return r.user;
-    })
-    .finally(() => {
-      making = null;
-    });
+  if (cookieless || globalThis.navigator?.cookieEnabled === false)
+    return Promise.reject(new ApiError("no_cookies", noCookies));
+  making ??= (async () => {
+    const r = await api<{ user: User }>("POST", "/api/guest", {});
+    const kept = await api<{ user: User | null }>("GET", "/api/me");
+    if (kept.user?.id !== r.user.id) {
+      cookieless = true;
+      throw new ApiError("no_cookies", noCookies);
+    }
+    user.set(r.user);
+    return r.user;
+  })().finally(() => {
+    making = null;
+  });
   return making;
 }
 

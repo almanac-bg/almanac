@@ -47,6 +47,23 @@ export function listWords(list: string[]): string {
   return list.length > 1 ? `${list.slice(0, -1).join(", ")} и ${list.at(-1)}` : (list[0] ?? "");
 }
 
+/** Names in a line, as Bulgarian lists them: „Васил“, „Васил и Мария“, „Васил, Мария и Калин“; past four, the first
+ * three „и още 2“ (the number never apart from its „още“). */
+export function namesWords(names: string[]): string {
+  if (names.length <= 4) return listWords(names);
+  return `${names.slice(0, 3).join(", ")} и още\u00a0${names.length - 3}`;
+}
+
+/** The friends who haven't played the day yet, in a sentence under the day's rivals: one without a word that has a
+ * gender („Днешният брой още чака Деси.“), a few („Деси и Тодор още не са играли.“), and past four the first three and
+ * how many more, „още“ said once („Асен, Деси, Ива и още 2 не са играли днес.“; review 2026-12-10: „и още 2 още не
+ * са играли“). */
+export function notPlayedWords(names: string[]): string {
+  if (names.length === 1) return `Днешният брой още чака ${names[0]}.`;
+  if (names.length > 4) return `${namesWords(names)} не са играли днес.`;
+  return `${listWords(names)} още не са играли.`;
+}
+
 /** On a day of the week, as Bulgarian says it: „в събота“, „във вторник“ (`day` YYYY-MM-DD). */
 export function onDay(day: string): string {
   const name = new Intl.DateTimeFormat("bg", { weekday: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));

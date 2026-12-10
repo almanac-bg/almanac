@@ -225,8 +225,17 @@ func readJSON(r *http.Request, v any) error {
 func (s *Server) user(r *http.Request) (*account.User, error) {
 	token := s.session(r)
 	u, renewed, err := s.accounts.Session(r.Context(), token)
-	if w, ok := r.Context().Value(writerKey{}).(http.ResponseWriter); ok && renewed {
-		s.setSession(w, token)
+	if w, ok := r.Context().Value(writerKey{}).(http.ResponseWriter); ok {
+		if renewed {
+			s.setSession(w, token)
+		}
+		// A cookie whose session has ended (signed out from another device, sent out by a sign-in elsewhere): said on
+		// the answer, so that a page open as its player knows, whatever it asked (fresh.ts; review 2026-12-10: a page
+		// opened on Днес as a new guest without a word). The cookie stays: a sign-in in another tab may be setting a
+		// new one while this answer is on its way.
+		if token != "" && u == nil && err == nil {
+			w.Header().Set("X-Almanac-Session", "ended")
+		}
 	}
 	return u, err
 }

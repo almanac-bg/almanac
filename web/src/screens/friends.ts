@@ -57,6 +57,8 @@ export interface Group {
   in: boolean;
   members?: Member[];
   leaders?: Member[];
+  /** Come by its link by one who can't join yet (nobody, or a guest with no game finished): the day first. */
+  playFirst?: boolean;
 }
 
 /** A friend's yes to the player's request, as Приятели hears of it (play.AcceptedOf). */

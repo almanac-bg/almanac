@@ -297,9 +297,9 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   first names, „Ти“ in gold), „Прати връзката в чата“ a slab (where the browser can't share: „Връзката е копирана.
   Постави я в чата.“, or the link on paper to copy), and „Излез от групата“ quiet (a sheet: „Излизаш ли от
   „Семейство“?“, „Приятелите ти от групата остават.“, „Излез“). Come by its link and not in it: on paper the line and
-  what joining does, „Влез в групата“; a guest who hasn't played, „Първо изиграй днешните 10. Групата ще те чака след
+  what joining does, „Влез в групата“; nobody yet, or a guest who hasn't played, at once (the group kept from then), „Първо изиграй днешните 10. Групата ще те чака след
   тях.“, „Играй днешните 10“, and the day's result's action is then „Влез в групата“ (`groupGo`, before Повторение). A
-  group gone: „Няма такава група“, „Тази група вече я няма: всички излязоха от нея.“, „Към Приятели“. An opened
+  group gone: „Няма такава група“, „Връзката е грешна или групата вече я няма.“ (a code never made and a group all left are one answer), „Към Приятели“. An opened
   rival on Днес says the month under its ten, „Декември: 2 : 1“ (`.m-month`).
 - **Another player's page** (`/players/<tag>`, `screens/player.ts`), on the book's night blue: „‹ Приятели“, their
   book's title page (their face, „Алманахът на“, their name, the @username, знам and дни поред, the streak only as it
