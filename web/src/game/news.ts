@@ -89,9 +89,7 @@ export function news(
     const card = lines.length ? h("div", { class: "inkline" }, lines) : null;
     const parts = [
       n.rose && best && !bestTo ? rankUp(n.rose) : null,
-      card && head
-        ? h("section", { class: "sect day-news" }, h("div", { class: "sect-head" }, h("h2", null, head)), card)
-        : card,
+      card && head ? h("section", { class: "paper day-news" }, h("h2", { class: "label" }, head), card) : card,
     ];
     if (!late?.title) return parts;
     // Late, on Днес: whose news it is, over it; nothing at all when there's nothing to tell.
@@ -194,9 +192,9 @@ export function risen(ranks: Risen, link: (chapter: string) => Child = chapterLi
 
 const chapterLink = (chapter: string) => h("a", { href: `/almanac/${chapter}` }, chapterName(chapter));
 
-/** The player's best grade risen: a big moment of the result, on its chapter's sheet: „Нова оценка“, the seal set
- * large, its grade, what made it („Вече знаеш 50 факта по История.“) and its ladder; other grades risen with it in a
- * line under them. */
+/** The player's best grade risen: a big moment of the result, on paper (the v7 mockup's): the seal set large in its
+ * wax, „Нова оценка“, the chapter and its grade („История · Много добър 5“), what made it („Вече знаеш 50 факта по
+ * история.“); other grades risen with it in a line under them. */
 function rankUp(r: NonNullable<News["rose"]>): Child {
   const top = r.ranks[0];
   if (!top) return null;
@@ -204,18 +202,26 @@ function rankUp(r: NonNullable<News["rose"]>): Child {
   const others = r.ranks.slice(1);
   return h(
     "section",
-    { class: `rankup ch-${top.chapter}`, role: "status" },
-    h("p", { class: "kicker" }, "Нова оценка"),
-    seal(top.chapter, level, 96, "rankup-seal"),
-    h("h2", { class: "rankup-name" }, level > 0 ? rankName(level) : top.name),
-    top.ink
-      ? h(
-          "p",
-          { class: "rankup-said" },
-          `Вече знаеш ${formatNumber(top.ink)}\u00a0факта по ${chapterName(top.chapter)}.`,
-        )
-      : null,
-    level > 0 ? ladder(top.chapter, level, 28) : null,
-    others.length ? h("p", { class: "rankup-more" }, "И още: ", risen(others), ".") : null,
+    { class: `paper rankup ch-${top.chapter}`, role: "status" },
+    seal(top.chapter, level, 88, "rankup-seal"),
+    h(
+      "div",
+      { class: "rankup-words" },
+      h("p", { class: "label" }, "Нова оценка"),
+      h(
+        "h2",
+        { class: "rankup-name" },
+        `${chapterName(top.chapter)} · `,
+        h("span", { class: "rankup-grade" }, level > 0 ? rankName(level) : top.name),
+      ),
+      top.ink
+        ? h(
+            "p",
+            { class: "rankup-said" },
+            `Вече знаеш ${formatNumber(top.ink)} факта по ${chapterName(top.chapter).toLowerCase()}.`,
+          )
+        : null,
+      others.length ? h("p", { class: "rankup-more" }, "И още: ", risen(others), ".") : null,
+    ),
   );
 }

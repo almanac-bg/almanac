@@ -76,7 +76,7 @@ test("a guest who signs in to another profile from the reminder under the result
   await asks.getByRole("button", { name: "Потвърди" }).click();
   // Днес drawn again as hers (bug hunt 2026-11-23: the guest's row stayed on the board till a reload), and what came
   // of it said once, over it: yesterday's issue, which both played, stays hers (play.DaysLeft), today's comes along.
-  await expect(page.locator(".notice")).toHaveText(
+  await expect(page.locator(".said-line")).toHaveText(
     `Влезе като ${ana}. Играта оттук е добавена към профила ти, без един брой: в него профилът вече има своя игра. Ще ти напомняме по имейл, ако броят още те чака.`,
   );
   await expect(page.locator(".summary .score-n")).toBeVisible();
@@ -104,7 +104,7 @@ test("a player with a profile is asked under the result to be reminded while it'
   const asks = page.locator(".asks");
   await expect(asks).toContainText(`Да ти пишем на ${email}, ако броят още те чака?`);
   // The result's one action is „Сподели“; the ask is a plain button under the result.
-  await expect(page.locator(".result-first")).toHaveCount(0);
+  await expect(page.locator(".result-action .asks")).toHaveCount(0);
   await expect(asks.getByRole("button", { name: "Напомняй ми по имейл" })).not.toHaveClass(/primary/);
   await asks.getByRole("button", { name: "Не сега" }).click();
   await expect(page.locator(".summary")).not.toContainText("Да ти пишем");
@@ -121,13 +121,13 @@ test("a first day asks for the reminder only, not yet to keep the game; „Не 
   await page.goto("/");
   await startDay(page);
   await playRun(page);
-  // The first result's action, under what the day wrote in the book.
-  const ask = page.locator(".result-share.result-first");
+  // The first result's action, right under the score.
+  const ask = page.locator(".result-action .asks");
   // A newcomer may not know yet that the ten are new every day: said first.
   await expect(ask).toContainText("Всеки ден излизат нови десет. Да ти пишем, ако броят още те чака?");
   await expect(ask).not.toContainText("само на това устройство");
-  // Sharing stays, a quiet link under the dial.
-  await expect(page.locator(".result-head .result-share-link")).toBeVisible();
+  // Sending the day stays, an outline under the card.
+  await expect(page.locator(".day-share .share-go.ghost")).toBeVisible();
   await ask.getByRole("button", { name: "Не сега" }).click();
   await expect(page.locator(".summary")).not.toContainText("Да ти пишем");
   await page.reload();
@@ -214,7 +214,7 @@ test.describe("in Messenger's own browser", () => {
     await page.goto("/");
     await startDay(page);
     await playRun(page);
-    const action = page.locator(".result-share");
+    const action = page.locator(".result-action");
     await expect(action).toContainText("Играта ти е само тук, в Messenger.");
     await expect(action.getByRole("button", { name: "Отвори в браузъра" })).toBeVisible();
     // No email or code is asked for in Meta's browsers, here nor on the Алманах.
@@ -239,7 +239,7 @@ test.describe("in Messenger's own browser", () => {
     await expect(there.getByRole("status").filter({ hasText: "Готово: играта ти е тук." })).toBeVisible();
     await expect(there).toHaveURL(/\/$/);
     await expect(there.locator(".score-n")).toHaveText(rights ?? "");
-    await expect(there.locator(".result-share")).toContainText("Да ти пишем, ако броят още те чака?");
+    await expect(there.locator(".result-action")).toContainText("Да ти пишем, ако броят още те чака?");
     // Messenger's browser keeps the game too: the same player.
     const still = await page.evaluate(
       async () => ((await (await fetch("/api/me")).json()) as { user: { name: string } | null }).user?.name,
@@ -248,7 +248,7 @@ test.describe("in Messenger's own browser", () => {
     // Used once.
     const late = await (await browser.newContext({ userAgent: chromeOnAndroid })).newPage();
     await late.goto(url);
-    await expect(late.locator(".notice")).toContainText("Тази връзка вече не работи");
+    await expect(late.locator(".said-line")).toContainText("Тази връзка вече не работи");
     await late.context().close();
 
     // Another link, made as the page comes back: opened elsewhere, it names the game, and „Отказ“ takes nothing.
@@ -304,7 +304,7 @@ test.describe("in Messenger's own browser on an older iPhone, with no clipboard 
     await page.goto("/");
     await startDay(page);
     await playRun(page);
-    const action = page.locator(".result-share");
+    const action = page.locator(".result-action");
     await expect(action.locator(".exit-menu")).toHaveText("Или от менюто на приложението: ··· → Отвори в Safari");
     await expect(page).toHaveURL(/\/#hand=[A-Za-z0-9_-]{43}$/);
     await action.getByRole("button", { name: "Копирай връзката за Safari" }).click();

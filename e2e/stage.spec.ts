@@ -136,12 +136,9 @@ test("on the stage every word reads, at rest, under the pointer and in its sheet
   expect(await illegibleHovered(page, "dialog.review-sheet"), "the questions' sheet, under the pointer").toEqual([]);
   await review.getByRole("button", { name: "Затвори" }).click();
 
-  // The share's sheet.
-  await page.getByRole("button", { name: "Сподели" }).first().click();
-  await expect(page.locator("dialog.share-sheet")).toBeVisible();
-  expect(await illegible(page, "dialog.share-sheet"), "the share's sheet").toEqual([]);
-  expect(await illegibleHovered(page, "dialog.share-sheet .share-ways"), "the share's sheet, hovered").toEqual([]);
-  await page.keyboard.press("Escape");
+  // The day's card as it goes, and „Изпрати“.
+  expect(await illegible(page, ".day-share"), "the day's card").toEqual([]);
+  expect(await illegibleHovered(page, ".day-share"), "the day's card, hovered").toEqual([]);
 
   for (const path of ["/almanac", "/friends", "/evening"]) {
     await page.goto(path);

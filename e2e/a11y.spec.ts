@@ -90,7 +90,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.goto("/");
     await startDay(page);
     await playRun(page);
-    await expect(page.locator(".result-share")).toBeVisible();
+    await expect(page.locator(".day-share")).toBeVisible();
     // The rivals in (none yet: why), and the result's moment over (feel.ts: the dial's signs, the score), every part
     // as it stays.
     await expect(page.locator(".rivals")).toContainText("Още нямаш приятели.");

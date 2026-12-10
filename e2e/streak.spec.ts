@@ -7,11 +7,11 @@ test("a streak that ended is told as a new one beginning, once, never as the los
   // weekday. Its number is never said (DECISIONS.md, „The direction“).
   await daysPlayed(page, 7, 6);
   await page.reload();
-  await expect(page.locator(".streak-notice")).toHaveText("Днес започва нова серия.");
-  await expect(page.locator(".streak-notice")).not.toContainText(/\d/);
+  await expect(page.locator(".waits [role=status]")).toHaveText("Днес започва нова серия.");
+  await expect(page.locator(".waits [role=status]")).not.toContainText(/\d/);
   await page.reload();
   await expect(page.getByRole("button", { name: "Играй" })).toBeVisible();
-  await expect(page.locator(".streak-notice")).toHaveCount(0);
+  await expect(page.locator(".waits [role=status]")).toHaveCount(0);
 });
 
 test("the title page shows the streak as it is now, never an ended one's, and what the week forgives on it", async ({
@@ -30,18 +30,20 @@ test("the title page shows the streak as it is now, never an ended one's, and wh
   await expect(page.locator(".title-page")).not.toContainText("пропуснат");
 });
 
-test("a streak at stake: unlit till the day lights it, nothing of tomorrow under the result", async ({ page }) => {
+test("a streak at stake: nothing of it on the cover while nothing ends, today's in it on the result, nothing of tomorrow", async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   await page.goto("/");
   // Three days, to yesterday, none missed: the week would forgive today, so nothing ends at midnight, whatever the hour.
   await daysPlayed(page, 3, 2, 1);
   await page.reload();
-  await expect(page.locator(".streak-chip.unlit")).toContainText("3");
-  await expect(page.locator(".today-streak .day-stake")).toHaveText("С днешния брой серията ти става 4.");
+  await expect(page.locator(".issue-go")).toBeVisible();
+  await expect(page.locator(".streak-line, .waits")).toHaveCount(0);
   await startDay(page);
   await playRun(page);
-  // Played: nothing of tomorrow under the result.
-  await expect(page.locator(".summary .score-n")).toBeVisible();
+  // Played: the streak with today's, and nothing of tomorrow under the result.
+  await expect(page.locator(".summary .streak-line")).toHaveText(/^4\sдни поред$/);
   await expect(page.locator(".summary")).not.toContainText("Утре");
 });
 
@@ -52,22 +54,24 @@ test("a week's streak on Днес, and the day played: no sheet over the result,
   // Six days: the seventh makes it seven; nothing is noted (DECISIONS.md, „The direction“: no notes as rewards).
   await daysPlayed(page, 6, 5, 4, 3, 2, 1);
   await page.reload();
-  await expect(page.locator(".streak-chip.unlit")).toContainText("6дни поред");
+  await expect(page.locator(".issue-go")).toBeVisible();
   await startDay(page);
   await playRun(page);
   await expect(page.locator(".summary .score-n")).toBeVisible();
   // The streak on the result, lit, with today's in it: what the day just played made it.
-  await expect(page.locator(".summary .streak-chip:not(.unlit)")).toContainText("7дни поред");
+  await expect(page.locator(".summary .streak-line")).toHaveText(/^7\sдни поред$/);
   await expect(page.locator(".summary")).not.toContainText("Отбелязано");
   // Never a sheet over the result, whatever the game was.
   await page.clock.runFor(1500);
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 });
 
-test("a second day shows the first: the streak from its first day, and what today makes of it", async ({ page }) => {
+test("a second day: the streak from its first day, said on the result with today's in it", async ({ page }) => {
+  test.setTimeout(120_000);
   await page.goto("/");
   await daysPlayed(page, 1);
   await page.reload();
-  await expect(page.locator(".streak-chip.unlit")).toContainText("1ден поред");
-  await expect(page.locator(".today-streak .day-stake")).toHaveText("С днешния брой серията ти става 2.");
+  await startDay(page);
+  await playRun(page);
+  await expect(page.locator(".summary .streak-line")).toHaveText(/^2\sдни поред$/);
 });

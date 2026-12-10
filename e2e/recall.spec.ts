@@ -44,11 +44,11 @@ test("the facts in pencil come back after the day's ten: one known now in ink, o
   await knows(page, [wrong.id], Date.now() - week + 60_000);
   expect((await (await page.request.get("/api/day")).json()).recall).toBe(2);
 
-  // Днес's result: the recall is its action, sharing a quiet link.
+  // Днес's result: the recall is its action, „Изпрати“ an outline.
   await page.goto("/");
   const go = page.locator(".recall-go");
-  await expect(go.locator(".kicker")).toHaveText("Повторение");
-  await expect(page.locator(".result-share-go")).toHaveCount(0);
+  await expect(go).toContainText("Два факта в молив се връщат.");
+  await expect(page.locator(".day-share .share-go.slab")).toHaveCount(0);
   await go.getByRole("link", { name: "Повтори двата факта" }).click();
   await expect(page).toHaveURL(/\/recall$/);
   await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
@@ -79,7 +79,7 @@ test("the facts in pencil come back after the day's ten: one known now in ink, o
   );
   await end.getByRole("link", { name: "Виж деня си" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator(".result-share-go")).toBeVisible();
+  await expect(page.locator(".day-share .share-go.slab")).toBeVisible();
   await expect(page.locator(".recall-go")).toHaveCount(0);
   expect((await (await page.request.get("/api/day")).json()).recall ?? 0).toBe(0);
 

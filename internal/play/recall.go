@@ -83,6 +83,19 @@ func (g *Game) RecallDue(ctx context.Context, userID int64) (int, error) {
 	return len(due), err
 }
 
+// RecallAhead is how many facts in pencil today's recall will bring back once the day's ten are played (Днес's cover
+// says so: „3 факта в молив се връщат след десетте.“): none once today's recall is begun.
+func (g *Game) RecallAhead(ctx context.Context, userID int64) (int, error) {
+	today := g.Today()
+	var begun bool
+	if err := g.DB.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM runs WHERE user_id = ? AND kind = 'recall'
+		AND day = ?)`, userID, today).Scan(&begun); err != nil || begun {
+		return 0, err
+	}
+	due, err := g.recallDue(ctx, g.DB.Read, userID, today)
+	return len(due), err
+}
+
 // StartRecall is the player's recall today: the one begun and not finished (left half-way, it goes on), or a new one
 // of what's due (recallDue). ErrNoRecall if there's none to play.
 func (g *Game) StartRecall(ctx context.Context, userID int64) (State, error) {

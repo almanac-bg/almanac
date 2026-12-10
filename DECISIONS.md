@@ -94,8 +94,10 @@ packages' doc comments; this file holds only what must not drift.
     so it adds no second score. No statistics of one's answers on it (2026-11-22, the owner: a chapter's „% верни“ on
     the profile was mocked up and declined, „не ме кефи, остави“): not to be proposed again.
   - **The streak counts days the issue was played** and forgives up to two missed days a week by itself; an ended
-    streak's number is never named. Днес shows it from its first day (2026-11-23, the owner: a player's second day,
-    the one that decides whether they stay, showed nothing of the first), and on the result too.
+    streak's number is never named. The result shows it from its first day (2026-11-23, the owner: a player's second
+    day, the one that decides whether they stay, showed nothing of the first): „30 дни без прекъсване“ under the dial.
+    The cover has no streak block (the owner's v7 mockup, 2026-12-10: the date, the dial, what waits): it says the
+    streak only in a line of what waits, when a missed day was forgiven or it ends at midnight without the day.
   - **Duels and chapter games went (the owner, 2026-12-09, v7):** the day's ten, Повторение, the Алманах, friends
     and the Арена are the game; a duel's and a chapter's past games stay the players' history, their facts in the book.
   - **Приятели is the month among friends, and groups** (the owner, 2026-12-09, v7): every friend who plays the day's
@@ -121,7 +123,8 @@ packages' doc comments; this file holds only what must not drift.
   - **Приятели's dot is news since the player last looked there** (2026-11-21), on any device: a friend request.
     Opening Приятели clears it: it isn't a to-do count.
   - **Sharing:** the score and its tiles, never the answers, with a way into the same ten. A request by the link
-    (Friends) names nobody to its sender until it's accepted (2026-11-24).
+    (Friends) names nobody to its sender until it's accepted (2026-11-24); the one who asks sees whom they ask by the
+    link's first name and face („Добави Мария в приятели“, v7), „Някой“'s link as before.
   - **A shared link is a question** (the owner, 2026-12-09, v7, replacing „unsigned“): the link carries one of the
     sharer's right questions, the one fewest got right in the issue when it was shared (ties: the earlier; one asked
     by its picture only if all are, as the card and the preview have only words), kept with the link; a day with none right carries none and works as before, naming nobody, as do links made before. One that carries
@@ -129,7 +132,8 @@ packages' doc comments; this file holds only what must not drift.
     of their day, straight away, no cover, no sign-in: „Мария го знаеше. Само 41 % го знаят. А ти?“ over it (no
     number under 100 answers to it that day; „Само“ only under half); answered, the link's result (got it, in ink; or
     „Мария го знаеше. Ти още не.“, in pencil; how the sharer did, „Играй срещу Мария“), then the other nine in the
-    issue's order, and „По връзката: 7 от 10“ on the result. Opened later, by one who began, or by the sharer: as
+    issue's order, and „Мария изкара 7 от 10.“ on the result (a player with no friends yet has Мария as the day's
+    rival there instead, the ten side by side, and the ask to be friends). Opened later, by one who began, or by the sharer: as
     before. Its card is the question on paper, how many know it, the dare and the dial lit by it; its preview's text is
     the question. Never the answer, on the card, in its address or in the preview. Chosen in building it: the run
     keeps the question's place in the issue for every answer (a friend's ten, the review, the void, the tie go by the
@@ -282,7 +286,10 @@ packages' doc comments; this file holds only what must not drift.
   player's score against theirs („7:9“) and who won, decided by right answers, then the closer number
   (still equal, a draw), the first opened to the ten side by side; then „Средно за България днес: 6,2“, and one line,
   „В България: 312-о място от 2418“, said whatever the place (the owner's prototype says a low one too). No board of
-  everyone, no tabs, no spread: the day is played against friends and beside the country.
+  everyone, no tabs, no spread: the day is played against friends and beside the country. The v7 mockup (2026-12-10)
+  adds, under the dial, „Знаеш 8. Другите 2 са в молив…“ and the streak; a grade risen on paper; the day's card as it
+  goes, with „Изпрати“; the friends who haven't played („Деси и Тодор още не са играли.“, „Прати им въпроса“); and one
+  ask at a time at the foot (a group come by its link first).
 - **Art never changes the rules.** Asked for pictures, draw pictures; a drawing doesn't change what the game gives
   because it exists (#234, undone in #236).
 - **The mark is the rosette, leaning** (owner, 2026-12-09: its four petals at 45°, the upper right gold): abstract, not a

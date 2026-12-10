@@ -27,7 +27,7 @@ test("friends on the day: who has played it, and how each went", async ({ browse
   await startDay(b);
   await playRun(b);
   await expect(b.locator(".summary .score-n")).toBeVisible();
-  await expect(b.locator(".summary .btn.primary")).toHaveCount(1);
+  await expect(b.locator(".summary .slab")).toHaveCount(1);
   const rivals = b.locator(".rivals");
   await expect(rivals.getByRole("heading", { name: "Днешните съперници" })).toBeVisible();
   const row = rivals.locator(".match-list > li");

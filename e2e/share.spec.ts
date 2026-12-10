@@ -35,16 +35,15 @@ test("the day shared: its score and shape and a link, which brings another to th
   await page.reload();
   await startDay(page);
   await playRun(page);
-  // The sheet: the server's card (the link's preview), the text, and the ways to send it.
-  await page.getByRole("button", { name: "Сподели", exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: "Сподели резултата" });
-  const card = sheet.locator(".share-card");
-  await expect(card).toHaveAttribute("src", /^\/card\/\d+-[a-z2-9]{8}-(?:\d{1,3}|x)-[0-9a-f]{6}\.png\?v=[^&]+$/);
-  await expect.poll(() => card.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1200);
-  await expect(sheet.locator(".share-text")).toContainText("/10");
-  await sheet.getByRole("button", { name: "Сподели", exact: true }).click();
+  // The day's card as it goes, on the result (the link's preview, drawn as the server draws it): the question the
+  // link carries on paper, and, too few to say how many know it, the sharer's day („Някой“: a drawn name says none).
+  const card = page.locator(".day-share .share-card");
+  await expect(card.locator(".sc-q")).not.toBeEmpty();
+  await expect(card.locator(".sc-few")).toHaveText(/^Някой позна \d+ от 10$/);
+  await expect(card.locator(".sc-me")).toHaveText("Някой го знаеше. А ти?");
+  // „Изпрати“: the text and the link, by the device's share sheet.
+  await page.locator(".day-share").getByRole("button", { name: "Изпрати" }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { sent: string[] }).sent.length)).toBe(1);
-  await expect(sheet).toBeHidden();
   const text = await page.evaluate(() => (window as unknown as { sent: string[] }).sent[0] ?? "");
   const m = text.match(shape);
   expect(m, text).not.toBeNull();
@@ -63,12 +62,14 @@ test("the day shared: its score and shape and a link, which brings another to th
   await expect(visitor.locator(".question-head")).toContainText("1 от 10");
   await answer(visitor);
   await visitor.getByRole("button", { name: "Играй останалите 9" }).click();
-  // Played: the score shared stays on the result, beside the visitor's own.
+  // Played, with no friends yet: whoever sent the link is the day's rival (named as the link names them: nobody
+  // here), the ten side by side, and the way to ask them.
   await playRun(visitor, 1);
-  await expect(visitor.locator(".result-head")).toContainText(`По връзката: ${rights} от 10`);
-  // With no friends yet, the rivals ask whoever sent the link, and name nobody.
   const board = visitor.locator(".rivals");
-  await expect(board).toContainText("Още нямаш приятели.");
+  const rival = board.locator(".match-list > li");
+  await expect(rival.locator(".m-name")).toHaveText("Някой");
+  await expect(rival.locator(".m-score")).toHaveText(new RegExp(`^\\d+:${rights}$`));
+  await expect(rival.locator(".lane")).toHaveCount(2);
   await board.getByRole("button", { name: "Покани човека, който ти прати връзката" }).click();
   await expect(board.getByRole("status")).toHaveText(
     "Поканата е изпратена. Ако я приеме, ще се появи в приятелите ти.",
@@ -82,13 +83,13 @@ test("the day shared: its score and shape and a link, which brings another to th
   await elsewhere.request.post("/api/auth/verify", { data: { email, code: mailedCode(email) } });
   await elsewhere.close();
   const first = mailedCode(email);
-  const asks = visitor.locator(".result-share");
+  const asks = visitor.locator(".result-action .asks");
   await asks.getByLabel("Имейл").fill(email);
   await asks.getByRole("button", { name: "Напомняй ми по имейл" }).click();
   await expect.poll(() => mailedCode(email)).not.toBe(first);
   await asks.getByLabel("Код").fill(mailedCode(email));
   await asks.getByRole("button", { name: "Потвърди" }).click();
-  await expect(visitor.locator(".notice")).toContainText("Влезе като");
+  await expect(visitor.locator(".said-line")).toContainText("Влезе като");
   await expect(board.getByRole("status")).toHaveText(
     "Поканата е изпратена. Ако я приеме, ще се появи в приятелите ти.",
   );
@@ -98,15 +99,13 @@ test("the day shared: its score and shape and a link, which brings another to th
   const issue = link.match(/\/d\/(\d+)-/)?.[1] ?? "";
   await page.goto("/friends");
   await expect(page.locator(".invitation")).toContainText(`Иска да сте приятели. По връзката ти от Брой ${issue}.`);
-  // Opened by one who had played already: their result, with the score shared on it; their own link asks nobody.
+  // Opened by its sharer: their own result, which says nothing of their own link and asks nobody.
   await page.goto(link);
   await expect(page.locator(".rivals")).toContainText("Още нямаш приятели.");
   await expect(page.getByRole("button", { name: "Покани човека, който ти прати връзката" })).toHaveCount(0);
-  await expect(page.locator(".result-head")).toContainText(`По връзката: ${rights} от 10`);
-  // Not on a later visit by Днес's own address: nothing of it is kept.
+  await expect(page.locator(".score-shared")).toHaveCount(0);
   await page.goto("/");
   await expect(page.locator(".score-n")).toHaveText(rights);
-  await expect(page.locator(".result-head")).not.toContainText("По връзката");
 
   // A link that isn't is a page that isn't.
   const missing = await page.goto("/d/1-abcdefgh");
@@ -121,22 +120,17 @@ test("without a share sheet, the day's text is copied", async ({ page }) => {
   await page.reload();
   await startDay(page);
   await playRun(page);
-  await page.getByRole("button", { name: "Сподели", exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: "Сподели резултата" });
-  // No share sheet on the device: copying is the way, gold.
-  await expect(sheet.getByRole("button", { name: "Сподели", exact: true })).toHaveCount(0);
-  await sheet.getByRole("button", { name: "Копирай текста" }).click();
-  await expect(sheet.getByRole("status")).toHaveText("Копирано.");
+  // No share sheet on the device: „Изпрати“ copies the text, and says so.
+  const share = page.locator(".day-share");
+  await share.getByRole("button", { name: "Изпрати" }).click();
+  await expect(share.locator(".share-said")).toHaveText("Копирано.");
   const copied = await page.evaluate(() => (window as unknown as { copied: string[] }).copied);
   expect(copied).toHaveLength(1);
   expect(copied[0]).toMatch(shape);
-  await sheet.getByRole("button", { name: "Затвори" }).click();
-  await expect(sheet).toBeHidden();
-  // A later visit: the result again, shared from there too, with the same link.
+  // A later visit: the result again, sent from there too, with the same link.
   await page.reload();
   await expect(page.locator(".result")).toBeVisible();
-  await page.getByRole("button", { name: "Сподели", exact: true }).click();
-  await page.getByRole("dialog", { name: "Сподели резултата" }).getByRole("button", { name: "Копирай текста" }).click();
+  await share.getByRole("button", { name: "Изпрати" }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual(copied);
 });
 
@@ -158,10 +152,9 @@ test("a national day: the cover names it in its masthead, and the share says it 
   await expect(line).toHaveText(name);
   await startDay(page);
   await playRun(page);
-  await page.getByRole("button", { name: "Сподели", exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: "Сподели резултата" });
-  await sheet.getByRole("button", { name: "Копирай текста" }).click();
-  await expect(sheet.getByRole("status")).toHaveText("Копирано.");
+  const share = page.locator(".day-share");
+  await share.getByRole("button", { name: "Изпрати" }).click();
+  await expect(share.locator(".share-said")).toHaveText("Копирано.");
   const [copied = ""] = await page.evaluate(() => (window as unknown as { copied: string[] }).copied);
   expect(copied).toMatch(/^АЛМАНАХ · Брой \d+ · \d{1,2} [а-я]+ · Освобождението · \d+\/10\n[■◩□]{10}\n/);
 });

@@ -133,8 +133,8 @@ test("a group by its link to a new guest: the day first, then Днес's result 
   await playRun(c);
 
   // The day's result: the group waiting is its action, and leads to the group's page, where the way in works now.
-  const go = c.locator(".recall-go");
-  await expect(go.locator(".kicker")).toHaveText("Група");
+  const go = c.locator(".result-ask");
+  await expect(go.locator(".label")).toHaveText("Група");
   await expect(go).toContainText("Групата „Съседи“ те чака.");
   await go.getByRole("link", { name: "Влез в групата" }).click();
   await expect(c).toHaveURL(new RegExp(`/groups/${code}$`));

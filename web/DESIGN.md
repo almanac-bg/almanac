@@ -114,27 +114,27 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   cover's „Влез“, the guest's slip on the title page („Имаш профил? Влез“), a player's page's „Влез“. A player signed
   in already who opens it lands on the Алманах. The forms that keep a guest's game with an email stay where they are
   asked.
-- **Днес** (`screens/today.ts`), on the stage (`h1`): the issue, its action in its dial, the streak.
-  - The issue (`.issue`): its masthead between two rules (`.masthead`: „Брой N · сряда“, a national day's name after
-    them), the date set large in the display face („9 декември“, `.issue-date`), the issue's dial with „Играй“ in its
+- **Днес** (`screens/today.ts`), on the stage (`h1`), the v7 mockup's cover: the issue, its action in its dial, what
+  waits.
+  - The issue (`.issue`): its masthead between two rules (`dayMasthead`: „Четвъртък · Днес е Никулден“, the day's
+    name where it has one, else „Брой 29“; a narrow screen breaks it after the „·“), the date set large in the display face („9 декември“, `.issue-date`), the issue's dial with „Играй“ in its
     middle, then „Едни и същи 10 въпроса за цяла България“ (`.issue-deck`) and the friends who have played today by
     their first names in the alphabet's order, never how they did („Васил и Мария вече играха“; from five, „и още N“; with none, „Днес играха N
     души“ from 100 players). Left half-way: the dial with the answers so far, „Продължи“ in it, and „Следва въпрос 4
     от 10.“; yesterday's left so just before midnight, while the game lets it be finished (`play.DayGrace`), comes
-    first, with its date and „Вчерашният брой. Довърши го до 00:15.“ Come by a shared link: „Някой позна 7 от 10. А
-    ти?“ over the dial, the dial with the shared answers.
+    first, with its date and „Вчерашният брой. Довърши го до 00:15.“ Come by a shared link: the sharer's face and „Мария позна 7 от
+    10. А ти?“ over the dial, the dial with the shared answers.
   - On a national day (`bank.NationalDays`) its name is in the masthead, and the share and the card say it after the
     issue; nothing else marks it. The questions dated to the day come first in its draw, but the issue stays one
     question a chapter, never a themed ten, and those of them on the date have their „На този ден“, as any day's. On
     a name day (the best-known saints' days, fixed or moving with Easter: `bank.DayName`, „Никулден“, „Цветница“) its
     name is there the same way, a national day's first; its draw doesn't change for it (the v7 redesign, 2026-12-09).
-  - The streak (`.streak-chip`): the flame (unlit while the day waits: its outline alone, hollow), the
-    number (two digits wide, so the words stay put) and „дни поред“ (one: „ден“), from its first day (owner,
-    2026-11-23: a player's second day showed nothing of the first; now „1 ден поред · С днешния брой серията
-    ти става 2.“); under it one line: what came of the days just missed (told once), a day the week forgave, or while
-    the day waits what it makes of the streak (`stakeLine`). With no streak running, what came of the days just missed
-    is that line on its own, in the streak's place (`.streak-notice`).
-  - Under the dial, on the stage, a line between hairlines: the streak.
+  - What waits (`.waits`), under the dial on the stage, a line each with a face or a mark, nothing boxed: a friend's
+    answer to the question the player shared („Мария отговори на въпроса ти: знаеше го.“), the facts in pencil that
+    come back after the ten („3 факта в молив се връщат след десетте.“), last night's place in Вечерта („Снощи във
+    Вечерта: 4-то място от 37.“; first: „Снощи спечели Вечерта.“; no live dot), and the streak only when something
+    came of it: what came of the days just missed (told once), or from the evening that it ends at midnight without
+    the day. No streak block on the cover: its number is on the result. Nothing at all when nothing waits.
   - A new visitor: the cover and under it „Без регистрация.“ In an app's own browser, one line under the dial: on
     Android „Имаш игра в браузъра? Отвори я там“, a tap that opens it; on an iPhone, where no link can, „Имаш игра в
     браузъра? Отвори я там: ··· → Отвори в Safari“, no button (`coverExit`).
@@ -145,35 +145,32 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   read. On a big screen the player's own day (1–5) is the left page and the rivals (6)
   the right one:
   1. The cover, played: its masthead, then the score in the middle of the issue's dial (`.result-dial`), the numeral
-     in the player's yellow, „от 10“ under it, the dial's ten as they went (✓ on its heat, ✕ in pencil), drawn in round
-     from the top as the result lands (feel.ts); „2 близо“ under it if any; „На десетия въпрос вярно отговарят 14 %“
-     (nothing before a crowd: the tenth is always the hardest); come by that day's shared link (or opened it having
-     played), „По връзката: 2 от 10“, for the page's life, nothing kept. Ten of ten: the game's mark drawn large above
-     the dial, „Всички верни“ under it, in white. The dial's ten answered are buttons, each at its own question. The dial opens the day's questions (below). None right: right under the score, „Въпросите“ open
+     in the player's yellow, „от 10“ under it, the dial's ten as they went (✓ on its heat, the tenth turned white; ✕ on
+     the pencil's hatch), drawn in round from the top as the result lands (feel.ts); under it what the day left in the
+     book („Знаеш 8. Другите 2 са в молив и се връщат след седмица.“, „Знаеш и десетте.“, a close one said: „Един от
+     тях беше близо.“) and the streak with today's (`.streak-line`: „30 дни без прекъсване“, the number in the
+     player's yellow, no icon); come by someone's shared link to that day, a player with friends: „Мария изкара 7 от
+     10.“, for the page's life, nothing kept. The dial's ten answered are buttons, each at its own question. The dial opens the day's questions (below). None right: right under the score, „Въпросите“ open
      (`.missed-day`): the first four, each its dashed tile, the question, the right answer (an order, a match, a split
-     in lines) and its fact, and „Прегледай въпросите“ under them; no word of praise. A best grade risen, the big moment, right
-     under the score, on its chapter's sheet: „Нова оценка“, the seal set large, the grade („Много добър 5“), what
-     made it („Вече знаеш 50 факта по История.“), the ladder from Среден 3 to Отличен 6 (`ladder()`), and other
-     grades risen with it in a line.
-  2. On the first results (a guest's first day, a game just brought here, an app's own browser): the action, right
-     under what the day wrote in the book (3: what keeping the game keeps, in the first screen) — keeping the game and being reminded, or the way out to the phone's browser (a button: on Android
-     it opens the phone's browser, elsewhere it copies the link for it; the app's menu named under it, „Или от менюто
-     на приложението: ··· → Отвори в Safari“); sharing then stays a quiet link under the dial („Сподели резултата“).
-  3. What the day wrote in the book, „Днес в Алманаха“ (`game/news.ts`), on a card: the whole of its ink at a glance,
-     „+6 с мастило“ (a tap from the Алманах), and under it the chapters it went to, in the order the issue asked them,
-     a row of their tiles (a right answer's, as the score has them), each with its „+1“ (or „+2“; a tap from those facts in its chapter, marked there for a moment: `/almanac/<chapter>?fact=<id>`); „Един от въпросите вече беше в твоя
-     Алманах и остава в молив.“; grades risen, their seals and one line, each grade once with its chapters, their names
-     the links („Нови оценки: Среден 3 по География и по Технологии и игри.“; one chapter's: its ladder under it). No
-     single question picked out of the ten (the day's ten are all a tap away, in their dialog), and no one chapter's
-     bar beside the day's whole ink: next to it, either reads as the day's ink.
-  4. The action, past the first results: while facts in pencil are back (Повторение), they come first (`recallGo`:
-     „Повторение“, „Три факта в молив се връщат. Познаеш ли ги, влизат с мастило.“, „Повтори трите
-     факта“), sharing then the quiet link under the dial; else „Сподели“. Over it, the streak as the cover has
-     it, lit, with today's in it („30 дни поред“; owner, 2026-11-23: it grew out of sight).
-  5. Nothing of tomorrow (no „Утре“ card: the result is the day's). Past the first results, a guest's ask to keep the
-     game and the reminder's ask while reminders are off, a player with a profile's too (a plain button, never a second
-     action; three times at most, once a day), in a card of their own with no heading, none when neither is asked.
-     Yesterday's issue finished after midnight has today's in their place („Вече излезе.“, „Към днешния брой“).
+     in lines) and its fact, and „Прегледай въпросите“ under them; no word of praise; each on pencil's grey, as the book has it. A best grade
+     risen, the big moment, right under the score, on paper: the seal set large beside „Нова оценка“, the chapter and
+     its grade („История · Много добър 5“), what made it („Вече знаеш 50 факта по история.“), and other grades risen
+     with it in a line.
+  2. The action: on the first results (a guest's first day, a game just brought here), keeping the game and being
+     reminded, right under the score; in an app's own browser, the way out to the phone's browser; while facts in
+     pencil are back (Повторение), they (`recallGo`: „Три факта в молив се връщат. Познаеш ли ги, влизат с мастило.“,
+     „Повтори трите факта“).
+  3. The day's card as it goes (`.share-card`, drawn as `internal/card` draws it: the question the link carries, how
+     many know it on its dial or the sharer's own day while too few have answered, the question on paper, „Мария го
+     знаеше. А ти?“; a link with none, its picture), and „Изпрати“ under it, a slab while it's the one action, else an
+     outline; on a name day „Днес е Никулден: прати го на някой Никола.“
+  4. What the day wrote in the book, „Днес в Алманаха“ (`game/news.ts`), a strip of paper: the whole of its ink at a
+     glance, „+6 с мастило“ (a tap from the Алманах), and under it the chapters it went to, in the order the issue
+     asked them, a row of their tiles, each with its „+1“ (a tap from those facts in its chapter, marked there for a
+     moment: `/almanac/<chapter>?fact=<id>`); „Един от въпросите вече беше в твоя Алманах и остава в молив.“; grades
+     risen, their seals and one line. Then „Прегледай въпросите“, an outline. Yesterday's issue finished after
+     midnight: today's under it („Брой 30, петък, 11 декември, вече излезе.“, „Към днешния брой“).
+  5. Nothing of tomorrow (no „Утре“ card: the result is the day's).
   6. „Днешните съперници“ (`.rivals`, `rivals()`): each friend who played the day, best first, on one sheet of paper
      (`.match-list`): the first name in the display face (a link to their page), their face, the player's score against
      theirs („7:9“, the player's in dark gold) and under it who won: „Победа“, „Загуба“, „Равно“, and, equal in right
@@ -181,16 +178,19 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
      (`lanes()`: „Ти“ and the friend, ✓ or ✕ each, those they differ on underlined in gold); every row opens and closes
      to them (a `details`). With no friend played: why (no friends yet: „Още нямаш приятели. Добави приятели и всеки
      ден ще виждаш как се справят.“, „Добави приятели“ a link to Приятели; come by someone else's link to that day,
-     „Още нямаш приятели.“ and in its place one `.btn.inline`, „Покани човека, който ти прати връзката“, a quiet line
-     under it, „Ще види поканата в Приятели. Кой е, ще разбереш, ако я приеме.“, then „Поканата е изпратена. Ако я
-     приеме, ще се появи в приятелите ти.“: the request names nobody to its sender (DECISIONS.md, Friends); else „Още
-     никой от приятелите ти не е играл днес.“). Under the sheet, with a crowd, „Средно за България днес: 6,2“ (always
-     to one decimal: „6,0“); then, centred, the player's place in one line, „В България: 312-о място от 2418“, from two
-     players. Nothing of a board of everyone: no list, no tabs, no page. Never for yesterday's issue finished late,
+     the sharer as the day's rival (their name and face, the two scores, the ten side by side) and under it
+     „Добави Мария в приятели“ („Покани човека, който ти прати връзката“ for „Някой“), a quiet line, „Ще види поканата в
+     Приятели.“, then „Поканата е изпратена. Ако Мария я приеме, ще сте приятели.“: the request names nobody to its
+     sender (DECISIONS.md, Friends); else „Още никой от приятелите ти не е играл днес.“). Under the sheet, with a
+     crowd, „Средно за България днес: 6,2“ (always to one decimal: „6,0“); the friends who haven't played („Деси,
+     Тодор и Ивана още не са играли.“; one: „Днешният брой още чака Деси.“) with „Прати им въпроса“, the day's link
+     sent as „Изпрати“ sends it; Вечерта tonight (`eveLine`: its red dot only while it's live); the player's place in
+     one line, „В България: 312-о място от 2418“, from two players; and at the foot one ask at a time: a group come by
+     its link first, else the reminder's (a guest's by mail keeps the game too), none when neither is asked. Nothing of a board of everyone: no list, no tabs, no page. Never for yesterday's issue finished late,
      and never before the day is played: Днес is then the issue alone.
 
-  Everything else is in the questions' dialog, opened by „Прегледай въпросите“ (`.more`: under the action, on the
-  player's own page, never under the rivals), and by a tap on the dial.
+  Everything else is in the questions' dialog, opened by „Прегледай въпросите“ (`.review-go`: on the player's own
+  page, never under the rivals), and by a tap on the dial.
 - **The questions gone over** (`reviewSheet()`, `.review-sheet`): one dialog for every game (the day's issue,
   Повторение), on the game's sheet: „Въпросите“ and „Затвори“ at its head, which stays as the questions scroll under
   it; under it whose they are („Брой 11 · 22 ноември · 7 от 10“, „Повторение · 2 от 3“); then a card a question: its

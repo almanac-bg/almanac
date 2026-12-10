@@ -87,14 +87,16 @@ func TestSharingTheDay(t *testing.T) {
 			shape += "0"
 		}
 	}
-	// The link carries the question right the fewest got right (here, of one player: the first right), its chapter,
-	// no number (fewer than play.KnownFrom), and its card; a guest's drawn name is nobody's.
-	// A day with none right (answers out of their time on a slow machine: the race detector's) carries no question.
+	// The link carries one the sharer got right (which: play.TestLinkPick; here, of one player, the first right but
+	// for one asked by its picture), its chapter, no number (fewer than play.KnownFrom), and its card; a guest's drawn
+	// name is nobody's. A day with none right (answers out of their time on a slow machine: the race detector's)
+	// carries no question.
 	sh, err := g.srv.game.Shared(t.Context(), issue, path[len(path)-8:])
 	if !strings.Contains(shape, "1") {
 		t.Skipf("the day came out with none right (%s): its link carries no question", shape)
 	}
-	if err != nil || sh.Asked == nil || sh.Asked.N != strings.Index(shape, "1") || sh.Asked.Known != -1 ||
+	if err != nil || sh.Asked == nil || sh.Asked.N < 0 || sh.Asked.N >= len(shape) || shape[sh.Asked.N] != '1' ||
+		sh.Asked.Known != -1 ||
 		sh.Name != "" {
 		t.Fatalf("the link's question: %v %+v", err, sh)
 	}
@@ -215,19 +217,29 @@ func TestSharingTheDay(t *testing.T) {
 	}
 }
 
-// Links are made within a player's budget an hour.
+// Links are made within a player's budget an hour; a day's link given again (the result shows it as its card on every
+// visit) costs nothing.
 func TestSharesLimited(t *testing.T) {
 	g := start(t)
-	p, _ := g.guest()
+	p, uid := g.guest()
 	_, run := p.call("POST", "/api/day", map[string]any{})
 	playRun(p, run)
 	id := strconv.Itoa(int(run["id"].(float64)))
+	// The player's budget spent on other links: none is left for a new one.
 	for range sharesPlayer {
-		if status, _ := p.call("POST", "/api/runs/"+id+"/share", nil); status != 200 {
-			t.Fatalf("share: %d", status)
-		}
+		g.srv.limits.allow("share:"+strconv.FormatInt(uid, 10), sharesPlayer, time.Hour)
 	}
 	if status, _ := p.call("POST", "/api/runs/"+id+"/share", nil); status != 429 {
 		t.Fatalf("past the player's shares: %d", status)
+	}
+	// Another player's link, made once, is given again past any budget.
+	q, _ := g.guest()
+	_, other := q.call("POST", "/api/day", map[string]any{})
+	playRun(q, other)
+	oid := strconv.Itoa(int(other["id"].(float64)))
+	for range sharesPlayer + 2 {
+		if status, _ := q.call("POST", "/api/runs/"+oid+"/share", nil); status != 200 {
+			t.Fatalf("the same link again: %d", status)
+		}
 	}
 }

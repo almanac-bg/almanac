@@ -6,10 +6,9 @@ import { picture } from "./art/picture.ts";
 import { petal } from "./art/pictures.ts";
 import type { Credit } from "./game/types.ts";
 import { errorText, passing } from "./lib/api.ts";
-import { hourInBulgaria } from "./lib/day.ts";
-import { append, type Child, h, listen, onCleanup, scope, signal } from "./lib/dom.ts";
+import { append, type Child, h, listen, scope } from "./lib/dom.ts";
 import { calm, type Scheme, scheme, setScheme } from "./lib/prefs.ts";
-import { formatNumber, formatValue, found, hyphenate, keepNumbers, keepShort, stakeWords } from "./lib/words.ts";
+import { formatNumber, formatValue, found, hyphenate, issueOf, keepNumbers, keepShort, weekday } from "./lib/words.ts";
 import { empty, gradeOf, press, rankName, rankNames, wax } from "./seal.ts";
 import { chaptersAndMix, user } from "./state.ts";
 
@@ -267,15 +266,18 @@ export function ladder(chapter: string, rank: number, size = 24): HTMLElement {
   );
 }
 
-/** A streak at stake while the day's ten wait (play/runs.go: it runs to yesterday until they're played), in a line
- * (stakeWords), read again each minute, so a screen left open turns to the evening's line: on the day's card and under
- * a chapter's result. */
-export function stakeLine(days: number, spare: boolean): Child {
-  if (days < 1) return null;
-  const hour = signal(hourInBulgaria());
-  const every = setInterval(() => hour.set(hourInBulgaria()), 60_000);
-  onCleanup(() => clearInterval(every));
-  return h("p", { class: "day-stake" }, () => stakeWords(days, spare, hour()));
+/** The day's masthead (`.masthead`, the v7 mockup's „НЕДЕЛЯ · ДНЕС Е НИКУЛДЕН“): the weekday, and the day's name
+ * where it has one (bank.DayName: „Днес е Никулден“, „В памет на Левски“), else its issue („Брой 29“: `issue`, else
+ * the day's). A narrow screen breaks the line after the „·“, never before it (`.day-mast`). */
+export function dayMasthead(day: string, name?: string, issue = issueOf(day)): HTMLElement {
+  return h(
+    "p",
+    { class: "masthead day-mast" },
+    h("span", null, weekday(day)),
+    name
+      ? h("span", null, /^В /.test(name) ? null : "Днес е\u00a0", h("span", { class: "issue-national" }, name))
+      : h("span", { class: "issue-n" }, `Брой\u00a0${issue}`),
+  );
 }
 
 /** How a player shows to others: their face (its number: art/face.ts). */

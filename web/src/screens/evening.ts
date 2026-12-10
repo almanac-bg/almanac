@@ -614,7 +614,7 @@ export function eveLine(l: EveningLine | undefined): Child {
           h(
             "a",
             { class: "eve-line", href: "/evening" },
-            h("i", { class: "live", "aria-hidden": "true" }),
+            () => (t() >= l.starts ? h("i", { class: "live", "aria-hidden": "true" }) : null),
             h(
               "span",
               { class: "eve-line-words" },
@@ -626,13 +626,20 @@ export function eveLine(l: EveningLine | undefined): Child {
         );
 }
 
-/** Last night's place, on the next day's cover, for a player who had one. */
+/** Last night's place, on the next day's cover, for a player who had one: a line of what waits there (today.ts,
+ * waiting), a way to the hall; a win said as one („Снощи спечели Вечерта.“). Nothing live in it: no red dot. */
 export function lastNight(l: EveningLine | undefined): Child {
   if (!l?.last) return null;
   return h(
-    "a",
-    { class: "eve-last", href: "/evening" },
-    h("i", { class: "live", "aria-hidden": "true" }),
-    h("span", null, "Снощи във Вечерта: ", h("b", null, placeWords(l.last.place, l.last.of)), "."),
+    "li",
+    null,
+    h("span", { class: "w-mark" }),
+    h(
+      "a",
+      { class: "eve-last", href: "/evening" },
+      l.last.place === 1
+        ? "Снощи спечели Вечерта."
+        : ["Снощи във Вечерта: ", h("b", null, placeWords(l.last.place, l.last.of)), "."],
+    ),
   );
 }
