@@ -148,7 +148,8 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
      in the player's yellow, „от 10“ under it, the dial's ten as they went (✓ on its heat, the tenth turned white; ✕ on
      the pencil's hatch), drawn in round from the top as the result lands (feel.ts); under it what the day left in the
      book („Знаеш 8. Другите 2 са в молив и се връщат след седмица.“, „Знаеш и десетте.“, a close one said: „Един от
-     тях беше близо.“) and the streak with today's (`.streak-line`: „30 дни поред“, the number in the
+     тях беше близо.“; once today's Повторение is played with a fact in ink: „Знаеш 8. Другите 2 са в молив. От
+     повторението: 2 от 3 вече с мастило.“) and the streak with today's (`.streak-line`: „30 дни поред“, the number in the
      player's yellow, no icon); come by someone's shared link to that day, a player with friends: „Мария изкара 7 от
      10.“, for the page's life, nothing kept. The dial's ten answered are buttons, each at its own question. The dial opens the day's questions (below). None right: right under the score, „Въпросите“ open
      (`.missed-day`): the first four, each its dashed tile, the question, the right answer (an order, a match, a split

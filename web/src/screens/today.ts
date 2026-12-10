@@ -88,6 +88,8 @@ export interface Today {
   yesterday?: { day: string; issue: number; national?: string; chapters: string[] | null; run: State; until: number };
   /** Once the ten are played, how many facts in pencil come back today (play.RecallDue): the result's action. */
   recall?: number;
+  /** Once today's Повторение is played too, how it went (play.RecalledOn): the line under the result's dial says it. */
+  recalled?: { right: number; of: number };
   /** Before the ten are played, how many facts in pencil come back after them (play.RecallAhead): the cover says so. */
   pencil?: number;
   /** Before the ten are played, a friend's answer to the question the player's shared link carries (play.Answered). */
@@ -696,7 +698,7 @@ function result(
     { class: "result-head" },
     masthead(t),
     dial(order, run.trail, score, "result-dial", (n) => openReview(n)),
-    h("p", { class: "after-line" }, afterWords(run)),
+    h("p", { class: "after-line" }, () => afterWords(run, fresh().recalled)),
     // Under the dial, with what goes under the score (known).
     when(known, () => [t.late ? null : () => streakLine(fresh().streak), sharedLine]),
   );
@@ -765,8 +767,10 @@ function result(
 
 /** What the day left in the book, under the dial (the v7 mockup's): „Знаеш 8. Другите 2 са в молив и се връщат след
  * седмица.“; ten of ten, „Знаеш и десетте.“ (of those that count); none right, all in pencil. A close one is pencil
- * too, said once: „Един от тях беше близо.“ */
-function afterWords(run: State): string {
+ * too, said once: „Един от тях беше близо.“ Today's Повторение played (`recalled`) with a fact of it in ink, that too,
+ * the pencil's week left unsaid: „Знаеш 8. Другите 2 са в молив. От повторението: 2 от 3 вече с мастило.“ */
+function afterWords(run: State, recalled?: { right: number; of: number }): string {
+  const inked = recalled && recalled.right > 0 ? recalled : null;
   const of = outOf(run);
   const rest = of - run.rights;
   const close = run.trail.filter((m) => m?.close && !m.right && !m.void).length;
@@ -782,11 +786,12 @@ function afterWords(run: State): string {
       : run.rights === 0
         ? `И ${rest === 10 ? "десетте" : `всичките ${rest}`} са в молив и се връщат след седмица.`
         : rest === 1
-          ? "Другият е в молив и се връща след седмица."
-          : `Другите ${rest} са в молив и се връщат след седмица.`;
+          ? `Другият е в молив${inked ? "." : " и се връща след седмица."}`
+          : `Другите ${rest} са в молив${inked ? "." : " и се връщат след седмица."}`;
   const near =
     close === 1 ? (rest === 1 ? "Беше близо." : "Един от тях беше близо.") : close ? `${close} от тях бяха близо.` : "";
-  return [known, pencil, near].filter(Boolean).join(" ");
+  const back = inked ? `От повторението: ${inked.right} от ${inked.of} вече с мастило.` : "";
+  return [known, pencil, near, back].filter(Boolean).join(" ");
 }
 
 /** The streak with today's in it, under the score (the v7 mockup's line: „30 дни поред“): its number in the

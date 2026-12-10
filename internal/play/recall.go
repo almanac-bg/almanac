@@ -96,6 +96,31 @@ func (g *Game) RecallAhead(ctx context.Context, userID int64) (int, error) {
 	return len(due), err
 }
 
+// Recalled is a day's recall as it went, once finished: how many of the facts back in it went into ink (Right) of
+// how many came back (Of). The day's result says it under its dial („От повторението: 2 от 3 вече с мастило.“).
+type Recalled struct {
+	Right int `json:"right"`
+	Of    int `json:"of"`
+}
+
+// RecalledOn is the player's recall of `day` as it went: nil while none is finished that day.
+func (g *Game) RecalledOn(ctx context.Context, userID int64, day string) (*Recalled, error) {
+	var id int64
+	err := g.DB.Read.QueryRowContext(ctx, `SELECT id FROM runs WHERE user_id = ? AND kind = 'recall' AND day = ?
+		AND finished_at IS NOT NULL`, userID, day).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	s, err := g.State(ctx, userID, id)
+	if err != nil {
+		return nil, err
+	}
+	return &Recalled{Right: s.Rights, Of: s.Total - s.Void}, nil
+}
+
 // StartRecall is the player's recall today: the one begun and not finished (left half-way, it goes on), or a new one
 // of what's due (recallDue). ErrNoRecall if there's none to play.
 func (g *Game) StartRecall(ctx context.Context, userID int64) (State, error) {

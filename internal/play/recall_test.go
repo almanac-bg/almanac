@@ -78,8 +78,15 @@ func TestRecall(t *testing.T) {
 	if err != nil || again.ID != s.ID || again.At != 1 {
 		t.Fatalf("the recall again: %+v %v", again, err)
 	}
+	if r, err := w.g.RecalledOn(ctx, ana, w.g.Today()); err != nil || r != nil {
+		t.Fatalf("recalled, half-way: %+v %v", r, err)
+	}
 	w.playOn(ana, s.ID, 1, w.wrong, w.right)
 	w.g.AfterWait(ctx, ana)
+	// Finished, the day's result says how it went: two of the three in ink.
+	if r, err := w.g.RecalledOn(ctx, ana, w.g.Today()); err != nil || r == nil || r.Right != 2 || r.Of != RecallMost {
+		t.Fatalf("recalled: %+v %v", r, err)
+	}
 	book := w.book(ana)
 	if !book[picks[0].ID] || book[picks[1].ID] || !book[picks[2].ID] {
 		t.Fatalf("after the recall (right, wrong, right): %v %v %v", book[picks[0].ID], book[picks[1].ID],

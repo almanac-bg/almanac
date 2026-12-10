@@ -127,6 +127,12 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 				if out["recall"], err = s.game.RecallDue(ctx, u.ID); err != nil {
 					return nil, err
 				}
+				// And once it's played, how it went: the result says it under its dial.
+				if r, err := s.game.RecalledOn(ctx, u.ID, day); err != nil {
+					return nil, err
+				} else if r != nil {
+					out["recalled"] = r
+				}
 			}
 		case !errors.Is(err, sql.ErrNoRows): // a failure to read is no "not started"
 			return nil, err

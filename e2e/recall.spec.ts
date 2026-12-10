@@ -82,6 +82,8 @@ test("the facts in pencil come back after the day's ten: one known now in ink, o
   await expect(page.locator(".day-share .share-go.slab")).toBeVisible();
   await expect(page.locator(".recall-go")).toHaveCount(0);
   expect((await (await page.request.get("/api/day")).json()).recall ?? 0).toBe(0);
+  // Under the dial, how it went (the v7 mockup's line).
+  await expect(page.locator(".after-line")).toContainText("От повторението: 1 от 2 вече с мастило.");
 
   // In the book: the fact answered right in ink, written by the recall; the one missed still in pencil.
   const chapter = (id: string) =>
