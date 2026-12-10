@@ -15,7 +15,7 @@ import type { Mark } from "./types.ts";
 export type Shared = "shared" | "copied" | "cancelled" | { text: string };
 
 /** A finished day as it's shared: its issue, how many were right of how many count, the streak with it, and how each
- * question went; on a national day its date and name („3 март · Освобождението“: bank.NationalName). */
+ * question went; on a national day or a name day its date and name („3 март · Освобождението“, „6 декември · Никулден“: bank.DayName). */
 export interface SharedDay {
   issue: number;
   rights: number;

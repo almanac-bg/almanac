@@ -1,6 +1,9 @@
 package bank
 
-import "slices"
+import (
+	"slices"
+	"time"
+)
 
 // The national calendar: the days Bulgaria marks as a nation, each of which „На този ден“ must have a question about
 // Bulgaria for (bank.Tail.On with BG). They are the days a player here expects the game to know, and would share; one
@@ -83,4 +86,86 @@ func (b *Bank) National(used map[string]bool, today string) []NationalCount {
 		}
 	}
 	return out
+}
+
+// The name days (имени дни): the saints' days whose names a Bulgarian family celebrates, the best known only, as the
+// day's issue says them on Днес beside the weekday (DayName: „Никулден“). They are no national day: nothing in the
+// bank is dated to them, and a day's draw doesn't change for them. Most are fixed; those that move with Easter
+// (orthodoxEaster) are counted from it.
+var nameDays = []NationalDay{
+	{"01-07", "Ивановден"},
+	{"01-17", "Антоновден"},
+	{"01-18", "Атанасовден"},
+	{"02-01", "Трифоновден"},
+	{"02-10", "Хараламбовден"},
+	{"03-09", "Младенци"},
+	{"03-25", "Благовещение"},
+	{"05-11", "Кирил и Методий"},
+	{"05-21", "Константин и Елена"},
+	{"06-24", "Еньовден"},
+	{"06-29", "Петровден"},
+	{"07-20", "Илинден"},
+	{"08-15", "Голяма Богородица"},
+	{"09-01", "Симеоновден"},
+	{"09-14", "Кръстовден"},
+	{"09-17", "Вяра, Надежда и Любов"},
+	{"10-14", "Петковден"},
+	{"10-19", "Иван Рилски"},
+	{"10-26", "Димитровден"},
+	{"11-08", "Архангеловден"},
+	{"11-30", "Андреевден"},
+	{"12-04", "Варвара"},
+	{"12-05", "Савинден"},
+	{"12-06", "Никулден"},
+	{"12-20", "Игнажден"},
+	{"12-27", "Стефановден"},
+}
+
+// movingNameDays are the name days that move with Easter: days from it.
+var movingNameDays = []struct {
+	From int
+	Name string
+}{
+	{-43, "Тодоровден"}, // the first Saturday of Lent
+	{-8, "Лазаровден"},
+	{-7, "Цветница"},
+	{39, "Спасовден"},
+}
+
+// DayName is what the day's issue calls a day (YYYY-MM-DD) beside its weekday: Великден, else its national day
+// (NationalName: the church moves Гергьовден off Easter, and a moving name day that meets a national day gives way to
+// it), else its name day („Никулден“, „Цветница“), else "".
+func DayName(day string) string {
+	t, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		return ""
+	}
+	easter := orthodoxEaster(t.Year())
+	if easter.Equal(t) {
+		return "Великден"
+	}
+	if name := NationalName(day); name != "" {
+		return name
+	}
+	for _, d := range nameDays {
+		if day[5:] == d.On {
+			return d.Name
+		}
+	}
+	for _, d := range movingNameDays {
+		if easter.AddDate(0, 0, d.From).Equal(t) {
+			return d.Name
+		}
+	}
+	return ""
+}
+
+// orthodoxEaster is the Orthodox Easter of a year, by the Gregorian calendar: Meeus's Julian computus, then the
+// calendars' thirteen days apart (1900 to 2099).
+func orthodoxEaster(year int) time.Time {
+	a, b, c := year%4, year%7, year%19
+	d := (19*c + 15) % 30
+	e := (2*a + 4*b - d + 34) % 7
+	month, day := (d+e+114)/31, (d+e+114)%31+1
+	return time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 13)
 }

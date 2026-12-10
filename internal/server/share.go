@@ -180,7 +180,7 @@ func (s *Server) card(w http.ResponseWriter, r *http.Request) {
 		chapters, err := s.game.IssueChapters(r.Context(), day)
 		if err == nil {
 			b, err = s.cards.draw(r.Context(), name, card.Card{Issue: issue, Date: play.DateWords(day),
-				National: bank.NationalName(day), Chapters: chapters, Shape: m[2]})
+				National: bank.DayName(day), Chapters: chapters, Shape: m[2]})
 		}
 		if err != nil {
 			if r.Context().Err() == nil {

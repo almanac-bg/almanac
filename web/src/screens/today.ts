@@ -59,8 +59,8 @@ export interface Today {
   issue?: number;
   /** The issue's chapters, in the order its ten are asked (play.IssueChapters): the issue's dial. */
   chapters?: string[] | null;
-  /** On a national day, its name (bank.NationalName: „Освобождението“): the cover's masthead says it, and the
-   * share after the issue. */
+  /** On a national day or a name day, its name (bank.DayName: „Освобождението“, „Никулден“): the cover's masthead
+   * says it, and the share after the issue. */
   national?: string;
   streak: number;
   /** Whether this week would still forgive a day missed (play/runs.go: two a week). */

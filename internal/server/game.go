@@ -14,7 +14,7 @@ import (
 	"github.com/almanac-bg/almanac/internal/play"
 )
 
-// today is the day screen's state: the day and its issue (play.Issue), on a national day its name (bank.NationalName),
+// today is the day screen's state: the day and its issue (play.Issue), on a national day or a name day its name (bank.DayName),
 // the viewer's streak and run (if any), once it's played how many facts in pencil come back (recall), whether they've finished a game yet, how many have played the day (and how
 // well on average), and their friends' day.
 func (s *Server) today(w http.ResponseWriter, r *http.Request) error {
@@ -39,7 +39,7 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 		return nil, err
 	}
 	out["chapters"] = chapters
-	if name := bank.NationalName(day); name != "" {
+	if name := bank.DayName(day); name != "" {
 		out["national"] = name
 	}
 	var viewer int64
@@ -105,7 +105,7 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 			midnight, _ := time.ParseInLocation(time.DateOnly, day, play.Bulgaria)
 			y := map[string]any{"day": open.Day, "issue": play.Issue(open.Day), "chapters": chapters, "run": open,
 				"until": midnight.Add(play.DayGrace).UnixMilli()}
-			if name := bank.NationalName(open.Day); name != "" {
+			if name := bank.DayName(open.Day); name != "" {
 				y["national"] = name
 			}
 			out["yesterday"] = y

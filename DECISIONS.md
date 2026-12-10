@@ -62,6 +62,9 @@ packages' doc comments; this file holds only what must not drift.
     other fact a player meets (a miss; once, any answer in chapter games and duels) is in the book in pencil („в молив“,
     grey), as met. A chapter says what it knows (its ink) and what it has in pencil (2026-12-09, the book of the v7
     redesign: „146 знам · 7 в молив“); only ink counts toward a grade.
+  - **The masthead says the day's name** (the owner, 2026-12-09, v7): a national day's, else a name day's, the
+    best-known saints' days only, fixed or moving with Easter („Брой 29 · неделя · Никулден“), on the share and the
+    card too. Nothing else changes for a name day.
   - **Повторение** (the owner, 2026-12-09, v7): what a player has in pencil comes back a week after they last met it,
     after the day's ten, three a day at most, the longest waiting first, on pencil's quiet grey. Answered right, it's
     written in ink („Записано с мастило“) and counts toward its grade as the issue's ink does; missed, it stays in
