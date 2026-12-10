@@ -11,6 +11,7 @@ import {
   keepShort,
   namesWords,
   notPlayedWords,
+  quoted,
   searchWords,
   stakeWords,
   weekday,
@@ -212,4 +213,12 @@ test("what a search found in a text: in any case, every place, across the soft h
   assert.deepEqual(found("Дунав", ["волга"]), []);
   // A number the line keeps whole (keepNumbers) is found by its digits.
   assert.equal(mark(keepNumbers("през 1878 г."), ["1878"]), "през [1878]\u00a0г.");
+});
+
+test("a name in a sentence is quoted once: one that brings its own quotes keeps them (review 2026-12-10)", () => {
+  assert.equal(quoted("Любословие"), "„Любословие“");
+  assert.equal(quoted("„Читалище“"), "„Читалище“");
+  assert.equal(quoted("„Под игото“ на Вазов"), "„Под игото“ на Вазов");
+  assert.equal(quoted("«Le Monde»"), "«Le Monde»");
+  assert.equal(`45 % казаха ${quoted("„Читалище“")}.`, "45 % казаха „Читалище“.");
 });

@@ -1,5 +1,9 @@
 // Words as Bulgarian says and writes them: those that change with the word after them, and where a word may break.
 
+/** A name (an answer, a title, a group's name) inside a sentence, in quotes, but never twice: one that brings its own
+ * („„Любословие““ was said for „Любословие“: review 2026-12-10) stays as it is. */
+export const quoted = (name: string): string => (/^[„"«]/.test(name) ? name : `„${name}“`);
+
 /** „с“ or „със“ before a word, a name or a number: „със“ where it's read starting with an с or a з, in either
  * alphabet, past an opening quote („със Заек 817“, „с Мечка 12“, „със „Светило“…“), or a number read so („със 7“,
  * „със 100 дни“, „с 20 дни“). */

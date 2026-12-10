@@ -57,7 +57,8 @@ test("a group: made on Приятели, joined by its link, its members friends
   await expect(a).toHaveURL(/\/groups\/[a-z2-9]{8}$/);
   const code = new URL(a.url()).pathname.split("/").pop() ?? "";
   await expect(a.locator(".page-h")).toHaveText("Семейство");
-  await expect(a.locator(".group-said")).toHaveText(`1 човек · ти водиш ${month} с ${rightWords}`);
+  // alone in it, she leads nobody (review 2026-12-10): her month, said as hers
+  await expect(a.locator(".group-said")).toHaveText(`1 човек · засега само ти, ${rightWords} през ${month}`);
   const own1 = a.locator(".group-sheet .month-row");
   await expect(own1).toHaveCount(1);
   await expect(own1).toHaveClass(/\bme\b/);
@@ -70,7 +71,7 @@ test("a group: made on Приятели, joined by its link, its members friends
   // Bo opens its link: its name, one in it and who leads, and the way in.
   await b.goto(`/groups/${code}`);
   await expect(b.locator(".page-h")).toHaveText("Семейство");
-  await expect(b.locator(".group-said")).toHaveText(`1 човек · Ана води ${month} с ${rightWords}`);
+  await expect(b.locator(".group-said")).toHaveText(`1 човек · засега само Ана, ${rightWords} през ${month}`);
   await expect(b.locator(".group-sheet")).toHaveCount(0);
   await b.getByRole("button", { name: "Влез в групата" }).click();
   // In: two, Ana first, he „Ти“ under her with none right and no place.
@@ -132,10 +133,16 @@ test("a group by its link to a new guest: the day first, then Днес's result 
   await startDay(c);
   await playRun(c);
 
-  // The day's result: the group waiting is its action, and leads to the group's page, where the way in works now.
-  const go = c.locator(".result-ask");
+  // The day's result: the group waiting is its action, where the action stands (over the day's card), over a reload
+  // too, and nothing says there are no friends under it (review 2026-12-10); it leads to the group's page, where the
+  // way in works now.
+  const go = c.locator(".result-action .result-ask");
   await expect(go.locator(".label")).toHaveText("Група");
   await expect(go).toContainText("Групата „Съседи“ те чака.");
+  await expect(c.getByText("Още нямаш приятели.")).toHaveCount(0);
+  await c.reload();
+  await expect(go).toContainText("Групата „Съседи“ те чака.");
+  await expect(c.getByText("Още нямаш приятели.")).toHaveCount(0);
   await go.getByRole("link", { name: "Влез в групата" }).click();
   await expect(c).toHaveURL(new RegExp(`/groups/${code}$`));
   await c.getByRole("button", { name: "Влез в групата" }).click();

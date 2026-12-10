@@ -416,19 +416,24 @@ func foldMap(m map[string]string) map[rune]string {
 // „еба“ in „Хлебарка“, „шиб“ in „Шибил“, „fuk“ in „Fukuoka“); anywhere is for roots no name has. Each word of a name
 // is matched, and all its words run together as well: for anywhere roots heard, so that „Мамка ти“ is caught; for the
 // rest only when every word is one letter („П у т к а“), since across words a short root is in many names („Hu Yang“).
+// Two words together swear where each alone is innocent („Мамка им“, but „Мамка има“, „Мамка и татко“): rudePairs.
 var (
 	rudeAnywhere = []string{
 		"путк", "пизд", "курв", "бляд", "педераст", "мамкати", "мамкаму", "мамицата", "сукинсин", "пачавр", "духач",
 		"хитлер", "нацист", "порн", "asshole", "pussy",
+		// and their kin (review 2026-12-10: „Мамка ви“, „Путьовци“ passed): the swearing's other forms, none in a name
+		"путьо", "мамкави", "майнат", "кучисин", "хуесос", "мръсниц", "заеба", "наеба", "разеба", "изеба", "доеба",
 	}
 	rudeStart = []string{
-		"шибан", "ебал", "ебат", "ебах", "ебеш", "ебем", "ебач", "ебло", "педал", "лайна", "лайно", "fucke", "fucki",
+		"шибан", "шибал", "ебал", "ебат", "ебах", "ебеш", "ебем", "ебач", "ебло", "ебам", "ебав", "ебит", "педал",
+		"лайна", "лайно", "fucke", "fucki",
 		"fuckyou", "fuckoff", "motherfuck", "shithead",
 	}
 	// A whole word with its forms: Bulgarian's plural and article (-и, -ът, -та), English plural (-s, -es).
 	rudeWhole = []string{
 		"сука", "суки", "суката", "кучка", "кучки", "кучката", "пичка", "пички", "пичката", "пишка", "пишки",
-		"пишката", "задник", "задника", "задникът", "задници", "фак", "fuck", "shit", "shits", "bitch", "bitches",
+		"пишката", "задник", "задника", "задникът", "задници", "курец", "курецът", "копеле", "копелета", "копелето",
+		"фак", "fuck", "shit", "shits", "bitch", "bitches",
 		"whore", "whores", "slut", "sluts", "nigger", "niggers", "nigga", "niggas", "nazi", "nazis",
 	}
 	seenAnywhere = []string{"хуй"}
@@ -438,6 +443,10 @@ var (
 	}
 	// ordinary are names that start with a rude root, heard: a word of a name that is one of them is no rude word.
 	ordinary = []string{"шибанов", "шибанова"}
+	// rudePairs are two words that swear one after the other (heard), the first of each pair, then any of the second.
+	rudePairs = [][2][]string{
+		{{"мамка", "майната"}, {"ти", "му", "ви", "им", "ѝ", "й"}},
+	}
 )
 
 // The rude words as heard or seen (their skeletons), made once.
@@ -446,7 +455,14 @@ var (
 		skeletonAll(rudeWhole, 1)
 	rudeAnywhereSeen, rudeStartSeen, rudeWholeSeen = skeletonAll(seenAnywhere, 0), skeletonAll(seenStart, 0),
 		skeletonAll(seenWhole, 0)
-	ordinaryHeard = skeletonAll(ordinary, 1)
+	ordinaryHeard  = skeletonAll(ordinary, 1)
+	rudePairsHeard = func() [][2][]string {
+		out := make([][2][]string, len(rudePairs))
+		for i, p := range rudePairs {
+			out[i] = [2][]string{skeletonAll(p[0], 1), skeletonAll(p[1], 1)}
+		}
+		return out
+	}()
 )
 
 // skeletonAll is each word's skeleton: 0 as it looks, 1 as it sounds.
@@ -495,6 +511,19 @@ func Rude(name string) bool {
 		all := [2]string{single(seenAll.String()), single(heardAll.String())}
 		if spaced && rudeWord(all) || containsAny(all[1], rudeAnywhereHeard) {
 			return true
+		}
+	}
+	return rudePair(words)
+}
+
+// rudePair is whether two words of a name, one after the other, swear together (rudePairs).
+func rudePair(words []string) bool {
+	for i := 0; i+1 < len(words); i++ {
+		a, b := skeletons(words[i])[1], skeletons(words[i+1])[1]
+		for _, p := range rudePairsHeard {
+			if slices.Contains(p[0], a) && slices.Contains(p[1], b) {
+				return true
+			}
 		}
 	}
 	return false

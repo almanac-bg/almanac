@@ -64,5 +64,16 @@ test("a link opened is its question first, then the link's result, then the othe
   const score = Number(await visitor.locator(".score-n").textContent());
   await expect(visitor.locator(".result-dial .seg")).toHaveCount(10);
   await expect(visitor.locator(".result-dial .seg.right")).toHaveCount(score);
+  // Reloaded, opened again at /: Мария is still the rival, and the ask still there (review 2026-12-10: the page alone
+  // kept her, and a reload lost her); asked, it says so over the next reload.
+  await visitor.reload();
+  await expect(rival.locator(".m-name")).toHaveText("Мария");
+  await visitor.goto("/");
+  await expect(rival.locator(".m-name")).toHaveText("Мария");
+  await visitor.getByRole("button", { name: "Добави Мария в приятели" }).click();
+  await expect(visitor.getByText("Поканата е изпратена. Ако Мария я приеме, ще сте приятели.")).toBeVisible();
+  await visitor.reload();
+  await expect(visitor.getByText("Поканата е изпратена. Ако Мария я приеме, ще сте приятели.")).toBeVisible();
+  await expect(visitor.getByRole("button", { name: "Добави Мария в приятели" })).toHaveCount(0);
   await other.close();
 });

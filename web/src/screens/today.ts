@@ -42,6 +42,7 @@ import {
   namesWords,
   notPlayedWords,
   onDay,
+  quoted,
   stakeHour,
   stakeWords,
   weekday,
@@ -103,6 +104,9 @@ export interface Today {
   recalled?: { right: number; of: number };
   /** Before the ten are played, how many facts in pencil come back after them (play.RecallAhead): the cover says so. */
   pencil?: number;
+  /** The day shared by the link the player's ten came by (play.ViaOf: runs.via), someone else's: on every device and
+   * every visit, its sharer the rival of one with no friends, and the ask to be friends (`sent`: asked already). */
+  via?: Shared & { sent?: boolean };
   /** Before the ten are played, a friend's answer to the question the player's shared link carries (play.Answered). */
   answered?: { name: string; face: number; right: boolean };
   /** Once the ten are played, the friends who haven't yet (play.NotPlayed): named under the rivals. */
@@ -446,9 +450,11 @@ export function today() {
     // visit.
     const streakSaid = !run?.done && t.streak >= 1 && endsTonight(t) ? null : streakNotice(t);
     // Come by that day's shared link, the score shared stays on the result, beside the player's own (played just now,
-    // or before the link was opened), for the page's life: nothing is kept of it.
-    if (run?.done)
-      return result(t, inIssue(run), just, notices, load, shared?.day === t.day ? shared : null, sharerAsked);
+    // or before the link was opened): for the page's life, and, the ten dealt by it, as the server keeps it (t.via) on
+    // every visit and device (review 2026-12-10: a reload lost the sharer).
+    const sharedNow = shared?.day === t.day ? shared : (t.via ?? null);
+    if (t.via?.sent && !sharerAsked.peek()) sharerAsked.set(true);
+    if (run?.done) return result(t, inIssue(run), just, notices, load, sharedNow, sharerAsked);
     const first = !user.peek();
     const marks = run?.trail ?? [];
     onStage("h1");
@@ -459,7 +465,7 @@ export function today() {
       issue(
         t,
         marks,
-        shared?.day === t.day ? shared : null,
+        sharedNow,
         h("button", { class: "issue-go", onclick: start(t) }, begun(run) ? "Продължи" : "Играй"),
       ),
       h(
@@ -610,7 +616,7 @@ const goodDay = 7;
  * risen (its seal on paper), the action (Повторение while facts in pencil are back), the day's card as it goes with
  * „Изпрати“, the ink the day wrote, „Прегледай въпросите“. The right page the others': the day's rivals, how all of
  * България did, the friends who haven't played and the way to send them the question, Вечерта tonight, the place in
- * all of България, and one ask at a time under it all (a group come by its link, else the reminder's).
+ * all of България, and one ask at a time under it all (the reminder's; a group come by its link is the action).
  *
  * The questions and their facts are in the questions' dialog (results.ts, reviewSheet), opened by „Прегледай
  * въпросите“, by a tap on the score, and by a segment of the dial, at its question. As it's played (`just`), it lands
@@ -734,13 +740,15 @@ function result(
   // grade risen is told once (play.NewsOf).
   const best = signal<Child>(null);
   const told = news(run.id, { bestTo: best.set, risenOnly: true, settled: newsIn });
-  // The action: the way out of an app's own browser; or the facts in pencil back today. Then the day's card and
-  // „Изпрати“ (a slab while it's the one action, else an outline).
+  // The action: the way out of an app's own browser; or the facts in pencil back today; and a group come by its link,
+  // waiting for the day to be played (group.ts), its way in (DECISIONS: „Влез в групата“ as the result's action; review
+  // 2026-12-10: it stood at the foot, under „Още нямаш приятели“). Then the day's card and „Изпрати“ (a slab while it's
+  // the one action, else an outline).
   const action = h(
     "div",
     { class: "result-action" },
     away ? exitWay(stake) : () => (recall() ? recallGo(recall()) : null),
-    askFirst && !waiting ? asks(stake, ask, reload) : null,
+    waiting && !t.late ? groupGo(waiting) : askFirst ? asks(stake, ask, reload) : null,
   );
   // The left page is the player's own day; the right page is the others', the rivals and the place. On a phone, one
   // column in that order.
@@ -756,7 +764,9 @@ function result(
         best,
         zero ? missed(missedList, () => openReview()) : null,
         action,
-        t.late ? null : shareBlock(run, t, known, sender, () => away || !!recall() || (askFirst && !!ask?.showing())),
+        t.late
+          ? null
+          : shareBlock(run, t, known, sender, () => away || !!recall() || !!waiting || (askFirst && !!ask?.showing())),
         told,
         // The day's questions, the player's own day's: on its page, never under the board. None right: the first
         // questions are open under the score already, with the way to them all there (once they came).
@@ -770,12 +780,12 @@ function result(
       { class: "result-side page-2" },
       // 3. The day's rivals, the player's friends who played it, the friends who haven't, Вечерта tonight, and where the
       // player stands in all of България (none for yesterday's issue finished late: Днес hasn't its board).
-      t.late ? null : () => rivals(fresh(), run, sharer, shared, sender.send),
+      t.late ? null : () => rivals(fresh(), run, sharer, shared, sender.send, !!waiting),
       t.late ? null : () => eveLine(fresh().evening),
       t.late ? null : () => placeLine(fresh().board),
-      // 4. One ask at a time: a group come by its link, waiting for the day to be played (group.ts), first; else the
-      // reminder's (a guest's by mail keeps the game too).
-      when(known, () => (t.late ? null : waiting ? groupGo(waiting) : askFirst ? null : asks(stake, ask, reload))),
+      // 4. One ask at a time: the reminder's (a guest's by mail keeps the game too), unless a group waiting is the
+      // action, or the ask is under the score already.
+      when(known, () => (t.late || waiting || askFirst ? null : asks(stake, ask, reload))),
     ),
   );
 }
@@ -821,14 +831,14 @@ function streakLine(days: number): Child {
   );
 }
 
-/** A group come by its link, the result's ask once the day is played: its name, and the way in (its page). */
+/** A group come by its link, the result's action once the day is played: its name, and the way in (its page). */
 function groupGo(g: { code: string; name: string }): Child {
   return h(
     "section",
     { class: "result-ask" },
     h("p", { class: "label" }, "Група"),
-    h("p", { class: "body-text" }, `Групата „${g.name}“ те чака. Влезеш ли, ставаш приятел с всички в нея.`),
-    h("a", { class: "ghost wide", href: `/groups/${g.code}` }, "Влез в групата"),
+    h("p", { class: "body-text" }, `Групата ${quoted(g.name)} те чака. Влезеш ли, ставаш приятел с всички в нея.`),
+    h("a", { class: "paper slab", href: `/groups/${g.code}` }, "Влез в групата"),
   );
 }
 
@@ -930,9 +940,17 @@ const averageWords = (avg: number) => avg.toLocaleString("bg", { minimumFraction
  * closer on the number; still equal, a draw); the first opened to the ten side by side, those they differ on marked.
  * Then how all of България did on average, and the friends who haven't played yet, with the way to send them the
  * question (`send`). A player with no friends who came by someone's link (`shared`, `sharer`) has the sharer for a
- * rival, and the way to ask them to be friends. Nothing until the day as it stands with the game played is here:
+ * rival, and the way to ask them to be friends; one with a group waiting (`group`: the result's action) isn't told they
+ * have no friends, as the group makes them some. Nothing until the day as it stands with the game played is here:
  * before, the board doesn't name its players to the player (play.FriendsBoard). */
-function rivals(t: Today, run: State, sharer: (() => Child) | null, shared: Shared | null, send: () => void): Child {
+function rivals(
+  t: Today,
+  run: State,
+  sharer: (() => Child) | null,
+  shared: Shared | null,
+  send: () => void,
+  group = false,
+): Child {
   if (!t.run?.done) return null;
   const all = t.friends ?? [];
   const me = all.find((s) => s.me);
@@ -953,17 +971,19 @@ function rivals(t: Today, run: State, sharer: (() => Child) | null, shared: Shar
     rows.length ? h("ol", { class: "match-list" }, rows) : null,
     lonely && sharer
       ? h("div", { class: "rivals-empty board-ask" }, sharer)
-      : lonely
-        ? h(
-            "p",
-            { class: "rivals-empty" },
-            "Още нямаш приятели. ",
-            h("a", { href: "/friends" }, "Добави приятели"),
-            " и всеки ден ще виждаш как се справят.",
-          )
-        : rows.length
-          ? null
-          : h("p", { class: "rivals-empty" }, "Още никой от приятелите ти не е играл днес."),
+      : lonely && group
+        ? null
+        : lonely
+          ? h(
+              "p",
+              { class: "rivals-empty" },
+              "Още нямаш приятели. ",
+              h("a", { href: "/friends" }, "Добави приятели"),
+              " и всеки ден ще виждаш как се справят.",
+            )
+          : rows.length
+            ? null
+            : h("p", { class: "rivals-empty" }, "Още никой от приятелите ти не е играл днес."),
     avg ? h("p", { class: "rivals-avg" }, `Средно за България днес: ${averageWords(avg)}`) : null,
     notPlayed.length
       ? h(

@@ -122,6 +122,12 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 			}
 			out["run"] = st
 			done = st.Done
+			// Dealt by someone's shared link: its day, its sharer and the ask, kept (play.ViaOf).
+			if v, err := s.game.ViaOf(ctx, u.ID, day); err != nil {
+				return nil, err
+			} else if v != nil {
+				out["via"] = v
+			}
 			// Once the ten are played, how many facts in pencil come back today (play.RecallDue: none once begun).
 			if done {
 				if out["recall"], err = s.game.RecallDue(ctx, u.ID); err != nil {

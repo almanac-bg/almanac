@@ -142,11 +142,12 @@ export function roundWords(q: EveQuestion, rounds: number): string {
   return q.round ? `Кръг ${q.round} от ${Math.max(rounds, q.round)}` : "Финал";
 }
 
-/** How many go on after a round, and where: „19 продължават · половината минават в кръг 3“ (or „във финала“). */
+/** How many play the round, and where half of them go on: „19 играят · половината минават в кръг 3“ (or „във
+ * финала“): none goes on before the cut (review 2026-12-10). */
 export function leftWords(q: EveQuestion): string {
   const on = Math.ceil(q.left / 2);
   const where = on <= 2 ? "във финала" : `в кръг ${q.round + 1}`;
-  return `${q.left} продължават · половината минават ${where}`;
+  return `${q.left} играят · половината минават ${where}`;
 }
 
 /** A place, as Вечерта says it: „4‑то място от 37“. */

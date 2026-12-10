@@ -57,11 +57,11 @@ test("Вечерта's words", () => {
   assert.equal(placeWords(4, 37), "4‑то място от 37");
   assert.equal(
     leftWords({ n: 0, round: 2, left: 19, chapter: "", text: "", type: "choice" }),
-    "19 продължават · половината минават в кръг 3",
+    "19 играят · половината минават в кръг 3",
   );
   assert.equal(
     leftWords({ n: 0, round: 2, left: 4, chapter: "", text: "", type: "choice" }),
-    "4 продължават · половината минават във финала",
+    "4 играят · половината минават във финала",
   );
   assert.equal(untilWords(3 * 3_600_000 + 12 * 60_000), "3 ч 12 мин");
   const l = { starts, ends: starts + 200_000 };
