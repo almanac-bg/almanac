@@ -196,18 +196,18 @@ export async function daysPlayed(page: Page, ...back: number[]): Promise<void> {
   });
 }
 
-/** Deals the player (a guest, made now if there's none) today's Повторение with these questions, in this order,
+/** Deals the player (a guest, made now if there's none) today's Повторение (or day) with these questions, in this order,
  * straight in the test server's database, as this tab's game: started now and not finished, /recall come to without a
  * tap offers to go on with it („Продължи“), as after a reload (screens/play.ts, tabRun): playDealt opens it. */
-export async function dealt(page: Page, ids: string[]): Promise<void> {
+export async function dealt(page: Page, ids: string[], kind: "recall" | "day" = "recall"): Promise<void> {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(Date.now());
   let run = 0;
   await inDB(page, (db, id) => {
     const picks = JSON.stringify(ids.map((q, i) => ({ id: q, seed: i + 1 })));
     run = Number(
       db
-        .prepare("INSERT INTO runs (user_id, kind, day, questions, started_at) VALUES (?, 'recall', ?, ?, ?)")
-        .run(id, today, picks, Date.now()).lastInsertRowid,
+        .prepare("INSERT INTO runs (user_id, kind, day, questions, started_at) VALUES (?, ?, ?, ?, ?)")
+        .run(id, kind, today, picks, Date.now()).lastInsertRowid,
     );
   });
   await page.evaluate((run) => sessionStorage.setItem("almanac.showing", String(run)), run);

@@ -221,24 +221,24 @@ export function picture(view: View, fit = false): Child {
     decoding: "async",
   });
   if (fit) {
-    // The answering part follows the picture; the room it leaves is the screen's height less the question's height
-    // without the picture (as if the page were at its top, where a question opens), and a margin under it. Where the
-    // answering part is set at the screen's foot (a run on a phone), the room between them is the picture's too.
+    // The picture is in the question's head, the answers at the screen's foot (or beside it, on a laptop): it takes
+    // the room between them, and gives back what the page runs past the screen. Answered, it stays as it was.
     const size = () => {
-      const below = img.nextElementSibling;
-      // Answered, it stays as it was.
-      if (!img.isConnected || !below || img.closest(".answered")) return;
+      const head = img.closest(".q-head");
+      const col = head?.parentElement?.querySelector(":scope > .a-col");
+      if (!img.isConnected || img.closest(".revealed")) return;
       const box = img.getBoundingClientRect();
-      const under = below.getBoundingClientRect();
-      // Beside the answers (a laptop's spread): the screen's height under the picture's top is its own.
-      if (under.left >= box.right - 1) {
-        img.style.setProperty("--fit", `${Math.max(pictureFloor, Math.floor(innerHeight - box.top - scrollY - 16))}px`);
+      if (head && col && col.getBoundingClientRect().left >= box.right - 1) {
+        // Beside the answers (a laptop's spread): the head's column to the screen's foot.
+        const room = innerHeight - 16 - head.getBoundingClientRect().bottom;
+        img.style.setProperty("--fit", `${Math.max(pictureFloor, Math.floor(box.height + room))}px`);
         return;
       }
-      const gap = Number.parseFloat(getComputedStyle(img.parentElement ?? img).rowGap) || 0;
-      const spare = Math.max(0, under.top - box.bottom - gap);
-      const end = under.bottom + scrollY - box.height - spare;
-      img.style.setProperty("--fit", `${Math.max(pictureFloor, Math.floor(innerHeight - end - 16))}px`);
+      if (!head || !col) return;
+      const grid = Number.parseFloat(getComputedStyle(head.parentElement as Element).rowGap) || 0;
+      const spare = Math.max(0, col.getBoundingClientRect().top - head.getBoundingClientRect().bottom - grid);
+      const over = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+      img.style.setProperty("--fit", `${Math.max(pictureFloor, Math.floor(box.height + spare - over))}px`);
     };
     requestAnimationFrame(size);
     listen(window, "resize", size);

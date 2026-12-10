@@ -111,7 +111,7 @@ export async function answerAs(page: Page, q: Q, how: How): Promise<void> {
       for (const k of value)
         await ask.locator(".keypad").getByRole("button", { name: k, exact: true }).dispatchEvent("click");
       await expect(ask.locator(".number-out .typed")).toHaveText(new RegExp(`^${[...value].join("\\s?")}$`));
-      await tap(".answering .btn.primary");
+      await tap(".answering .key.ok");
       return;
     }
     case "order": {
@@ -288,18 +288,19 @@ export async function flaws(page: Page): Promise<string[]> {
 }
 
 /** What of a question's answering can't be seen whole at the page's top as it opens: an answer (or a key, a cell,
- * a group, a card) off the screen, under the head, or under the action at its foot („Готово“, „Отговори“). */
+ * a group, a card) off the screen, under the head, or under the action at its foot („Готово“). */
 export async function unseenAnswers(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
     const head = document.querySelector(".question-head")?.getBoundingClientRect().bottom ?? 0;
-    const action = document.querySelector(".answering :is(.btn.primary, .slab, .key.ok)")?.getBoundingClientRect();
+    const act = document.querySelector(".answering :is(.btn.primary, .slab, .key.ok)");
+    const action = act?.getBoundingClientRect();
     if (action && (action.top < head - 1 || action.bottom > innerHeight + 0.5)) out.push("the action off the screen");
     const parts = `article.question :is(.choices > .option, .pic-options > .option, .tf-options > .option, .keypad .key,
       .sortable-list > .option, .match-item, .split-side, .split-card.top, .split-back:not([hidden]), .clue)`;
     for (const e of document.querySelectorAll(parts)) {
       const r = e.getBoundingClientRect();
-      if (!r.width || !r.height) continue;
+      if (!r.width || !r.height || e === act) continue;
       const what = `${e.className} „${(e.textContent ?? "").replaceAll("­", "").trim().slice(0, 24)}“`;
       if (r.top < head - 1 || r.bottom > innerHeight + 0.5 || r.left < -0.5 || r.right > innerWidth + 0.5)
         out.push(`off the screen: ${what} [${Math.round(r.top)}–${Math.round(r.bottom)}]`);

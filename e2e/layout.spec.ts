@@ -352,7 +352,7 @@ async function placeFlaws(page: Page): Promise<string[]> {
   ];
 }
 
-/** Answers whatever question shows, without the pointer's checks: at twice the text „Готово“ and „Отговори“ stay at
+/** Answers whatever question shows, without the pointer's checks: at twice the text „Готово“ stays at
  * the screen's foot over what scrolls under them, which a player scrolls past and a test's click won't. */
 async function answerAnyhow(page: Page): Promise<void> {
   const q = page.locator("article.question");
@@ -564,7 +564,7 @@ for (const size of sizes)
             if (n === 3 && how === "right" && browserName === "chromium")
               expect(await questionsKept(page), "the questions over, kept in memory").toEqual([]);
             // At the usual text, what answers it and its action whole in sight; at twice it, each control a scroll
-            // away, never only under „Готово“, „Отговори“ or the head, nor off the screen's side.
+            // away, never only under „Готово“ or the head, nor off the screen's side.
             const asked = await byDayAndNight(page, async () => [
               ...(browserName === "chromium" ? await spaced(page, q) : []),
               ...(await flaws(page)),
@@ -872,7 +872,7 @@ test.describe("every kind of question at a phone's own large text, 24 and 32px, 
 });
 
 // A laptop's short screen (a browser's bars take what's left of 768): every kind, at its longest, has its action
-// („Готово“, „Отговори“) in sight while the clock runs, and its answer beside it, the fact whole in sight.
+// („Готово“) in sight while the clock runs, and its answer beside it, the fact whole in sight.
 test.describe("on a laptop, 1366 × 650", () => {
   test.use({ viewport: { width: 1366, height: 650 }, isMobile: false, hasTouch: false });
 
@@ -918,11 +918,11 @@ test.describe("on a laptop, 1366 × 650", () => {
 });
 
 // A number's pad has the most to fit under its question: on a phone of a usual height, the longest number question
-// the bank has (the real bank's too, where it's here) leaves the pad and „Отговори“ whole in sight under it.
+// the bank has (the real bank's too, where it's here) leaves the pad and its „Готово“ whole in sight under it.
 test.describe("a number's pad on a 375 × 812 phone", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 
-  test("the longest number questions: every key and „Отговори“ in sight", async ({ page }) => {
+  test("the longest number questions: every key and „Готово“ in sight", async ({ page }) => {
     const all = kinds().filter((k) => k.q.type === "number");
     await page.goto("/");
     await dealt(
@@ -1051,7 +1051,7 @@ test.describe("a short wide window with a mouse, 640 × 400", () => {
     expect(await sideways(page)).toEqual([]);
     await startDay(page);
     await expect(page.locator(".question-head")).toContainText("1 от 10");
-    await expect(page.locator(".question-head")).toHaveClass(/stuck/);
+    await expect(page.locator(".question-head")).toBeInViewport();
   });
 });
 
@@ -1203,7 +1203,7 @@ test.describe("a finger's room", () => {
   });
 });
 
-// The questions gone over (the review under a game's result), with twice the text on a 320px phone: a number's scale
+// The questions gone over (the review under the day's result), with twice the text on a 320px phone: a number's scale
 // (its numbers, a mark at an end too) and a right answer's long words keep to the screen's width.
 test.describe("the questions gone over, twice the text, 320 × 568", () => {
   test.use({ viewport: { width: 320, height: 568 }, bypassCSP: true });
@@ -1214,11 +1214,14 @@ test.describe("the questions gone over, twice the text, 320 × 568", () => {
     // (Not groups: a kind on its way out, slow to play through in WebKit at this size.)
     const all = kinds().filter((k) => k.q.type !== "split");
     await page.goto("/");
+    // Dealt as the day (only the day's result goes over its questions, on Днес).
     await dealt(
       page,
       all.map((k) => k.q.id),
+      "day",
     );
-    await playDealt(page);
+    await page.goto("/");
+    await startDay(page);
     for (const [n, { q }] of all.entries()) {
       await expect(page.locator(".question-head")).toContainText(`${n + 1} от ${all.length}`, { timeout: 10_000 });
       await expect(page.locator("article.question .answering")).toBeVisible();

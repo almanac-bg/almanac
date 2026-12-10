@@ -353,7 +353,7 @@ test("the day's first question shown in another tab: Днес says „Продъ
   const other = await page.context().newPage();
   await other.goto("/");
   await expect(other.getByRole("button", { name: "Продължи", exact: true })).toBeVisible();
-  await startDay(other, "Продължи");
+  await other.getByRole("button", { name: "Продължи", exact: true }).click(); // a question shown: no count again
   await expect(other.locator(".question-head")).toContainText("1 от 10");
   await expect(other.locator("article.question .ask")).toHaveText(asked ?? "");
   await other.close();
