@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { barsOf, closerThan, closeWords, middleHalf, percent, widen, withOwn } from "./numbers.ts";
+import { barsOf, closerThan, closeWords, middleHalf, percent, plotOf, widen, withOwn } from "./numbers.ts";
 import type { Mark } from "./types.ts";
 
 const right: Mark = { right: true };
@@ -43,6 +43,33 @@ test("a guess beyond everyone's range widens it to take the guess in, the guesse
   assert.equal(widen(s, 1900).lo, 1900);
   assert.equal(widen(s, 1955), s);
   assert.equal(widen({ ...s, lo: 1, hi: 1000, log: true }, 0).lo, 1);
+});
+
+test("the bars draw every guess the sentence under them counts, those beyond the range on a bar at its end", () => {
+  // Ten parts of 40–60, the answer 50; 10 % guessed under 40, 30 % over 60, 5 % typed the answer.
+  const s = { lo: 40, hi: 60, bins: Array(10).fill(0.055), below: 0.1, above: 0.3, exact: 0.05 };
+  const sum = (b: number[]) => b.reduce((a, x) => a + x, 0);
+  // Inside the range: an end bar each side, the answer's and the player's among the parts.
+  const inside = plotOf(s, 50, 57);
+  assert.equal(inside.columns.length, 12);
+  assert.ok(Math.abs(sum(inside.columns) - 1) < 1e-9, "every guess drawn, as every guess is counted");
+  assert.deepEqual([inside.beyond[0], inside.beyond[11], inside.beyond[5]], [true, true, false]);
+  assert.equal(inside.truth, 6);
+  assert.equal(inside.yours, 9);
+  // The 30 % over 60 are further off than 57, and drawn past it: the sentence counts them, the picture shows them.
+  assert.ok(closerThan(s, 50, 57) > 0.3);
+  // Beyond it where others are too: on that end's bar with them, the range as it was, and they aren't counted as
+  // further (where in it they lie isn't known).
+  const over = plotOf(s, 50, 90);
+  assert.equal(over.s, s);
+  assert.equal(over.yours, 11);
+  assert.ok(closerThan(s, 50, 90) < 0.3);
+  // Beyond it where nobody else is: the range widens to take it in, no end bar there.
+  const under = plotOf({ ...s, below: 0, bins: Array(10).fill(0.065) }, 50, 20);
+  assert.equal(under.s.lo, 20);
+  assert.equal(under.beyond[0], false);
+  assert.ok(under.yours >= 0 && under.yours < under.truth);
+  assert.ok(Math.abs(sum(under.columns) - 1) < 1e-9);
 });
 
 test("how many the player was closer than: the guesses further off the answer than theirs", () => {

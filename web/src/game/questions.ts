@@ -6,7 +6,7 @@ import { ordinal } from "../lib/ordinal.ts";
 import { play } from "../lib/sound.ts";
 import { hyphenate, keepShort, listWords, withWord } from "../lib/words.ts";
 import { formatNumber, formatValue, type VerdictKind } from "../ui.ts";
-import { barsOf, closerThan, middleHalf, percent, rare, widen, withOwn } from "./numbers.ts";
+import { closerThan, middleHalf, percent, plotOf, rare, withOwn } from "./numbers.ts";
 import { optionSizes, overSizes } from "./sizes.ts";
 import type {
   Answer,
@@ -202,7 +202,7 @@ export function answerWords(view: View, reveal: Reveal): string {
 
 /** The least a question's picture is drawn at, however little room the screen has: still a picture to look at (a
  * short phone, twice the text, scrolls rather than shrink it to a stamp: DESIGN.md, Play). */
-const pictureFloor = 120;
+export const pictureFloor = 120;
 
 /** The room a fitted picture leaves under it: what one browser's fonts or rounding take beyond another's (a page that
  * fit to the pixel here scrolled by 5px on another system) still fits. */
@@ -702,32 +702,33 @@ function roundOut(lo: number, hi: number, step: number): [number, number] {
  * half of the guesses fell („Половината казват 1950–1954“), under them the range, and under that how many the player
  * was closer than („Ти си по-близо от 78 % от България.“). */
 function guessBars(all: Spread, answer: number, mine: number | null, view: NumberView): Child[] {
-  // The bars on a range that takes the player's own number in, their gold „Ти“ beside the answer's lime (widen), those
-  // who typed the answer in the lime one (barsOf); where the half fell (middleHalf), and how many they were closer than
+  // The bars on a range that takes the player's own number in, their gold „Ти“ beside the answer's lime, and every
+  // guess the sentence under them counts (plotOf); where the half fell (middleHalf), and how many they were closer than
   // (closerThan), by every guess as it came, the right ones too.
-  const s = mine === null ? all : widen(all, mine);
-  const { bins, truth, bin } = barsOf(s, answer);
+  const { s, columns, beyond, truth: theTruth, yours } = plotOf(all, answer, mine);
+  const under = beyond[0] ? 1 : 0;
+  const over = beyond.at(-1) ? 1 : 0;
   const log = !!s.log && s.lo > 0;
   const value = (x: number) => (log ? s.lo * (s.hi / s.lo) ** x : s.lo + x * (s.hi - s.lo));
-  const top = Math.max(...bins, 0.001);
+  const top = Math.max(...columns, 0.001);
   const word = (v: number) => {
     const r = Math.round(v / view.step) * view.step;
     return `${r < 0 ? "−" : ""}${formatNumber(Math.abs(r), view.step)}`;
   };
-  // The player's own bar where their number is (within the range now, widened for it).
-  const yours = mine === null || mine < s.lo || mine > s.hi ? -1 : bin(mine);
   const bars = h(
     "div",
     { class: "guess-cols", "aria-hidden": "true" },
-    bins.map((x, i) =>
+    columns.map((x, i) =>
       h(
         "i",
         {
-          class: [i === truth && "true", i === yours && "you"].filter(Boolean).join(" ") || undefined,
+          class:
+            [beyond[i] && "beyond", i === theTruth && "true", i === yours && "you"].filter(Boolean).join(" ") ||
+            undefined,
           style: { height: `${Math.max(3, (x / top) * 100)}%` },
         },
-        i === truth ? h("em", { class: "true" }, word(answer)) : null,
-        i === yours && i !== truth ? h("em", { class: "you" }, "Ти") : null,
+        i === theTruth ? h("em", { class: "true" }, word(answer)) : null,
+        i === yours && i !== theTruth ? h("em", { class: "you" }, "Ти") : null,
       ),
     ),
   );
@@ -747,9 +748,9 @@ function guessBars(all: Spread, answer: number, mine: number | null, view: Numbe
       h(
         "div",
         { class: "guess-range", "aria-hidden": "true" },
-        h("span", null, word(s.lo)),
+        h("span", null, `${under ? "под " : ""}${word(s.lo)}`),
         h("span", null, word(value(0.5))),
-        h("span", null, `${word(s.hi)}${unit}`),
+        h("span", null, `${over ? "над " : ""}${word(s.hi)}${unit}`),
       ),
     ),
     exact

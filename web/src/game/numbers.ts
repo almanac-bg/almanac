@@ -43,6 +43,31 @@ export function barsOf(s: Spread, answer: number): { bins: number[]; truth: numb
   return { bins: s.bins.map((x, i) => x + (i === truth ? (s.exact ?? 0) : 0)), truth, bin };
 }
 
+/** A spread's bars as the answer draws them: every guess the sentence under them counts (closerThan), so the two
+ * agree. Its parts on a range that takes the player's own number in (widen), so their bar stands beside the answer's;
+ * those beyond the range a guess scores in on a bar at its end (`beyond`), where there are any. A player's own number
+ * beyond it where others' are too is on that end's bar with them: where in it they lie isn't known, so a range widened
+ * for it would draw them wrong. With the answer's column (`truth`, those who typed it in it) and the player's (`yours`,
+ * -1 for none). */
+export function plotOf(
+  all: Spread,
+  answer: number,
+  mine: number | null,
+): { s: Spread; columns: number[]; beyond: boolean[]; truth: number; yours: number } {
+  const side = mine === null ? 0 : mine < all.lo ? all.below : mine > all.hi ? all.above : 0;
+  const s = mine === null || side > 0 ? all : widen(all, mine);
+  const { bins, truth, bin } = barsOf(s, answer);
+  const under = s.below > 0 ? 1 : 0;
+  const over = s.above > 0 ? 1 : 0;
+  const columns = [...(under ? [s.below] : []), ...bins, ...(over ? [s.above] : [])];
+  const beyond = columns.map((_, i) => i < under || i >= under + bins.length);
+  let yours = -1;
+  if (mine !== null && mine < s.lo) yours = under ? 0 : -1;
+  else if (mine !== null && mine > s.hi) yours = over ? columns.length - 1 : -1;
+  else if (mine !== null) yours = bin(mine) + under;
+  return { s, columns, beyond, truth: truth + under, yours };
+}
+
 /** All of a spread's guesses: its parts, those beyond them and those that typed the answer. */
 const totalOf = (s: Spread) => s.below + s.above + (s.exact ?? 0) + s.bins.reduce((a, b) => a + b, 0);
 

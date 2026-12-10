@@ -497,9 +497,10 @@ verdict and the fact under the question on the left, beside the answers; the hea
   line does with it after), and gone.
 - **The question** (`.q-head`): its chapter's glyph and „Брой 31 · История“ (Повторение: „Повторение · История“, and
   under it „В молив от 29 ноември“, the day the fact was last met), small capitals in the display face; a true-or-not
-  „Вярно или не?“; then the question, white and big (`.q-text`), whole (on a phone at the usual text from 375 × 600 cut
-  to leave every row in sight, at a whole word with „…“: a tap on it reads it all). A picture under it, never under
-  120px; its credits after the answer, on one line („Снимки: …“, an author once for all of theirs).
+  „Вярно или не?“; then the question, white and big (`.q-text`), whole where what answers it and „Готово“ fit the
+  screen under it (or its own column, beside them); else, while it's asked, cut at a whole word with „…“ (a tap on it
+  reads it all; answered, it's whole again). A picture under it gives up its room first, never under 120px; its credits
+  after the answer, on one line („Снимки: …“, an author once for all of theirs).
 - **Answers** (`.option`) are paper on the stage, 60px rows with a hard shadow of the stage's deep colour, the letter
   in a box (А–Г; keys 1–4, or the letters, answer on a computer, never drawn on a button). No focus ring before a tap
   (only `:focus-visible`, the keyboard's). A true-or-not is two big words side by side; a number is typed on the
@@ -510,7 +511,8 @@ verdict and the fact under the question on the left, beside the answers; the hea
   ✕, its words struck through (never the letter: it isn't the answer), the rest faint. An order says each row's place
   („мястото му е 2-то“); pairs, the right pairs and what the player gave; a number, the answer big on lime with the
   player's „Ти: 1990 · на 2 години“ under it, and under the fact „Как гадае България“: a chart of the guesses, the
-  answer's bar lime, the player's gold, „Ти си по-близо от 60 % от България.“
+  answer's bar lime, the player's gold, those beyond the range a guess scores in on a hatched bar at its end („под 40“,
+  „над 60“): every guess the line under it counts is drawn, „Ти си по-близо от 60 % от България.“
 - **The verdict** (`.q-said`), over the fact: a fixed set in the display face, big, never an answer's own word:
   „Точно!“, „Вярно!“ (a number near enough to count), „Близо“, „Не е това“, „Времето изтече“; in Повторение
   „Сега го знаеш!“ and „Пак не е това“. Under it the crowd's line („75 % от България го знаят“), or Повторение's
@@ -524,8 +526,14 @@ verdict and the fact under the question on the left, beside the answers; the hea
 - **„Напред“** is a paper slab in the page's flow under the answers, never a sheet stuck over them; nothing moves on
   by itself: the game waits for it (or Enter). Pressed, it stays pressed and fainter until the next question comes.
   On the last question it says „Виж деня си“: the day's ten go to the
-  result, Повторение back to Днес (it has no end of its own). The page moves for an answer only to bring the verdict
-  into sight, if it's above or below the screen.
+  result, Повторение back to Днес (it has no end of its own). The page moves for an answer only as far as „Напред“
+  needs to be in sight under the answers, the right row and the player's in sight above it (on a small phone the
+  verdict may go up past the screen's top for it, a scroll away), or to bring the verdict back if the page was scrolled
+  past it.
+- **A laptop, and a phone on its side** (`(orientation: landscape) and (max-height: 30rem)`): two columns under the
+  head, the question and its verdict on the left, the answers and „Напред“ on the right, in the middle of the height as
+  the question opens. Answered, they stay where they were (`--q-top`) and the rows keep their height: nothing under the
+  pointer moves. On a phone on its side the question and the rows are smaller, so a question's answers fit its height.
 - **Leaving** while a question's time runs asks on a paper sheet („Остани“, „Излез“); the question left comes back
   first, once, in the run's frame: „Без отговор“, its answer marked, its fact in pencil, „Напред“.
 - **Offline:** the answer is sent again by itself, every second or two, for as long as the server takes it as given in
@@ -540,11 +548,14 @@ verdict and the fact under the question on the left, beside the answers; the hea
 - **Fit** (`e2e/layout.spec.ts`, at 320 × 568, 375 × 600, 390 × 664 and 1366 × 900, by day and by night; every kind of
   question at its longest in the sample bank, and beside them the real bank's longest orders, pairs, choices, clues,
   numbers and groups and its longest choice under a portrait where it's here (`private/`; CI has only the sample),
-  answered right, wrong and close: `e2e/kinds.ts`, `e2e/bank.ts`): nothing scrolls sideways; Днес shows „Играй“
-  whole and high; from 375 × 600 a question shows every answer or its pad and its action
-  whole; at 320 × 568 every control is a scroll away, under nothing, the first answer in sight; a picture never under
-  120px; once answered, the verdict is in sight, the right row lime, and „Напред“ in the page's flow under the answers,
-  nothing over it; on a laptop the verdict beside the answers; a row's sign never on a line of its own, nor a punctuation mark.
+  answered right, wrong and close: `e2e/kinds.ts`, `e2e/bank.ts`; and a phone held either way, 375 × 812, 320 × 568
+  and 812 × 375, at the usual text, half as big again and twice it): nothing scrolls sideways; Днес shows „Играй“
+  whole and high; from 375 × 600 (and on a phone on its side) a question shows every answer or its pad and its action
+  whole; at 320 × 568 every control is a scroll away, under nothing, the first answer in sight; where the page scrolls
+  while it's asked, the question is cut, its picture at 120px first; once answered, „Напред“ in sight in the page's
+  flow under the answers, nothing over it, the right row lime and with the player's in sight over it where the screen
+  holds them; on a laptop the verdict beside the answers; a row's sign never on a line of its own, nor a punctuation
+  mark.
 - **Large text:** the text grows with the browser's or the phone's setting (up to twice); the game has no size setting of its own. Everything is
   in rem from `<html>`; display type grows at half the rate (half px, half rem) and a big numeral is capped by the
   screen's width or height. One-column grids are `minmax(0, 1fr)`; a row of things wraps. `lib/prefs.ts` puts `tight`

@@ -1,21 +1,29 @@
 // The moment of an answer on a phone, upright and on its side, and on a laptop (DESIGN.md, Play): the verdict comes
 // big on the stage with the fact on paper under it, the right row lime, and „Напред“ a paper slab in the page's flow
-// under the answers, never a sheet stuck over them; the game waits for it. Where every kind of question ends at each
+// under the answers, never a sheet stuck over them, in sight with the answers; the game waits for it. Where every kind of question ends at each
 // size is layout.spec.ts's.
 
 import { beside, panelFlaws } from "./kinds.ts";
 import { answer, moveOn, startDay } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
-/** Where an answer ended: the verdict in sight on the screen (the page moved to it, smoothly, if it was off the
- * screen), „Напред“ whole a scroll away with nothing over it, and the right row lime, its sign in it. */
+/** Where an answer ended: „Напред“ whole on the screen, the right row and the player's over it (the page moved for
+ * them, smoothly, if they were off the screen), the verdict too where it's beside them (a phone on its side, a laptop),
+ * nothing over „Напред“, and the right row lime, its sign in it. */
 async function inPlace(page: Page, where: string): Promise<void> {
-  const verdict = () =>
+  const seen = () =>
     page.evaluate(() => {
-      const r = document.querySelector(".q-said .q-word")?.getBoundingClientRect();
-      return !!r && r.top >= 0 && r.bottom <= innerHeight;
+      const out: string[] = [];
+      const inView = (r?: DOMRect) => !!r && r.top >= -1 && r.bottom <= innerHeight + 1;
+      const go = document.querySelector("article.qrun.revealed .q-next")?.getBoundingClientRect();
+      const word = document.querySelector(".q-said .q-word")?.getBoundingClientRect();
+      if (!inView(go)) out.push("„Напред“");
+      if (go && word && go.left >= word.right && !inView(word)) out.push("the verdict");
+      for (const row of document.querySelectorAll("article.qrun .options > :is(.option.right, .option.wrong)"))
+        if (!inView(row.getBoundingClientRect())) out.push(row.className);
+      return out;
     });
-  await expect.poll(verdict, { message: `${where}: the verdict in sight`, timeout: 3000 }).toBe(true);
+  await expect.poll(seen, { message: `${where}: out of sight`, timeout: 3000 }).toEqual([]);
   expect.soft(await panelFlaws(page), where).toEqual([]);
   const right = page.locator("article.qrun.revealed .options > .option.right");
   if (await right.count()) await expect.soft(right.first().locator(".sign"), where).toBeVisible();
@@ -43,7 +51,7 @@ async function playWatching(
 test.describe("upright", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("an answer shows in place: the verdict in sight, the right row lime, „Напред“ in the page's flow", async ({
+  test("an answer shows in place: „Напред“ and the answers in sight, the right row lime, „Напред“ in the page's flow", async ({
     page,
   }) => {
     // The choices' words as long as many of the bank's (the sample's are short), each about a line on a phone. The
