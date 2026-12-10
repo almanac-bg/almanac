@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -256,8 +257,8 @@ func runPicks(ctx context.Context, db querier, runID int64) ([]Pick, error) {
 
 // linkPick is the question a link to a finished day (its picks, its shape) carries: of those its sharer got right, the
 // one the fewest have got right in the issue so far (dayKnown: the smallest share of its answers right), the earlier
-// in the issue of two alike; -1 for none right. One that counts for nobody is never it, and one that needs its
-// picture („Чие е това знаме?“: the card and the preview have only its words) only if every one right does.
+// in the issue of two alike; -1 for none right. One that counts for nobody is never it, and one that can't be answered
+// from its words alone (wordless) only if every one right is such: the card and the preview have only its words.
 func (g *Game) linkPick(ctx context.Context, day string, picks []Pick, shape string) (int, error) {
 	best, bestN, bestRight, bestSeen := -1, 0, 0, false
 	for p, c := range []byte(shape) {
@@ -268,7 +269,7 @@ func (g *Game) linkPick(ctx context.Context, day string, picks []Pick, shape str
 		if !ok {
 			continue
 		}
-		seen := bank.HasPictures(q)
+		seen := wordless(q)
 		if best >= 0 && seen && !bestSeen {
 			continue
 		}
@@ -281,12 +282,19 @@ func (g *Game) linkPick(ctx context.Context, day string, picks []Pick, shape str
 			// known of how hard it is, so it goes after any with a count, as if everyone knew it.
 			n, right = 1, 1
 		}
-		// Words alone over a picture; then right/n < bestRight/bestN, without a division.
+		// Words alone over a picture or a puzzle; then right/n < bestRight/bestN, without a division.
 		if best < 0 || (bestSeen && !seen) || right*bestN < bestRight*n {
 			best, bestN, bestRight, bestSeen = p, n, right, seen
 		}
 	}
 	return best, nil
+}
+
+// wordless is whether a question can't be answered from its words alone, which are all a link's card and preview have
+// of it: one asked by its picture („Чие е това знаме?“), or a puzzle, whose words only say what to do with its items
+// („Свържи растението с напитката…“: review 2026-12-10).
+func wordless(q bank.Question) bool {
+	return bank.HasPictures(q) || slices.Contains(puzzleKinds, q.Base().Type)
 }
 
 // dayKnown is how many of the people who played a day's issue have answered one of its questions, this version of

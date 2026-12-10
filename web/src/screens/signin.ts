@@ -170,12 +170,12 @@ export function signIn({
             e.preventDefault();
             if (code.peek().length !== digits.peek()) return missing(`Кодът е от ${digits.peek()} цифри.`, codeField);
             run(async () => {
-              const r = await api<{ user: User; daysLeft?: number }>("POST", "/api/auth/verify", {
+              const r = await api<{ user: User; new?: boolean }>("POST", "/api/auth/verify", {
                 email: email.peek(),
                 code: code.peek(),
               });
               keepSent(null);
-              done?.(keptWords(user.peek(), r.user, r.daysLeft), r.user);
+              done?.(keptWords(user.peek(), r.user, r.new), r.user);
               user.set(r.user);
               // The browser has a new session, and its notifications went along with it (account.Verify); any it
               // turned on before they were kept with a session are told again, to be kept with this one.

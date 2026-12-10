@@ -2,6 +2,7 @@ package play
 
 import (
 	"database/sql"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -230,11 +231,7 @@ func TestMergeBringsAGuestsDay(t *testing.T) {
 	w.dayGame(scout, nil, repeat(w.wrong, Length)...)
 	run := w.dayGame(best, nil)
 	w.dayGame(rival, nil, repeat(w.wrong, Length)...)
-	brought, _ := w.g.DayRuns(ctx, best)
 	w.fold(best, owner)
-	if n, err := w.g.DaysLeft(ctx, owner, brought); err != nil || n != 0 {
-		t.Fatalf("the guest's day brought: %d left behind, %v", n, err)
-	}
 	if w.shadow(run) != 0 {
 		t.Fatalf("the guest's day brought to the account: shadow %d", w.shadow(run))
 	}
@@ -251,12 +248,8 @@ func TestMergeBringsAGuestsDay(t *testing.T) {
 	if s, err := w.g.Streak(ctx, owner); err != nil || s != 1 {
 		t.Fatalf("the account's streak: %d %v", s, err)
 	}
-	scouted, _ := w.g.DayRuns(ctx, scout)
+	// A worse game of a day the account has: the account's stays.
 	w.fold(scout, owner)
-	// Said to the player as they sign in (server.verify): the game here came along, but not that day.
-	if n, err := w.g.DaysLeft(ctx, owner, scouted); err != nil || n != 1 {
-		t.Fatalf("a day the account had already: %d left behind, %v", n, err)
-	}
 	if n := w.count(`SELECT count(*) FROM runs WHERE user_id = ? AND kind = 'day' AND day = ?`, owner, day); n != 1 {
 		t.Fatalf("the account has %d games of the day", n)
 	}
@@ -289,11 +282,7 @@ func TestMergeKeepsTheFinishedDay(t *testing.T) {
 	w.play(owner, st.ID, w.right, w.right)
 	w.dayPlayed(guest, twoBack, 7)
 	today := w.dayGame(guest, nil)
-	brought, _ := w.g.DayRuns(ctx, guest)
 	w.fold(guest, owner)
-	if n, err := w.g.DaysLeft(ctx, owner, brought); err != nil || n != 0 {
-		t.Fatalf("the guest's finished days: %d left behind, %v", n, err)
-	}
 	if s, err := w.g.StartDay(ctx, owner); err != nil || s.ID != today || !s.Done {
 		t.Fatalf("the account's day after: %+v %v", s, err)
 	}
@@ -303,6 +292,85 @@ func TestMergeKeepsTheFinishedDay(t *testing.T) {
 	}
 	if s, err := w.g.Streak(ctx, owner); err != nil || s != 5 {
 		t.Fatalf("the account's streak: %d %v", s, err)
+	}
+}
+
+// Two books brought together are both books (review 2026-12-10: a guest with 93 facts in ink signed in to a profile
+// that had played their last two days too, and came out with 90, the day's 6 of 10 given way to the profile's 3): every
+// fact in ink in either stays in ink, the better game of a day both played is the day's (its link shared with it), and
+// a grade never falls.
+func TestMergeKeepsBothBooks(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	owner, guest := w.user(), w.user()
+	w.since(owner, 30*24*time.Hour)
+	// The two play the same two days apart: the account three right, the guest six others.
+	some := func(right func(int) bool) []func(int64, int) json.RawMessage {
+		out := make([]func(int64, int) json.RawMessage, Length)
+		for n := range out {
+			out[n] = w.wrong
+			if right(n) {
+				out[n] = w.right
+			}
+		}
+		return out
+	}
+	three := some(func(n int) bool { return n < 3 })
+	six := some(func(n int) bool { return n >= 4 })
+	var ownRuns, guestRuns []int64
+	for range 2 {
+		ownRuns = append(ownRuns, w.dayGame(owner, nil, three...))
+		guestRuns = append(guestRuns, w.dayGame(guest, nil, six...))
+		w.wait(24 * time.Hour)
+	}
+	w.dayGame(guest, nil, six...) // a day the account didn't play
+	sent, err := w.g.Share(ctx, owner, ownRuns[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownBook, guestBook := w.book(owner), w.book(guest)
+	ranks := map[string]int{}
+	for _, r := range append(w.mustRanks(owner), w.mustRanks(guest)...) {
+		ranks[r.Chapter] = max(ranks[r.Chapter], r.Level)
+	}
+	w.fold(guest, owner)
+
+	book := w.book(owner)
+	inked := 0
+	for _, before := range []map[string]bool{ownBook, guestBook} {
+		for id, ink := range before {
+			if ink && !book[id] {
+				t.Errorf("%s: in ink before the merge, %v after", id, book[id])
+			}
+			if ink {
+				inked++
+			}
+		}
+	}
+	if n := w.count(`SELECT count(*) FROM facts WHERE user_id = ? AND ink`, owner); n < 24 || inked != 6+18 {
+		t.Fatalf("%d facts in ink after, %d in the two books before", n, inked)
+	}
+	for _, r := range w.mustRanks(owner) {
+		if r.Level < ranks[r.Chapter] {
+			t.Errorf("%s: grade %d, %d before", r.Chapter, r.Level, ranks[r.Chapter])
+		}
+	}
+	for i, id := range guestRuns {
+		if n := w.count(`SELECT count(*) FROM runs WHERE id = ? AND user_id = ?`, id, owner); n != 1 {
+			t.Errorf("day %d: the guest's 6 of 10 isn't the day's", i+1)
+		}
+		if n := w.count(`SELECT count(*) FROM runs WHERE id = ?`, ownRuns[i]); n != 0 {
+			t.Errorf("day %d: the account's 3 of 10 is still there", i+1)
+		}
+	}
+	if n := w.count(`SELECT count(*) FROM runs WHERE user_id = ? AND kind = 'day'`, owner); n != 3 {
+		t.Fatalf("%d days, not 3", n)
+	}
+	if sh, err := w.g.Shared(ctx, sent.Issue, sent.Code); err != nil || sh.Owner != owner {
+		t.Fatalf("the account's link of the day: %+v %v", sh, err)
+	}
+	if n := w.count(`SELECT count(*) FROM facts WHERE user_id = ? AND ink AND run_id IS NULL`, owner); n != 0 {
+		t.Fatalf("%d facts in ink by no game", n)
 	}
 }
 

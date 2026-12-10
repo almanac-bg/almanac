@@ -83,13 +83,28 @@ func TestLinkPick(t *testing.T) {
 		}
 		return opened
 	}
+	// The first of places that reads from its words alone (wordless: the day's puzzle, or a picture, falls where the
+	// day draws it).
+	var anaRun int64
+	if err := w.db.Read.QueryRow(`SELECT id FROM runs WHERE user_id = ?`, ana).Scan(&anaRun); err != nil {
+		t.Fatal(err)
+	}
+	day := w.picks(anaRun)
+	first := func(places ...int) int {
+		for _, n := range places {
+			if q, _ := w.b.Get(day[n].ID); !wordless(q) {
+				return n
+			}
+		}
+		return -1
+	}
 	// Ana's right are all ten: of them 5, 6, 8 and 9 the fewest got (one of three), and 5 is the first.
 	sh := share(ana)
-	if sh.Asked == nil || sh.Asked.N != 5 || sh.Asked.Known != -1 || sh.Name != "Ана" {
+	if sh.Asked == nil || sh.Asked.N != first(5, 6, 8, 9) || sh.Asked.Known != -1 || sh.Name != "Ана" {
 		t.Fatalf("Ana's link: %+v %+v", sh, sh.Asked)
 	}
-	// Bo's: 3 and 4 two of three, 3 first; a name drawn for them is nobody's.
-	if sh := share(bo); sh.Asked == nil || sh.Asked.N != 3 || sh.Name != "" {
+	// Bo's: 3 and 4 two of three, 3 first (else the rest, three of three); a name drawn for them is nobody's.
+	if sh := share(bo); sh.Asked == nil || sh.Asked.N != first(3, 4, 0, 1, 2) || sh.Name != "" {
 		t.Fatalf("Bo's link: %+v", sh)
 	}
 	// Dimo got none: the link is the day's score alone, and names nobody, a name of his own or not.
@@ -108,8 +123,9 @@ func TestLinkPick(t *testing.T) {
 	}
 }
 
-// A question asked by its picture („Чие е това знаме?“) reads as nothing on a card or a preview, which have only its
-// words: a link carries it only when every one its sharer got right is such.
+// A question asked by its picture („Чие е това знаме?“), or a puzzle („Свържи растението с напитката…“, its items
+// nowhere: review 2026-12-10), reads as nothing on a card or a preview, which have only its words: a link carries it
+// only when every one its sharer got right is such.
 func TestLinkPickReadsWithoutAPicture(t *testing.T) {
 	w := setup(t)
 	var seen, plain string
@@ -120,8 +136,14 @@ func TestLinkPickReadsWithoutAPicture(t *testing.T) {
 			plain = q.Base().ID
 		}
 	}
-	if seen == "" || plain == "" {
-		t.Fatal("the sample bank has no geography question with a picture and one without")
+	var puzzle string
+	for _, k := range []string{"match", "order", "split"} {
+		if live := w.b.Live("geography", k); puzzle == "" && len(live) > 0 {
+			puzzle = live[0].Base().ID
+		}
+	}
+	if seen == "" || plain == "" || puzzle == "" {
+		t.Fatal("the sample bank has no geography question with a picture, a puzzle, and one of words alone")
 	}
 	day := dayOf(time.Now())
 	for _, c := range []struct {
@@ -133,6 +155,9 @@ func TestLinkPickReadsWithoutAPicture(t *testing.T) {
 		{[]Pick{{ID: plain}, {ID: seen}}, "11", 0},
 		{[]Pick{{ID: seen}, {ID: plain}}, "10", 0}, // the only one right, picture and all
 		{[]Pick{{ID: seen}, {ID: seen}}, "01", 1},
+		{[]Pick{{ID: puzzle}, {ID: plain}}, "11", 1}, // a puzzle: the one of words
+		{[]Pick{{ID: puzzle}, {ID: seen}}, "11", 0},  // neither reads alone: the earlier, as alike
+		{[]Pick{{ID: puzzle}, {ID: plain}}, "10", 0}, // the only one right
 	} {
 		if got, err := w.g.linkPick(t.Context(), day, c.picks, c.shape); err != nil || got != c.want {
 			t.Errorf("%v %s: %d %v, want %d", c.picks, c.shape, got, err, c.want)

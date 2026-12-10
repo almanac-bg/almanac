@@ -303,7 +303,10 @@ test("„Вход“ is a page of its own: the form alone, back where it was com
   await page.getByLabel("Код").fill(mailedCode(email));
   await page.getByRole("button", { name: "Потвърди" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("status").filter({ hasText: /^Влезе като / })).toBeVisible();
+  // An email with no profile: the sign-in made one, and says so with the email (a slip in it isn't a lost book).
+  await expect(page.getByRole("status").filter({ hasText: /^Нов профил: / })).toContainText(
+    `С имейла ${email} досега нямаше профил.`,
+  );
   await expect(page.locator(".bar-me")).toBeVisible();
   // Signed in, the sign-in page is the book.
   await page.goto("/signin");

@@ -63,6 +63,9 @@ type User struct {
 	Admin bool   `json:"admin,omitempty"`
 	// Face is the player's face (play.SetFace changes it), as their own pages show it in the corner.
 	Face int `json:"face"`
+	// New is, as Verify answers, that the sign-in made the profile: its email had none (a slip in it, maybe), and the
+	// browser had no guest to keep with it.
+	New bool `json:"-"`
 }
 
 // userFace is a player's face in a query over users u: theirs, or, past FaceCount players, their id's (play.faceColumn).
@@ -138,15 +141,22 @@ var (
 	ErrNoMail      = errors.New("mail doesn't reach the address")
 )
 
-// WrongCode is a wrong code that may still be tried again: Left tries remain (ErrBadCode).
-type WrongCode struct{ Left int }
+// WrongCode is a wrong code that may still be tried again: Left tries remain (ErrBadCode). Replaced: it's the code
+// this one replaced (SendCode), from the earlier mail, which works no more: the latest mail has the one that does.
+type WrongCode struct {
+	Left     int
+	Replaced bool
+}
 
 func (e WrongCode) Error() string        { return fmt.Sprintf("wrong code, %d tries left", e.Left) }
 func (e WrongCode) Is(target error) bool { return target == ErrBadCode }
 
 // TooSoon is a code asked for while the browser's last one, to the same address, is still alive and was sent less
-// than CodeEvery ago: another may go in Wait (ErrTooSoon).
-type TooSoon struct{ Wait time.Duration }
+// than CodeEvery ago: another may go in Wait (ErrTooSoon). Digits is how long that one is, on its way to the browser.
+type TooSoon struct {
+	Wait   time.Duration
+	Digits int
+}
 
 func (e TooSoon) Error() string        { return fmt.Sprintf("a code was just sent, again in %v", e.Wait) }
 func (e TooSoon) Is(target error) bool { return target == ErrTooSoon }
@@ -616,7 +626,8 @@ func (a *Accounts) SendCode(ctx context.Context, email, asked, site string) (Ask
 		if misses >= Misses {
 			out.Digits = LongCodeDigits
 		}
-		if err := a.replace(tx, asked, email, out.Digits, now); err != nil {
+		replaced, err := a.replace(tx, asked, email, out.Digits, now)
+		if err != nil {
 			return err
 		}
 		if off, err := mailer.Suppressed(tx, email, now); err != nil || off {
@@ -641,9 +652,9 @@ func (a *Accounts) SendCode(ctx context.Context, email, asked, site string) (Ask
 		if _, err := tx.Exec(`INSERT INTO code_mails (email, at) VALUES (?, ?)`, email, store.Ms(now)); err != nil {
 			return err
 		}
-		_, err = tx.Exec(`INSERT INTO sign_in_codes (asker, email, code_hash, digits, sent_at, expires_at, mail)
-			VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			asker, email, a.codeHash(email, code), out.Digits, store.Ms(now), store.Ms(now.Add(CodeTTL)), mail)
+		_, err = tx.Exec(`INSERT INTO sign_in_codes (asker, email, code_hash, digits, sent_at, expires_at, mail, replaced)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			asker, email, a.codeHash(email, code), out.Digits, store.Ms(now), store.Ms(now.Add(CodeTTL)), mail, replaced)
 		return err
 	})
 	if err != nil {
@@ -655,34 +666,43 @@ func (a *Accounts) SendCode(ctx context.Context, email, asked, site string) (Ask
 
 // replace ends the last code of the browser that kept the token asked, as it asks for another (to email, of so many
 // digits): not within CodeEvery while it's alive and to the same address (TooSoon; a short one is dead once the next
-// is long), and its mail goes no more if it's still waiting.
-func (a *Accounts) replace(tx *sql.Tx, asked, email string, digits int, now time.Time) error {
+// is long), and its mail goes no more if it's still waiting. It gives back the ended code's hash if that was to the
+// same address and its time not out (else nil): kept with the next (sign_in_codes.replaced), so that the code of a
+// mail that came first, put in, is told it was replaced (WrongCode.Replaced), not merely wrong. Only the latest
+// works: two alive at once would be two codes to guess.
+func (a *Accounts) replace(tx *sql.Tx, asked, email string, digits int, now time.Time) ([]byte, error) {
 	if asked == "" {
-		return nil
+		return nil, nil
 	}
 	var to string
+	var hash []byte
 	var sent, expires int64
 	var was, tries int
 	var mail sql.NullInt64
-	err := tx.QueryRow(`SELECT email, digits, sent_at, expires_at, tries, mail FROM sign_in_codes WHERE asker = ?`,
-		hashToken(asked)).Scan(&to, &was, &sent, &expires, &tries, &mail)
+	err := tx.QueryRow(`SELECT email, code_hash, digits, sent_at, expires_at, tries, mail FROM sign_in_codes
+		WHERE asker = ?`, hashToken(asked)).Scan(&to, &hash, &was, &sent, &expires, &tries, &mail)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil
+		return nil, nil
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	alive := to == email && expires > store.Ms(now) && tries < CodeTries && was >= digits
 	if wait := CodeEvery - time.Duration(store.Ms(now)-sent)*time.Millisecond; alive && wait > 0 {
-		return TooSoon{Wait: wait}
+		return nil, TooSoon{Wait: wait, Digits: was}
 	}
 	if mail.Valid {
 		if err := a.Outbox.Drop(tx, mail.Int64); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	_, err = tx.Exec(`DELETE FROM sign_in_codes WHERE asker = ?`, hashToken(asked))
-	return err
+	if _, err := tx.Exec(`DELETE FROM sign_in_codes WHERE asker = ?`, hashToken(asked)); err != nil {
+		return nil, err
+	}
+	if to != email || expires <= store.Ms(now) {
+		return nil, nil
+	}
+	return hash, nil
 }
 
 // missesOf is how many wrong codes an address has had in its stretch of MissesKept.
@@ -774,11 +794,11 @@ func (a *Accounts) Verify(ctx context.Context, p Proof, session string) (User, s
 	err = a.DB.Tx(ctx, func(tx *sql.Tx) error {
 		now := time.Now()
 		var to string
-		var hash []byte
+		var hash, replaced []byte
 		var digits, tries int
 		var expires int64
-		err := tx.QueryRow(`SELECT email, code_hash, digits, expires_at, tries FROM sign_in_codes WHERE asker = ?`,
-			asker).Scan(&to, &hash, &digits, &expires, &tries)
+		err := tx.QueryRow(`SELECT email, code_hash, digits, expires_at, tries, replaced FROM sign_in_codes
+			WHERE asker = ?`, asker).Scan(&to, &hash, &digits, &expires, &tries, &replaced)
 		switch {
 		case p.Asked == "", errors.Is(err, sql.ErrNoRows), err == nil && (to != email || expires <= store.Ms(now)):
 			return ErrCodeExpired
@@ -798,7 +818,9 @@ func (a *Accounts) Verify(ctx context.Context, p Proof, session string) (User, s
 			return err
 		}
 		if !hmac.Equal(hash, a.codeHash(email, code)) {
-			wrong = WrongCode{Left: CodeTries - tries - 1}
+			// The code of a mail before the latest, put in: a try all the same (it was as guessable as any).
+			wrong = WrongCode{Left: CodeTries - tries - 1,
+				Replaced: replaced != nil && hmac.Equal(replaced, a.codeHash(email, code))}
 			if tries+1 >= CodeTries || short && misses+1 >= Misses {
 				wrong = ErrCodeTries
 			}
@@ -836,6 +858,7 @@ func (a *Accounts) Verify(ctx context.Context, p Proof, session string) (User, s
 			if u, err = createUser(tx, email); err != nil {
 				return err
 			}
+			u.New = true
 		default:
 			return err
 		}

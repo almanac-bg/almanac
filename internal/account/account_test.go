@@ -461,6 +461,63 @@ func TestNewCodeDropsTheLastMail(t *testing.T) {
 	}
 }
 
+// Mails come in any order: the code of one before the latest, put in, says it was replaced by a newer one, not that
+// it's wrong; and it signs nobody in (review 2026-12-10). A sign-in by an email with no profile says it made one: a
+// slip in the address isn't taken for a lost book.
+func TestReplacedCodeSaysSo(t *testing.T) {
+	a, db, out, in := setup(t)
+	ctx := t.Context()
+	first, err := a.SendCode(ctx, "me@example.com", "", "site")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := read(t, out, in, "me@example.com", CodeDigits)
+	_, _ = db.Write.Exec(`UPDATE sign_in_codes SET sent_at = 0`) // past the wait between codes
+	second, err := a.SendCode(ctx, "me@example.com", first.Token, "site")
+	if err != nil {
+		t.Fatal(err)
+	}
+	latest := read(t, out, in, "me@example.com", CodeDigits)
+	if old == latest {
+		t.Skip("the same code twice, by chance")
+	}
+	var wrong WrongCode
+	if _, _, err := a.Verify(ctx, Proof{Email: "me@example.com", Code: old, Asked: second.Token}, ""); !errors.As(err, &wrong) ||
+		!wrong.Replaced || wrong.Left != CodeTries-1 {
+		t.Fatalf("the code of the first mail: %v %+v", err, wrong)
+	}
+	other := wrongFor(latest)
+	if other == old {
+		other = "222222"
+	}
+	if _, _, err := a.Verify(ctx, Proof{Email: "me@example.com", Code: other, Asked: second.Token}, ""); !errors.As(err, &wrong) ||
+		wrong.Replaced {
+		t.Fatalf("a wrong code: %v %+v", err, wrong)
+	}
+	u, _, err := a.Verify(ctx, Proof{Email: "me@example.com", Code: latest, Asked: second.Token}, "")
+	if err != nil || !u.New {
+		t.Fatalf("the latest code, an email with no profile: %+v %v", u, err)
+	}
+	if again, _, err := a.Verify(ctx, code(t, a, out, in, "me@example.com"), ""); err != nil || again.New || again.ID != u.ID {
+		t.Fatalf("signed in again: %+v %v", again, err)
+	}
+	// Another address's code, asked by the same browser, is no replacement of this one's.
+	mine, err := a.SendCode(ctx, "me@example.com", "", "site")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read(t, out, in, "me@example.com", CodeDigits)
+	third, err := a.SendCode(ctx, "you@example.com", mine.Token, "site")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kept []byte
+	_ = db.Read.QueryRow(`SELECT replaced FROM sign_in_codes WHERE asker = ?`, hashToken(third.Token)).Scan(&kept)
+	if kept != nil {
+		t.Fatal("a code to another address kept as replaced")
+	}
+}
+
 // At most CodesAMinute codes go a minute to new addresses, and apart to addresses with a profile: a flood to made-up
 // addresses doesn't stop players with a profile signing in.
 func TestCodesAMinute(t *testing.T) {

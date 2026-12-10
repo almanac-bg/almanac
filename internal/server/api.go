@@ -81,7 +81,6 @@ var playerErrors = map[error]*apiError{
 	play.ErrFaceTaken:      {http.StatusConflict, "face_taken", "Това лице вече е на друг играч."},
 	play.ErrNoFace:         {http.StatusBadRequest, "no_face", "Няма такова лице."},
 	account.ErrBadEmail:    {http.StatusBadRequest, "bad_email", "Това не прилича на имейл."},
-	account.ErrTooSoon:     {http.StatusTooManyRequests, "too_soon", "Току-що ти пратихме код. Провери пощата си."},
 	account.ErrBadCode:     {http.StatusBadRequest, "bad_code", "Грешен код."},
 	account.ErrCodeExpired: {http.StatusBadRequest, "code_expired", "Кодът вече не важи. Поискай нов."},
 	account.ErrCodeTries:   {http.StatusBadRequest, "code_tries", "Твърде много опити. Поискай нов код."},
@@ -401,8 +400,10 @@ func (s *Server) sendCode(w http.ResponseWriter, r *http.Request) error {
 	// (account.CodesPerAddressHour), are counted in SendCode.
 	asked, err := s.accounts.SendCode(r.Context(), email, s.asked(r), s.clientSite(r))
 	if soon := (account.TooSoon{}); errors.As(err, &soon) {
-		return &apiError{http.StatusTooManyRequests, "too_soon",
-			"Току-що ти пратихме код. Нов можеш да поискаш след " + secondsWords(seconds(soon.Wait)) + "."}
+		// This browser's code to this address is on its way already, and the page asking lost the step that takes it
+		// (a new tab, a form that kept nothing: review 2026-12-10, refused a minute with nowhere to put the code
+		// mailed): that step, then, with the wait for another, as if it had just gone.
+		return ok(w, map[string]any{"sent": true, "again": seconds(soon.Wait), "digits": soon.Digits})
 	}
 	if errors.Is(err, account.ErrCodesBusy) {
 		s.problems.add("sign-in codes: a site past its share of the minute (account.SiteShare, CodesAMinuteMost); a flood?")
@@ -430,14 +431,6 @@ func (s *Server) asked(r *http.Request) string {
 // seconds is a wait in whole seconds, rounded up: never "0 с" while there's still a wait.
 func seconds(d time.Duration) int { return int((d + time.Second - 1) / time.Second) }
 
-// secondsWords is a number of seconds in words: „1 секунда“, „30 секунди“.
-func secondsWords(n int) string {
-	if n == 1 {
-		return "1 секунда"
-	}
-	return strconv.Itoa(n) + " секунди"
-}
-
 // wrongCodeWords say a code was wrong and, once the tries left are few, how many.
 func wrongCodeWords(left int) string {
 	switch left {
@@ -463,15 +456,11 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request) error {
 	// Only by the browser the code is for (its ask cookie). Its session is replaced by a new one (account.Verify),
 	// its notifications brought along.
 	proof := account.Proof{Email: in.Email, Code: in.Code, Asked: s.asked(r)}
-	// A guest's games of the day, to say after which of them the account had played itself (play.DaysLeft).
-	var guest *account.User
-	var days []int64
-	if g, err := s.user(r); err == nil && g != nil && g.Guest() {
-		guest = g
-		days, _ = s.game.DayRuns(r.Context(), g.ID)
-	}
 	u, token, err := s.accounts.Verify(r.Context(), proof, s.session(r))
 	if wrong := (account.WrongCode{}); errors.As(err, &wrong) {
+		if wrong.Replaced {
+			return &apiError{http.StatusBadRequest, "bad_code", "Този код е заменен с по-нов. Виж последното писмо."}
+		}
 		return &apiError{http.StatusBadRequest, "bad_code", wrongCodeWords(wrong.Left)}
 	}
 	if err != nil {
@@ -480,20 +469,16 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request) error {
 	http.SetCookie(w, &http.Cookie{Name: s.askCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.secure,
 		SameSite: http.SameSiteStrictMode})
 	s.setSession(w, token)
-	left := 0
-	if guest != nil && guest.ID != u.ID {
-		left, _ = s.game.DaysLeft(r.Context(), u.ID, days)
-	}
-	return s.signedIn(w, r, u, left)
+	return s.signedIn(w, u)
 }
 
 // signedIn answers a sign-in (verify, takeHandoff) with the player now signed in, their face with them (the page's
-// corner had the one before's, a guest's or another profile's: web/src/state.ts, myFace); and how many of the guest's games of
-// the day stayed out of it (`daysLeft`: the profile had played those days itself; web/src/lib/keep.ts, keptWords).
-func (s *Server) signedIn(w http.ResponseWriter, r *http.Request, u account.User, daysLeft int) error {
+// corner had the one before's, a guest's or another profile's: web/src/state.ts, myFace); and whether the sign-in made
+// the profile (`new`: its email had none, a slip in it maybe; web/src/lib/keep.ts, keptWords).
+func (s *Server) signedIn(w http.ResponseWriter, u account.User) error {
 	out := map[string]any{"user": u}
-	if daysLeft > 0 {
-		out["daysLeft"] = daysLeft
+	if u.New {
+		out["new"] = true
 	}
 	return ok(w, out)
 }
