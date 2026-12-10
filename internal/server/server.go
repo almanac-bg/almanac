@@ -234,6 +234,7 @@ func (s *Server) routes() http.Handler {
 	api("GET /api/day", s.today)
 	api("POST /api/day", s.startDay)
 	api("POST /api/chapter", s.startChapter)
+	api("POST /api/recall", s.startRecall)
 	api("GET /api/runs/{id}", s.runState)
 	api("POST /api/runs/{id}/show", s.show)
 	api("POST /api/runs/{id}/start", s.start)

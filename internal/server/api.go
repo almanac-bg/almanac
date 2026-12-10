@@ -42,6 +42,7 @@ var (
 var playerErrors = map[error]*apiError{
 	play.ErrNoRun:       {http.StatusNotFound, "no_run", "Няма такава игра."},
 	play.ErrNoChapter:   {http.StatusNotFound, "no_chapter", "Няма такава тема."},
+	play.ErrNoRecall:    {http.StatusConflict, "no_recall", "Днес няма какво да повториш."},
 	play.ErrOutOfStep:   {http.StatusConflict, "out_of_step", "Играта е продължила другаде. Зареждаме я наново."},
 	play.ErrBadAnswer:   {http.StatusBadRequest, "bad_answer", "Този отговор не е за този въпрос."},
 	play.ErrNoQuestion:  {http.StatusServiceUnavailable, "no_questions", "В момента няма въпроси за игра."},

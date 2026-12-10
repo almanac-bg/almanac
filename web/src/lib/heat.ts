@@ -1,11 +1,11 @@
 // The stage's heat (web/DESIGN.md, „The stage“): the colour a screen is played on. The day climbs as its run does,
 // blue for its first three questions, pink for the next three, fire for three more, black for the tenth, and the cover
-// before it is blue. The Алманах is the book's night blue. A screen drawn on the stage says which heat it is in while it's up; screens not yet on the stage
+// before it is blue. The Алманах is the book's night blue; a recall (Повторение) pencil's quiet grey. A screen drawn on the stage says which heat it is in while it's up; screens not yet on the stage
 // say none, and keep the page's own look.
 
 import { onCleanup } from "./dom.ts";
 
-export type Heat = "h1" | "h2" | "h3" | "h4" | "book";
+export type Heat = "h1" | "h2" | "h3" | "h4" | "book" | "pen";
 
 /** The heat of the question at `n` (from 0) of `total`: three blue, three pink, three fire, the last black. A game of
  * other than ten climbs the same way over its length. */
@@ -23,6 +23,7 @@ export const stageColour: Record<Heat, string> = {
   h3: "#cc3300",
   h4: "#0c0c0f",
   book: "#101634",
+  pen: "#3b3946",
 };
 
 /** The latest screen to go on the stage: one going leaves the stage only if no later one has come on. */

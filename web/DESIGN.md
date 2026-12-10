@@ -130,7 +130,9 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
      the links („Нови оценки: Среден 3 по География и по Технологии и игри.“; one chapter's: its ladder under it). No
      single question picked out of the ten (the day's ten are all a tap away, in their dialog), and no one chapter's
      bar beside the day's whole ink: next to it, either reads as the day's ink.
-  4. The action, past the first results: „Сподели“; while a friend's duel waits, that duel (whose it is on a line over it, „Иво ти изпрати дуел.“
+  4. The action, past the first results: while facts in pencil are back (Повторение), they come first (`recallGo`:
+     „Повторение“, „Три факта в молив се връщат. Познаеш ли ги, влизат с мастило.“, „Повтори трите
+     факта“); else „Сподели“; while a friend's duel waits, that duel (whose it is on a line over it, „Иво ти изпрати дуел.“
      as the cover says it, then „Играй дуела“: a long name in the button broke it in two; the first sent), sharing then the quiet link under the dial (owner, 2026-11-23). Over it, the streak as the cover has
      it, lit, with today's in it („30 дни без прекъсване“; owner, 2026-11-23: it grew out of sight).
   5. Nothing of tomorrow (no „Утре“ card: the result is the day's). Past the first results, a guest's ask to keep the
@@ -179,6 +181,13 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   The chapters in their numbers' order (Глава 1, 2, …), always: a book's contents, never resorted. A chapter's game
   left is over: nothing waits here for it (a reload of its page alone goes back into it); mid-question, the way out
   asks „Ако излезеш сега, играта свършва.“
+- **Повторение** (`/recall`, `recall()` in screens/play.ts): the facts in pencil back a week or more after they were
+  last met, three at most, the longest waiting first, on
+  pencil's grey stage (`onStage("pen")`): the count, then the questions as the day's are asked; a miss says „Остава в
+  молив · ще се върне след седмица“ (`.filed.pencilled`, dashed), a right answer „Записано с мастило“. Its end, on the
+  grey too: „Повторение“, the number known now big („2 от 3“), what it wrote in words („Два факта вече са с мастило.
+  Един остава в молив и ще се върне след седмица.“), the news of a grade risen, „Виж деня си“, and „Прегледай
+  въпросите“ quiet. A miss in the issue says it too, „В молив · ще се върне след седмица“.
 - **A chapter:** one leaf of the book, „‹ Съдържание“ over it: its head (the seal, 64px; „Глава 3“; the name; „Много
   добър 5 · 50 знам · 2 в молив“; a rule under it), what's left to the next grade in a line („Още 15 факта с мастило
   до Добър 4.“, none at Отличен), „Играй 10 въпроса“, then its facts, the latest first: ink ruled down the left in the
@@ -616,7 +625,7 @@ the same forever (`face.test.ts`).
 - **Standard Bulgarian,** to one player with „ти“, short plain sentences, gender-neutral („ако броят още те чака“).
   Bulgarian words, not Russian ones, and not loanwords where a Bulgarian word is in common use (`language.test.ts`).
 - **Buttons are verbs:** „Започни“, „Продължи“, „Напред“, „Сподели“, „Играй 10 въпроса“.
-- **The nouns are a closed list** (DECISIONS.md): Брой, близо, серия, тема, Алманах (глави, факти, мастило, молив), печат, оценка, игра
+- **The nouns are a closed list** (DECISIONS.md): Брой, близо, серия, тема, Алманах (глави, факти, мастило, молив), печат, оценка, повторение, игра
   по тема, приятели, класация, дуел, споделяне, профил, напомняне. What questions are about is a „тема“; „глава“ only
   in the Алманах itself („Глава 1“ over a chapter's name), never out of the book (`language.test.ts`). A seal's states are a teacher's grades,
   Среден 3 to Отличен 6; „звание“ is not a word the game uses.

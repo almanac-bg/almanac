@@ -56,7 +56,7 @@ interface Learned {
   ink?: boolean;
   at: number;
   /** Where it was met: the day's ten (its issue), a chapter's game, a duel. */
-  kind?: "day" | "chapter" | "duel";
+  kind?: "day" | "chapter" | "duel" | "recall";
   issue?: number;
   /** A picture question's picture (a choice of pictures', its answer's), as the play screen has it, and whose it is. */
   image?: Picture;
@@ -457,7 +457,15 @@ function nextGrade({ level, nextAt }: Rank, ink: number): Child {
 function whence(f: Learned): string {
   const day = dateWords(dayInBulgaria(new Date(f.at)), true);
   const from =
-    f.kind === "day" && f.issue ? `Брой ${f.issue}` : f.kind === "duel" ? "Дуел" : f.kind ? "Игра по тема" : "";
+    f.kind === "day" && f.issue
+      ? `Брой ${f.issue}`
+      : f.kind === "duel"
+        ? "Дуел"
+        : f.kind === "recall"
+          ? "Повторение"
+          : f.kind
+            ? "Игра по тема"
+            : "";
   return from ? `${day} ·\u00a0${from}` : day;
 }
 

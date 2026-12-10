@@ -63,6 +63,12 @@ packages' doc comments; this file holds only what must not drift.
     other fact a player meets (a miss, or any answer in chapter games and duels) is in the book in pencil („в молив“,
     grey), as met. A chapter says what it knows (its ink) and what it has in pencil (2026-12-09, the book of the v7
     redesign: „146 знам · 7 в молив“); only ink counts toward a grade.
+  - **Повторение** (the owner, 2026-12-09, v7): what a player has in pencil comes back a week after they last met it,
+    after the day's ten, three a day at most, the longest waiting first, on pencil's quiet grey. Answered right, it's
+    written in ink („Записано с мастило“) and counts toward its grade as the issue's ink does; missed, it stays in
+    pencil and comes back a week after („Остава в молив · ще се върне след седмица“). One a day, the day's result's
+    action while it waits; no score of its own, nothing for the streak or the rivals. A fact missed in the issue says
+    so as it's missed („В молив · ще се върне след седмица“): the week, never a date it might miss.
   - **Each chapter's seal (печат) is its grade** (the owner, 2026-12-09, the v7 redesign, replacing the book-named
     ranks Бележка to Летопис): a teacher's mark from its ink, never falling, Среден 3 at 5 facts, Добър 4 at 20,
     Много добър 5 at 50, Отличен 6 at 150, the highest; under 5, none (an empty ring). The seal is wax in the chapter's
@@ -146,8 +152,8 @@ packages' doc comments; this file holds only what must not drift.
     never before the player has finished, never anyone's answers. The day is the same ten for everyone, and this turns
     a score into something to talk about. The day's issue only: a duel's dialog shows its two sides, a chapter's game
     has no friends in it. The faces there are the players' faces alone, as everywhere.
-  - **The player's nouns are a closed list:** Брой, близо, серия, тема, Алманах (глави, факти, мастило, молив), печат, оценка, игра
-    по тема, приятели, класация, дуел, споделяне, профил, напомняне. Adding one is the owner's
+  - **The player's nouns are a closed list:** Брой, близо, серия, тема, Алманах (глави, факти, мастило, молив), печат, оценка,
+    повторение, игра по тема, приятели, класация, дуел, споделяне, профил, напомняне. Adding one is the owner's
     call.
   - **What questions are about is a „тема“; „глава“ is the book's word** (owner, 2026-11-22, undoing „глава“
     everywhere): in the Алманах a topic is a chapter of the book („Глава 1“ over „Обща култура“, „Главите“), and

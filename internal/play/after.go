@@ -14,8 +14,8 @@ import (
 )
 
 // After a run: once its last answer is kept, a run has more to do, each in a write of its own: a duel's run sends its
-// duel (the first side) or settles it (the second: settleRun), and a day's issue keeps what it brought (afterRun: the
-// ranks counted again from the book). Nothing else follows a run; settling a duel doesn't make its other side's due again.
+// duel (the first side) or settles it (the second: settleRun), and a day's issue or a recall keeps what it brought
+// (afterRun: the grades counted again from the book). Nothing else follows a run; settling a duel doesn't make its other side's due again.
 // The transaction that finishes the run notes that it's due (runs_after, afterDue), so none of it is lost to a closed connection or a restart in between: the request that finished the run settles it at
 // once, on a context of its own that the player leaving doesn't cancel (finished: the result shows the duel's outcome), and
 // hands the rest to the background (afterLater), so that the last answer doesn't wait for the player's history to be
@@ -216,10 +216,10 @@ func (g *Game) playedOf(ctx context.Context, userID, runID int64) (played, error
 // dayOf is the day a moment is in, in Bulgaria (YYYY-MM-DD).
 func dayOf(t time.Time) string { return t.In(Bulgaria).Format(time.DateOnly) }
 
-// afterRun keeps what a player's game, just finished, brought them: their ranks, after a day's issue (rank.go: only
-// it writes ink).
+// afterRun keeps what a player's game, just finished, brought them: their grades, after a day's issue or a recall
+// (rank.go: only they write ink).
 func (g *Game) afterRun(ctx context.Context, p played) error {
-	if p.kind != "day" {
+	if p.kind != "day" && p.kind != "recall" {
 		return nil
 	}
 	return g.countRanks(ctx, p.user)

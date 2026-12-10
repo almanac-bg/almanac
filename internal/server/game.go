@@ -15,7 +15,7 @@ import (
 )
 
 // today is the day screen's state: the day and its issue (play.Issue), on a national day its name (bank.NationalName),
-// the viewer's streak and run (if any), whether they've finished a game yet, how many have played the day (and how
+// the viewer's streak and run (if any), once it's played how many facts in pencil come back (recall), whether they've finished a game yet, how many have played the day (and how
 // well on average), and their friends' day.
 func (s *Server) today(w http.ResponseWriter, r *http.Request) error {
 	u, err := s.user(r)
@@ -120,6 +120,12 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 			}
 			out["run"] = st
 			done = st.Done
+			// Once the ten are played, how many facts in pencil come back today (play.RecallDue: none once begun).
+			if done {
+				if out["recall"], err = s.game.RecallDue(ctx, u.ID); err != nil {
+					return nil, err
+				}
+			}
 		case !errors.Is(err, sql.ErrNoRows): // a failure to read is no "not started"
 			return nil, err
 		}
@@ -194,6 +200,23 @@ func (s *Server) startChapter(w http.ResponseWriter, r *http.Request) error {
 		return errTooMany
 	}
 	st, err := s.game.StartChapter(r.Context(), u.ID, in.Chapter)
+	if err != nil {
+		return err
+	}
+	return ok(w, st)
+}
+
+// startRecall is the player's recall today (play.StartRecall): the facts in pencil back a week after they last met
+// them, once the day's ten are played.
+func (s *Server) startRecall(w http.ResponseWriter, r *http.Request) error {
+	u, err := s.mustUser(r)
+	if err != nil {
+		return err
+	}
+	if !s.limits.allow("recall:"+strconv.FormatInt(u.ID, 10), 120, time.Hour) {
+		return errTooMany
+	}
+	st, err := s.game.StartRecall(r.Context(), u.ID)
 	if err != nil {
 		return err
 	}

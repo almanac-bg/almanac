@@ -13,7 +13,7 @@
 
 import { type ApiError, api, tries } from "../lib/api.ts";
 import { append, type Child, computed, effect, h, listen, onCleanup, type Signal, signal, slot } from "../lib/dom.ts";
-import { heatOf, onStage } from "../lib/heat.ts";
+import { type Heat, heatOf, onStage } from "../lib/heat.ts";
 import { calm, tickOn } from "../lib/prefs.ts";
 import { beforeLeaving, hold, release } from "../lib/router.ts";
 import { play, playAnswer, playCount } from "../lib/sound.ts";
@@ -236,6 +236,11 @@ function takeGivenUp(run: number): GivenUp | null {
   }
 }
 
+/** The stage a run's question `n` is on: the day's climb (heatOf); a recall's quiet grey, pencil's, throughout. */
+function runHeat(s: State, n: number): Heat {
+  return s.kind === "recall" ? "pen" : heatOf(n, s.total);
+}
+
 /** A question given up by leaving, as the run comes back: what it asked, its answer marked, the fact behind it, and
  * the way on. No points: it's what was missed. */
 function givenUp(g: GivenUp, total: number, on: () => void): Child {
@@ -261,8 +266,8 @@ function givenUp(g: GivenUp, total: number, on: () => void): Child {
  * a way to start at once. Each second beeps; the start an octave higher. The game has the whole screen from here (on
  * a phone, the header and the bar of places step aside), and keeps it while its first question comes (starting, in
  * its place): should none come (it failed to start), the screen is given back with what shows instead. */
-export function getReady(what: string, start: () => void, cancel: () => void): Child {
-  onStage("h1");
+export function getReady(what: string, start: () => void, cancel: () => void, heat: Heat = "h1"): Child {
+  onStage(heat);
   const seconds = 3;
   const left = signal(seconds);
   let gone = false;
@@ -307,9 +312,9 @@ export function getReady(what: string, start: () => void, cancel: () => void): C
 
 /** A game's first question on its way, once its count has run (its run being made, the player first if need be): the
  * game keeps the whole screen meanwhile (playingWhile), and gives it back if what shows next isn't the game. */
-export function starting(): Child {
+export function starting(heat: Heat = "h1"): Child {
   // Between the count and the first question, still on the stage: the page doesn't drop back for the moment.
-  onStage("h1");
+  onStage(heat);
   playingWhile();
   return h("p", { class: "muted" }, "…");
 }
@@ -384,7 +389,7 @@ function svg(name: string, attrs: Record<string, string | number>): SVGElement {
 /** A run that couldn't take its next step: in its own frame (the head with its arrow out, the pips), what went wrong
  * and „Опитай пак“, tried again by itself as the line comes back. */
 function stuckAt(s: State, err: unknown, retry: () => void): Child {
-  onStage(heatOf(s.at, s.total));
+  onStage(runHeat(s, s.at));
   return h(
     "article",
     { class: "question run-question" },
@@ -637,7 +642,7 @@ function question(
   taken: (now: State) => void,
   via: string,
 ): Child {
-  onStage(heatOf(q.n, s.total));
+  onStage(runHeat(s, q.n));
   const problem = slot();
   const after = h("div", { class: "after", hidden: true });
   let progress = trail(s.trail, s.total, q.n);
@@ -766,9 +771,15 @@ function question(
       crowd = waiting(crowdLine(q.view.type, res.reveal.crowd, res.right));
       rest = [
         theirLine(them, res.state.against?.[q.n]),
-        // Ink, said where it was written, as the server says it was (in the issue, met there first): grey isn't said.
+        // Ink, said where it was written, as the server says it was (in the issue, met there first, or recalled); a
+        // fact the book has in pencil after it, of the issue or a recall, that it comes back (play/recall.go).
         res.ink && res.reveal.fact ? filed(q.chapter) : null,
-        inkable(fact(res.reveal.fact, res.reveal.day), s.kind === "day" && !!res.reveal.fact, !!res.ink),
+        res.pencil && res.reveal.fact ? pencilled(s.kind === "recall") : null,
+        inkable(
+          fact(res.reveal.fact, res.reveal.day),
+          (s.kind === "day" || s.kind === "recall") && !!res.reveal.fact,
+          !!res.ink,
+        ),
         res.reveal.credit ? pictureCredit(res.reveal.credit) : null,
         res.reveal.credits?.length ? h("p", { class: "credit" }, creditsWords(res.reveal.credits)) : null,
         upNext(
@@ -968,8 +979,15 @@ function names(text: string, answer: string): boolean {
   return new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, "iu").test(text.replaceAll("\u00ad", ""));
 }
 
+/** A fact in pencil after the answer (Result.pencil): it comes back a week after this meeting (play.RecallAfter),
+ * after the day's ten, a few a day, the longest waiting first; so a week, never a date it might miss. */
+function pencilled(again: boolean): Child {
+  return h("p", { class: "filed pencilled" }, `${again ? "Остава в молив" : "В молив"} · ще се върне след седмица`);
+}
+
 /** A fact of the day's issue as the book has it: in grey where the answer wrote nothing (a miss, a fact met before),
  * and where it wrote it in ink, marked to darken to ink as it shows (`inking`). Other games' facts are as they are. */
+
 function inkable(part: Child, day: boolean, ink: boolean): Child {
   if (day && part instanceof HTMLElement) part.classList.add(ink ? "ink" : "grey");
   return part;

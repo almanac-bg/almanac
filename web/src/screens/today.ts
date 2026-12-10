@@ -87,6 +87,8 @@ export interface Today {
   /** A friend's duel waiting for the player (play.DuelsWaiting): the first sent, from whom, how many more. On the
    * cover under the streak; once the day is played, the result's action. */
   duel?: { id: number; from: { name: string; look?: { face?: number } }; more: number };
+  /** Once the ten are played, how many facts in pencil come back today (play.RecallDue): the result's action. */
+  recall?: number;
   /** Днес drawn for yesterday's issue (lateView): until when it can be finished, and the way on to today's. */
   late?: { until: number; today: () => void };
 }
@@ -644,9 +646,13 @@ function result(
   // A friend's duel waiting: the result's action, once the first results are past (owner, 2026-11-23); none for
   // yesterday's issue finished late, whose way on is today's.
   const duel = () => (first || t.late ? null : (fresh().duel ?? null));
-  // While the action is another (the ask, the way out, a duel), sharing stays a quiet link under the dial.
+  // The facts in pencil back today (Повторение), the result's action before a duel: the day's own, after its ten.
+  const recall = () => (away || t.late ? 0 : (fresh().recall ?? 0));
+  // While the action is another (the ask, the way out, a recall, a duel), sharing stays a quiet link under the dial.
   const shareQuiet = () =>
-    away || duel() || (askFirst && (ask?.deciding() || ask?.showing())) ? shareLink(run, t, streak, known) : null;
+    away || recall() || duel() || (askFirst && (ask?.deciding() || ask?.showing()))
+      ? shareLink(run, t, streak, known)
+      : null;
   // 1. The score in the middle of the issue's dial, its ten as they went round it, under the masthead as the cover had
   // it: the cover, played. A tap on it opens the questions.
   const score = h(
@@ -698,6 +704,8 @@ function result(
     first
       ? null
       : () => {
+          const n = recall();
+          if (n) return recallGo(n);
           const d = duel();
           return d ? duelGo(d) : shareButton(run, t, streak, known);
         },
@@ -744,6 +752,27 @@ function result(
     ),
   );
   return page;
+}
+
+/** The facts in pencil back today, the result's action: what they are, and the way to them (/recall). */
+function recallGo(n: number): Child {
+  return h(
+    "div",
+    { class: "recall-go" },
+    h("p", { class: "kicker" }, "Повторение"),
+    h(
+      "p",
+      { class: "recall-go-said" },
+      n === 1
+        ? "Един факт в молив се връща. Познаеш ли го, влиза с мастило."
+        : `${n === 2 ? "Два" : n === 3 ? "Три" : n} факта в молив се връщат. Познаеш ли ги, влизат с мастило.`,
+    ),
+    h(
+      "a",
+      { class: "btn primary big", href: "/recall" },
+      n === 1 ? "Повтори факта" : n === 2 ? "Повтори двата факта" : n === 3 ? "Повтори трите факта" : "Повтори фактите",
+    ),
+  );
 }
 
 /** A friend's duel waiting, on the cover under the streak: who sent it, how many more wait, and „Играй“, the first
