@@ -14,7 +14,8 @@ import (
 )
 
 // The day's reminder: once a day at most, to a player with notifications on who hasn't finished the day's questions,
-// at their own hour (RemindMinute): half an hour before they usually finish the day; one whose hour has passed (just
+// at their own hour (RemindMinute): half an hour before they usually finish the day when nothing asks them to
+// (remindMinute: not the days they answered a reminder); one whose hour has passed (just
 // subscribed, the server back after a while) at once, until the night (quietFrom: pushes.go), never after. Each is
 // claimed in push_reminded and queued (pushes.go) in one transaction, unless the day is played by then, so a restart
 // never sends two nor loses one; it's written as it's sent, and not sent if the player has played the day meanwhile.
@@ -32,12 +33,16 @@ const (
 	RemindDefault = 19 * 60
 	// RemindAhead is how long before their usual hour a player is reminded.
 	RemindAhead = 30
-	// RemindFrom is how many of a player's last days played their hour is drawn from.
+	// RemindFrom is how many of a player's last days played of their own accord their hour is drawn from.
 	RemindFrom = 7
 	// RemindEarliest and RemindLatest bound the hour: 08:00 to 21:30.
 	RemindEarliest, RemindLatest = 8 * 60, 21*60 + 30
 	// RemindIgnored is how many reminders in a row a player may leave without playing the day before they stop.
 	RemindIgnored = 3
+	// RemindHeeded is how soon after the game's word of the day (a reminder, by push or mail, or the streak's mail) a
+	// day finished counts as played because of it: such a day says when the game asked, not when the player plays, so
+	// their hour isn't drawn from it (remindMinute).
+	RemindHeeded = time.Hour
 )
 
 // RemindMinute is the minute of the day, in Bulgaria, a player is reminded at, from the minutes of the day they
@@ -201,10 +206,22 @@ func (s *Server) remind(ctx context.Context, at time.Time) int {
 	return n
 }
 
-// remindMinute is a player's minute of the day to be reminded at today (RemindMinute), from their last days played.
+// remindMinute is a player's minute of the day to be reminded at today (RemindMinute), from their last days played of
+// their own accord: a day finished within RemindHeeded of the game's word that day (the reminder that reached a device,
+// the reminder by mail, the streak's mail) isn't one. Drawn from those too, the hour crept: a player who answers the
+// reminder at once finishes the day a few minutes after it, half an hour less is the next day's hour, and day by day it
+// came down to RemindEarliest, every player who heeds it reminded at 08:00. Without them it stays where the player's own
+// days put it, and moves only as those do. A player with no such days yet has RemindDefault.
 func (s *Server) remindMinute(ctx context.Context, today string, userID int64) int {
-	rows, err := s.db.Read.QueryContext(ctx, `SELECT finished_at FROM runs WHERE user_id = ? AND kind = 'day'
-		AND finished_at IS NOT NULL AND day < ? ORDER BY day DESC LIMIT ?`, userID, today, RemindFrom)
+	rows, err := s.db.Read.QueryContext(ctx, `SELECT r.finished_at FROM runs r WHERE r.user_id = ?1 AND r.kind = 'day'
+		AND r.finished_at IS NOT NULL AND r.day < ?2
+		AND NOT EXISTS (SELECT 1 FROM push_reminded w WHERE w.user_id = ?1 AND w.day = r.day AND w.delivered > 0
+			AND r.finished_at BETWEEN w.at AND w.at + ?3)
+		AND NOT EXISTS (SELECT 1 FROM day_mails w WHERE w.user_id = ?1 AND w.day = r.day
+			AND r.finished_at BETWEEN w.at AND w.at + ?3)
+		AND NOT EXISTS (SELECT 1 FROM streak_mails w WHERE w.user_id = ?1 AND w.day = r.day
+			AND r.finished_at BETWEEN w.at AND w.at + ?3)
+		ORDER BY r.day DESC LIMIT ?4`, userID, today, RemindHeeded.Milliseconds(), RemindFrom)
 	if err != nil {
 		return RemindDefault
 	}

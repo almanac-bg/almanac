@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -136,9 +137,38 @@ func (s *Server) duelNews(ctx context.Context, n play.DuelNews) {
 	m := push.Message{Title: name + " те покани на дуел", Body: "Десет въпроса, същите като на " + name + ". Имаш седем дни.",
 		URL: "/duel/" + strconv.FormatInt(n.DuelID, 10)}
 	if n.Played {
-		m.Title, m.Body = name+" изигра дуела ви", "Виж как завърши."
+		v, err := s.game.DuelOf(ctx, n.To, n.DuelID)
+		if err != nil {
+			v = play.DuelView{} // the result unread: the push says only that it's in
+		}
+		m.Title, m.Body = duelPlayedWords(name, v)
 	}
 	s.notifyFrom(context.WithoutCancel(ctx), n.From, m, n.To)
+}
+
+// duelPlayedWords are the push's words to the player whose duel a friend (name) has played back: the result and the
+// score in its title, the player's own first, as the duel's card has them („Загуба в дуела с Мария: 5:7“), so that
+// the player knows how it went without opening the game (the owner, 2026-12-10); in the body, what broke a tie on
+// even right answers, as the card says it. A duel with no result to tell (unread) says only that it was played.
+func duelPlayedWords(name string, v play.DuelView) (title, body string) {
+	var word string
+	switch v.State {
+	case play.DuelWon:
+		word = "Победа"
+	case play.DuelLost:
+		word = "Загуба"
+	case play.DuelDraw:
+		word = "Равенство"
+	}
+	if word == "" || v.You == nil || v.Opponent == nil {
+		return name + " изигра дуела ви", "Виж как завърши."
+	}
+	title = fmt.Sprintf("%s в дуела %s: %d:%d", word, withWord(name), v.You.Rights, v.Opponent.Rights)
+	body = name + " изигра дуела ви. Въпросите са в Приятели."
+	if v.TieBy == play.TieNumber {
+		body = "Равен брой верни · реши по-близкото число."
+	}
+	return title, body
 }
 
 // almanac is a page of the player's book: of a chapter (?chapter=, or all), from where the page before ended (?from=,
