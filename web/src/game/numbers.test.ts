@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closeWords, percent, withOwn } from "./numbers.ts";
+import { closerThan, closeWords, percent, widen, withOwn } from "./numbers.ts";
 import type { Mark } from "./types.ts";
 
 const right: Mark = { right: true };
@@ -27,4 +27,29 @@ test("a score says its close answers, not right but not nothing", () => {
   assert.equal(closeWords([right, close, close, { ...close, void: true }]), "\u00a0· 2\u00a0близо");
   assert.equal(closeWords([right, wrong]), "");
   assert.equal(closeWords(), "");
+});
+
+test("a guess beyond everyone's range widens it to take the guess in, the guesses kept, as many bars", () => {
+  // Ten parts of 1940–1970, three each; the player said 2000.
+  const s = { lo: 1940, hi: 1970, bins: Array(10).fill(3), below: 1, above: 2 };
+  const wide = widen(s, 2000);
+  assert.equal(wide.lo, 1940);
+  assert.equal(wide.hi, 2000);
+  assert.equal(wide.bins.length, 10);
+  const sum = (b: number[]) => b.reduce((a, x) => a + x, 0);
+  assert.ok(Math.abs(sum(wide.bins) - 30) < 1e-9, "every guess in the bars still is");
+  assert.deepEqual(wide.bins.slice(5), [0, 0, 0, 0, 0], "nobody guessed past 1970 within it");
+  // Below it too; one within the range, or nothing on a log scale, leaves it as it was.
+  assert.equal(widen(s, 1900).lo, 1900);
+  assert.equal(widen(s, 1955), s);
+  assert.equal(widen({ ...s, lo: 1, hi: 1000, log: true }, 0).lo, 1);
+});
+
+test("how many the player was closer than: the guesses further off the answer than theirs", () => {
+  // Ten parts of 0–100, ten guesses each, the answer 50.
+  const s = { lo: 0, hi: 100, bins: Array(10).fill(10), below: 0, above: 0 };
+  assert.ok(Math.abs(closerThan(s, 50, 60) - 0.8) < 1e-9);
+  assert.equal(closerThan(s, 50, 50), 1);
+  assert.equal(closerThan(s, 50, 200), 0, "never a share for one off the scale");
+  assert.equal(closerThan({ ...s, bins: Array(10).fill(0) }, 50, 60), 0, "nothing to count, nothing said");
 });

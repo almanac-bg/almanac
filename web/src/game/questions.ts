@@ -6,7 +6,7 @@ import { ordinal } from "../lib/ordinal.ts";
 import { play } from "../lib/sound.ts";
 import { hyphenate, keepShort, listWords, withWord } from "../lib/words.ts";
 import { formatNumber, formatValue, type VerdictKind } from "../ui.ts";
-import { percent, rare, withOwn } from "./numbers.ts";
+import { closerThan, percent, rare, widen, withOwn } from "./numbers.ts";
 import { optionSizes, overSizes } from "./sizes.ts";
 import type {
   Answer,
@@ -670,14 +670,17 @@ function roundOut(lo: number, hi: number, step: number): [number, number] {
  * with the answer over it, the player's gold with „Ти“ over it; over them „Как гадае България“ and where the middle
  * half of the guesses fell („Половината казват 1950–1954“), under them the range, and under that how many the player
  * was closer than („Ти си по-близо от 78 % от България.“). */
-function guessBars(s: Spread, answer: number, mine: number | null, view: NumberView): Child[] {
+function guessBars(all: Spread, answer: number, mine: number | null, view: NumberView): Child[] {
+  // The bars on a range that takes the player's own number in, their gold „Ти“ beside the answer's lime (widen); where
+  // the half fell, and how many they were closer than, by the guesses as they came.
+  const s = mine === null ? all : widen(all, mine);
   const n = s.bins.length;
   const log = !!s.log && s.lo > 0;
   const pos = (v: number) =>
     log ? (v <= 0 ? -1 : Math.log(v / s.lo) / Math.log(s.hi / s.lo)) : (v - s.lo) / (s.hi - s.lo || 1);
   const value = (x: number) => (log ? s.lo * (s.hi / s.lo) ** x : s.lo + x * (s.hi - s.lo));
   const bin = (v: number) => Math.min(n - 1, Math.max(0, Math.floor(pos(v) * n)));
-  const total = s.below + s.above + s.bins.reduce((a, b) => a + b, 0) || 1;
+  const total = all.below + all.above + all.bins.reduce((a, b) => a + b, 0) || 1;
   const top = Math.max(...s.bins, 0.001);
   const word = (v: number) => {
     const r = Math.round(v / view.step) * view.step;
@@ -685,18 +688,20 @@ function guessBars(s: Spread, answer: number, mine: number | null, view: NumberV
   };
   // Where a share of the guesses, from the lowest, is reached: in the part it falls in, as if spread evenly over it.
   const at = (q: number) => {
-    let sum = s.below / total;
-    if (q <= sum) return s.lo;
-    for (let i = 0; i < n; i++) {
-      const b = (s.bins[i] ?? 0) / total;
-      if (b && q <= sum + b) return value((i + (q - sum) / b) / n);
+    const first = all.bins.length;
+    const log0 = !!all.log && all.lo > 0;
+    const firstAt = (x: number) => (log0 ? all.lo * (all.hi / all.lo) ** x : all.lo + x * (all.hi - all.lo));
+    let sum = all.below / total;
+    if (q <= sum) return all.lo;
+    for (let i = 0; i < first; i++) {
+      const b = (all.bins[i] ?? 0) / total;
+      if (b && q <= sum + b) return firstAt((i + (q - sum) / b) / first);
       sum += b;
     }
-    return s.hi;
+    return all.hi;
   };
   const truth = bin(answer);
-  // The player's own bar only where their number is within the range: beyond it, an end's bar would say they said it
-  // („Ти: 1950“ under the answer says it).
+  // The player's own bar where their number is (within the range now, widened for it).
   const yours = mine === null || mine < s.lo || mine > s.hi ? -1 : bin(mine);
   const bars = h(
     "div",
@@ -713,20 +718,8 @@ function guessBars(s: Spread, answer: number, mine: number | null, view: NumberV
       ),
     ),
   );
-  // How many guessed further off than the player: each part's share as far as it lies further off (spread evenly
-  // over it); those beyond the range, where the player's distance ends inside it.
-  let closer = 0;
-  if (mine !== null) {
-    const d = Math.abs(mine - answer);
-    const [a, b] = [answer - d, answer + d];
-    let far = (a > s.lo ? s.below : 0) + (b < s.hi ? s.above : 0);
-    s.bins.forEach((x, i) => {
-      const [from, to] = [value(i / n), value((i + 1) / n)];
-      const out = Math.max(0, Math.min(to, a) - from) + Math.max(0, to - Math.max(from, b));
-      far += x * Math.min(1, out / (to - from || 1));
-    });
-    closer = far / total;
-  }
+  // How many guessed further off than the player (closerThan): said only where it rounds to 1 % or more.
+  const closer = mine === null ? 0 : closerThan(all, answer, mine);
   const unit = view.unit ? ` ${view.unit}` : "";
   const half = `${word(at(0.25))}–${word(at(0.75))}`;
   return [

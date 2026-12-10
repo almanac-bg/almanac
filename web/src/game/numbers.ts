@@ -1,7 +1,56 @@
 // How the game says its numbers: a share of players („58 %“), the close answers beside a score's right ones, how a
 // game's own players did with a question, and a count with its noun.
 
-import type { Crowd, Mark } from "./types.ts";
+import type { Crowd, Mark, Spread } from "./types.ts";
+
+/** Where a share of a spread's range a number lies (0 its low end, 1 its high), and the number at a share of it. */
+function scaleOf(s: Spread): { pos: (v: number) => number; value: (x: number) => number } {
+  const log = !!s.log && s.lo > 0;
+  return {
+    pos: (v) => (log ? (v <= 0 ? -1 : Math.log(v / s.lo) / Math.log(s.hi / s.lo)) : (v - s.lo) / (s.hi - s.lo || 1)),
+    value: (x) => (log ? s.lo * (s.hi / s.lo) ** x : s.lo + x * (s.hi - s.lo)),
+  };
+}
+
+/** Everyone's guesses at a number, on a range wide enough to take the player's own in (`mine`), so that their bar
+ * stands beside the answer's: as many parts as before over the wider range, each part's guesses spread over the new
+ * parts it overlaps. Those beyond the first range stay beyond the bars (where in the wider one they lie isn't known).
+ * The spread as it was where `mine` is in it already (or, on a log scale, isn't above nothing). */
+export function widen(s: Spread, mine: number): Spread {
+  if ((mine >= s.lo && mine <= s.hi) || (s.log && mine <= 0)) return s;
+  const n = s.bins.length;
+  const wide: Spread = { ...s, lo: Math.min(s.lo, mine), hi: Math.max(s.hi, mine), bins: Array(n).fill(0) };
+  const was = scaleOf(s);
+  const now = scaleOf(wide);
+  s.bins.forEach((x, i) => {
+    const from = now.pos(was.value(i / n)) * n;
+    const to = now.pos(was.value((i + 1) / n)) * n;
+    for (let j = Math.max(0, Math.floor(from)); j < Math.min(n, Math.ceil(to)); j++) {
+      const overlap = Math.min(to, j + 1) - Math.max(from, j);
+      wide.bins[j] = (wide.bins[j] ?? 0) + (x * overlap) / (to - from || 1);
+    }
+  });
+  return wide;
+}
+
+/** How many of everyone's guesses (a share, 0 to 1) were further off the answer than the player's (`mine`): each part
+ * of the range as far as it lies further off (its guesses spread evenly over it), and those beyond the range where the
+ * player's distance ends inside it. */
+export function closerThan(s: Spread, answer: number, mine: number): number {
+  const n = s.bins.length;
+  const { value } = scaleOf(s);
+  const total = s.below + s.above + s.bins.reduce((a, b) => a + b, 0);
+  if (!total) return 0;
+  const d = Math.abs(mine - answer);
+  const [a, b] = [answer - d, answer + d];
+  let far = (a > s.lo ? s.below : 0) + (b < s.hi ? s.above : 0);
+  s.bins.forEach((x, i) => {
+    const [from, to] = [value(i / n), value((i + 1) / n)];
+    const out = Math.max(0, Math.min(to, a) - from) + Math.max(0, to - Math.max(from, b));
+    far += x * Math.min(1, out / (to - from || 1));
+  });
+  return far / total;
+}
 
 /** A share as the game writes it: „58 %“, and „под 1 %“ for what rounds to nothing but isn't. */
 export function percent(x: number): string {
