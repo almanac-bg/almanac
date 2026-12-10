@@ -200,8 +200,21 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   tabs, one column on a big screen too; the page's „Приятели“ is a screen reader's only, each section headed in sight
   (`.sect-head`), a list's count in brackets after its name. Top to bottom: who asks to be friends (a row each,
   „Приеми“ and „Откажи“); „Приятели (5)“, „Премахни приятел“ at the right, a friend's yes to a request one line over
-  the friends, told once, then a row each friend: avatar, the name across the row, never cut (while changing the
-  list, „Премахни“ at its end); never the friend's day, which is the board's. With no friends yet, one paragraph says
+  the friends, told once, then „Всеки приятел, който изиграе днешните 10, ти е съперник за деня. Всеки месец започва
+  от нула.“ and the month on a sheet of paper (`.month-sheet`, on the day's blue stage: Приятели is `onStage("h1")`):
+  a head „Декември · Този месец · Днес“, then a line each friend, those who played today first, best first: face and
+  first name (whole where two share one, as Днес says them; a way to their profile), the month as days won : lost
+  (yours gold, „—“ before a day together) and today's „9 от 10“ or „още не“ (while changing the list, „Премахни“
+  in its place). Then „Групи“: a paper card each (`.group-card`, a chevron): the name, „6 души · мама води декември
+  с 51 верни“ („ти водиш…“, „Мария и Иво водят… с по 47 верни“, „през декември още никой не е играл“), and „Нова
+  група: връзка за чата“ (a sheet: „Как се казва групата?“, „Направи групата“), „Който отвори връзката, става приятел
+  с всички в групата.“ under it. A group's page (`/groups/<code>`, screens/group.ts, on the blue too): „‹ Приятели“,
+  its name big, the same line, its members on the month's sheet („Декември · Верни · Дни“, a place for each who has
+  a right answer, „Ти“ in gold), „Прати връзката в чата“, and „Излез от групата“ quiet (a sheet: „Излизаш ли от
+  „Семейство“?“, „Приятелите ти от групата остават.“, „Излез“). Come by its link and not in it: the line, what
+  joining does, „Влез в групата“; a guest who hasn't played, „Първо изиграй днешните 10. Групата ще те чака след
+  тях.“, „Играй днешните 10“, and the day's result's action is then „Влез в групата“ (`groupGo`, before
+  Повторение). An opened rival on Днес says the month under its ten, „Декември: 2 : 1“ (`.m-month`). With no friends yet, one paragraph says
   what a friend brings: „Още нямаш приятели тук. С приятел всеки ден ще виждате как сте изиграли днешния брой.
   Добави приятел по потребителско име или имейл.“ A friend removed only after a sheet asks „Премахваш ли Иво от
   приятелите си?“, „Премахни“ in red and „Отказ“; then adding, with the player's own name to be added by under the

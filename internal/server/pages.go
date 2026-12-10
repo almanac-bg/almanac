@@ -33,9 +33,27 @@ var appPaths = []*regexp.Regexp{
 	regexp.MustCompile(`^/$`),
 	regexp.MustCompile(`^/almanac/[a-z]+$`),
 	regexp.MustCompile(`^/(me|friends|settings|almanac|recall)$`),
+	regexp.MustCompile(`^/groups/[a-z2-9]{8}$`),
 	regexp.MustCompile(`^/signin$`),
 	regexp.MustCompile(`^/players/[A-Za-z0-9_.]{3,20}$`),
 	sharePath, // a shared day (share.go)
+}
+
+// gonePlay and goneDuel are the pages of chapter games and duels, gone with them.
+var (
+	gonePlay = regexp.MustCompile(`^/play/([a-z]+)/?$`)
+	goneDuel = regexp.MustCompile(`^/duels?(/|$)`)
+)
+
+// gone is where a page that went is now: a chapter's game, its chapter in the book; a duel, Приятели. "" for any other.
+func gone(path string) string {
+	if m := gonePlay.FindStringSubmatch(path); m != nil {
+		return "/almanac/" + m[1]
+	}
+	if goneDuel.MatchString(path) {
+		return "/friends"
+	}
+	return ""
 }
 
 // isAppPath is whether a path is one of the app's pages (appPaths).
@@ -138,6 +156,12 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	// A page reads what the API does (the day, a player): within the same budget (mayCall).
 	if !s.mayCall(r) {
 		http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
+		return
+	}
+	// Pages that went with duels and chapter games (2026-12-09): an old link, a bookmark or a notification still in a
+	// phone's tray goes where they were, not to a page that isn't there.
+	if to := gone(r.URL.Path); to != "" {
+		http.Redirect(w, r, to, http.StatusMovedPermanently)
 		return
 	}
 	// A page of the app's with a slash after it (/almanac/) is that page (the client's router drops the slash, and the

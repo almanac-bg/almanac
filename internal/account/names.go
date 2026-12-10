@@ -515,3 +515,17 @@ func containsAny(s string, roots []string) bool {
 func hasAnyPrefix(s string, roots []string) bool {
 	return slices.ContainsFunc(roots, func(root string) bool { return strings.HasPrefix(s, root) })
 }
+
+// GroupName is a group's name (play/groups.go) as its members and whoever has its link see it: checked as a player's
+// name is (normalName: its letters, no web address, nothing rude), and never the game's own or its people's
+// (Reserved). Its error is normalName's, or ErrBadName for a reserved one.
+func GroupName(s string) (string, error) {
+	s, err := normalName(s)
+	if err != nil {
+		return "", err
+	}
+	if Reserved(s) {
+		return "", ErrBadName
+	}
+	return s, nil
+}

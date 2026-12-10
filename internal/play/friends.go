@@ -400,14 +400,21 @@ type Friend struct {
 	Tag   string `json:"tag"`
 	Since int64  `json:"since"`
 	Look
+	// Month is the player's month against them (TalliesOf); none before they played a day of it together.
+	Month *Tally `json:"month,omitempty"`
+	// Today is their right answers in today's issue, as others see it (othersSee); none before they finish it.
+	Today *int `json:"today,omitempty"`
 }
 
-// FriendsOf lists a player's friends by name (how each did today is the day's board's: FriendsBoard).
+// FriendsOf lists a player's friends, each with the month against them and today's right answers: those who played
+// today first, the best first, then the rest by name.
 func (g *Game) FriendsOf(ctx context.Context, userID int64) ([]Friend, error) {
 	db := g.DB.Read
-	rows, err := db.QueryContext(ctx, `SELECT u.id, u.name, u.tag, f.since, `+faceColumn+`
+	rows, err := db.QueryContext(ctx, `SELECT u.id, u.name, u.tag, f.since, `+faceColumn+`, t.rights
 		FROM friends f JOIN users u ON u.id = f.friend_id
-		WHERE f.user_id = ?`, userID)
+		LEFT JOIN runs t ON t.user_id = u.id AND t.kind = 'day' AND t.day = ?2 AND t.finished_at IS NOT NULL
+			AND `+othersSee("t")+`
+		WHERE f.user_id = ?1`, userID, g.Today())
 	if err != nil {
 		return nil, err
 	}
@@ -416,18 +423,40 @@ func (g *Game) FriendsOf(ctx context.Context, userID int64) ([]Friend, error) {
 	for rows.Next() {
 		var f Friend
 		var face int
-		if err := rows.Scan(&f.ID, &f.Name, &f.Tag, &f.Since, &face); err != nil {
+		var today sql.NullInt64
+		if err := rows.Scan(&f.ID, &f.Name, &f.Tag, &f.Since, &face, &today); err != nil {
 			return nil, err
 		}
 		f.Look = Look{Face: face}
+		if today.Valid {
+			n := int(today.Int64)
+			f.Today = &n
+		}
 		list = append(list, f)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	// By name, as a list of people is read (the day's ranking is the board's): Latin before Cyrillic, each in its
+	tallies, err := g.TalliesOf(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range list {
+		if t, ok := tallies[list[i].ID]; ok {
+			list[i].Month = &t
+		}
+	}
+	// Today's first, best first; then by name, as a list of people is read: Latin before Cyrillic, each in its
 	// alphabet's order, which lower case in Unicode keeps for Bulgarian.
 	slices.SortStableFunc(list, func(a, b Friend) int {
+		switch {
+		case a.Today != nil && b.Today != nil && *a.Today != *b.Today:
+			return *b.Today - *a.Today
+		case a.Today != nil && b.Today == nil:
+			return -1
+		case a.Today == nil && b.Today != nil:
+			return 1
+		}
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
 	return list, nil
@@ -458,7 +487,8 @@ func (g *Game) friendsBoard(ctx context.Context, day string, userID int64, trail
 	}
 	defer rows.Close()
 	var board []Score
-	var runs []int64 // each row's game
+	var runs []int64  // each row's game
+	var users []int64 // and its player
 	others, played := false, false
 	for rows.Next() {
 		var s Score
@@ -469,7 +499,7 @@ func (g *Game) friendsBoard(ctx context.Context, day string, userID int64, trail
 		}
 		s.Me, s.Look = id == userID, Look{Face: face}
 		others, played = others || !s.Me, played || s.Me
-		board, runs = append(board, s), append(runs, run)
+		board, runs, users = append(board, s), append(runs, run), append(users, id)
 	}
 	if err := rows.Err(); err != nil || !others {
 		return nil, err
@@ -478,6 +508,16 @@ func (g *Game) friendsBoard(ctx context.Context, day string, userID int64, trail
 	placed(board)
 	if !played {
 		return board, nil
+	}
+	// The month against each friend, up to the day (talliesTo).
+	tallies, err := g.talliesTo(ctx, userID, day)
+	if err != nil {
+		return nil, err
+	}
+	for i, id := range users {
+		if t, ok := tallies[id]; ok && !board[i].Me {
+			board[i].Month = &t
+		}
 	}
 	// The trails, in one read: the first rows', and the player's own wherever it is.
 	at := map[int64]int{}

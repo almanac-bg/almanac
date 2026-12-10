@@ -387,15 +387,6 @@ func (s slot) place() string {
 	return name
 }
 
-// wishes are what choose prefers for a slot of a game that isn't the day: an estimate for the number, where one is
-// left (bank.Bank.Estimate).
-func wishes(b *bank.Bank, s slot) []func(bank.Question) bool {
-	if s.typ == "number" {
-		return []func(bank.Question) bool{b.Estimate}
-	}
-	return nil
-}
-
 // metFirst puts, before each of a slot's wishes, the same wish of a question somebody has met (met), and last that
 // alone: what the slot wishes for still comes first, and of it, or of anything where it wishes for nothing, a question
 // the days to come won't take (Draw).

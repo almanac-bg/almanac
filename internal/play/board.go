@@ -44,6 +44,9 @@ type Score struct {
 	// breaks a tie (placed).
 	Place int  `json:"place,omitempty"`
 	Me    bool `json:"me,omitempty"`
+	// Month is, on the friends' board once the viewer has finished the day, the viewer's month against this friend up
+	// to the day: days won and lost (TalliesOf).
+	Month *Tally `json:"month,omitempty"`
 	Look
 	// Trail is how each of the ten went, on the friends' board once the viewer has finished the day (FriendsBoard):
 	// the first FriendTrails rows' and the viewer's own.

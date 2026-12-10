@@ -88,6 +88,14 @@ var mergeSteps = []mergeStep{
 	{sql: `DELETE FROM arena_players WHERE user_id = CASE WHEN ` + guestArenaKept + ` THEN ?1 ELSE ?2 END`},
 	{carries: []string{"arena_players.user_id"}, sql: `UPDATE arena_players SET user_id = ?1 WHERE user_id = ?2`},
 	{carries: []string{"arena_matches.user_id"}, sql: `UPDATE arena_matches SET user_id = ?1 WHERE user_id = ?2`},
+	// The guest's groups become the account's, the account in each once, in it if either was (its friends with them
+	// came by the friends' step); the groups the guest made, the account's.
+	{carries: []string{"chat_group_members.user_id"}, sql: `INSERT INTO chat_group_members (group_id, user_id, joined,
+			left_at)
+		SELECT group_id, ?1, joined, left_at FROM chat_group_members WHERE user_id = ?2 AND true
+		ON CONFLICT (group_id, user_id) DO UPDATE SET left_at = NULL WHERE excluded.left_at IS NULL`},
+	{sql: `DELETE FROM chat_group_members WHERE user_id = ?2`},
+	{carries: []string{"chat_groups.user_id"}, sql: `UPDATE chat_groups SET user_id = ?1 WHERE user_id = ?2`},
 	// The questions the guest reported, still theirs.
 	{carries: []string{"reports.user_id"}, sql: `UPDATE reports SET user_id = ?1 WHERE user_id = ?2`},
 	// What the guest has been told of their streak, so that it isn't told twice.

@@ -218,6 +218,8 @@ export interface Score {
   face?: number;
   /** How each of the ten went: on the friends' board, once the viewer has finished the day. */
   trail?: Mark[];
+  /** The viewer's month against this friend, days won and lost (play.Score.Month). */
+  month?: { won: number; lost: number };
 }
 
 export interface Board {

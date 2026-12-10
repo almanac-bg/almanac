@@ -91,6 +91,14 @@ packages' doc comments; this file holds only what must not drift.
     the one that decides whether they stay, showed nothing of the first), and on the result too.
   - **Duels and chapter games went (the owner, 2026-12-09, v7):** the day's ten, Повторение, the Алманах, friends
     and the Арена are the game; a duel's and a chapter's past games stay the players' history, their facts in the book.
+  - **Приятели is the month among friends, and groups** (the owner, 2026-12-09, v7): every friend who plays the day's
+    ten is a rival for the day (Днес), and the month is kept against each, days won : lost by the day's verdict, from
+    nothing each month (on Приятели beside today's right answers, and under a rival opened on Днес, „Декември: 11 :
+    14“). A group is made with a name and its link is sent to a chat: whoever opens it and joins becomes a friend of
+    everyone in it at once; its page ranks the month's right answers and Приятели says who leads („мама води декември
+    с 51 верни“). Fifty in a group, twenty groups a player; a guest joins once they've played a game (from the link,
+    the day first, then „Влез в групата“ as the result's action). A member leaves and keeps the friends. No chat, no
+    news, no board beyond the month.
   - **Friends** are added by username or email, a request the other says yes to, or from a day someone shared with
     you (owner, 2026-11-24): having played that day by its link, a player with no friends yet has among the day's
     rivals one action, „Покани човека, който ти прати връзката“, a request to whoever shared it, within the
@@ -122,7 +130,7 @@ packages' doc comments; this file holds only what must not drift.
     never before the player has finished, never anyone's answers. The day is the same ten for everyone, and this turns
     a score into something to talk about. The day's issue only: Повторение has no friends in it. The faces there are the players' faces alone, as everywhere.
   - **The player's nouns are a closed list:** Брой, близо, серия, тема, Алманах (глави, факти, мастило, молив), печат, оценка,
-    повторение, приятели, класация, споделяне, профил, напомняне. Adding one is the owner's
+    повторение, група, месец, приятели, класация, споделяне, профил, напомняне. Adding one is the owner's
     call.
   - **What questions are about is a „тема“; „глава“ is the book's word** (owner, 2026-11-22, undoing „глава“
     everywhere): in the Алманах a topic is a chapter of the book („Глава 1“ over „Обща култура“, „Главите“), and

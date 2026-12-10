@@ -15,7 +15,7 @@
 
 import { picture } from "../art/picture.ts";
 import { dial } from "../game/dial.ts";
-import { type FriendDay, shortName } from "../game/knew.ts";
+import { type FriendDay, firstNames } from "../game/knew.ts";
 import { news } from "../game/news.ts";
 import { closeLine, percent, withOwn } from "../game/numbers.ts";
 import { answerWords } from "../game/questions.ts";
@@ -37,6 +37,8 @@ import { go, goBack, hold, release, title } from "../lib/router.ts";
 import { count, dateWords, issueOf, onDay, stakeHour, weekday } from "../lib/words.ts";
 import { cover, notice, player, playing, user } from "../state.ts";
 import { avatar, chapterName, failure, formatNumber, sheet, stakeLine, textWords, tiles } from "../ui.ts";
+import { monthName } from "./friends.ts";
+import { pendingGroup } from "./group.ts";
 import {
   app,
   coverExit,
@@ -476,12 +478,6 @@ function masthead(t: Today): HTMLElement {
   );
 }
 
-/** Friends' names as Днес says them: the first name (shortName), unless two share one: then theirs are whole. */
-function firstNames(names: string[]): string[] {
-  const firsts = names.map(shortName);
-  return names.map((n, i) => (firsts.filter((f) => f === firsts[i]).length > 1 ? n : (firsts[i] ?? n)));
-}
-
 /** Names in a line, as Bulgarian lists them: „Васил“, „Васил и Мария“, „Васил, Мария и Калин“; past four, „и още N“. */
 function listWords(names: string[]): string {
   const shown = names.length > 4 ? names.slice(0, 3) : names;
@@ -639,6 +635,7 @@ function result(
   const askFirst = !away && guest && (handedIn.peek() || t.firstDay !== false);
   const ask = away || t.late ? null : remindAsk(t.day, stake, reload, askFirst);
   const first = away || askFirst;
+  const waiting = pendingGroup();
   // The facts in pencil back today (Повторение), the result's action: the day's own, after its ten. None for
   // yesterday's issue finished late, whose way on is today's.
   const recall = () => (away || t.late ? 0 : (fresh().recall ?? 0));
@@ -693,12 +690,16 @@ function result(
       : askFirst
         ? () => (ask?.deciding() ? null : ask?.showing() ? ask.view : shareButton(run, t, streak, known))
         : null,
-    first
-      ? null
-      : () => {
-          const n = recall();
-          return n ? recallGo(n) : shareButton(run, t, streak, known);
-        },
+    // A group come by its link, waiting for the day to be played (group.ts), first, a first day's too: it's why
+    // they came.
+    waiting && !t.late
+      ? groupGo(waiting)
+      : first
+        ? null
+        : () => {
+            const n = recall();
+            return n ? recallGo(n) : shareButton(run, t, streak, known);
+          },
   );
   // The left page is the player's own day: the score, what it wrote in the book, the action; the right page
   // is the others', the rivals and the place. On a phone, one column in that order.
@@ -742,6 +743,17 @@ function result(
     ),
   );
   return page;
+}
+
+/** A group come by its link, the result's action once the day is played: its name, and the way in (its page). */
+function groupGo(g: { code: string; name: string }): Child {
+  return h(
+    "div",
+    { class: "recall-go" },
+    h("p", { class: "kicker" }, "Група"),
+    h("p", { class: "recall-go-said" }, `Групата „${g.name}“ те чака. Влезеш ли, ставаш приятел с всички в нея.`),
+    h("a", { class: "btn primary big", href: `/groups/${g.code}` }, "Влез в групата"),
+  );
 }
 
 /** The facts in pencil back today, the result's action: what they are, and the way to them (/recall). */
@@ -902,7 +914,7 @@ function rivals(t: Today, run: State, sharer: (() => Child) | null): Child {
       ? h(
           "ol",
           { class: "match-list" },
-          others.map((s, i) => matchRow(s, names[i] ?? s.name, me, run, i === 0)),
+          others.map((s, i) => matchRow(s, names[i] ?? s.name, me, run, i === 0, t.day)),
         )
       : t.befriended === false && sharer
         ? h("div", { class: "rivals-empty board-ask" }, h("p", null, "Още нямаш приятели."), sharer)
@@ -921,7 +933,7 @@ function rivals(t: Today, run: State, sharer: (() => Child) | null): Child {
 
 /** A friend against the player on the day: their name as Днес says it (`name`: firstNames; a link to their page) and face, the two scores, who won and,
  * equal in right answers, why; `open`, the ten side by side under it (lanes), as each row opens to them. */
-function matchRow(s: Score, name: string, me: Score | undefined, run: State, open: boolean): Child {
+function matchRow(s: Score, name: string, me: Score | undefined, run: State, open: boolean, day: string): Child {
   // Both scores as the board has them, the player's own row's beside the friend's (the run's until it's on it).
   const mine = me?.rights ?? run.rights;
   const word =
@@ -955,9 +967,20 @@ function matchRow(s: Score, name: string, me: Score | undefined, run: State, ope
       { class: "m-open", open },
       h("summary", { class: "m-row" }, parts(name)),
       lanes(run.trail, s.trail, name, run.total),
+      // The month against them so far, days won : lost (play.TalliesOf), as Приятели has it.
+      s.month
+        ? h(
+            "p",
+            { class: "m-month" },
+            `${capital(monthName(new Date(`${day}T12:00:00Z`)))}: ${s.month.won} : ${s.month.lost}`,
+          )
+        : null,
     ),
   );
 }
+
+/** A word with its first letter capital („Декември“). */
+const capital = (w: string): string => (w[0]?.toUpperCase() ?? "") + w.slice(1);
 
 /** The player's ten and a friend's side by side, ✓ or ✕ each, those they differ on underlined in gold. */
 function lanes(mine: Mark[], theirs: Mark[], name: string, total: number): HTMLElement {

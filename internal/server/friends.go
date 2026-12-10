@@ -58,8 +58,16 @@ func (s *Server) friends(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	groups, err := s.game.GroupsOf(r.Context(), u.ID)
+	if err != nil {
+		return err
+	}
+	if groups == nil {
+		groups = []play.Group{}
+	}
 	return ok(w, map[string]any{
 		"friends":  list,
+		"groups":   groups,
 		"requests": map[string]any{"in": in, "out": out},
 		"accepted": accepted,
 	})

@@ -4,7 +4,7 @@
 // them on a phone) the chapter last written in, its latest few entries. A chapter (/almanac/<chapter>) is a leaf of
 // the book: its head (the seal, the grade, what it knows and has in pencil, what's left to the next grade), and
 // its entries, ink („Знам го“) and pencil („В молив“), the latest first, a page at a time, found
-// by their words. How well a player knows a chapter (mastery) is the game's own, never shown.
+// by their words.
 
 import type { Credit, Picture } from "../game/types.ts";
 import { api, lastOf, setIfNew } from "../lib/api.ts";

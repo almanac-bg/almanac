@@ -13,6 +13,7 @@ import { path, start } from "./lib/router.ts";
 import { prepareSound } from "./lib/sound.ts";
 import { almanac, chapter as bookChapter } from "./screens/almanac.ts";
 import { friends } from "./screens/friends.ts";
+import { group } from "./screens/group.ts";
 import { me } from "./screens/me.ts";
 import { missing } from "./screens/missing.ts";
 import { recall } from "./screens/play.ts";
@@ -28,7 +29,7 @@ import { avatar, rosette } from "./ui.ts";
 const places: [href: string, label: string, icon: string, here: (p: string) => boolean][] = [
   ["/", "Днес", "today", (p) => p === "/" || p === "/recall"],
   ["/almanac", "Алманах", "book", (p) => /^\/almanac(\/|$)/.test(p)],
-  ["/friends", "Приятели", "friends", (p) => /^\/(friends|players)(\/|$)/.test(p)],
+  ["/friends", "Приятели", "friends", (p) => /^\/(friends|players|groups)(\/|$)/.test(p)],
 ];
 
 reportErrors();
@@ -98,6 +99,7 @@ function draw(root: HTMLElement): void {
       { path: /^\/almanac$/, view: almanac },
       { path: /^\/almanac\/([a-z]+)$/, view: bookChapter },
       { path: /^\/friends$/, view: friends },
+      { path: /^\/groups\/([a-z2-9]{8})$/, view: group },
       { path: /^\/settings$/, view: settings },
       { path: /^\/d\/([0-9]{1,5})-([a-z2-9]{8})$/, view: sharedDay },
       { path: /^\/me$/, view: me },

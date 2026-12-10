@@ -1,20 +1,22 @@
 // Приятели, one of the three places, one page with no tabs: requests, the friends and the way to add one, in the order
 // DESIGN.md („Places“) gives. The day among friends is on Днес's result (today.ts, rivals).
 
+import { firstNames } from "../game/knew.ts";
 import { shareWordsOut } from "../game/share.ts";
 import { api, errorText, lastOf, setIfNew } from "../lib/api.ts";
 import { type Child, h, lifetime, onCleanup, signal, when } from "../lib/dom.ts";
-import { title } from "../lib/router.ts";
+import { onStage } from "../lib/heat.ts";
+import { navigate, title } from "../lib/router.ts";
 import { withWord } from "../lib/words.ts";
 import { player, sawFriends, user } from "../state.ts";
 import {
+  avatar,
   emailWords,
   failure,
   formatNumber,
   inSight,
   type Look,
   nameWords,
-  playerRow,
   profileHref,
   sheet,
   who,
@@ -25,6 +27,10 @@ interface Friend {
   name: string;
   tag: string;
   face?: number;
+  /** The month against them, days won and lost (play.TalliesOf); none before a day played together. */
+  month?: { won: number; lost: number };
+  /** Their right answers today; none before they finish the day. */
+  today?: number;
 }
 
 /** A friend request: from someone (to you), or to someone or an email address (from you). */
@@ -38,6 +44,27 @@ interface Request {
   /** The issue whose shared link it came by (play.AskSharer): to the one asked, said under who asks; to its sender, in
    * place of whom it went to, who stays unnamed unless they say yes. */
   via?: number;
+}
+
+/** A member of a group, with their month (play.Member). */
+export interface Member {
+  id: number;
+  name: string;
+  rights: number;
+  days: number;
+  /** Their place by the month's right answers, shared by equals; none before a right answer. */
+  place?: number;
+  face?: number;
+}
+
+/** A group (play.Group): on Приятели's list, how many are in it and who leads the month; on its page, its members. */
+export interface Group {
+  code: string;
+  name: string;
+  count: number;
+  in: boolean;
+  members?: Member[];
+  leaders?: Member[];
 }
 
 /** A friend's yes to the player's request, as Приятели hears of it (play.AcceptedOf). */
@@ -66,6 +93,7 @@ function acceptedLine(a?: Accepted | null): Child {
 
 interface Friends {
   friends: Friend[];
+  groups: Group[];
   requests: { in: Request[]; out: Request[] };
   /** A friend said yes to the player's request: told once (play.AcceptedOf). */
   accepted?: Accepted | null;
@@ -73,6 +101,8 @@ interface Friends {
 
 export function friends(): Child {
   title("Приятели");
+  // On the day's blue, as Днес's cover: the friends are the day's rivals (the v7 redesign).
+  onStage("h1");
   // Opened: what has come here is seen, on every device, and the dot on Приятели goes.
   if (user.peek()) sawFriends();
   // The place's name is the page's heading, for a screen reader: its sections are headed in sight.
@@ -162,7 +192,7 @@ function page(): Child {
   // nothing to ask for) and a failure are drawn at once.
   return when(
     () => !user() || data() || failed(),
-    () => [invitations(), friendsList(), adding()],
+    () => [invitations(), friendsList(), groupsList(), adding()],
     () => h("p", { class: "muted" }, "…"),
   );
 
@@ -250,19 +280,37 @@ function page(): Child {
               ];
         }
         const shown = d.friends;
+        const month = monthName();
+        // As Днес says them: first names, whole where two share one.
+        const names = firstNames(shown.map((f) => f.name));
         return shown.length
-          ? h(
-              "ol",
-              { class: "rows friend-list" },
-              shown.map((f) =>
-                row(
-                  f,
-                  () => remove(f),
-                  editing,
-                  d.friends.some((o) => o.id !== f.id && o.name === f.name),
+          ? [
+              h(
+                "p",
+                { class: "month-said" },
+                "Всеки приятел, който изиграе днешните 10, ти е съперник за деня. Всеки месец започва от нула.",
+              ),
+              h(
+                "ol",
+                { class: "month-sheet" },
+                h(
+                  "li",
+                  { class: "month-head", "aria-hidden": "true" },
+                  h("span", null, month[0]?.toUpperCase() + month.slice(1)),
+                  h("span", null, "Този месец"),
+                  h("span", null, "Днес"),
+                ),
+                shown.map((f, i) =>
+                  row(
+                    f,
+                    names[i] ?? f.name,
+                    () => remove(f),
+                    editing,
+                    d.friends.some((o) => o.id !== f.id && o.name === f.name),
+                  ),
                 ),
               ),
-            )
+            ]
           : h(
               "p",
               { class: "muted friends-none" },
@@ -272,6 +320,74 @@ function page(): Child {
       // Outside the parts drawn again on each look (every 15 s): drawn again, its field would lose the focus mid-word.
       () => error() && errorAt() === "list" && h("p", { class: "bad", role: "alert" }, error()),
     );
+  }
+
+  /** The player's groups, each a way to its page with how many are in it and who leads the month, and the way to
+   * make one: its name asked on a sheet, then its page, whose link goes to the chat. */
+  function groupsList(): Child {
+    return when(data, () =>
+      h(
+        "section",
+        { class: "sect groups" },
+        h("div", { class: "sect-head" }, h("h2", null, "Групи")),
+        () =>
+          (data()?.groups ?? []).map((g) =>
+            h(
+              "a",
+              { class: "group-card", href: `/groups/${g.code}` },
+              h("b", null, g.name),
+              h("span", null, `${peopleWords(g.count)} · ${leadersLine(g.leaders ?? [], user()?.id)}`),
+            ),
+          ),
+        h(
+          "button",
+          { class: "btn group-new", type: "button", onclick: () => newGroup() },
+          "Нова група: връзка за чата",
+        ),
+        h("p", { class: "muted groups-said" }, "Който отвори връзката, става приятел с всички в групата."),
+      ),
+    );
+  }
+
+  /** Asks a new group's name on a sheet, makes it, and goes to its page. */
+  function newGroup(): void {
+    sheet({}, (close) => {
+      const name = signal("");
+      const bad = signal("");
+      const busy = signal(false);
+      const make = async (e: Event) => {
+        e.preventDefault();
+        if (busy.peek()) return;
+        busy.set(true);
+        bad.set("");
+        try {
+          await player();
+          const r = await api<{ code: string }>("POST", "/api/groups", { name: name.peek() });
+          close();
+          navigate(`/groups/${r.code}`);
+        } catch (err) {
+          bad.set(errorText(err));
+        } finally {
+          busy.set(false);
+        }
+      };
+      return h(
+        "form",
+        { class: "card sheet-panel stack", onsubmit: make },
+        h("h2", { id: "sheet-title" }, "Нова група"),
+        h("label", { for: "group-name" }, "Как се казва групата?"),
+        h("input", {
+          id: "group-name",
+          maxlength: 24,
+          autocomplete: "off",
+          placeholder: "Семейство",
+          oninput: (e: Event) => name.set((e.target as HTMLInputElement).value),
+        }),
+        () => bad() && h("p", { class: "bad", role: "alert" }, bad()),
+        h("button", { class: "btn primary big", type: "submit", disabled: busy }, "Направи групата"),
+        h("button", { class: "link tap sheet-skip", type: "button", onclick: close }, "Отказ"),
+      );
+    });
   }
 
   /** Adding a friend, a section of its own headed as every other („Добави приятел“), and under it the requests sent
@@ -417,17 +533,64 @@ function addFriend(reload: () => Promise<void>): Child {
 
 /** A friend: their name (with their @username only where another friend has the same name: `same`); while changing
  * the list, „Премахни“ at its end. */
-function row(f: Friend, remove: () => void, editing: () => boolean, same = false): Child {
-  return playerRow(
-    "friend",
-    f,
-    f.tag,
-    [nameWords(f.name), h("span", { class: same ? "friend-tag same" : "friend-tag" }, ` @${f.tag}`)],
-    null,
-    null,
+/** A friend on the month's sheet: their face and name (a way to their profile; the tag beside a name two friends
+ * share), the month against them as days won : lost (yours gold, first), and today's right answers or „още не“; while
+ * the list is changed, „Премахни“ in place of today's. */
+function row(f: Friend, name: string, remove: () => void, editing: () => boolean, same = false): Child {
+  return h(
+    "li",
+    { class: "friend month-row" },
+    h(
+      "a",
+      { class: "month-who friend-name", href: profileHref(f.tag) },
+      avatar(f.face, { size: "s", name: f.name }),
+      h("b", null, nameWords(name)),
+      same ? h("span", { class: "friend-tag" }, `@${f.tag}`) : null,
+    ),
+    h(
+      "span",
+      {
+        class: "month-tally",
+        "aria-label": f.month
+          ? `Този месец: ${f.month.won === 1 ? "1 победа" : `${f.month.won} победи`}, ${f.month.lost === 1 ? "1 загуба" : `${f.month.lost} загуби`}`
+          : "Този месец: още нищо",
+      },
+      f.month ? [h("em", null, String(f.month.won)), " : ", String(f.month.lost)] : "—",
+    ),
     () =>
       editing()
         ? h("button", { class: "link muted tap friend-act", type: "button", onclick: remove }, "Премахни")
-        : null,
+        : h("span", { class: "month-today" }, f.today === undefined ? "още не" : `${f.today} от 10`),
   );
+}
+
+/** The month's name as Приятели says it, lower case („декември“), in Bulgaria's time. */
+export function monthName(at = new Date()): string {
+  return new Intl.DateTimeFormat("bg", { month: "long", timeZone: "Europe/Sofia" }).format(at);
+}
+
+/** Who leads a group's month, said in a line: „ти водиш декември с 47 верни“, „Мария води…“, „Мария и Иво водят…“,
+ * „Мария и още 2 водят…“; before a right answer in the month, „през декември още няма верни отговори“. */
+export function leadersLine(leaders: Member[], me: number | undefined, month = monthName()): string {
+  const first = leaders[0];
+  if (!first) return `през ${month} още няма верни отговори`;
+  const right = first.rights === 1 ? "1 верен" : `${formatNumber(first.rights)} верни`;
+  const mine = leaders.find((m) => m.id === me);
+  if (leaders.length === 1)
+    return mine ? `ти водиш ${month} ${withWord(right)}` : `${firstName(first.name)} води ${month} ${withWord(right)}`;
+  // Two or more, equal: the player named first when they're one of them.
+  const [a, b] = mine ? [mine, ...leaders.filter((m) => m !== mine)] : leaders;
+  const named = (m: Member | undefined) => (m === mine ? "ти" : firstName(m?.name ?? ""));
+  const who = leaders.length === 2 ? `${named(a)} и ${named(b)}` : `${named(a)} и още ${leaders.length - 1}`;
+  return `${who} ${mine ? "водите" : "водят"} ${month} с по ${right}`;
+}
+
+/** A player's first name, as a group's line says it. */
+function firstName(name: string): string {
+  return name.split(" ")[0] ?? name;
+}
+
+/** People counted: „1 човек“, „6 души“. */
+export function peopleWords(n: number): string {
+  return n === 1 ? "1 човек" : `${formatNumber(n)} души`;
 }
