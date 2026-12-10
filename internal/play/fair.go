@@ -123,9 +123,10 @@ func judge(ctx context.Context, tx *sql.Tx, b *bank.Bank, runID int64, picks []P
 	return true, rewriteBook(ctx, tx, b, user, now)
 }
 
-// FairAnswers is a SQL condition on an answer (its run_id) that leaves out the answers of shadow runs: what a
-// question's statistics count is how people answer it, each once at a day's questions.
-const FairAnswers = `run_id NOT IN (SELECT id FROM runs WHERE shadow OR pencil)`
+// FairAnswers is a SQL condition on an answer (its run_id) that leaves out the answers of shadow runs, and of
+// recalls (a question met again, its answer shown a week before): what a question's statistics count is how people
+// answer it, each once at a day's questions.
+const FairAnswers = `run_id NOT IN (SELECT id FROM runs WHERE shadow OR pencil OR kind = 'recall')`
 
 // fairFor is a SQL condition on a run (its alias) that leaves it out if others don't see it (othersSee: a shadow, a
 // second play), unless it's the viewer's own (a SQL expression; 0 for nobody signed in): a board as the viewer sees it.

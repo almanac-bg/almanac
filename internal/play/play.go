@@ -222,7 +222,7 @@ const dayLate = DayGrace + LongestLimit + LateGrace
 // streak, the day's board), and nothing more of it shows. So a day can't be kept open (a run
 // started and left) and played days later, its answers known by then, to keep a streak or move a past board.
 func (r *run) dayOver(now time.Time) bool {
-	if r.kind != "day" || r.finished {
+	if (r.kind != "day" && r.kind != "recall") || r.finished {
 		return false
 	}
 	return r.pastClose(r.dayCloses(), now)
@@ -256,7 +256,7 @@ func (r *run) lastClose(closes time.Time) time.Time {
 // any other game, played on whenever.
 func (g *Game) closes(tx *sql.Tx, r *run) (time.Time, error) {
 	switch r.kind {
-	case "day":
+	case "day", "recall":
 		return r.dayCloses(), nil
 	case "duel":
 		return duelCloses(tx, r.id)
@@ -338,7 +338,10 @@ type Result struct {
 	Exact bool    `json:"exact,omitempty"`
 	// Ink is a right answer that wrote its fact in the Алманах in ink (writeFact: in the issue, met there first): the
 	// run says „Записано с мастило“.
-	Ink      bool `json:"ink,omitempty"`
+	Ink bool `json:"ink,omitempty"`
+	// Pencil is, of the day's issue or a recall, a fact the book has in pencil after this answer (missed, or met
+	// before): it comes back in a week (recall.go), as the run says. Never a fact in ink already.
+	Pencil   bool `json:"pencil,omitempty"`
 	TimedOut bool `json:"timedOut,omitempty"`
 	// Given is the answer as it shows (the player's screen has it already).
 	Given json.RawMessage `json:"-"`
@@ -721,7 +724,11 @@ func (g *Game) answer(ctx context.Context, userID, runID int64, n int, answer js
 		if res.TimedOut && due.Before(kept) {
 			kept = due // its time ran out: kept then, as settle keeps it, not when the screen said so
 		}
+		p := r.picks[r.at]
 		if res.Ink, err = g.record(tx, r, gr, number, min(took, limit).Milliseconds(), kept); err != nil {
+			return err
+		}
+		if res.Pencil, err = inPencil(tx, r, p.ID); err != nil {
 			return err
 		}
 		if err := g.markByLink(ctx, tx, r); err != nil {
@@ -747,6 +754,20 @@ func (g *Game) answer(ctx context.Context, userID, runID int64, n int, answer js
 	return res, nil
 }
 
+// inPencil is whether a question's fact is in the player's book in pencil, of a run of the day's issue or a recall
+// (Result.Pencil): the facts that come back.
+func inPencil(tx *sql.Tx, r *run, id string) (bool, error) {
+	if r.kind != "day" && r.kind != "recall" {
+		return false, nil
+	}
+	var pencil bool
+	err := tx.QueryRow(`SELECT NOT ink FROM facts WHERE user_id = ? AND question_id = ?`, r.userID, id).Scan(&pencil)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return pencil, err
+}
+
 // again is an answer to question n, the run's last answered, sent again: its reply was lost on the way, so the screen
 // never showed it. What it gets is what the answer taken the first time got (its verdict, the answer and its fact),
 // and the run as it stands; nothing changes. A question that ran out of time, or was given up on, gives
@@ -768,6 +789,9 @@ func (g *Game) again(tx *sql.Tx, r *run, n int) (Result, bank.Dealt, error) {
 		return res, nil, ErrOutOfStep
 	}
 	if err != nil {
+		return res, nil, err
+	}
+	if res.Pencil, err = inPencil(tx, r, r.picks[n].ID); err != nil {
 		return res, nil, err
 	}
 	took := time.Duration(ms) * time.Millisecond

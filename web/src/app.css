@@ -3325,6 +3325,68 @@
     height: 22px;
   }
 
+  /* Where a missed answer's fact went: in pencil, back in a week; quieter than ink, dashed as pencil is. */
+  .filed.pencilled {
+    border: 1.5px dashed var(--line-2);
+    background: none;
+    color: var(--ink-2);
+    font-weight: 700;
+  }
+
+  /* A recall played, on pencil's grey: the kicker, the number known now big in the display face, what it wrote, and
+     the way on to the day. */
+  .recall-end {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-4);
+    max-width: 30rem;
+    margin-inline: auto;
+    padding-top: var(--space-6);
+    text-align: center;
+  }
+
+  .recall-end .score {
+    display: flex;
+    justify-self: center;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0;
+  }
+
+  .recall-end > .link {
+    justify-self: center;
+  }
+
+  .recall-end .score-n {
+    color: var(--you);
+    font: italic 900 6rem / 0.8 var(--display);
+  }
+
+  .recall-end .score-of {
+    font: italic 800 1.5rem / 1 var(--display);
+    text-transform: uppercase;
+  }
+
+  .recall-end-said {
+    margin: 0;
+    font: 600 1.0625rem / 1.4 var(--font-sans);
+  }
+
+  .recall-end > .btn {
+    width: 100%;
+  }
+
+  /* The facts in pencil back today, the day result's action: what they are over the way to them. */
+  .recall-go {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .recall-go-said {
+    margin: 0;
+    font: var(--t-note);
+  }
+
   /* „Знаеше ли?“: a kicker and the fact. On its date, what happened that day heads it. */
   .fact {
     display: grid;
@@ -7646,6 +7708,11 @@
   --stage: #0c0c0f;
   --deep: #000;
   --you: var(--gold);
+}
+
+:root[data-heat="pen"] {
+  --stage: #3b3946;
+  --deep: #1d1b25;
 }
 
 :root[data-heat="book"] {

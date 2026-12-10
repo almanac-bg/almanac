@@ -15,8 +15,9 @@ import (
 // counts in its score. Every other fact met is in the book in grey („в молив“), as met: a miss in the issue, any answer (right or
 // not, or let run out) in a chapter's game, a duel, and a right answer in the issue to a question met
 // before, in any game or in the Арена (a question it served, answered or watched: arena_answers; the Арена itself
-// writes nothing in the book). Grey counts toward no grade and never turns to ink: nothing is ink twice, and nothing played before is ink at
-// all. A game played at a script's speed (ShadowScript, fair.go) writes nothing. A question that counts for nobody in
+// writes nothing in the book). Grey counts toward no grade, and turns to ink only in a recall („Повторение“, recall.go: a fact in pencil back a
+// week after it was last met, answered right): nothing is ink twice, and a fact met before is in
+// ink only so. A game played at a script's speed (ShadowScript, fair.go) writes nothing. A question that counts for nobody in
 // its day (Pick.Void, day.go) writes nothing, and what it wrote goes when it's voided. The issue played a second
 // time in one browser (runs.pencil: SecondPlay, the day's answers in sight there) writes grey. A fact is written once.
 //
@@ -46,7 +47,8 @@ var factsRule = `WITH met AS (
 		SELECT a.question_id, min(a.at) AS at FROM runs r CROSS JOIN answers a ON a.run_id = r.id
 		WHERE r.user_id = ?1 GROUP BY a.question_id),
 	meets AS (
-		SELECT a.question_id, a.at, a.run_id, a.is_right AND r.kind = 'day' AND NOT r.pencil AND a.at = m.at AS ink
+		SELECT a.question_id, a.at, a.run_id,
+			a.is_right AND (r.kind = 'day' AND NOT r.pencil AND a.at = m.at OR r.kind = 'recall') AS ink
 		FROM runs r CROSS JOIN answers a ON a.run_id = r.id CROSS JOIN met m ON m.question_id = a.question_id
 		WHERE r.user_id = ?1 AND ` + shadowWrites + ` AND NOT ` + voidAt + `),
 	ranked AS (
@@ -83,9 +85,11 @@ func rewriteFacts(tx *sql.Tx, userID int64) error {
 // a fact the rule wrote in ink (?1's) goes grey if the Арена served its question to the player before it, as metBefore
 // says as the answer comes. It goes from the player's matches (arena_matches_user) to what each served by its key, as
 // metBeforeSQL's last part does (TestHistoryQueriesGoByThePlayer).
+// A fact recalled (recall.go) stays in ink: it was in pencil, the Арена's meeting with it before or not, and recalled.
 const arenaMetRule = `UPDATE facts SET ink = 0 WHERE user_id = ?1 AND ink AND EXISTS (SELECT 1
 		FROM arena_matches m CROSS JOIN arena_answers x ON x.match_id = m.id
-		WHERE m.user_id = ?1 AND +x.question_id = facts.question_id AND x.at < facts.at)`
+		WHERE m.user_id = ?1 AND +x.question_id = facts.question_id AND x.at < facts.at)
+	AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.id = facts.run_id AND r.kind = 'recall')`
 
 // writeFact writes the fact of the question a run stands at (r.at), just answered (right or not, or let run out), at a
 // moment (ms): in ink if it's right, in the day's issue, and the player's first meeting with it, else in grey; nothing
@@ -97,15 +101,20 @@ func (g *Game) writeFact(tx *sql.Tx, r *run, at int64, right bool) (bool, error)
 		return false, nil
 	}
 	ink := false
-	if right && r.kind == "day" && !r.pencil {
+	switch {
+	case right && r.kind == "day" && !r.pencil:
 		met, err := metBefore(tx, r, p.ID)
 		if err != nil {
 			return false, err
 		}
 		ink = !met
+	case right && r.kind == "recall":
+		ink = true // a fact in pencil, recalled: in ink now, from this answer (recall.go)
 	}
+	// A fact is written once; one in pencil is written again in ink by a recall's right answer, never the other way.
 	res, err := tx.Exec(`INSERT INTO facts (user_id, question_id, ink, at, run_id) VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT (user_id, question_id) DO NOTHING`, r.userID, p.ID, ink, at, r.id)
+		ON CONFLICT (user_id, question_id) DO UPDATE SET ink = 1, at = excluded.at, run_id = excluded.run_id
+		WHERE excluded.ink AND NOT facts.ink`, r.userID, p.ID, ink, at, r.id)
 	if err != nil {
 		return false, err
 	}
@@ -173,7 +182,7 @@ func writtenIn(ctx context.Context, db querier, b *bank.Bank, userID int64, asOf
 			return err
 		}
 		r.kind, r.day = w.at.kind, w.at.day
-		if !asOf.IsZero() && !r.finished && (r.kind != "day" || !r.dayOver(asOf)) {
+		if !asOf.IsZero() && !r.finished && !r.dayOver(asOf) {
 			continue
 		}
 		if q, ok := b.Get(w.id); ok && writtenShows(q) {

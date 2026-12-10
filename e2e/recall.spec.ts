@@ -1,0 +1,117 @@
+// Повторение: the facts a player has in pencil, back a week after they last met them, once the day's ten are played
+// (play/recall.go): the day's result's action, the recall on pencil's grey, and a fact answered right in ink.
+import { resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { bankQuestions } from "./bank.ts";
+import { knows, moveOn, playedBefore, playRun, readText, startDay } from "./play.ts";
+import { expect, type Page, test } from "./test.ts";
+
+const week = 8 * 24 * 60 * 60 * 1000;
+
+/** The sample's true-or-not questions with a fact (each answered by its words: „Вярно“ or „Невярно“). */
+const trueOrNot = bankQuestions().filter((q) => q.type === "truefalse" && /^[a-z]{3}-9\d\d$/.test(q.id));
+
+/** The questions the player of `page` has answered, in any game (the day's ten just played). */
+async function answered(page: Page): Promise<Set<string>> {
+  const me = await page.evaluate(async () => (await (await fetch("/api/me")).json()).user.id as number);
+  const db = new DatabaseSync(resolve(import.meta.dirname, "..", process.env.E2E_DB || "test-results/e2e.db"));
+  try {
+    const rows = db
+      .prepare("SELECT a.question_id AS id FROM runs r JOIN answers a ON a.run_id = r.id WHERE r.user_id = ?")
+      .all(me) as { id: string }[];
+    return new Set(rows.map((r) => r.id));
+  } finally {
+    db.close();
+  }
+}
+
+const plain = (s: string) => s.replaceAll("­", "").replace(/\s+/g, " ").trim();
+
+test("the facts in pencil come back after the day's ten: one known now in ink, one back in a week", async ({
+  page,
+}) => {
+  // A player on their next days, the day's ten played today.
+  await page.goto("/");
+  await playedBefore(page, 3);
+  await page.goto("/");
+  await startDay(page);
+  await playRun(page);
+  // Two facts in pencil, met eight days ago, of questions the day's ten didn't ask: the older comes back first.
+  const met = await answered(page);
+  const [right, wrong] = trueOrNot.filter((q) => !met.has(q.id));
+  if (!right || !wrong) throw new Error("no two true-or-not questions left beside the day's ten");
+  await knows(page, [right.id], Date.now() - week);
+  await knows(page, [wrong.id], Date.now() - week + 60_000);
+  expect((await (await page.request.get("/api/day")).json()).recall).toBe(2);
+
+  // Днес's result: the recall is its action, sharing a quiet link.
+  await page.goto("/");
+  const go = page.locator(".recall-go");
+  await expect(go.locator(".kicker")).toHaveText("Повторение");
+  await expect(page.locator(".result-share-go")).toHaveCount(0);
+  await go.getByRole("link", { name: "Повтори двата факта" }).click();
+  await expect(page).toHaveURL(/\/recall$/);
+  await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
+  await page.getByRole("button", { name: "Веднага" }).click();
+
+  // The two on pencil's grey, the older first: right, then missed.
+  for (const [n, q] of [right, wrong].entries()) {
+    const ask = page.locator("article.question .ask");
+    await expect(page.locator(".question-head")).toContainText(`${n + 1} от 2`);
+    await expect(page.locator("html")).toHaveAttribute("data-heat", "pen");
+    await expect.poll(() => readText(ask)).toBe(plain(q.text));
+    const say = (q === right) === (q.answer === true) ? "Вярно" : "Невярно";
+    await page.locator("article.question").getByRole("button", { name: say, exact: true }).click();
+    if (q === right) {
+      await expect(page.locator(".after .filed")).toHaveText(/^Записано с мастило · тема „/);
+      await expect(page.locator(".after .filed.pencilled")).toHaveCount(0);
+    } else {
+      await expect(page.locator(".after .filed.pencilled")).toHaveText("Остава в молив · ще се върне след седмица");
+    }
+    await moveOn(page);
+  }
+
+  // Its end: what it wrote, and the way back to the day.
+  const end = page.locator(".recall-end");
+  await expect(end.locator(".score-n")).toHaveText("1");
+  await expect(end.locator(".recall-end-said")).toHaveText(
+    "Един факт вече е с мастило. Един остава в молив и ще се върне след седмица.",
+  );
+  await end.getByRole("link", { name: "Виж деня си" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator(".result-share-go")).toBeVisible();
+  await expect(page.locator(".recall-go")).toHaveCount(0);
+  expect((await (await page.request.get("/api/day")).json()).recall ?? 0).toBe(0);
+
+  // In the book: the fact answered right in ink, written by the recall; the one missed still in pencil.
+  const chapter = (id: string) =>
+    ({
+      gen: "general",
+      geo: "geography",
+      his: "history",
+      lit: "literature",
+      mov: "movies",
+      mus: "music",
+      nat: "nature",
+      sci: "science",
+      spo: "sports",
+      tec: "technology",
+    })[id.slice(0, 3)];
+  await page.goto(`/almanac/${chapter(right.id)}`);
+  const entry = page.locator(".entry").filter({ hasText: plain(right.text).slice(0, 30) });
+  await expect(entry.locator(".entry-when")).toHaveText(/^Знам го ·\s.*Повторение$/);
+  await page.goto(`/almanac/${chapter(wrong.id)}`);
+  const missed = page.locator(".entry").filter({ hasText: plain(wrong.text).slice(0, 30) });
+  await expect(missed.locator(".entry-when")).toHaveText(/^В молив ·\s/);
+});
+
+test("nothing comes back before the day's ten are played", async ({ page }) => {
+  await page.goto("/");
+  await playedBefore(page, 3);
+  await knows(page, ["his-960", "geo-961"], Date.now() - week);
+  expect((await (await page.request.get("/api/day")).json()).recall).toBeUndefined();
+  expect((await page.request.post("/api/recall", { data: {} })).status()).toBe(409);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Играй", exact: true })).toBeVisible();
+  await expect(page.locator(".recall-go")).toHaveCount(0);
+});

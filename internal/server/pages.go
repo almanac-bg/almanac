@@ -33,7 +33,7 @@ var appPaths = []*regexp.Regexp{
 	regexp.MustCompile(`^/$`),
 	regexp.MustCompile(`^/play/[a-z]+$`),
 	regexp.MustCompile(`^/almanac/[a-z]+$`),
-	regexp.MustCompile(`^/(me|friends|settings|almanac)$`),
+	regexp.MustCompile(`^/(me|friends|settings|almanac|recall)$`),
 	regexp.MustCompile(`^/signin$`),
 	regexp.MustCompile(`^/duel/[0-9]{1,12}$`),
 	regexp.MustCompile(`^/players/[A-Za-z0-9_.]{3,20}$`),

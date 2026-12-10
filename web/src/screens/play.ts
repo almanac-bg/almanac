@@ -4,11 +4,12 @@
 // its questions gone over, the way back to its chapter.
 
 import { news } from "../game/news.ts";
-import { summary } from "../game/results.ts";
+import { reviewSheet, summary } from "../game/results.ts";
 import { getReady, playRun, starting, startScreen, tabRun } from "../game/run.ts";
-import type { State } from "../game/types.ts";
-import { api, errorText } from "../lib/api.ts";
+import type { Reviewed, State } from "../game/types.ts";
+import { ApiError, api, errorText } from "../lib/api.ts";
 import { type Child, h, lifetime, signal, slot } from "../lib/dom.ts";
+import { type Heat, onStage } from "../lib/heat.ts";
 import { backOut, byTap, entry, hold, mark, title } from "../lib/router.ts";
 import { chapters, player, user } from "../state.ts";
 import { stakeLine } from "../ui.ts";
@@ -30,6 +31,7 @@ export function chapter([id = ""]: string[]) {
     );
   if (user.peek()) ask();
   return run({
+    kind: "chapter",
     name,
     chapter: id,
     home: `/almanac/${id}`,
@@ -63,6 +65,65 @@ export function chapter([id = ""]: string[]) {
   });
 }
 
+/** Повторение (/recall): the facts in pencil back a week after they were last met, after the day's ten, a few at a
+ * time (play/recall.go). Each answered right goes into the book in ink. Its result says so, and the way on is the
+ * day's own result („Виж деня си“). */
+export function recall() {
+  title("Повторение");
+  return run({
+    kind: "recall",
+    heat: "pen",
+    name: "Повторение",
+    chapter: "",
+    home: "/",
+    lead: "Фактите в молив, срещнати преди седмица или повече, се връщат. Познаеш ли ги, влизат с мастило.",
+    begin: () => api<State>("POST", "/api/recall"),
+    finished: recalled,
+  });
+}
+
+/** A recall played, on pencil's grey: how many are known now, what that wrote (ink, a grade risen: news), and the way
+ * on, the day's own result. Its questions a quiet tap away. */
+function recalled(s: State, _again: () => void, just: boolean): Child {
+  onStage("pen");
+  const open = () =>
+    reviewSheet({
+      load: () => api<{ questions: Reviewed[] }>("GET", `/api/runs/${s.id}/review`).then((r) => r.questions),
+      of: `Повторение · ${s.rights} от ${s.total}`,
+    });
+  return h(
+    "section",
+    { class: "screen recall-end" },
+    h("p", { class: "kicker" }, "Повторение"),
+    h(
+      "h1",
+      { class: "score" },
+      h("b", { class: "score-n" }, String(s.rights)),
+      h("span", { class: "score-of" }, `от ${s.total}`),
+    ),
+    h("p", { class: "recall-end-said" }, recalledLine(s.rights, s.total)),
+    just ? news(s.id) : null,
+    h("a", { class: "btn primary big", href: "/" }, "Виж деня си"),
+    h("button", { class: "link tap", type: "button", "aria-haspopup": "dialog", onclick: open }, "Прегледай въпросите"),
+  );
+}
+
+/** What a recall wrote: the facts known now in ink, those missed back in a week. A recall is a few (play.RecallMost),
+ * so its counts are said in words: „Два факта вече са с мастило. Един остава в молив и ще се върне след седмица.“ */
+export function recalledLine(right: number, total: number): string {
+  const words = ["", "Един", "Два", "Три"];
+  const say = (n: number) => words[n] ?? String(n);
+  const missed = total - right;
+  const inked = right === 1 ? "Един факт вече е с мастило." : right ? `${say(right)} факта вече са с мастило.` : "";
+  const back =
+    missed === 1
+      ? `${right ? "Един остава" : "Остава"} в молив и ще се върне след седмица.`
+      : missed
+        ? `${right ? say(missed) : missed === 2 ? "И двата" : missed === 3 ? "И трите" : "Всички"} остават в молив и ще се върнат след седмица.`
+        : "";
+  return [inked, back].filter(Boolean).join(" ");
+}
+
 /** A chapter game's result's ways on. While the day's ten wait, the way to them is the one action (the habit comes
  * first), the streak at stake under it, and „Още десет въпроса“ a quiet link beside the way back; once the day is
  * played, „Още десет въпроса“ is the action, and the way back is to the chapter. */
@@ -92,6 +153,10 @@ async function dayWaits(): Promise<DayWaits | null> {
  * (`begin`), and what its end draws (`finished`: `again` plays another, `just` says it was played this moment, so its
  * news is told). */
 interface Run {
+  /** What kind of game it is: a reload goes on with the one this tab was playing only if it's of this kind. */
+  kind: "chapter" | "recall";
+  /** The stage its count and its first moment are on (a recall's pencil grey; a chapter's the day's first blue). */
+  heat?: Heat;
   name: string;
   /** The chapter it's of (Микс, България too): its start on the chapter's sheet. */
   chapter: string;
@@ -114,7 +179,7 @@ function run(r: Run): Child {
   let startHere = async () => {};
   const ready = (go = start) => {
     hold();
-    screen.show(() => getReady(r.name, go, () => backOut(r.home, () => void startHere())));
+    screen.show(() => getReady(r.name, go, () => backOut(r.home, () => void startHere()), r.heat));
   };
   // Another from a result starts at once: the player is ready.
   const again = () => {
@@ -126,19 +191,24 @@ function run(r: Run): Child {
   // that page, or its entry marked, would be another page's.
   const life = lifetime();
   const start = async () => {
-    screen.show(starting);
+    screen.show(() => starting(r.heat));
     try {
       await player();
       const s = await r.begin();
       if (!life.aborted) play(s);
     } catch (err) {
       if (life.aborted) return;
+      // Nothing to play that trying again would change (today's recall played, or the day's ten not yet): said so,
+      // with the way to Днес.
+      const over = err instanceof ApiError && err.code === "no_recall";
       screen.show(() =>
         h(
           "div",
           { class: "stack" },
           h("p", { role: "alert" }, errorText(err)),
-          h("button", { class: "btn primary", onclick: start }, "Опитай пак"),
+          over
+            ? h("a", { class: "btn primary", href: "/" }, "Към Днес")
+            : h("button", { class: "btn primary", onclick: start }, "Опитай пак"),
         ),
       );
     }
@@ -156,11 +226,11 @@ function run(r: Run): Child {
     const id = tap ? null : tabRun();
     const s = id ? await api<State>("GET", `/api/runs/${id}`).catch(() => null) : null;
     if (life.aborted) return;
-    const left = s && !s.done && s.kind === "chapter" && s.chapter === r.chapter ? s : null;
+    const left = s && !s.done && s.kind === r.kind && (s.chapter ?? "") === r.chapter ? s : null;
     if (left?.question) return play(left);
     // Between two questions, the next opens after the count, as a new game's first does.
     const goOn = async () => {
-      screen.show(starting);
+      screen.show(() => starting(r.heat));
       const now = await api<State>("GET", `/api/runs/${left?.id}`).catch(() => null);
       if (life.aborted) return;
       if (now?.done) screen.show(() => r.finished(now, again, false));

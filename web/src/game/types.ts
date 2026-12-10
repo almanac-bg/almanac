@@ -163,7 +163,7 @@ export interface Shown {
 
 export interface State {
   id: number;
-  kind: "day" | "chapter" | "duel";
+  kind: "day" | "chapter" | "duel" | "recall";
   day?: string;
   chapter?: string;
   total: number;
@@ -193,6 +193,8 @@ export interface Result {
   /** A right answer's fact, written in the Алманах in ink (the issue, met there first) or not (grey); not said, nothing
    * is said of which (play/ink.go). */
   ink?: boolean;
+  /** Of the day's issue or a recall, a fact the book has in pencil after this answer: it comes back in a week. */
+  pencil?: boolean;
   timedOut?: boolean;
   /** Of an answer sent again, the one the server took the first time (null: none), shown in place of the one sent now:
    * the same question may have been answered in another tab first (play.Result.Taken). */

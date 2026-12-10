@@ -27,9 +27,10 @@ var freshFor = map[string]string{
 	"DuelFriend":   "a friend's duel",
 	"drawArena":    "the Арена",
 	// By design:
-	"StartDay": "by design: the day's ten are the same for everyone",
-	"drawDay":  "by design: the day's ten are the same for everyone",
-	"PlayDuel": "by design: a duel's second side plays the first's ten",
+	"StartDay":    "by design: the day's ten are the same for everyone",
+	"drawDay":     "by design: the day's ten are the same for everyone",
+	"PlayDuel":    "by design: a duel's second side plays the first's ten",
+	"StartRecall": "by design: a recall deals the facts in pencil again, a week after they were last met (recall.go)",
 }
 
 // TestNothingPlayedAgain holds the rule across every way a game starts: a player who has just played a game, starting

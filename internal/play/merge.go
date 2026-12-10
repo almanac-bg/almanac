@@ -27,8 +27,10 @@ var mergeSteps = []mergeStep{
 	// is the day's, as everywhere else, so the begun one goes (and the guest's comes, by the next step).
 	{sql: `DELETE FROM runs WHERE user_id = ?1 AND kind = 'day' AND finished_at IS NULL
 		AND day IN (SELECT day FROM runs WHERE user_id = ?2 AND kind = 'day' AND finished_at IS NOT NULL)`},
+	// So too a recall: one a day (recall.go), the account's if it has one that day, the guest's then going with them.
 	{carries: []string{"runs.user_id"}, sql: `UPDATE runs SET user_id = ?1 WHERE user_id = ?2
-		AND NOT (kind = 'day' AND day IN (SELECT day FROM runs WHERE user_id = ?1 AND kind = 'day'))`},
+		AND NOT (kind IN ('day', 'recall') AND EXISTS (SELECT 1 FROM runs m
+			WHERE m.user_id = ?1 AND m.kind = runs.kind AND m.day = runs.day))`},
 	// The guest's friends become the account's (the two aren't friends with themselves), as many as the account has
 	// room for (MaxFriends: the guest, who goes, takes none of it), the latest first: a guest's game brought along can't
 	// give it more friends than befriending could. What the guest was told of them comes along (a yes told isn't told
