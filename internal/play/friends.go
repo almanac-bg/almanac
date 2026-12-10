@@ -506,8 +506,8 @@ type LinkAnswer struct {
 }
 
 // Answered is the latest answer a friend gave to the question the player's shared link carries (a link of theirs to
-// the issue of `day` or the one before it), dealt to the friend first by a link (runs.first) after the player's was
-// made: Днес's cover says it („Мария отговори на въпроса ти: знаеше го.“). Nil for none. A friend's ten are the
+// the issue of `day` or the one before it), dealt to the friend first by that link (runs.via: never by another's link
+// that carries the same question, which isn't the player's to hear of): Днес's cover says it („Мария отговори на въпроса ти: знаеше го.“). Nil for none. A friend's ten are the
 // player's to see once both have played (FriendsBoard): this is one of them, said sooner.
 func (g *Game) Answered(ctx context.Context, day string, userID int64) (*LinkAnswer, error) {
 	var a LinkAnswer
@@ -516,8 +516,7 @@ func (g *Game) Answered(ctx context.Context, day string, userID int64) (*LinkAns
 		FROM runs m
 		JOIN shares s ON s.run_id = m.id AND s.question IS NOT NULL
 		JOIN friends f ON f.user_id = m.user_id
-		JOIN runs r ON r.user_id = f.friend_id AND r.kind = 'day' AND r.day = m.day AND r.first = s.question
-			AND r.started_at >= s.created_at
+		JOIN runs r ON r.user_id = f.friend_id AND r.kind = 'day' AND r.day = m.day AND r.via = s.code
 		JOIN answers a ON a.run_id = r.id AND a.n = s.question
 		JOIN users u ON u.id = r.user_id
 		WHERE m.user_id = ?1 AND m.kind = 'day' AND m.day IN (?2, ?3)

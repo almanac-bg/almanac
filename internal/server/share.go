@@ -111,6 +111,18 @@ func (s *Server) share(w http.ResponseWriter, r *http.Request) error {
 	return ok(w, out)
 }
 
+// sent marks the player's shared day as sent („Изпрати“ used: play.Sent), what /admin counts as a day shared.
+func (s *Server) sent(w http.ResponseWriter, r *http.Request) error {
+	user, id, err := s.runOf(r)
+	if err != nil {
+		return err
+	}
+	if err := s.game.Sent(r.Context(), user, id); err != nil {
+		return err
+	}
+	return ok(w, map[string]any{})
+}
+
 // sharedOf is the shared day a page's path is the link to, if it's one that is.
 func (s *Server) sharedOf(r *http.Request) (play.Share, bool) {
 	m := sharePath.FindStringSubmatch(r.URL.Path)

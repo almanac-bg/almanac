@@ -163,10 +163,10 @@ func draw(tx *sql.Tx, id int64) (name, tag string, err error) {
 }
 
 // drawName gives a player the name drawn for them, one no other player has: a pair, or, with the pairs hard to find
-// free, a pair and two digits, then four.
+// free, a pair and two digits, then four (drawDigits).
 func drawName(tx *sql.Tx, id int64) (string, error) {
-	for i := range 90 {
-		name := aName([]int{0, 2, 4}[i/30])
+	for i := range drawTries {
+		name := aName(drawDigits(i))
 		res, err := tx.Exec(`UPDATE OR IGNORE users SET name = ?, name_key = ? WHERE id = ?`, name, NameKey(name), id)
 		if err != nil {
 			return "", err
@@ -176,6 +176,22 @@ func drawName(tx *sql.Tx, id int64) (string, error) {
 		}
 	}
 	return "", errors.New("no free name")
+}
+
+// drawTries is how many names drawName tries before it gives up; drawDigits, how many digits its `i`th try's name
+// ends with: a pair alone only a few times (a pool nearly full mustn't cost every new guest dozens of failed writes),
+// then a pair and two digits, then four.
+const drawTries = 63
+
+func drawDigits(i int) int {
+	switch {
+	case i < 3:
+		return 0
+	case i < 33:
+		return 2
+	default:
+		return 4
+	}
 }
 
 // Redraw draws a name again for every player who still has an animal's drawn before (Drawn), as the server starts:

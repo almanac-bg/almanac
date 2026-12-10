@@ -299,7 +299,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   „Семейство“?“, „Приятелите ти от групата остават.“, „Излез“). Come by its link and not in it: on paper the line and
   what joining does, „Влез в групата“; a guest who hasn't played, „Първо изиграй днешните 10. Групата ще те чака след
   тях.“, „Играй днешните 10“, and the day's result's action is then „Влез в групата“ (`groupGo`, before Повторение). A
-  group gone: „Няма такава група“, „Тази група вече я няма: последният в нея е излязъл.“, „Към Приятели“. An opened
+  group gone: „Няма такава група“, „Тази група вече я няма: всички излязоха от нея.“, „Към Приятели“. An opened
   rival on Днес says the month under its ten, „Декември: 2 : 1“ (`.m-month`).
 - **Another player's page** (`/players/<tag>`, `screens/player.ts`), on the book's night blue: „‹ Приятели“, their
   book's title page (their face, „Алманахът на“, their name, the @username, знам and дни поред, the streak only as it

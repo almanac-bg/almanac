@@ -119,11 +119,14 @@ func (g *Game) StartDay(ctx context.Context, userID int64) (State, error) {
 			if derr != nil {
 				return derr
 			}
-			first, ferr := linkFirst(ctx, tx, userID, today, picks)
+			first, via, ferr := linkFirst(ctx, tx, userID, today, picks)
 			if ferr != nil {
 				return ferr
 			}
 			r, err = g.insertRun(ctx, tx, userID, "day", today, nil, picks, first)
+			if err == nil && via != "" {
+				_, err = tx.Exec(`UPDATE runs SET via = ? WHERE id = ?`, via, r.id)
+			}
 		}
 		if err != nil {
 			return err

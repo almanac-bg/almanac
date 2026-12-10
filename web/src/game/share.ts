@@ -80,7 +80,10 @@ export async function shareText(run: number, d: SharedDay): Promise<string> {
  * iPhone); the card is the link's preview. The link is asked for first, so the sheet opens a moment after the
  * tap, which every browser allows (its five seconds). */
 export async function shareDay(run: number, d: SharedDay): Promise<Shared> {
-  return shareWordsOut(await shareText(run, d));
+  const out = await shareWordsOut(await shareText(run, d));
+  // Sent (or copied): the day counts as shared (/admin), as its link made for the card alone doesn't.
+  if (out !== "cancelled") api("POST", `/api/runs/${run}/sent`).catch(() => {});
+  return out;
 }
 
 /** Shares a text (the day's, or Приятели's word to a friend who doesn't play yet): with the device's share sheet where

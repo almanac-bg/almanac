@@ -761,6 +761,59 @@ func TestRedraw(t *testing.T) {
 	}
 }
 
+// A group's name with a rude word hidden by its punctuation, a star for a letter, or a Latin look-alike in a Cyrillic
+// word is refused; what chats are called with punctuation stays.
+func TestGroupNameHidden(t *testing.T) {
+	for bad, want := range map[string]error{
+		"Е.Б.А.Х група": ErrNameRude, "е-б-и група": ErrNameRude, "п*тка група": ErrNameRude, "пиш-ка група": ErrNameRude,
+		"Е!Б!И група": ErrNameRude, "пиkка група": ErrNameScripts,
+	} {
+		if _, err := GroupName(bad); !errors.Is(err, want) {
+			t.Errorf("%q: %v, want %v", bad, err, want)
+		}
+	}
+	for _, good := range []string{"Приятели!", `Отбор "Левски"`, "Хор „Св. Никола“", "Ф-ка Ел.Мрежа", "Колеги (офис)",
+		"Клас 12Б", "По-по-добрите", "Пи*а и бира", "Rock & Roll", "Мама и татко"} {
+		if _, err := GroupName(good); err != nil {
+			t.Errorf("%q: %v", good, err)
+		}
+	}
+}
+
+// With every pair taken, a name is drawn with digits after a few tries, not dozens of failed writes: a new guest
+// costs little however full the pool, and so does Redraw.
+func TestDrawnNameFullPool(t *testing.T) {
+	a, db, _, _ := setup(t)
+	ctx := t.Context()
+	u, _, err := a.Guest(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.Write.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	// Every pair without a number taken: such a write changes nothing, counted.
+	for _, q := range []string{
+		`CREATE TEMP TABLE tried (n INTEGER)`,
+		`CREATE TEMP TRIGGER pairs_taken BEFORE UPDATE OF name ON users WHEN NEW.name NOT GLOB '*[0-9]'
+			BEGIN INSERT INTO tried VALUES (1); SELECT RAISE(IGNORE); END`,
+	} {
+		if _, err := tx.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	name, err := drawName(tx, u.ID)
+	if err != nil || !regexp.MustCompile(` [1-9][0-9]$`).MatchString(name) {
+		t.Fatalf("drawn: %q %v", name, err)
+	}
+	var tries int
+	if err := tx.QueryRow(`SELECT count(*) FROM tried`).Scan(&tries); err != nil || tries != 3 {
+		t.Fatalf("pairs tried: %d %v", tries, err)
+	}
+}
+
 // Whoever keeps the game puts a name that pretends back to a drawn one, tag and all.
 func TestResetName(t *testing.T) {
 	a, _, _, _ := setup(t)

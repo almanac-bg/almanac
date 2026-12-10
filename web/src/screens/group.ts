@@ -106,7 +106,7 @@ export function group([code = ""]: string[]): Child {
         if (err instanceof ApiError && err.code === "no_group")
           return [
             h("h1", { class: "page-h" }, "Няма такава група"),
-            h("p", { class: "paper group-out" }, "Тази група вече я няма: последният в нея е излязъл."),
+            h("p", { class: "paper group-out" }, "Тази група вече я няма: всички излязоха от нея."),
             h("a", { class: "ghost wide", href: "/friends" }, "Към Приятели"),
           ];
         return err

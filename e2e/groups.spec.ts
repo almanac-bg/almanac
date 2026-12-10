@@ -178,4 +178,11 @@ test("leaving a group: out of it, its friends kept", async ({ browser }) => {
   await b.goto(`/groups/${code}`);
   await expect(b.locator(".group-said")).toHaveText(/^1 човек · /);
   await expect(b.locator(".group-sheet .month-row")).toHaveCount(1);
+
+  // The last one out: the group is gone, said to whoever has its link in words for everyone.
+  await b.getByRole("button", { name: "Излез от групата" }).click();
+  await b.getByRole("dialog").getByRole("button", { name: "Излез", exact: true }).click();
+  await expect(b).toHaveURL(/\/friends$/);
+  await b.goto(`/groups/${code}`);
+  await expect(b.locator(".group-out")).toHaveText("Тази група вече я няма: всички излязоха от нея.");
 });

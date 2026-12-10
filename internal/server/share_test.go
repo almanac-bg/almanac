@@ -65,7 +65,19 @@ func TestSharingTheDay(t *testing.T) {
 	if status, _ := other.call("POST", "/api/runs/"+id+"/share", nil); status != 404 {
 		t.Fatalf("someone else's day shared: %d", status)
 	}
-	// /admin's table counts it, once, on the day it was played.
+	// /admin's table counts it once it's sent („Изпрати“), not as its link is made for the result's card; once, on the
+	// day it was played, however often it's sent; nobody marks another's day sent.
+	if rows, _, err := g.srv.dayRows(t.Context()); err != nil || len(rows) == 0 || rows[0].Shared != 0 {
+		t.Fatalf("/admin's days, the link made, not sent: %v %+v", err, rows[:min(len(rows), 1)])
+	}
+	if status, _ := other.call("POST", "/api/runs/"+id+"/sent", nil); status != 404 {
+		t.Fatalf("someone else's day marked sent: %d", status)
+	}
+	for range 2 {
+		if status, out := p.call("POST", "/api/runs/"+id+"/sent", nil); status != 200 {
+			t.Fatalf("sent: %d %v", status, out)
+		}
+	}
 	rows, _, err := g.srv.dayRows(t.Context())
 	if err != nil || len(rows) == 0 || rows[0].Day != short(day) || rows[0].Shared != 1 {
 		t.Fatalf("/admin's days: %v %+v", err, rows[:min(len(rows), 1)])

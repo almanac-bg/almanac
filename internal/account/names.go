@@ -545,15 +545,21 @@ func GroupName(s string) (string, error) {
 		return "", ErrGroupLong
 	}
 	letters, emoji := 0, 0
+	word := 0 // the scripts of the word so far: a word in both is a look-alike's („пиkка“)
 	prev := ' '
 	for _, r := range s {
 		switch {
 		case scriptOf(r) != 0:
 			letters++
+			if word |= scriptOf(r); word == cyrillic|latin {
+				return "", ErrNameScripts
+			}
 			if prev == '.' && scriptOf(r) == latin {
 				return "", ErrNameLink
 			}
-		case r >= '0' && r <= '9', r == ' ', strings.ContainsRune(groupMarks, r):
+		case r == ' ', strings.ContainsRune(groupMarks, r):
+			word = 0
+		case r >= '0' && r <= '9':
 		// what an emoji is drawn with besides its picture: a variation, a skin's tone, a join to the next
 		case r == 0xFE0F, r == 0x200D, r >= 0x1F3FB && r <= 0x1F3FF:
 		case unicode.Is(unicode.So, r):
@@ -570,10 +576,37 @@ func GroupName(s string) (string, error) {
 		return "", ErrGroupEmoji
 	case letters == 0:
 		return "", ErrGroupLetter
-	case Rude(s):
+	case rudeGroup(s):
 		return "", ErrNameRude
 	case Reserved(s):
 		return "", ErrNameReserved
 	}
 	return s, nil
+}
+
+// rudeGroup is whether a group's name is rude (Rude) as it's written, or with its punctuation taken out, the way a
+// word hides in one: „Е.Б.А.Х“, „е-б-и“, „пиш-ка“, „Е!Б!И“; a star for a letter („п*тка“) read as each vowel.
+func rudeGroup(s string) bool {
+	if Rude(s) {
+		return true
+	}
+	bare := func(s string) string {
+		return strings.Map(func(r rune) rune {
+			if strings.ContainsRune(groupMarks, r) {
+				return -1
+			}
+			return r
+		}, s)
+	}
+	if Rude(bare(s)) {
+		return true
+	}
+	if strings.Contains(s, "*") {
+		for _, v := range "аеиоуъюяaeiou" {
+			if Rude(bare(strings.ReplaceAll(s, "*", string(v)))) {
+				return true
+			}
+		}
+	}
+	return false
 }

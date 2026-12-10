@@ -63,14 +63,15 @@ test("the text: the issue, the score, the streak from three days, the tiles, the
   assert.equal(squares([{ right: false, close: true }]), "◩");
 });
 
-test("shared with the sheet where there is one, the link asked for once", async () => {
+test("shared with the sheet where there is one, the link asked for once, and each time it's sent, said so", async () => {
   const asked = serve();
   const sent: ShareData[] = [];
   browser(async (d) => void sent.push(d));
   assert.equal(await shareDay(1, day), "shared");
   assert.equal(await shareDay(1, day), "shared");
   assert.deepEqual(sent, [{ text }, { text }]);
-  assert.deepEqual(asked, ["POST /api/runs/1/share"]);
+  // /admin counts a day shared once „Изпрати“ is used (server: play.Sent), not as its link is made for the card.
+  assert.deepEqual(asked, ["POST /api/runs/1/share", "POST /api/runs/1/sent", "POST /api/runs/1/sent"]);
 });
 
 test("the text never goes with a picture (an app given both may drop the link): the card is the link's preview", async () => {
@@ -86,8 +87,8 @@ test("the card is the server's, by the issue and the shape as play.Share spells 
   assert.equal(cardPath(9, marks), "/card/9-1230.png");
 });
 
-test("the sheet closed without a choice is nothing; refused, the text is copied", async () => {
-  serve();
+test("the sheet closed without a choice is nothing, not sent; refused, the text is copied", async () => {
+  const asked = serve();
   const abort = Object.assign(new Error("closed"), { name: "AbortError" });
   const copied: string[] = [];
   browser(
@@ -96,6 +97,7 @@ test("the sheet closed without a choice is nothing; refused, the text is copied"
   );
   assert.equal(await shareDay(2, day), "cancelled");
   assert.equal(copied.length, 0);
+  assert.deepEqual(asked, ["POST /api/runs/2/share"]);
   const refused = Object.assign(new Error("no"), { name: "NotAllowedError" });
   browser(
     () => Promise.reject(refused),
