@@ -46,14 +46,14 @@ test("a run offline: the clock runs on while the answer is sent, and the run kee
   // An answer tapped offline: the clock isn't stopped, and once the quiet tries are over, it says so under the question.
   await context.setOffline(true);
   await answer(page);
-  await expect(q.locator(".timer")).not.toHaveClass(/stopped/);
+  await expect.poll(() => q.locator(".q-drain").evaluate((b) => b.getAnimations()[0]?.playState)).toBe("running");
   await expect(q.getByRole("alert")).toContainText("Няма връзка", { timeout: 10_000 });
   await expect(q.locator(".question-head")).toBeVisible();
   // The line back: the answer goes by itself.
   await context.setOffline(false);
-  await expect(page.locator(".verdict")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".q-word")).toBeVisible({ timeout: 10_000 });
   // Moving on offline: the run's frame stays, its head and arrow, and it goes on as the line comes back.
-  await expect(page.locator(".after .up-next")).toBeVisible();
+  await expect(page.locator("article.question.revealed .q-next")).toBeVisible();
   await context.setOffline(true);
   await moveOn(page);
   await expect(page.getByRole("alert")).toContainText("Няма връзка", { timeout: 10_000 });
@@ -88,13 +88,13 @@ test("an answer tried again offline, by hand and as the line comes back, goes on
   await expect(again).toBeVisible({ timeout: 10_000 });
   // The line back: the answer goes once, and its verdict shows, on its own question.
   await context.setOffline(false);
-  await expect(page.locator(".verdict")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".q-word")).toBeVisible({ timeout: 10_000 });
   await expect(q.locator(".question-head")).toContainText("1 от 10");
   // The line drops and comes back once more: nothing goes again, nothing moves on early.
   await context.setOffline(true);
   await context.setOffline(false);
   await page.waitForTimeout(1000);
-  await expect(page.locator(".verdict")).toBeVisible();
+  await expect(page.locator(".q-word")).toBeVisible();
   await expect(q.locator(".question-head")).toContainText("1 от 10");
   expect(answers).toEqual([200]);
   await moveOn(page);

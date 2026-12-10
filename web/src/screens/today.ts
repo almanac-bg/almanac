@@ -445,7 +445,7 @@ export function today() {
         t,
         marks,
         shared?.day === t.day ? shared : null,
-        h("button", { class: "issue-go", onclick: start(t) }, marks.length ? "Продължи" : "Играй"),
+        h("button", { class: "issue-go", onclick: start(t) }, begun(run) ? "Продължи" : "Играй"),
       ),
       h(
         "div",
@@ -1283,6 +1283,12 @@ function asks(
 ): Child {
   // The ask by mail asks a guest for the email itself: the line to keep the game steps aside for it.
   return ask ? h("section", { class: "result-ask asks" }, keepLine(stake, ask.mailing, signedIn), ask.view) : null;
+}
+
+/** Whether the day's run is under way: a question answered, or the one dealt already shown, its time running (in
+ * another tab or on another device): its way on is „Продължи“, to the same question with the time it has left. */
+function begun(run: State | null): boolean {
+  return !!run?.trail.length || !!run?.question; // the server sends the question only once it was shown
 }
 
 /** The news of a game whose result was never on screen (`t.untold`; of `run` only, if given: the day's, under its

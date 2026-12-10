@@ -112,12 +112,12 @@ test("the day says how its other players did with each question: under the verdi
   await page.goto("/");
   await startDay(page);
   await answer(page);
-  const says = page.locator(".after .verdict + .crowd-says");
+  const says = page.locator(".q-said .q-known");
   // The other answered nothing, so this may be the first right answer: then it says so, never „0%“.
-  // With the tests beside it playing the day too, it's a share („днес“ held to it by a no-break space: a pattern's
-  // text isn't evened out as a string's is, so the pattern says which space).
+  // With the tests beside it playing the day too, it's a share (its „%“ held to the number by a no-break space: a
+  // pattern's text isn't evened out as a string's is, so the pattern says which space).
   await expect(says).toHaveText(
-    /^([А-Яа-я ]+ (\d+|под 1)\u00a0% от играчите\u00a0днес|Днес (само ти го позна|още никой не го е познал))\.$/,
+    /^((\d+|под 1)\u00a0% от България го знаят|Днес (само ти го позна|още никой не го е познал)\.)$/,
   );
   await moveOn(page);
   for (let n = 1; n < 10; n++) {
@@ -187,7 +187,7 @@ test("the day left after its third question waits on Днес, and goes on from 
     if (n < 2) await moveOn(page);
   }
   // The third's answer showing, the arrow goes at once: nothing is lost between two questions.
-  await expect(page.locator(".verdict")).toBeVisible();
+  await expect(page.locator(".q-word")).toBeVisible();
   await page.getByRole("link", { name: "Към Днес", exact: true }).click();
   const day = page.locator(".issue");
   await expect(day).toContainText("Следва въпрос 4 от 10.");
@@ -236,15 +236,16 @@ test("a question of the day's ten left while its time runs: asked first, given u
   // Днес has the day where it stopped: the same game, the question left counted unanswered, the third next.
   await expect(page.locator(".issue")).toContainText("Следва въпрос 3 от 10.");
   await startDay(page, "Продължи");
-  // First, once, what the question given up was: its answer, without points; then on.
-  const missed = page.locator(".given-up");
-  await expect(missed).toContainText("Въпрос 2 от 10");
-  await expect(missed).toContainText("Излезе, без да отговориш. Ето верния отговор.");
+  // First, once, what the question given up was, in the run's frame: its answer, without points; then on.
+  const missed = page.locator("article.question.revealed");
+  await expect(missed.locator(".question-head")).toContainText("2 от 10");
+  await expect(missed.locator(".q-word")).toHaveText("Без отговор");
+  await expect(missed.locator(".q-known")).toHaveText("Излезе, без да отговориш.");
   await expect(missed.locator(".right").first()).toBeVisible();
   await missed.getByRole("button", { name: "Напред" }).click();
   await expect(page.locator(".question-head")).toContainText("3 от 10");
-  await expect(page.locator("article.question .trail li:is(.right, .partial, .wrong)")).toHaveCount(2);
-  await expect(page.locator("article.question .trail li").nth(1)).toHaveClass("wrong");
+  await expect(page.locator("article.question .q-rail li:is(.right, .partial, .wrong)")).toHaveCount(2);
+  await expect(page.locator("article.question .q-rail li").nth(1)).toHaveClass("wrong");
 });
 
 test("the day left at its last question comes back done, with what it earned told under it, once", async ({ page }) => {
@@ -302,8 +303,8 @@ test.describe("on a computer", () => {
         else await page.evaluate((key) => document.dispatchEvent(new KeyboardEvent("keydown", { key })), k.key);
         await expect(options.nth(k.at)).toHaveClass(/right|wrong/);
         // Enter goes on once the way on shows (with the fact, a moment after the verdict), as a player sees it; one
-        // pressed sooner is nothing, and the game would move on by itself only some ten seconds later.
-        await expect(page.locator(".after .up-next-go")).toBeVisible();
+        // pressed sooner is nothing, and the game never moves on by itself.
+        await expect(page.locator("article.question.revealed .q-next")).toBeVisible();
         await page.keyboard.press("Enter");
         keyed++;
         continue;
@@ -339,4 +340,18 @@ test.describe("on a computer", () => {
     await expect(page.locator(".result")).toBeVisible();
     expect(await box()).toBe(just);
   });
+});
+
+test("the day's first question shown in another tab: Днес says „Продължи“, to the same question", async ({ page }) => {
+  await page.goto("/");
+  await startDay(page);
+  await expect(page.locator(".question-head")).toContainText("1 от 10");
+  const asked = await page.locator("article.question .ask").textContent();
+  const other = await page.context().newPage();
+  await other.goto("/");
+  await expect(other.getByRole("button", { name: "Продължи", exact: true })).toBeVisible();
+  await other.getByRole("button", { name: "Продължи", exact: true }).click(); // a question shown: no count again
+  await expect(other.locator(".question-head")).toContainText("1 от 10");
+  await expect(other.locator("article.question .ask")).toHaveText(asked ?? "");
+  await other.close();
 });

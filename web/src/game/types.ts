@@ -159,6 +159,8 @@ export interface Shown {
   startsMs?: number;
   /** A day's question that belongs to its date: „На този ден“ beside its chapter. */
   onThisDay?: boolean;
+  /** A recall's question: the day its fact was last met, in pencil since („В молив от 29 ноември“). */
+  pencilled?: string;
 }
 
 export interface State {

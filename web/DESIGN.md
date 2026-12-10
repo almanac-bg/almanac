@@ -215,14 +215,14 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   from 56.25rem a spread, a shadow at the spine. No bars, no list of past games, no statistics of one's answers.
   The chapters in their numbers' order (Глава 1, 2, …), always: a book's contents, never resorted.
 - **Повторение** (`/recall`, `recall()` in screens/play.ts): the facts in pencil back a week or more after they were
-  last met, three at most, the longest waiting first, on
-  pencil's grey stage (`onStage("pen")`): the count, then the questions as the day's are asked; a miss says „Остава в
-  молив · ще се върне след седмица“ (`.filed.pencilled`, dashed), a right answer „Записано с мастило“. Its end, on the
-  grey too: „Повторение“, the number known now big („2 от 3“), what it wrote in words („Два факта вече са с мастило.
-  Един остава в молив и ще се върне след седмица.“), the news of a grade risen, „Виж деня си“, and „Прегледай
-  въпросите“ quiet. A miss in the issue says it too, „В молив · ще се върне след седмица“. Opened with nothing due,
-  its start says why, with no „Започни“: before the day's ten, „Първо изиграй днешните 10. Повторението идва след
-  тях.“ and „Играй днешните 10“; after them, „Днес няма какво да повториш.“ and „Към Днес“.
+  last met, three at most, the longest waiting first, on pencil's grey stage (`onStage("pen")`): the count, then the
+  questions as the day's are asked (Play), each with the day it went into pencil („В молив от 29 ноември“); right,
+  „Сега го знаеш!“ and „Вече е с мастило“ over the fact in ink; missed, „Пак не е това“ and „Остава в молив още
+  седмица“ over it in pencil. It has no end of its own: its last question's „Виж деня си“ goes back to Днес, whose
+  result says under the dial what it inked („От повторението: 2 от 3 вече с мастило.“) and tells its news (a grade
+  risen) once. A miss in the issue says „В молив“ and „Повторение след седмица“. Opened with nothing due, its start
+  says why, with no „Започни“: before the day's ten, „Първо изиграй днешните 10. Повторението идва след тях.“ and
+  „Играй днешните 10“; after them, „Днес няма какво да повториш.“ and „Към Днес“.
 - **Вечерта** (`/evening`, screens/evening.ts), the live hall at 21:00, on the night's stage (`onStage("night")`: near
   black, its hard shadows dark red, lit red from the middle), red only for what's live (`.live`, a dot that pulses
   on the hall's page alone).
@@ -487,76 +487,48 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
 
 ## Play
 
-A run (`game/run.ts`) on a phone is a column the screen's height: the head, the pips and the clock at the top (kept in
-sight as the page scrolls, smaller once stuck), the question's sheet under them, what answers it at the foot under the
-thumb. On a laptop (64rem) it's a spread the page's width (1180px): the head and the sheet (and its picture) on the
-left; what answers it on the right, level with the sheet, and the answer right under it, the page moving just enough
-to show it whole; nothing over the question.
+A run (`game/run.ts`) is on the stage, its heat by the question (`onStage`; Повторение on pencil's grey): the frame
+steps aside, and the page is the question's alone. On a phone it's a column the screen's height: the head at the top,
+then the question, what answers it at the foot under the thumb. From 900px it's two columns, centred, 1080px at the
+most: the question (and its picture) on the left, what answers it on the right, level with it, and once answered the
+verdict and the fact under the question on the left, beside the answers; the head the page's whole width over both.
 
-- **The head** (`.question-head`): the cross out („Към Днес“), what's played („Брой 31“, or the chapter), and the number big: „4/10“ to the eye, „4 от 10“ aloud. Nothing counts right answers in a row.
-- **The clock** (`.timer`): a bar under the pips, the seconds at its end; ink and heavier for the last ten seconds;
-  gone once answered. Its sound: silent until ten seconds are left.
-- **The sheet** (`.q-leaf`, no corner): the chip (and on the day's last question „Най-трудният: число“ beside it), then the
-  question. Under 700px of height the sheet is the question with the chapter's glyph beside it (on the day's last, its
-  tag; under 620px the chip's glyph alone beside it), so that a picture, a pad or rows fit under it; under 620px an
-  answer is 52px. Under 680px, while an order or pairs are asked, the question is a size smaller, the rows right under
-  it (not at the foot), and the rows and cells are 44px; from 375px across at the usual text it's cut to as many lines
-  as leave every row and „Готово“ on the screen (two at the least), at a whole word with „…“, the same in every engine
-  (a tap on it reads it all: answering.ts, `clamp`); where the page scrolls anyway (320px, large text) it's whole; the pairs' right
-  column, a cell more, has five ninths of the width. A picture over the question
-  takes at most 30% of the height, and shrinks where the screen is short, never under 120px. A choice of pictures is
-  two by two, each picture whole and centred in its card, the letter and
-  (answered) the ✓ or ✕ in the picture's corners, its name under it across the card once answered (no room kept for
-  it before).
-- **What fits** (21 Nov: the fit machinery kept trading one defect for another): from 375 × 600 up, a question and what answers it fit without scrolling.
-  On a 320 × 568 phone and with twice the text the page may scroll, but nothing is shrunk into uselessness, cut
-  mid-element or covered: what answers it starts in sight, a picture is never under 120px, a cut question ends at a
-  whole word, the page moved for an answer lands on whole edges, and the answer's panel comes under the answers,
-  never over them. „Отговори“ and „Готово“ are in the page's flow, never over what they'd cover. Prefer removing fit logic
-  to adding more.
-- **A cell's words** (`wholeWords()`): a long word breaks only at its syllables (soft hyphens, `lib/words.ts`) and only
-  where it's wider than its cell; a punctuation mark stays with its word. Never `break-all`.
-- **Answers** (`.option`): white, a 2px `--line-2` frame, the letter in a box (А–Г; keys 1–4, or the letters, answer on a computer, never drawn on a button); a
-  choice's words have the row's width while it's asked.
-- **Answered:** the player's own right answer is ink — a dark fill with white text by day, a light fill with dark
-  text by night — and a solid ✓; the right one they didn't give has a 3px ink outline and a ✓ in a ring; their wrong
-  one is hollow and dashed with a ✕ in a dashed ring and „ти“. The rest shrink to their own words, a size smaller (from
-  2.25rem, wrapping, never cut with „…“), so
-  that the player's row and the right row are right under the question; the page moves once, as little as it can
-  (the answer, below), and moved, the head's foot falls between two parts, never across one: no scrap of the sheet,
-  a clue or a row left under it. On a
-  laptop the sheet stays whole under the head however far the page moves. The crowd's shares fill in
-  behind each answer. After a choice's words, in this order: „ти“, the share, the ✓ or ✕, in one box (`.row-end`) on a
-  line with them, or together on the line under them, at the row's end, where they'd squeeze the words (with large
-  text, in the row's foot). An order's value and its ✓ or ✕ are such a box too, never broken.
-- **Each kind:** true-or-not, two side by side, answered with the ✓ or ✕ beside the word and „ти“ under the player's
-  wrong one; order, its four rows of 48px picked up and put down or dragged by their grip, answered as the right order — a row
-  in place with a solid ✓, one out of place hollow and dashed with „при теб: 3-то“ under its words, its value and ✕
-  at its end; match, two columns from their tops, the left lettered А–Г and a right one joined taking its left one's
-  letter (never colour), each letter on its cell's edge where the line joins it (with few words to a line, one column
-  over the other, the letters beside the words, no lines); split, a card sent left or right, each group's arrow beside
-  its name; clues (switched off since 2026-11-23: no game deals new ones, and none is written; the screen stays for a
-  game that dealt one before), coming out as their time does, those still to come in one line („Още 2 подсказки: след
-  10 с и 20 с“); number, typed on the game's own pad (keys
-  44px at the least; with large text what's typed stays in sight under the head), answered as what was said, the
-  answer (not again where it was spot on), and both on a scale with its key (the answer a filled square; „ти,
-  вярно“ a filled disc, „ти, близо“ half filled, „ти“ hollow), nothing else (how everyone guessed is said under the verdict; its chart is the review's: the player's own bar outlined as their disc is, one beyond the chart's range named at its end, „1900 лв. →“). Pairs or groups
-  whose time ran out with nothing given show the right ones with a ✓ in a ring: none of it the player's.
-- **The answer** (`.after`): under the answers, never over them; on a phone at the screen's foot, edge to edge, a
-  surface. The page moves once (run.ts, `settle`), as little as it can: to show the verdict over „Напред“ (under an
-  order's rows, and with large text, the fact's first line too, whole, or where the verdict leaves it no room the fact
-  whole under „Напред“, a scroll away), and the fact's first two lines where that leaves the player's row and the
-  right one (an order's rows) clear of the head. Where the panel goes on past the screen's foot, „Напред“ stays there on a foot of the panel's colour down
-  to its edge (`.after-foot`), what goes on under it fading out over it: nothing shows under it. In it, the verdict,
-  a choice
-  missed its right answer in words („Вярно е: Съединението.“; not a choice of pictures, each named under it, nor
-  where the question names it), how many got it, „Записано с мастило · тема „История““
-  for ink, on a question of the date „На този ден“ and what happened that day, „Знаеше ли?“ and the fact, a picture's credits (a choice of pictures' too, here where nothing covers
-  them), and „Напред“ (the one action).
-- **Verdicts** are a fixed set, never an answer's own word: „Точно!“, „Вярно!“ (a number near enough to count, not
-  spot on), „Не е това.“, „Близо, но не се брои.“, „Времето изтече.“ The verdict's sign is ink: a filled disc with ✓, a half-filled disc, a ✕ or a clock in a dashed
-  ring.
-- **Leaving** while a question's time runs asks in a sheet at the foot („Остани“, „Излез“).
+- **The head** (`.question-head`): the cross out („Към Днес“: a round button of the stage's deep colour), the pips a
+  question each (lime with ✓ right, outlined with ✕ missed, white the one asked, faint the ones to come; Повторение's
+  in grey), and the count big in the display face: „4/10“ to the eye, „4 от 10“ aloud. Nothing counts right answers
+  in a row.
+- **The clock** is the asked pip draining, and nothing more until its last ten seconds (five, for a clock of ten):
+  then the red chip „7 с“ in the count's place, its tick heard. Gone once answered.
+- **The question** (`.q-head`): its chapter's glyph and „Брой 31 · История“ (Повторение: „Повторение · История“, and
+  under it „В молив от 29 ноември“, the day the fact was last met), small capitals in the display face; a true-or-not
+  „Вярно или не?“; then the question, white and big (`.q-text`), whole (on a phone at the usual text from 375 × 600 cut
+  to leave every row in sight, at a whole word with „…“: a tap on it reads it all). A picture under it, never under
+  120px; its credits after the answer, on one line („Снимки: …“, an author once for all of theirs).
+- **Answers** (`.option`) are paper on the stage, 60px rows with a hard shadow of the stage's deep colour, the letter
+  in a box (А–Г; keys 1–4, or the letters, answer on a computer, never drawn on a button). No focus ring before a tap
+  (only `:focus-visible`, the keyboard's). A true-or-not is two big words side by side; a number is typed on the
+  game's own paper pad with „Готово“ in its corner; an order's rows are picked up and put down or dragged; pairs are
+  two columns joined by a line, the right one taking its left one's letter; a split's cards go left or right.
+- **Answered:** the right row lime edge to edge with its ✓ (its letter on the lime), the player's wrong one paper with
+  ✕, its words struck through (never the letter: it isn't the answer), the rest faint. An order says each row's place
+  („мястото му е 2-то“); pairs, the right pairs and what the player gave; a number, the answer big on lime with the
+  player's „Ти: 1990 · на 2 години“ under it, and under the fact „Как гадае България“: a chart of the guesses, the
+  answer's bar lime, the player's gold, „Ти си по-близо от 60 % от България.“
+- **The verdict** (`.q-said`), over the fact: a fixed set in the display face, big, never an answer's own word:
+  „Точно!“, „Вярно!“ (a number near enough to count), „Близо“, „Не е това“, „Времето изтече“; in Повторение
+  „Сега го знаеш!“ and „Пак не е това“. Under it the crowd's line („75 % от България го знаят“), or Повторение's
+  („Вече е с мастило“, „Остава в молив още седмица“), or a question given up's („Излезе, без да отговориш.“).
+- **The fact** (`.q-fact`): ink is a paper card with the chapter's colour down its left edge, „Знаеш го · История“
+  and „+1“ on a tab, the answer in words where a few words hold it, on a question of the date „На този ден.“ and what
+  happened, then the fact. A miss is pencil: the card hatched grey, „В молив · История“ and „Повторение след седмица“.
+- **„Напред“** is a paper slab in the page's flow under the answers, never a sheet stuck over them; nothing moves on
+  by itself: the game waits for it (or Enter). On the last question it says „Виж деня си“: the day's ten go to the
+  result, Повторение back to Днес (it has no end of its own). The page moves for an answer only to bring the verdict
+  into sight, if it's above or below the screen.
+- **Leaving** while a question's time runs asks on a paper sheet („Остани“, „Излез“); the question left comes back
+  first, once, in the run's frame: „Без отговор“, its answer marked, its fact in pencil, „Напред“.
+- **Offline:** the answer is sent again quietly; after a few tries the line under the answers says so, with „Опитай
+  пак“ on paper.
 
 ## Fit and large text
 
@@ -566,8 +538,8 @@ to show it whole; nothing over the question.
   answered right, wrong and close: `e2e/kinds.ts`, `e2e/bank.ts`): nothing scrolls sideways; Днес shows „Играй“
   whole and high; from 375 × 600 a question shows every answer or its pad and its action
   whole; at 320 × 568 every control is a scroll away, under nothing, the first answer in sight; a picture never under
-  120px; once answered, the player's row, the right one, the verdict and „Напред“ are in sight, nothing under „Напред“,
-  nothing under the panel nor a scrap under the head, the panel packed; a row's sign never on a line of its own, nor a punctuation mark.
+  120px; once answered, the verdict is in sight, the right row lime, and „Напред“ in the page's flow under the answers,
+  nothing over it; on a laptop the verdict beside the answers; a row's sign never on a line of its own, nor a punctuation mark.
 - **Large text:** the text grows with the browser's or the phone's setting (up to twice); the game has no size setting of its own. Everything is
   in rem from `<html>`; display type grows at half the rate (half px, half rem) and a big numeral is capped by the
   screen's width or height. One-column grids are `minmax(0, 1fr)`; a row of things wraps. `lib/prefs.ts` puts `tight`

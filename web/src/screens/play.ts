@@ -1,9 +1,7 @@
-// Повторение (/recall), the one game of the player's own beside the day's ten: its run, and its result.
+// Повторение (/recall), the one game of the player's own beside the day's ten: its run.
 
-import { news } from "../game/news.ts";
-import { reviewSheet } from "../game/results.ts";
 import { getReady, playRun, starting, startScreen, tabRun } from "../game/run.ts";
-import type { Reviewed, State } from "../game/types.ts";
+import type { State } from "../game/types.ts";
 import { ApiError, api, errorText } from "../lib/api.ts";
 import { type Child, h, lifetime, slot } from "../lib/dom.ts";
 import { type Heat, onStage } from "../lib/heat.ts";
@@ -11,8 +9,8 @@ import { backOut, byTap, entry, go, hold, mark, title } from "../lib/router.ts";
 import { player } from "../state.ts";
 
 /** Повторение (/recall): the facts in pencil back a week after they were last met, after the day's ten, a few at a
- * time (play/recall.go). Each answered right goes into the book in ink. Its result says so, and the way on is the
- * day's own result („Виж деня си“). */
+ * time (play/recall.go). Each answered right goes into the book in ink. It ends on its last question, the way on
+ * the day's own result („Виж деня си“). */
 export function recall() {
   title("Повторение");
   // On pencil's grey from its first moment: its start too, opened directly.
@@ -35,46 +33,12 @@ export function recall() {
   });
 }
 
-/** A recall played, on pencil's grey: how many are known now, what that wrote (ink, a grade risen: news), and the way
- * on, the day's own result. Its questions a quiet tap away. */
-function recalled(s: State, _again: () => void, just: boolean): Child {
-  onStage("pen");
-  const open = () =>
-    reviewSheet({
-      load: () => api<{ questions: Reviewed[] }>("GET", `/api/runs/${s.id}/review`).then((r) => r.questions),
-      of: `Повторение · ${s.rights} от ${s.total}`,
-    });
-  return h(
-    "section",
-    { class: "screen recall-end" },
-    h("p", { class: "kicker" }, "Повторение"),
-    h(
-      "h1",
-      { class: "score" },
-      h("b", { class: "score-n" }, String(s.rights)),
-      h("span", { class: "score-of" }, `от ${s.total}`),
-    ),
-    h("p", { class: "recall-end-said" }, recalledLine(s.rights, s.total)),
-    just ? news(s.id) : null,
-    h("a", { class: "btn primary big", href: "/" }, "Виж деня си"),
-    h("button", { class: "link tap", type: "button", "aria-haspopup": "dialog", onclick: open }, "Прегледай въпросите"),
-  );
-}
-
-/** What a recall wrote: the facts known now in ink, those missed back in a week. A recall is a few (play.RecallMost),
- * so its counts are said in words: „Два факта вече са с мастило. Един остава в молив и ще се върне след седмица.“ */
-export function recalledLine(right: number, total: number): string {
-  const words = ["", "Един", "Два", "Три"];
-  const say = (n: number) => words[n] ?? String(n);
-  const missed = total - right;
-  const inked = right === 1 ? "Един факт вече е с мастило." : right ? `${say(right)} факта вече са с мастило.` : "";
-  const back =
-    missed === 1
-      ? `${right ? "Един остава" : "Остава"} в молив и ще се върне след седмица.`
-      : missed
-        ? `${right ? say(missed) : missed === 2 ? "И двата" : missed === 3 ? "И трите" : "Всички"} остават в молив и ще се върнат след седмица.`
-        : "";
-  return [inked, back].filter(Boolean).join(" ");
+/** A recall played: it ends on its last question, with „Виж деня си“ (run.ts), and that's where it goes, the day's
+ * own result in place of the recall's page, whose game is over (back never comes to it again). What it wrote in the book
+ * is told there, as the news of a game whose result never showed (play/told.go). */
+function recalled(): Child {
+  go("/", true);
+  return null;
 }
 
 /** A run of the player's own, as its screen plays it: what it's called and is (`name`, `lead`), how a new one starts

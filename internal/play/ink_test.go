@@ -63,6 +63,9 @@ func TestHistoryQueriesGoByThePlayer(t *testing.T) {
 		if p := plan(recallDueSQL, 1, 0); strings.Contains(p, "answers_question") || !strings.Contains(p, byKey) {
 			t.Errorf("%s: recallDueSQL goes by everyone's answers to a question:\n%s", stats, p)
 		}
+		if p := plan(pencilledSQL, 1, "his-001", 2); strings.Contains(p, "answers_question") || !strings.Contains(p, byKey) {
+			t.Errorf("%s: pencilledSQL goes by everyone's answers to a question:\n%s", stats, p)
+		}
 		// Its first half goes by the question on purpose (the few answers before the day); the second, by the player.
 		if p := plan(metBeforeSQL, "his-001", 1, 0, 0, 1); strings.Count(p, "answers_question") > 1 ||
 			!strings.Contains(p, byKey) {

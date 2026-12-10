@@ -65,7 +65,7 @@ test("while it asks, keys are the ask's: none answers the question behind it, of
   const unanswered = async (n: number) => {
     await page.evaluate(() => new Promise((on) => setTimeout(on, 300)));
     expect(sent).toEqual([]);
-    await expect(page.locator(".verdict")).toHaveCount(0);
+    await expect(page.locator(".q-word")).toHaveCount(0);
     await expect(page.locator(".question-head")).toContainText(`${n} от 3`);
   };
 
@@ -91,7 +91,7 @@ test("while it asks, keys are the ask's: none answers the question behind it, of
   await page.keyboard.press("Escape");
   await expect(page.getByText(asked)).toBeHidden();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".verdict")).toBeVisible();
+  await expect(page.locator(".q-word")).toBeVisible();
   expect(sent).toHaveLength(1);
   sent.length = 0;
   await moveOn(page);
@@ -108,7 +108,7 @@ test("while it asks, keys are the ask's: none answers the question behind it, of
     await page.keyboard.press("Escape");
     await expect(page.getByText(asked)).toBeHidden();
     await page.keyboard.press("1");
-    await expect(page.locator(".verdict")).toBeVisible();
+    await expect(page.locator(".q-word")).toBeVisible();
     expect(sent).toHaveLength(1);
     sent.length = 0;
     if (n === 2) await moveOn(page);
