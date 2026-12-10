@@ -243,7 +243,7 @@ const factsRule = `WITH met AS (
 		SELECT a.question_id, a.at, a.run_id,
 			a.is_right AND (r.kind = 'day' AND NOT r.pencil AND a.at = m.at OR r.kind = 'recall') AS ink
 		FROM runs r CROSS JOIN answers a ON a.run_id = r.id CROSS JOIN met m ON m.question_id = a.question_id
-		WHERE r.user_id = ?1 AND r.shadow <> 1 AND NOT coalesce(json_extract(r.questions, '$[' || a.n || '].void'), 0)),
+		WHERE r.user_id = ?1 AND r.kind IN ('day', 'recall') AND r.shadow <> 1 AND NOT coalesce(json_extract(r.questions, '$[' || a.n || '].void'), 0)),
 	ranked AS (
 		SELECT *, row_number() OVER (PARTITION BY question_id ORDER BY ink DESC, at, run_id) AS k FROM meets)
 	INSERT INTO facts (user_id, question_id, ink, at, run_id)

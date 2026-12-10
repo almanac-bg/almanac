@@ -20,7 +20,7 @@ func (w *world) knows(user int64, ids ...string) {
 // knowsAt is knows from a time on.
 func (w *world) knowsAt(user, at int64, ids ...string) {
 	w.t.Helper()
-	res, err := w.db.Write.Exec(`INSERT INTO runs (user_id, kind, questions, started_at, finished_at) VALUES (?, 'chapter', '[]', 0, 0)`, user)
+	res, err := w.db.Write.Exec(`INSERT INTO runs (user_id, kind, pencil, questions, started_at, finished_at) VALUES (?, 'day', 1, '[]', 0, 0)`, user)
 	if err != nil {
 		w.t.Fatal(err)
 	}

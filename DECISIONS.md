@@ -79,6 +79,9 @@ packages' doc comments; this file holds only what must not drift.
     player's grades are on their profile and in their Алманах, never with their name nor on their face (the owner,
     2026-11-22, „махни печата от аватара навсякъде“); no seal is worn, none chosen. No check against guessing: a grade
     claims nothing a count doesn't hold. A seal's reward is the seal itself: it unlocks no face.
+  - **The book is the issue's and Повторение's alone** (the owner, 2026-12-10): a fact met in a game of a kind that
+    went (a chapter's game, a duel) is no part of it, and doesn't come back in Повторение; those were in pencil only,
+    so no grade changes (migration 0137).
   - **The Алманах is a book** (the owner, 2026-12-09, v7), on the night blue: its title page (whose book, „знам“,
     „в молив“, the days in a row) and its contents, a line a chapter (the seal, the name, dots, the grade in words and
     its ink), and beside it (under it on a phone) the chapter last written in; a chapter is a leaf of the book, its

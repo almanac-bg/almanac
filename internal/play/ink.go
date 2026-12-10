@@ -35,8 +35,9 @@ import (
 var shadowWrites = `r.shadow <> ` + strconv.Itoa(ShadowScript)
 
 // factsRule writes a player's book (?1) from their answers by the rule above, the whole of it: the first time they met
-// each question (any answer, any game), and of their answers that write, for each question the one that's ink if any
-// is (right, in a day's issue, at that first meeting), else the first.
+// each question (any answer, any game), and of their answers in the day's issue or Повторение (the book holds those
+// alone: a game of a kind that went, a chapter's or a duel's, writes nothing in it, the owner, 2026-12-10), for each
+// question the one that's ink if any is (right, in a day's issue, at that first meeting), else the first.
 //
 // It runs inside the one writer (a game found a script's, a merge), so both joins go from the player's runs
 // (runs_user) to their answers by its key, and CROSS JOIN keeps that order whatever the statistics say: left to the
@@ -50,7 +51,7 @@ var factsRule = `WITH met AS (
 		SELECT a.question_id, a.at, a.run_id,
 			a.is_right AND (r.kind = 'day' AND NOT r.pencil AND a.at = m.at OR r.kind = 'recall') AS ink
 		FROM runs r CROSS JOIN answers a ON a.run_id = r.id CROSS JOIN met m ON m.question_id = a.question_id
-		WHERE r.user_id = ?1 AND ` + shadowWrites + ` AND NOT ` + voidAt + `),
+		WHERE r.user_id = ?1 AND r.kind IN ('day', 'recall') AND ` + shadowWrites + ` AND NOT ` + voidAt + `),
 	ranked AS (
 		SELECT *, row_number() OVER (PARTITION BY question_id ORDER BY ink DESC, at, run_id) AS k FROM meets)
 	INSERT INTO facts (user_id, question_id, ink, at, run_id)
@@ -99,8 +100,8 @@ const arenaMetRule = `UPDATE facts SET ink = 0 WHERE user_id = ?1 AND ink AND (E
 // It says whether it wrote the fact in ink (Result.Ink: the run says so).
 func (g *Game) writeFact(tx *sql.Tx, r *run, at int64, right bool) (bool, error) {
 	p := r.picks[r.now()]
-	if r.shadow == ShadowScript || p.Void {
-		return false, nil
+	if r.shadow == ShadowScript || p.Void || r.kind != "day" && r.kind != "recall" {
+		return false, nil // the book is the issue's and Повторение's alone (factsRule)
 	}
 	ink := false
 	switch {
