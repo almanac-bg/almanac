@@ -25,7 +25,15 @@ import { play, playAnswer, playCount } from "../lib/sound.ts";
 import { dateWords, issueOf } from "../lib/words.ts";
 import { cover, playingWhile } from "../state.ts";
 import { avatar, chapterName, dayMasthead, failure, glyph, pictureCredit, textWords, type VerdictKind } from "../ui.ts";
-import { answering, type Countdown, countdown, liveRegion, type Say, spokenVerdict } from "./answering.ts";
+import {
+  answering,
+  type Countdown,
+  countdown,
+  liveRegion,
+  type Problem,
+  type Say,
+  spokenVerdict,
+} from "./answering.ts";
 import { bigLine, dareWords, goWords, type LinkDare, linkFact, scoreWords, sharer } from "./link.ts";
 import { percent, withOwn } from "./numbers.ts";
 import {
@@ -571,8 +579,9 @@ function category(s: State, chapter: string, onThisDay = false): Child {
 /** A question's clock (the time is the server's; `left` counts it down): the pip being asked drains as it runs, white,
  * and red for its last seconds (the last ten, or five of a question of ten seconds or less), when a red chip with
  * the seconds takes the count's place. The clock is silent until the last ten seconds: then a soft tick a second,
- * and for the last five a beep a second, a step higher each. Once answered it stops where it is, and the count is
- * back. */
+ * and for the last five a beep a second, a step higher each. Once an answer is given (`locked`: at the tap, whatever
+ * the line does after it) it stops where it is, and the count is back; refused (the options free again), it runs on
+ * from where the time is. */
 function runClock(
   leftMs: number,
   limitMs: number,
@@ -584,17 +593,18 @@ function runClock(
   const fill = h("b", { class: () => (late() ? "q-drain late" : "q-drain") });
   fill.style.transform = `scaleX(${leftMs / limitMs})`;
   // It runs from where the time is when it first can (a busy first frame starts it late, not behind), to the end.
-  const end = performance.now() + leftMs;
   let run: Animation | undefined;
-  requestAnimationFrame(() => {
-    const rest = Math.max(0, end - performance.now());
+  const drain = () => {
+    const rest = Math.max(0, left.ms());
     if (locked.peek() || !fill.animate) return;
+    run?.cancel();
     run = fill.animate([{ transform: `scaleX(${rest / limitMs})` }, { transform: "scaleX(0)" }], {
       duration: rest,
       easing: "linear",
       fill: "forwards",
     });
-  });
+  };
+  requestAnimationFrame(drain);
   effect(() => {
     const n = left();
     if (n <= 0 || n > 10 || locked.peek() || !tickOn.peek()) return;
@@ -605,6 +615,7 @@ function runClock(
   // on the document's timeline to the run's end).
   effect(() => {
     if (locked()) run?.pause();
+    else if (run?.playState === "paused") drain();
   });
   onCleanup(() => run?.cancel());
   const chip = h(
@@ -737,29 +748,30 @@ function question(
     go();
   };
 
-  // The answer, as every game's goes (answering.ts): once, locked at the tap, sent again quietly a few times while it
-  // doesn't get through (the clock running on in sight: it stops once the answer is taken, as the server takes the
-  // time it came in), and only then said under the answers, with „Опитай пак“ (tried again by itself as the line
-  // comes back). When the time is up, whatever has been put in (or nothing) is the answer. What the player chose stays
-  // chosen a moment, however quick the line, before the answer shows. Whether it was given within the question's
-  // time, by this screen's clock, goes with it, as it was at the first send: the server takes one that was, should
-  // the line make it late (play/late.go). The time-up's own send is within it (a timer fires a moment after).
+  // The answer, as every game's goes (answering.ts): once, locked at the tap, the clock stopped there, and sent again by
+  // itself while it doesn't get through, a moment in said under the answers. When the time is up, whatever has been
+  // put in (or nothing) is the answer. What the player chose stays chosen a moment, however quick the line, before the
+  // answer shows. Whether it was given within the question's time, by this screen's clock, goes with it, as it was at
+  // the first send: the server takes one that was, should the line make it late, for a while (play/late.go); one that
+  // reaches it later still shows as the answer that didn't come in time (lost), never as a time run out. The
+  // time-up's own send is within it (a timer fires a moment after). Each send waits a little longer for its reply
+  // than the one before: a slow line's still comes.
   let held = 0;
   let inTime: boolean | undefined;
   const ans = answering<Result>({
     view: q.view,
     leftMs: q.leftMs,
-    post: (answer): Promise<Result> => {
+    post: (answer, n): Promise<Result> => {
       held ||= answer === null ? 1 : performance.now() + holdMs;
       inTime ??= ans.left.ms() > -1000;
       return api<Result>(
         "POST",
         `/api/runs/${s.id}/answer`,
         via ? { n: q.n, answer, inTime, via } : { n: q.n, answer, inTime },
+        { timeout: Math.min(15_000, 5000 * 1.5 ** (n - 1)) },
       );
     },
     open: () => !over,
-    tries: 3,
     sendNone: true,
     focus: true,
     say,
@@ -774,18 +786,20 @@ function question(
       taken(res.state);
       const wait = held - performance.now();
       if (wait > 0 && !calm.peek()) await new Promise((on) => at(wait, () => on(null)));
-      // The answer the server has: another tab's, given first, if so.
-      reveal(res, res.taken === undefined ? answer : res.taken);
+      // The answer the server has: another tab's, given first, if so. One given in time that the server has none of
+      // (it came past the time the server takes it in) didn't reach it in time: it shows as such, with no answer.
+      const has = res.taken === undefined ? (res.timedOut ? null : answer) : res.taken;
+      reveal(res, has, answer !== null && has === null && inTime === true);
     },
   });
   const asked = ans.asked;
   ans.heading.classList.add("q-text");
   effect(() => {
     const p = ans.problem();
-    problem.show(() => (p ? failure(p.err, p.retry ?? undefined, wayOut(p.err)) : null));
+    problem.show(() => (!p ? null : p.sending ? sendingLine(p) : failure(p.err, p.retry ?? undefined, wayOut(p.err))));
   });
 
-  const clock = runClock(q.leftMs, q.limitMs, ans.left, ans.stopped);
+  const clock = runClock(q.leftMs, q.limitMs, ans.left, ans.locked);
   let progress = trail(s.trail, s.total, q.n, clock.fill, recall);
   const head = h(
     "header",
@@ -798,8 +812,10 @@ function question(
   const verdict = h("div", { class: "q-verdict", hidden: true });
 
   // The answer shows in beats (DESIGN.md, Motion): the player's own answer judged, its sound and its pip; then the
-  // right one (if it wasn't theirs), the verdict on the stage, the fact on its paper and the way on.
-  const reveal = (res: Result, answer: Answer | null) => {
+  // right one (if it wasn't theirs), the verdict on the stage, the fact on its paper and the way on. An answer given in
+  // time that didn't reach the server in time (`lost`) shows as none, and says so: the time didn't run out on the
+  // player.
+  const reveal = (res: Result, answer: Answer | null, lost = false) => {
     const kind = kindOf(res, answer);
     asked.reveal(res.reveal, answer, at, kind);
     const now = trail(res.state.trail, s.total, -1, null, recall);
@@ -808,18 +824,20 @@ function question(
     progress = now;
     playAnswer(kind);
     const right = kind === "right" || kind === "exact";
-    const word = verdictWord(kind, q.view.type, recall);
+    const word = lost ? "Не стигна" : verdictWord(kind, q.view.type, recall);
     if (linked) {
       say(spokenVerdict(kind, q.view, res.reveal));
       at(beats.fact + linkPause, () => linked(res));
       return;
     }
     at(beats.right, () => {
-      const known = recall
-        ? right
-          ? "Вече е с мастило"
-          : "Остава в молив още седмица"
-        : knownLine(res.reveal.crowd, right);
+      const known = lost
+        ? lostLine
+        : recall
+          ? right
+            ? "Вече е с мастило"
+            : "Остава в молив още седмица"
+          : knownLine(res.reveal.crowd, right);
       const credit = res.reveal.credits?.length ? creditsWords(res.reveal.credits) : null;
       append(verdict, [
         h(
@@ -846,7 +864,7 @@ function question(
       page.classList.add("revealed");
       // Answered, a question cut to fit its rows is whole again (answering.ts, clamp).
       ans.heading.dispatchEvent(new Event("refit"));
-      say(right ? word : `${word}. ${spokenAnswer(q.view, res.reveal)}`.trim());
+      say(right ? word : `${lost ? lostLine : `${word}.`} ${spokenAnswer(q.view, res.reveal)}`.trim());
       // A run's result sounds its own end as it lands (results.ts).
       due = back ? () => open("/recall") : res.state.done ? reload : next;
       // Where answering took the focus away with it (a pad, a list, a deck gone for their answer), it goes to the way
@@ -990,6 +1008,21 @@ function linkResult(l: LinkDare, q: Shown, res: Result, rest: number, guest: boo
 
 /** How long what the player chose stays chosen before the answer shows, however quick the line. */
 const holdMs = 280;
+
+/** Under „Не стигна“: an answer given in time that reached the server past the time it takes one in. */
+const lostLine = "Отговорът ти не стигна до нас навреме.";
+
+/** Under the answers while the answer is being sent again by itself (answering.ts), what's wrong, as it is: no line,
+ * the server's trouble (never the player's line for that), or, past the time the server takes it in, that it didn't
+ * reach the server in time (it's still sent, for what became of it). */
+function sendingLine(p: Problem): Child {
+  const words = !p.inTime
+    ? lostLine
+    : p.err.status >= 500
+      ? "При нас има прекъсване. Пращаме отговора ти пак…"
+      : "Няма връзка със сървъра. Пращаме отговора ти пак…";
+  return h("div", { class: "stack failure" }, h("p", { role: "alert" }, words));
+}
 
 function kindOf(r: Result, given: Answer | null): VerdictKind {
   if (r.timedOut || given === null) return "time";

@@ -2,12 +2,32 @@ package play
 
 import (
 	"encoding/json"
+	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/almanac-bg/almanac/internal/bank"
 )
+
+// The screen sends an answer again by itself, quickly, for as long as the server takes it as given in time
+// (web/src/game/answering.ts, lateGraceMs), and says when it no longer would: the two are one.
+func TestLateGraceIsTheClients(t *testing.T) {
+	src, err := os.ReadFile("../../web/src/game/answering.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`export const lateGraceMs = ([0-9_]+);`).FindSubmatch(src)
+	if m == nil {
+		t.Fatal("answering.ts has no lateGraceMs")
+	}
+	ms, err := strconv.Atoi(strings.ReplaceAll(string(m[1]), "_", ""))
+	if err != nil || time.Duration(ms)*time.Millisecond != LateGrace {
+		t.Errorf("the client's lateGraceMs is %s, LateGrace %v", m[1], LateGrace)
+	}
+}
 
 // The clock is a base for the kind and a slow reader's time to read the question, never under the kind's floor: 20 s
 // for a true-or-not, 35 s for a choice or a number, 60 s for an order, a match, a split or clues; and never over

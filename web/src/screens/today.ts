@@ -26,7 +26,7 @@ import type { Board, Mark, Reviewed, Score, State } from "../game/types.ts";
 import { api, errorText, keepAnswer, lastOf, serverNow } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
 import { dayInBulgaria, hourInBulgaria } from "../lib/day.ts";
-import { type Child, h, lifetime, onCleanup, type Signal, signal, slot, when } from "../lib/dom.ts";
+import { type Child, h, lifetime, listen, onCleanup, type Signal, signal, slot, when } from "../lib/dom.ts";
 import { handToken } from "../lib/embedded.ts";
 import { reportProblem } from "../lib/errors.ts";
 import { onStage } from "../lib/heat.ts";
@@ -450,7 +450,9 @@ export function today() {
       h(
         "div",
         { class: "today-side" },
-        issueGo(marks.length, failed, first),
+        issueGo(marks.length, failed, first, () => {
+          failed = "";
+        }),
         h("div", { class: "notices" }, notices),
         first ? null : waiting(t, marks.length, streakSaid),
         first ? null : untold(t),
@@ -570,12 +572,18 @@ function listWords(names: string[]): string {
 /** From how many players today's count is said on the cover: below it, a count says little but that it's early. */
 const crowdFrom = 100;
 
-/** Under the issue's dial (whose middle has the action): what went wrong starting it (`error`), and for a new
- * visitor the way out of an app's own browser and that it needs no profile. */
-function issueGo(at: number, error: string, first: boolean): Child {
+/** Under the issue's dial (whose middle has the action): what went wrong starting it (`error`: gone, and `clear`ed, as
+ * the line comes back), and for a new visitor the way out of an app's own browser and that it needs no profile. */
+function issueGo(at: number, error: string, first: boolean, clear: () => void): Child {
+  const back = signal(false);
+  if (error)
+    listen(window, "online", () => {
+      clear();
+      back.set(true);
+    });
   return [
     first && !at ? coverExit() : null,
-    error ? h("p", { class: "bad", role: "alert" }, error) : null,
+    error ? h("p", { class: "bad", role: "alert", hidden: back }, error) : null,
     first && !at ? h("p", { class: "issue-words" }, "Без регистрация.") : null,
   ];
 }

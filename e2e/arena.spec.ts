@@ -95,6 +95,46 @@ test("a match: a question answered against the clock, its answer, and leaving it
   await expect(page.locator(".page .pod-you")).toContainText("Ти");
 });
 
+test("an answer the line drops is sent again while the question takes it; one that never got there says so", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await front(page);
+  // The line drops under the first answer twice (the browser none the wiser), then lets it through; under the second,
+  // for good.
+  let dropped = 0;
+  let through = 0;
+  let first: number | undefined;
+  await page.route(/\/api\/arena\/matches\/[^/]+\/answer$/, async (route) => {
+    const n = route.request().postDataJSON()?.n;
+    first ??= n;
+    if (n === first && dropped < 2) {
+      dropped++;
+      return route.abort("connectionrefused");
+    }
+    if (n !== first) return route.abort("connectionrefused");
+    through++;
+    return route.continue();
+  });
+  await page.getByRole("button", { name: "ИГРАЙ" }).click();
+  const now = page.getByRole("button", { name: "Почни веднага" });
+  await expect(now).not.toHaveClass(/off/);
+  await now.click();
+  const opts = page.locator(".opts .opt");
+  await expect(opts.first()).toBeVisible({ timeout: 15_000 });
+  await opts.first().click();
+  await expect(page.locator(".opts.reveal")).toBeVisible({ timeout: 25_000 });
+  expect(dropped).toBe(2);
+  expect(through).toBe(1);
+  await expect(page.locator(".foot .verdict")).not.toHaveClass(/late/);
+  // The second question: the answer never gets there, and the verdict says so.
+  await expect(page.locator(".opts:not(.reveal) .opt").first()).toBeVisible({ timeout: 30_000 });
+  await page.locator(".opts:not(.reveal) .opt").first().click();
+  await expect(page.locator(".opts.reveal")).toBeVisible({ timeout: 25_000 });
+  await expect(page.locator(".foot .verdict")).toContainText("Без отговор");
+  await expect(page.locator(".foot .verdict")).toContainText("отговорът ти не стигна до нас навреме");
+});
+
 test("two people: one waits in the ring, the other joins the same room, and both play the same question", async ({
   browser,
 }) => {

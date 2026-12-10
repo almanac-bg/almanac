@@ -3,16 +3,21 @@
 //
 // - The question takes the focus as it opens, so that a screen reader reads it first, and what's said as it goes (a
 //   clue come out, an answer's verdict) is said in one live region (liveRegion), there from the run's start.
-// - The options lock at the tap, and an answer goes once: never a second while one is on its way or in.
-// - An answer that doesn't get through (no line, the server for a moment) is sent again, the same, a few times and then
-//   said, with „Опитай пак“. The server takes an answer sent again, its reply lost, as the first.
-// - It's in once the server says so, by its reply. The clock stops then: the server took the time it came in.
+// - The options lock at the tap, and the clock stops there: the answer is given. It goes once: never a second while
+//   one is on its way or in.
+// - An answer that doesn't get through (no line, the server restarting, a phone between masts: whether the browser
+//   knows it or not) is sent again by itself, the same, every second or two, for as long as the server takes it as
+//   given in time (lateGraceMs past the question's time: play/late.go), and after that less often, until its reply
+//   comes: what became of it. A moment in, what's wrong is said under the answers, truthfully: no line, or the
+//   server's, or, past that time, that the answer didn't reach the server in time. The server takes an answer sent
+//   again, its reply lost, as the first.
+// - It's in once the server says so, by its reply.
 // - Refused (a „no“ of the server's, not that it's too late): said, and the options are free again while the question
 //   has time. Too late: said, and that's that.
 // - The time is the server's: the clock follows it as the server's view says otherwise (a question shown again after
 //   a restart), and what's been put in when it runs out is the answer.
 
-import { ApiError, errorText, passing, tries } from "../lib/api.ts";
+import { ApiError, errorText, tries } from "../lib/api.ts";
 import { append, effect, h, lifetime, listen, onCleanup, type Signal, signal, untracked } from "../lib/dom.ts";
 import { type VerdictKind, verdictSays } from "../ui.ts";
 import { type Asked, ask, spokenAnswer, wholeWords } from "./questions.ts";
@@ -93,29 +98,36 @@ export function countdown(ms: number, out?: () => void, stopped?: () => boolean)
   return c;
 }
 
-/** Where a question's answer is: none yet (or refused: free again), on its way, in, or not to be (too late; a run's,
- * given up on after its tries, until „Опитай пак“). */
+/** Where a question's answer is: none yet (or refused: free again), on its way, in, or not to be (too late). */
 type Step = "" | "sending" | "taken" | "closed";
 
-/** What went wrong with the answer: the error, and the way to send it again where that can help (a run's „Опитай
- * пак“; null otherwise). */
+/** How long past a question's time the server still takes an answer this screen gave within it (play.LateGrace:
+ * TestLateGraceIsTheClients). */
+export const lateGraceMs = 15_000;
+
+/** How long an answer is sent again quietly before what's wrong is said. */
+const sayAfterMs = 2500;
+
+/** What went wrong with the answer: the error; the way to send it again where that can help (null: none); and
+ * whether it's being sent again meanwhile, by itself (`sending`: the line or the server down, for now), and if so,
+ * whether the server would still take it as given in time (`inTime`). */
 export interface Problem {
   err: ApiError;
   retry: (() => void) | null;
+  sending?: boolean;
+  inTime?: boolean;
 }
 
 export interface AnswerSpec<R> {
   /** The question as it opens, and its time left. */
   view: View;
   leftMs: number;
-  /** Sends the answer once (null: none, the time up or the question given up); resolves with the server's reply. */
-  post: (answer: Answer | null) => Promise<R>;
-  /** Whether the question still takes an answer, as far as this screen knows. An answer that doesn't get through is
-   * sent again only while it does. */
+  /** Sends the answer once (null: none, the time up or the question given up), the `n`th time; resolves with the
+   * server's reply. */
+  post: (answer: Answer | null, n: number) => Promise<R>;
+  /** Whether the question still takes an answer, as far as this screen knows (its screen still there). An answer that
+   * doesn't get through is sent again only while it does. */
   open: () => boolean;
-  /** How many times an answer is tried before what's wrong is said, with „Опитай пак“; none: again and again while
-   * the question is open. */
-  tries?: number;
   /** When the time runs out with nothing put in, that's sent as no answer (its answer shows at once); else the options
    * just lock. */
   sendNone?: boolean;
@@ -134,12 +146,10 @@ export interface Answering<R> {
   heading: HTMLElement;
   /** The answering part (options, a pad …), under the question. */
   asked: Asked;
-  /** No answer can be given now: one is on its way or in, or the time is up. */
+  /** No answer can be given now: one is on its way or in, or the time is up. The clock stops with it. */
   locked: Signal<boolean>;
   /** The answer is in (by the server's reply). */
   taken: () => boolean;
-  /** The clock stopped: the answer is in. */
-  stopped: Signal<boolean>;
   /** The seconds left. */
   left: Countdown;
   /** What went wrong with the answer, while it's not in (null: nothing). */
@@ -159,27 +169,34 @@ export function answering<R>(spec: AnswerSpec<R>): Answering<R> {
     if (st.step.peek() !== "") return Promise.resolve(undefined);
     return go(answer);
   };
+  const asError = (e: unknown) => (e instanceof ApiError ? e : new ApiError("server", errorText(e)));
   const go = async (answer: Answer | null): Promise<R | undefined> => {
     st.step.set("sending");
     st.problem.set(null);
+    const began = performance.now();
+    // Whether the server would still take it as given in time, by this screen's clock.
+    const inTime = () => left.ms() > -lateGraceMs;
     try {
-      const reply = await tries(() => spec.post(answer), {
-        // Not again once the question has moved on.
+      const reply = await tries((n) => spec.post(answer, n), {
+        // Not again once the question's screen is gone.
         open: () => untracked(spec.open),
-        pause: spec.tries ? 800 : 500,
-        max: spec.tries ?? Number.POSITIVE_INFINITY,
+        pause: 1000,
+        max: Number.POSITIVE_INFINITY,
+        most: () => (inTime() ? 2000 : 8000),
+        failed: (e) => {
+          if (performance.now() - began >= sayAfterMs)
+            st.problem.set({ err: asError(e), retry: null, sending: true, inTime: inTime() });
+        },
       });
       st.step.set("taken");
       if (!life.aborted) spec.taken?.(reply, answer);
       return reply;
     } catch (e) {
-      const err = e instanceof ApiError ? e : new ApiError("server", errorText(e));
+      const err = asError(e);
       if (!life.aborted && spec.handles?.(err)) return undefined;
-      const late = !untracked(spec.open);
-      const retry = !late && passing(err) ? () => void go(answer) : null;
-      st.problem.set({ err, retry });
-      // Refused, not late: the options are free again (while there's time). Late, or given up on: not.
-      st.step.set(late || retry ? "closed" : "");
+      st.problem.set({ err, retry: null });
+      // Refused, while the question is there: the options are free again (while there's time). Its screen gone: not.
+      st.step.set(untracked(spec.open) ? "" : "closed");
       return undefined;
     }
   };
@@ -196,9 +213,7 @@ export function answering<R>(spec: AnswerSpec<R>): Answering<R> {
     () => untracked(taken),
   );
 
-  const stopped = signal(false);
   effect(() => locked.set(st.step() !== "" || taken() || left() <= 0 || !spec.open()));
-  effect(() => stopped.set(taken()));
   // Free again after a refusal: what was picked isn't any more.
   let was = locked.peek();
   effect(() => {
@@ -221,7 +236,6 @@ export function answering<R>(spec: AnswerSpec<R>): Answering<R> {
     asked,
     locked,
     taken,
-    stopped,
     left,
     problem,
     send,
