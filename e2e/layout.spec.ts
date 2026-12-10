@@ -333,13 +333,13 @@ async function offSyllable(page: Page, selector: string): Promise<string[]> {
 }
 
 /** What of a place is wrong at this size: the page sideways, a name cut or run into its neighbour (play.ts), a short
- * word of a name or a button broken, a friend's „Премахни“ or a tab past the screen's edge, a place's name at the foot
+ * word of a name or a button broken, a friend's „Премахни“ past the screen's edge, a place's name at the foot
  * cut („Алмана…“). */
 async function placeFlaws(page: Page): Promise<string[]> {
-  const names = ".friend-name, .segmented button, .friend-act, .places-foot a";
+  const names = ".friend-name, .friend-act, .places-foot a";
   const off = await page.evaluate(() => {
     const out: string[] = [];
-    for (const e of document.querySelectorAll(".friend-act, .segmented button"))
+    for (const e of document.querySelectorAll(".friend-act"))
       if (e.getBoundingClientRect().right > innerWidth + 1) out.push(`off the screen's edge: ${e.textContent}`);
     for (const a of document.querySelectorAll(".places-foot a"))
       if (a.scrollWidth > a.clientWidth + 1 || getComputedStyle(a).textOverflow === "ellipsis")
@@ -942,23 +942,6 @@ test("a switch in Настройки is its whole row to tap, words and all", as
   const was = await sounds.getAttribute("aria-checked");
   await sounds.locator("xpath=ancestor::label").locator(".switch-text").click();
   await expect(sounds).not.toHaveAttribute("aria-checked", was ?? "");
-});
-
-test("Настройки' three-way switch: every choice on one line, on a 320px phone too", async ({ page }) => {
-  for (const width of [320, 375]) {
-    await page.setViewportSize({ width, height: 740 });
-    await page.goto("/settings");
-    const choices = page.getByRole("radio");
-    await expect(choices.first()).toBeVisible();
-    const lines = await choices.evaluateAll((all) =>
-      all.map((b) => {
-        const r = document.createRange();
-        r.selectNodeContents(b);
-        return `${b.textContent}: ${r.getClientRects().length}`;
-      }),
-    );
-    expect(lines, `${width}px`).toEqual(lines.map((l) => l.replace(/\d+$/, "1")));
-  }
 });
 
 // Between a phone and a laptop (a tablet upright), the page a phone's column in the middle, the places' words in

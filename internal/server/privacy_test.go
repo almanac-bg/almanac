@@ -110,7 +110,7 @@ func TestPlainPagesFramed(t *testing.T) {
 		"/privacy": {`class="places-foot"`, `href="/friends"`, `<a class="back" href="/settings">`,
 			`<meta name="description" content="Какво пази АЛМАНАХ`, `<link rel="canonical" href="` + g.url + `/privacy">`},
 		"/privacy?from=signin": {`<a class="back" href="/signin">`, `<link rel="canonical" href="` + g.url + `/privacy">`},
-		"/mail/off?t=":         {`class="places-foot"`, `href="/friends"`, `<script src="/scheme.js">`},
+		"/mail/off?t=":         {`class="places-foot"`, `href="/friends"`, `<html lang="bg" data-heat="book">`},
 	} {
 		res, err := http.Get(g.url + path)
 		if err != nil {

@@ -1,7 +1,25 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { heatOf, stageColour } from "./heat.ts";
+import { scope } from "./dom.ts";
+import { heatOf, onStage, stageColour } from "./heat.ts";
+
+test("a screen stays on its stage when a part of it with a heat of its own goes, whatever comes in its place", () => {
+  // Днес's „…“ gave way to „Няма връзка“ off the stage, on the old page by Day or Night (review 2026-12-10).
+  const dataset: Record<string, string> = {};
+  Object.assign(globalThis, { document: { documentElement: { dataset }, querySelectorAll: () => [] } });
+  try {
+    const [, leave] = scope(() => onStage("pen"));
+    const [, partGoes] = scope(() => onStage("h1"));
+    assert.equal(dataset.heat, "h1");
+    partGoes();
+    assert.equal(dataset.heat, "pen", "the screen's own heat, under what replaces the part");
+    leave();
+    assert.equal(dataset.heat, undefined);
+  } finally {
+    Reflect.deleteProperty(globalThis, "document");
+  }
+});
 
 test("the day's ten climb three blue, three pink, three fire, and the tenth black", () => {
   assert.deepEqual(
