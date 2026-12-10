@@ -504,7 +504,7 @@ export async function cutOrOverlapping(page: Page): Promise<string[]> {
       if ((el as HTMLElement).offsetParent !== null) out.push(`a tag shown ${say(el)}`);
     // Inside its card: a seal's name, a friend's day, a chapter's words.
     for (const card of document.querySelectorAll(
-      ".seal-row, .friend, .duel-card, .chapter-stand, .entry, .way, .card-leaf",
+      ".seal-row, .friend, .duel-card, .chapter-stand, .entry, .way, .toc-row",
     )) {
       const box = card.getBoundingClientRect();
       for (const el of card.querySelectorAll("*")) {

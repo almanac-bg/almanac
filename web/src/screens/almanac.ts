@@ -1,16 +1,17 @@
-// Алманах, one of the three places: the player's book (DESIGN.md, Places). Its head — whose book it is, what ink and
-// grey mean — then its chapters, each a card in its colour with its seal as the badge and its ink („22 с мастило“),
-// in their numbers' order. A chapter (/almanac/<chapter>) is its head
-// on its sheet (the seal, its ink, the rank and the way to the next), „Игра по тема“, and its facts, ink and grey, the
-// latest first, a page at a time, found by their words. How well a player knows a chapter (mastery) is the game's own,
-// never shown.
+// Алманах, one of the three places: the player's book (DESIGN.md, Places), set as a book is. Its title page (whose book
+// it is, since when it's kept, what ink and grey mean), then its contents: a row a chapter, in their numbers' order, its
+// seal on the chapter's colour, „Глава 1“ over its name, its ink at the row's end as a page number stands, where it
+// stands under them, and down the page's edge the chapters' colours as a thumb index. A chapter (/almanac/<chapter>)
+// is its opening on its sheet (the seal, its ink, the rank and the way to the next), „Игра по тема“, and its pages:
+// the facts as numbered entries, ink and grey, the latest first, each with the pages it was checked on, a page at a
+// time, found by their words. How well a player knows a chapter (mastery) is the game's own, never shown.
 
 import type { Credit, Picture } from "../game/types.ts";
 import { api, lastOf, setIfNew } from "../lib/api.ts";
 import { dayInBulgaria } from "../lib/day.ts";
 import { type Child, h, lifetime, onCleanup, signal } from "../lib/dom.ts";
 import { rename, title } from "../lib/router.ts";
-import { dateWords, searchWords } from "../lib/words.ts";
+import { dateWords, searchWords, sourceName } from "../lib/words.ts";
 import { chapters, user } from "../state.ts";
 import {
   back,
@@ -60,6 +61,10 @@ interface Learned {
   /** A picture question's picture (a choice of pictures', its answer's), as the play screen has it, and whose it is. */
   image?: Picture;
   credit?: Credit;
+  /** The pages its answer and fact were checked on (https://…), cited at the entry's foot. */
+  sources?: string[];
+  /** Its number in the chapter, the first written 1: kept on every page and in a search. */
+  n?: number;
 }
 
 /** A page of the book (play.Almanac): its facts, how many the chapter (and the search) lists, each chapter's ink (its
@@ -109,20 +114,20 @@ export function almanac(): Child {
   };
 }
 
-/** The book as a page: its head, and its chapters, in their numbers' order. */
+/** The book: its title page, then its contents, a row a chapter in their numbers' order (Глава 1, 2, …), always the
+ * same: a book's contents, never resorted. A spread on a big screen, the title page on the left. */
 function book(p: Page): Child {
   const name = user.peek()?.name;
   const rankOf = (id: string) => p.ranks?.find((r) => r.chapter === id);
-  // The chapters in their numbers' order (Глава 1, 2, …), always the same: a book's contents, never resorted. A row's
-  // cards are as tall as its tallest, so a card with no ink yet leaves no hole beside an inked one.
-  const order = chapters.map((c) => c.id);
   return h(
     "section",
-    { class: "screen book" },
+    { class: "screen book spread" },
     h(
       "header",
-      { class: "book-head" },
+      { class: "book-head page-1" },
+      h("p", { class: "book-mark" }, "Алманах"),
       h("h1", null, name ? ["Алманахът на ", nameWords(name)] : "Алманахът ти"),
+      p.since ? h("p", { class: "book-since" }, `Воден от ${sinceWords(p.since)}`) : null,
       h(
         "p",
         { class: "deck" },
@@ -133,49 +138,61 @@ function book(p: Page): Child {
       ),
     ),
     h(
-      "ol",
-      { class: "chapters", "aria-label": "Главите" },
-      order.map((id) => h("li", null, card(id, p.ink[id] ?? 0, rankOf(id)))),
+      "nav",
+      { class: "toc page-2", "aria-labelledby": "toc-title" },
+      h("h2", { class: "toc-title", id: "toc-title" }, "Съдържание"),
+      h(
+        "ol",
+        { class: "chapters" },
+        chapters.map((c, i) => h("li", null, tocRow(c.id, i, p.ink[c.id] ?? 0, rankOf(c.id)))),
+      ),
     ),
   );
 }
 
-/** A chapter's card: its colour, its seal as the badge (or its glyph, before a rank) over its name, its ink, and its
- * rank over its bar, and under the bar what's left to the next („Тетрадка“, the bar, „още 15 до „Книга““: ui.ts,
- * standing; before a rank, „Още без печат“, the bar empty, „още 1 до „Бележка““). The corner turned, as a page of the
- * book. */
-function card(id: string, ink: number, r: Rank | undefined): Child {
+/** The day a book began, as its title page says it: „14 октомври 2026 г.“ */
+function sinceWords(day: string): string {
+  return `${dateWords(day)} ${day.slice(0, 4)}\u00a0г.`;
+}
+
+/** A chapter in the book's contents: its seal (or its glyph, before a rank) on its colour, „Глава 1“ over its name, and
+ * at the row's end its ink as a page number stands, dots leading to it; under them where it stands (ui.ts, standing:
+ * the bar, the rank under its left end, what's left to the next under its right; before a rank „Още без печат“ and
+ * „още 1 до „Бележка““). A counter at zero is hidden: the title page says once how ink is written. */
+function tocRow(id: string, at: number, ink: number, r: Rank | undefined): Child {
   // The rank as counted when the last issue was over, what's left to the next from the ink shown (written answer by
   // answer, an issue under way too), as Профил has it.
   const ranked = r && r.level > 0 ? { ...r, ink } : null;
-  // Before its first rank, the same foot: „Още без печат“ over an empty bar, and what's left to „Бележка“ under it.
   const way = ranked ?? { chapter: id, level: 0, ink, from: 0, nextAt: r?.nextAt || 1 };
   return h(
     "a",
-    { class: "chapter-card", href: `/almanac/${id}` },
-    leaf(
-      id,
-      [
+    { class: `toc-row ch-${id}`, href: `/almanac/${id}` },
+    h("span", { class: "toc-badge" }, ranked ? seal(id, ranked.level, 44) : glyph(id, 44)),
+    h(
+      "span",
+      { class: "toc-main" },
+      h(
+        "span",
+        { class: "toc-line" },
         h(
           "span",
-          { class: "card-top" },
-          ranked ? seal(id, ranked.level, 40) : glyph(id, 40),
-          h("span", { class: "card-name" }, nameOf(id)),
+          { class: "toc-title-words" },
+          h("span", { class: "kicker" }, `Глава ${at + 1}`),
+          h("span", { class: "toc-name" }, nameOf(id)),
         ),
-        // A counter at zero is hidden: the book's head says once how ink is written.
         ink
-          ? h("span", { class: "card-ink" }, h("b", { class: "num" }, formatNumber(ink)), h("span", null, "с мастило"))
+          ? [
+              h("span", { class: "toc-dots", "aria-hidden": "true" }),
+              h(
+                "span",
+                { class: "toc-ink" },
+                h("b", { class: "num" }, formatNumber(ink)),
+                h("span", null, "с мастило"),
+              ),
+            ]
           : null,
-        // A card is too narrow for both ends' words under the bar: the rank goes over it, what's left under it.
-        h(
-          "span",
-          { class: "card-rank" },
-          ranked ? h("b", null, ranked.name) : h("b", { class: "none" }, "Още без печат"),
-          standing(way, false),
-        ),
-      ],
-      "card-leaf",
-      { next: "" },
+      ),
+      standing(way),
     ),
   );
 }
@@ -448,10 +465,11 @@ function entry(f: Learned, find: string[]): Child {
     h(
       "p",
       { class: "entry-when" },
+      f.n ? h("b", { class: "entry-n num" }, `№\u00a0${formatNumber(f.n)}`) : null,
       f.ink
         ? h("span", { class: "tag ink" }, h("span", { class: "i i-nib", "aria-hidden": "true" }), "с мастило")
         : h("span", { class: "tag grey" }, "в сиво"),
-      whence(f),
+      h("span", { class: "entry-whence" }, whence(f)),
     ),
     f.question ? h("p", { class: "entry-q" }, textWords(f.question, find)) : null,
     f.lines?.length
@@ -496,7 +514,30 @@ function entry(f: Learned, find: string[]): Child {
       : null,
     head,
     h("p", { class: "entry-fact" }, textWords(f.fact, find)),
+    f.sources?.length ? cited(f.sources) : null,
     f.credit ? pictureCredit(f.credit) : null,
+  );
+}
+
+/** The pages an entry was checked on, at its foot as a book cites its sources: „Източници: Уикипедия (англ.) ·
+ * БТА“, each a link, opened beside the game. Two of one name are told apart by a number („Уикипедия (англ.) 2“). */
+function cited(sources: string[]): Child {
+  const names = sources.map(sourceName);
+  const seen = new Map<string, number>();
+  return h(
+    "p",
+    { class: "entry-src" },
+    sources.length > 1 ? "Източници: " : "Източник: ",
+    sources.map((u, i) => {
+      const name = names[i] ?? u;
+      const nth = (seen.get(name) ?? 0) + 1;
+      seen.set(name, nth);
+      const twice = names.filter((n) => n === name).length > 1;
+      return [
+        i ? " · " : null,
+        h("a", { href: u, target: "_blank", rel: "noopener noreferrer" }, twice ? `${name} ${nth}` : name),
+      ];
+    }),
   );
 }
 

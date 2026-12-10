@@ -23,8 +23,8 @@ test("the book's contents: a chapter a row with its ink, and no count of it all"
 
   await page.goto("/almanac");
   await expect(page.locator(".book")).not.toContainText("факта");
-  // Ten chapters, each a chapter's card with its ink, and nothing else to play at the book's head.
-  const cards = page.locator(".chapter-card");
+  // Ten chapters, each a row of the book's contents with its ink, and nothing else to play at the book's head.
+  const cards = page.locator(".toc-row");
   await expect(cards).toHaveCount(10);
   const movies = cards.filter({ hasText: "Кино и телевизия" });
   await expect(movies).toContainText(/7\s*с\sмастило/);
@@ -42,6 +42,44 @@ test("the book's contents: a chapter a row with its ink, and no count of it all"
   await expect(page.locator(".entry")).toHaveCount(7);
   // Its game, a tap away.
   await expect(page.getByRole("link", { name: "Играй 10 въпроса" })).toHaveAttribute("href", "/play/movies");
+});
+
+test("a chapter's entries are numbered as a book's, and cite the pages they were checked on", async ({ page }) => {
+  // The sample bank keeps no sources: the server's entries (play.AlmanacOf, its own tests) are stood in for here.
+  const facts = [
+    {
+      id: "his-002",
+      chapter: "history",
+      question: "Кой основава Дунавска България?",
+      answer: "Аспарух",
+      fact: "През 681 г.",
+      ink: true,
+      at: Date.now(),
+      kind: "day",
+      issue: 3,
+      n: 12,
+      sources: [
+        "https://bg.wikipedia.org/wiki/Аспарух",
+        "https://en.wikipedia.org/wiki/Asparuh",
+        "https://www.bta.bg/x",
+      ],
+    },
+    { id: "his-960", chapter: "history", answer: "Твърдение.", fact: "Факт.", at: Date.now() - 60_000, n: 11 },
+  ];
+  await page.route(/\/api\/almanac\?/, (route) => route.fulfill({ json: { facts, found: 12, ink: { history: 1 } } }));
+  await page.goto("/");
+  await knows(page, ["his-002"]); // a player, with a fact
+  await page.goto("/almanac/history");
+  const [first, second] = [page.locator(".entry").first(), page.locator(".entry").nth(1)];
+  await expect(first.locator(".entry-n")).toHaveText("№\u00a012");
+  await expect(second.locator(".entry-n")).toHaveText("№\u00a011");
+  // Its sources at its foot, each a link opened beside the game; none where there are none.
+  const cited = first.locator(".entry-src a");
+  await expect(first.locator(".entry-src")).toContainText("Източници:");
+  expect(await cited.allTextContents()).toEqual(["Уикипедия: Аспарух", "Уикипедия (англ.)", "БТА"]);
+  await expect(cited.first()).toHaveAttribute("target", "_blank");
+  await expect(cited.nth(2)).toHaveAttribute("href", "https://www.bta.bg/x");
+  await expect(second.locator(".entry-src")).toHaveCount(0);
 });
 
 test("a chapter says nothing of its ink until its numbers have come", async ({ page }) => {
@@ -286,7 +324,7 @@ test("on a big screen a chapter's entries are one column, the latest first, top 
   await expect(entries.first()).toBeVisible();
   const boxes = await entries.evaluateAll((all) => all.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
   expect(new Set(boxes.map((b) => Math.round(b.left))).size).toBe(1);
-  for (const [i, b] of boxes.slice(1).entries()) expect(b.top).toBeGreaterThan(boxes[i]?.bottom ?? 0);
+  for (const [i, b] of boxes.slice(1).entries()) expect(b.top).toBeGreaterThanOrEqual(boxes[i]?.bottom ?? 0);
   expect(boxes[0]?.width).toBeLessThanOrEqual(44 * 16 + 1);
   // Scrolled to its last fact, the chapter's head and its „Играй“ are still beside them: no half a screen left empty.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -301,36 +339,31 @@ test("a chapter the book doesn't have is the page that isn't there; the book wit
   await expect(page.getByRole("heading", { level: 1, name: "Няма такава страница" })).toBeVisible();
   await page.goto("/almanac/");
   await expect(page).toHaveURL(/\/almanac$/);
-  await expect(page.locator(".chapter-card")).toHaveCount(10);
+  await expect(page.locator(".toc-row")).toHaveCount(10);
 });
 
-test("on a big screen the book's chapters are five across, none over another", async ({ page }) => {
+test("on a big screen the book is open: its title page on the left, its contents on the right, a row a chapter", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
   await knows(page, sampleFacts().slice(0, 12));
   await page.goto("/almanac");
-  const rows = page.locator(".chapter-card");
+  const rows = page.locator(".toc-row");
   await expect(rows).toHaveCount(10);
   const boxes = await rows.evaluateAll((all) =>
     all.map((e) => {
       const r = e.getBoundingClientRect();
-      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      return { left: r.left, top: r.top, bottom: r.bottom };
     }),
   );
-  expect(new Set(boxes.map((b) => Math.round(b.left))).size).toBe(5);
-  for (const [i, a] of boxes.entries())
-    for (const b of boxes.slice(i + 1))
-      expect(a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).toBe(false);
-  // Narrower, where names take two lines: each card's foot (its rank and bar) at the card's foot, level along a row.
-  await page.setViewportSize({ width: 1024, height: 768 });
-  const feet = await page
-    .locator(".chapter-card")
-    .evaluateAll((all) =>
-      all.map((c) => [
-        Math.round(c.getBoundingClientRect().top),
-        Math.round(c.querySelector(".card-rank")?.getBoundingClientRect().bottom ?? 0),
-      ]),
-    );
-  for (const [top, foot] of feet)
-    expect(feet.filter(([t]) => t === top).map(([, f]) => f)).toEqual(feet.filter(([t]) => t === top).map(() => foot));
+  // One column, in the chapters' order, top to bottom.
+  expect(new Set(boxes.map((b) => Math.round(b.left))).size).toBe(1);
+  for (const [i, b] of boxes.slice(1).entries()) expect(b.top).toBeGreaterThanOrEqual(boxes[i]?.bottom ?? 0);
+  // The title page beside the contents, at their left, and still in sight once they're scrolled through.
+  const head = await page.locator(".book-head").boundingBox();
+  expect(head && boxes[0] && head.x + head.width).toBeLessThan(boxes[0]?.left ?? 0);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const after = await page.locator(".book-head").boundingBox();
+  expect(after && after.y >= 0 && after.y + after.height <= 900).toBe(true);
 });

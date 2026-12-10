@@ -237,3 +237,59 @@ export function endedWords(at: number, now = Date.now()): string {
   const short = dateWords(day, true);
   return day.slice(0, 4) === today.slice(0, 4) ? short : `${short}\u00a0${day.slice(0, 4)}`;
 }
+
+/** Wikipedia's sisters by their Bulgarian names, and the languages a source is read in, as a citation shortens them. */
+const wikis: Record<string, string> = { wikipedia: "Уикипедия", wiktionary: "Уикиречник", wikisource: "Уикиизточник" };
+const tongues: Record<string, string> = {
+  en: "англ.",
+  de: "нем.",
+  fr: "фр.",
+  ru: "рус.",
+  it: "итал.",
+  es: "исп.",
+  el: "гр.",
+  sr: "сръб.",
+  mk: "мак.",
+  tr: "тур.",
+  pl: "пол.",
+  uk: "укр.",
+};
+/** Sites the bank checks against often, by the names they're known by here. */
+const sites: Record<string, string> = {
+  "commons.wikimedia.org": "Общомедия",
+  "rechnik.chitanka.info": "Речник на българския език",
+  "ibl.bas.bg": "Институт за български език",
+  "bta.bg": "БТА",
+  "bnr.bg": "БНР",
+  "bnrnews.bg": "БНР",
+  "bnt.bg": "БНТ",
+  "britannica.com": "Енциклопедия „Британика“",
+  "guinnessworldrecords.com": "Рекордите на Гинес",
+  "nasa.gov": "НАСА",
+  "science.nasa.gov": "НАСА",
+  "nsi.bg": "НСИ",
+};
+
+/** A source as the entry cites it: a wiki by its Bulgarian name, the language it's in after it if it isn't Bulgarian,
+ * and a Bulgarian page's title („Уикипедия: Аспарух“); a site known here by its name („БТА“); any other by its address
+ * („imdb.com“). */
+export function sourceName(address: string): string {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return address;
+  }
+  const host = url.hostname.replace(/^www\./, "");
+  const wiki = /^(\w+)\.(wikipedia|wiktionary|wikisource)\.org$/.exec(host);
+  if (!wiki) return sites[host] ?? host;
+  const [, tongue = "", kind = ""] = wiki;
+  const name = wikis[kind] ?? host;
+  if (tongue !== "bg") return tongues[tongue] ? `${name} (${tongues[tongue]})` : name;
+  // A Bulgarian page's title, from its address: „/wiki/Стефан_Стамболов“.
+  let page = "";
+  try {
+    page = decodeURIComponent(url.pathname.replace(/^\/wiki\//, "")).replaceAll("_", " ");
+  } catch {}
+  return /^[\p{Script=Cyrillic}\d][\p{L}\p{N} .,()'„“-]{0,60}$/u.test(page) ? `${name}: ${page}` : name;
+}

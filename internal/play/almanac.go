@@ -16,8 +16,9 @@ import (
 // behind every question the player has met, in ink where it was a right answer in the issue the first time they met it,
 // else in grey (ink.go), and says one number, its ink.
 
-// Learned is one fact in a player's almanac: the question (its picture too), its answer, and the fact behind it; in
-// ink or in grey (ink.go); when it was written, and where: the day's ten (its issue), a chapter's game, a duel. A
+// Learned is one fact in a player's almanac: the question (its picture too), its answer, and the fact behind it, with
+// the pages it was checked on; in ink or in grey (ink.go); when it was written, and where: the day's ten (its issue), a
+// chapter's game, a duel; and its number in its chapter, as a book numbers its entries. A
 // statement to judge true or not has no question: its answer is the statement itself, Untrue if it isn't so (the bank
 // keeps no corrected one).
 type Learned struct {
@@ -39,6 +40,12 @@ type Learned struct {
 	// has it, and Credit whose it is: without it „Кой е този остров?“ says nothing in the book.
 	Image  *bank.ImageView   `json:"image,omitempty"`
 	Credit *bank.ImageCredit `json:"credit,omitempty"`
+	// Sources are the pages its answer and fact were checked on (bank.Tail.Sources), the entry's sources as a book
+	// cites them: a question the player has met only, so they give away nothing still to be asked.
+	Sources []string `json:"sources,omitempty"`
+	// N is the entry's number in the chapter asked for (the book's, for all of it), the first written 1: the same
+	// number on every page and in a search, as an entry keeps its number in a book.
+	N int `json:"n"`
 }
 
 // AlmanacPage is how many facts a page of a chapter shows: a few screens' worth on a phone. A chapter grows to
@@ -91,10 +98,16 @@ type learnedAt struct {
 }
 
 // learnedAs is a written question as its almanac shows it.
-func learnedAs(q bank.Question, at learnedAt, ink bool) Learned {
+func learnedAs(q bank.Question, at learnedAt, ink bool, n int) Learned {
 	l := Learned{ID: q.Base().ID, Chapter: q.Base().Category, Question: q.Base().Text, Answer: bank.AnswerText(q),
-		Lines: bank.AnswerLines(q), Fact: q.Extra().Fact, At: at.at, Kind: at.kind, Ink: ink}
+		Lines: bank.AnswerLines(q), Fact: q.Extra().Fact, At: at.at, Kind: at.kind, Ink: ink, N: n}
 	l.Image, l.Credit = bank.Picture(q)
+	// Only a page's address (bank check holds every source to https://), so a link the book draws opens a page.
+	for _, u := range q.Extra().Sources {
+		if strings.HasPrefix(u, "https://") {
+			l.Sources = append(l.Sources, u)
+		}
+	}
 	if at.kind == "day" {
 		l.Issue = Issue(at.day)
 	}
@@ -134,18 +147,24 @@ func (g *Game) AlmanacOf(ctx context.Context, userID int64, aq AlmanacQuery) (Al
 	type entry struct {
 		q bank.Question
 		w written
+		n int
 	}
 	var found []entry
+	n := 0 // the chapter's entries so far, in the order they were written: each one's number
 	err = g.written(ctx, userID, func(q bank.Question, w written) {
 		if w.ink {
 			countIn(out.Ink, q)
 		}
+		if !inChapter(q, aq.Chapter) {
+			return
+		}
+		n++
 		at := w.at
-		if !inChapter(q, aq.Chapter) || paged && (at.at > before || at.at == before && q.Base().ID >= fromID) {
+		if paged && (at.at > before || at.at == before && q.Base().ID >= fromID) {
 			return
 		}
 		if len(words) == 0 || hasWords(q, words) {
-			found = append(found, entry{q, w})
+			found = append(found, entry{q, w, n})
 		}
 	})
 	if err != nil {
@@ -167,7 +186,7 @@ func (g *Game) AlmanacOf(ctx context.Context, userID int64, aq AlmanacQuery) (Al
 		out.Next = strconv.FormatInt(last.w.at.at, 10) + ":" + last.q.Base().ID
 	}
 	for _, e := range found {
-		out.Facts = append(out.Facts, learnedAs(e.q, e.w.at, e.w.ink))
+		out.Facts = append(out.Facts, learnedAs(e.q, e.w.at, e.w.ink, e.n))
 	}
 	if aq.From == "" && aq.Page == 0 {
 		var since sql.NullInt64

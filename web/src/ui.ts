@@ -129,8 +129,8 @@ export function chip(chapter: string, words: Child = chapterName(chapter)): HTML
 }
 
 /** A large sheet in a chapter's colour: a question, the day's score, a chapter's head. `fold`: its corner turned, the
- * next sheet's colour under it (`next`: its chapter; none, the page), as the issue's cover and the chapters' cards have
- * it, and nothing else does. */
+ * next sheet's colour under it (`next`: its chapter; none, the page), as the issue's cover has it, and nothing else
+ * does. */
 export function leaf(chapter: string, parts: Child, cls = "", fold: { next?: string } | null = null): HTMLElement {
   const sheet = h(
     "div",

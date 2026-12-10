@@ -99,7 +99,8 @@ type Tail struct {
 	// planned by, never what the draw reads. Every question added since ThemesFrom names one.
 	Theme string `json:"theme,omitempty"`
 	// Sources are the pages the answer and the fact were confirmed on (URLs): what a later check starts from, and
-	// where to look first when a source turns out wrong. Never sent to a player. Every question added since
+	// where to look first when a source turns out wrong; and an entry's sources in the player's Алманах, sent only with
+	// a question they've met (play.Learned). Every question added since
 	// SourcesFrom has them.
 	Sources []string `json:"sources,omitempty"`
 }

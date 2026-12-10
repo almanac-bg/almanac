@@ -268,6 +268,12 @@ packages' doc comments; this file holds only what must not drift.
   and alive; each chapter its colour, always with its glyph; right and wrong carried by shape and fill, never by colour
   alone; the almanac's forms (the issue's sheet and its turn, ink and pencil), never a paper texture; one obvious action
   per screen. The owner judges mockups on the real screens before it is built. `web/DESIGN.md` holds the rules.
+- **The Алманах is set as a book** (owner, 2026-12-11: „да прилича на истински алманах/книга, където са вписани
+  въпросите, отговорите и фактите, източниците“): a title page and its contents, a row a chapter with a thumb index of
+  the chapters' colours, in place of the chapters' coloured cards; a chapter's facts as a book's entries on one page,
+  each numbered in its chapter and citing the pages it was checked on (the bank's sources, sent only with a question
+  the player has met). By type and rules alone: still never a paper texture. „Източник“ is the book's word, as
+  „глава“ is, not a new noun of the game.
 - **Art never changes the rules.** Asked for pictures, draw pictures; a drawing doesn't change what the game gives
   because it exists (#234, undone in #236).
 - **The mark is the rosette:** abstract, not a letter, no gradients. Ask before changing the mark itself.

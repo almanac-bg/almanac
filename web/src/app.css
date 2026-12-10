@@ -1865,7 +1865,7 @@
     pointer-events: none;
   }
 
-  /* The issue's cover and the chapters' cards: the corner turned. */
+  /* The issue's cover: the corner turned. */
   .leaf.folded {
     clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--fold)), calc(100% - var(--fold)) 100%, 0 100%);
   }
@@ -5208,129 +5208,186 @@
     }
   }
 
-  /* ---- Алманах: the book's head, its chapters as cards in their colours; a chapter's page ---- */
+  /* ---- Алманах, set as a book: its title page and contents; a chapter's opening and its pages ---- */
 
   .book,
   .chapter {
     align-items: start;
   }
 
+  /* The title page: the book's name in spaced capitals between two rules, whose book it is, since when, and what ink
+     is; centred, as a title page is. */
   .book-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: var(--space-3);
+    padding: var(--space-6) var(--space-5) var(--space-5);
+    border-radius: var(--r-3);
+    background: var(--surface);
+    text-align: center;
+  }
+
+  .book-mark {
+    justify-self: stretch;
+    padding-bottom: var(--space-3);
+    border-bottom: 3px double var(--ink);
+    font: 900 0.9375rem / 1.2 var(--font-sans);
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+  }
+
+  .book-head h1 {
+    padding-top: var(--space-2);
+    text-wrap: balance;
+  }
+
+  .book-since {
+    color: var(--ink-3);
+    font: var(--t-label);
+  }
+
+  .book-head .deck {
+    justify-self: stretch;
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--line);
+  }
+
+  /* The contents: a page, a row a chapter, and down its right edge each chapter's colour, a thumb index. */
+  .toc {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
   }
 
-  /* The chapters: two to a row on a phone, five on a big screen, each a page of the book in its colour, its corner
-     turned; the one nearest its next rank first. */
+  .toc-title {
+    font: 900 1.25rem / 1.2 var(--font-sans);
+  }
+
   .chapters {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
     margin: 0;
     padding: 0;
+    overflow: hidden;
+    border-radius: var(--r-3);
+    background: var(--surface);
     list-style: none;
   }
 
-  .chapter-card {
-    display: block;
-    height: 100%;
-    color: var(--on-sheet);
+  .chapters > li + li .toc-row {
+    border-top: 1px solid var(--line);
+  }
+
+  .toc-row {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 30px 14px var(--space-4);
+    color: var(--ink);
     text-decoration: none;
   }
 
-  .chapter-card .leaf-wrap {
-    height: 100%;
+  .toc-row::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    width: 12px;
+    background: var(--tv);
   }
 
-  /* A column whose foot (its ink, its rank and bar) sits at the card's foot: a name on two lines never puts one card's
-     numbers lower than its neighbours'. */
-  .card-leaf {
-    --fold: 34px;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    height: 100%;
-    gap: 8px;
-    padding: 14px;
-  }
-
-  .card-leaf:has(.card-ink) {
-    min-height: 10.5rem;
-  }
-
-  .card-leaf > .fold {
-    border-top-left-radius: 8px;
-  }
-
-  /* The badge over the name, the name the card's whole width. */
-  .card-top {
+  /* The seal (or the glyph, before a rank) on the chapter's colour. */
+  .toc-badge {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: start;
-    gap: 8px;
-    padding-bottom: 18px;
+    flex: none;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: var(--tv);
   }
 
-  /* A chapter's name breaks between its words, never inside one. */
-  .card-name {
+  .toc-main {
+    display: grid;
+    flex: 1;
+    gap: 10px;
     min-width: 0;
-    font: 900 1.0625rem / 1.15 var(--font-sans);
+  }
+
+  /* The chapter's number over its name, dots leading from it to the ink at the line's end. */
+  .toc-line {
+    display: flex;
+    align-items: last baseline;
+    gap: 6px;
+  }
+
+  .toc-title-words {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .toc-name {
+    font: 900 1.125rem / 1.15 var(--font-sans);
     overflow-wrap: normal;
     text-wrap: balance;
   }
 
-  .card-ink {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 6px;
-    margin-top: auto;
-    font: 800 0.875rem / 1 var(--font-sans);
+  .toc-dots {
+    flex: 1 1 1rem;
+    min-width: 1rem;
+    height: 3px;
+    margin-bottom: 0.3em;
+    background: radial-gradient(circle, var(--line-2) 1.2px, transparent 1.6px) 0 50% / 8px 3px repeat-x;
   }
 
-  .card-ink .num {
-    font-size: 2.75rem;
-    line-height: 0.85;
-  }
-
-  /* The rank over its bar, what's left under it (.standing), clear of the turned corner. */
-  .card-rank {
+  .toc-ink {
     display: grid;
-    gap: 5px;
-    padding-right: 22px;
-    font: 900 0.8125rem / 1.25 var(--font-sans);
+    flex: none;
+    justify-items: end;
+    color: var(--ink-3);
+    font: var(--t-fine);
   }
 
-  /* Before a first rank, with no ink to stand over it, the foot at the card's foot as on the others. */
-  .card-top + .card-rank {
-    margin-top: auto;
+  .toc-ink .num {
+    color: var(--ink);
+    font-size: 2.25rem;
+    line-height: 0.9;
   }
 
-  .card-rank .none {
-    font-weight: 700;
+  .toc-row .standing-words {
+    font-size: 0.8125rem;
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .chapter-card:hover .card-name {
+    .toc-row:hover .toc-name {
       text-decoration: underline;
       text-decoration-thickness: 2px;
       text-underline-offset: 3px;
     }
   }
 
-  /* A narrow phone: the cards' numbers a size down. */
+  /* A narrow phone: the badge and the ink a size down. */
   @media (max-width: 23.75rem) {
-    .chapters {
-      gap: 8px;
+    .toc-row {
+      gap: 12px;
+      padding-left: 12px;
     }
 
-    .card-leaf {
-      padding: 12px;
+    .toc-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
     }
 
-    .card-ink .num {
-      font-size: 2.125rem;
+    .toc-badge > * {
+      scale: 0.86;
+    }
+
+    .toc-ink .num {
+      font-size: 1.875rem;
     }
   }
 
@@ -5453,13 +5510,25 @@
     -webkit-appearance: none;
   }
 
-  /* The facts: ink a card with an ink edge, grey a thin solid outline and lighter words. An entry reads in the order
-     it was lived: the dateline, the question small and muted (a kicker), the answer big between it and the fact, the
-     fact in body text; three things told apart at a glance by size and weight, in grey as in ink. */
+  /* The chapter's pages: one page, its running head („Фактите“ and how many), the search, the entries one under
+     another with a rule between them, and at its foot the page's number between the turns (.pages). */
+  .chapter-facts {
+    padding: var(--space-5) var(--space-4) var(--space-4);
+    border-radius: var(--r-3);
+    background: var(--surface);
+  }
+
+  .chapter-facts > .sect-head {
+    padding-bottom: var(--space-3);
+    border-bottom: 3px double var(--ink);
+  }
+
+  /* The facts as a book's entries: ink in full ink, grey in grey. An entry reads in the order it was lived: its
+     number and dateline, the question small and muted (a kicker), the answer big between it and the fact, the fact in
+     body text, then where it was checked; three things told apart at a glance by size and weight, in grey as in ink. */
   .entries {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -5470,36 +5539,53 @@
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 6px;
-    padding: 16px 18px;
+    padding: 18px 0;
     overflow-wrap: break-word;
     hyphens: auto;
-    border-radius: var(--r-2);
-    background: var(--surface);
+    border-radius: 12px;
   }
 
-  /* Ink's mark: a straight bar of ink down the entry's left edge, round at its ends, clear of the card's corners
-     (an inset edge on a round card bent into a crescent). */
-  .entry.ink {
-    position: relative;
+  .entry + .entry {
+    border-top: 1px solid var(--line);
+    border-radius: 0;
   }
 
-  .entry.ink::before {
-    content: "";
-    position: absolute;
-    inset-block: 14px;
-    left: 6px;
-    width: 4px;
-    border-radius: 2px;
-    background: var(--ink);
+  /* Marked a moment (.lit): the tint a little past the words, rounded. */
+  .entry.lit::after {
+    inset: 4px -10px;
+    border-radius: 12px;
   }
 
   .entry-when {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px 8px;
     color: var(--ink-3);
     font: 800 0.8125rem / 1.2 var(--font-sans);
+  }
+
+  /* The entry's number, as a book numbers its entries: in ink, in grey for a fact met in grey. */
+  .entry-n {
+    margin-right: auto;
+    color: var(--ink);
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+
+  .entry.met .entry-n {
+    color: var(--grey);
+  }
+
+  /* Where it was checked, at its foot as a book cites its sources. */
+  .entry-src {
+    margin-top: 4px;
+    color: var(--ink-3);
+    font: var(--t-fine);
+  }
+
+  .entry-src a {
+    color: inherit;
   }
 
   .entry-word {
@@ -5545,13 +5631,11 @@
   }
 
   .entry .credit {
-    font-size: 0.8125rem;
+    font: var(--t-fine);
   }
 
-  /* Grey, as met: a hairline, quieter than ink, never a control's frame (nothing in it to tap but its picture). */
+  /* Grey, as met: quieter than ink. */
   .entry.met {
-    background: transparent;
-    box-shadow: inset 0 0 0 1.5px var(--line);
     color: var(--grey);
   }
 
@@ -5570,7 +5654,7 @@
     display: flow-root;
   }
 
-  .entry.pictured > :is(.entry-word, .entry-lines, .credit) {
+  .entry.pictured > :is(.entry-word, .entry-lines, .entry-src, .credit) {
     margin-top: 6px;
   }
 
@@ -5675,23 +5759,22 @@
   }
 
   @media (min-width: 56.25rem) {
-    /* The book on a big screen: the page's whole width, its chapters five across; its head a reading width. */
-    #main:has(.screen.book) {
-      max-width: calc(var(--page) + 2 * var(--gutter));
-      padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+    /* The book on a big screen, open: its title page on the left, staying in sight, its contents on the right. */
+    .book.spread > .page-1 {
+      grid-column: 1 / span 5;
     }
 
-    .book-head {
-      max-width: 45rem;
+    @media (min-height: 37.5rem) {
+      .book.spread > .page-1 {
+        position: sticky;
+        top: var(--space-4);
+      }
     }
 
-    .chapters {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 14px;
-    }
-
-    .card-leaf:has(.card-ink) {
-      min-height: 12.5rem;
+    .book.spread > .page-2 {
+      grid-column: 6 / span 7;
+      width: 100%;
+      max-width: 44rem;
     }
 
     /* The chapter's head stays beside its facts as they scroll (a long chapter is thousands of pixels): never a half
@@ -7699,11 +7782,6 @@
       margin-inline: auto;
     }
 
-    /* The book: its chapters five across, the page's width. */
-    main > :is(.screen.book, :has(.screen.book)) {
-      max-width: none;
-    }
-
     .playing main > * {
       max-width: 54rem;
     }
@@ -8377,13 +8455,13 @@
     margin-top: 0;
   }
 
-  /* The Алманах's chapters one to a row once a chapter's longest word no longer fits half the column. */
-  .tight .chapters {
-    grid-template-columns: minmax(0, 1fr);
+  /* The book's contents: the ink under the chapter's name, the badge over the row's words. */
+  .tight .toc-line {
+    flex-wrap: wrap;
   }
 
-  .tight .card-leaf {
-    min-height: 0;
+  .tight .toc-dots {
+    display: none;
   }
 
   /* A chapter's head: its glyph over its name, which has the sheet's width. */

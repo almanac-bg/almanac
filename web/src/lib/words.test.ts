@@ -12,6 +12,7 @@ import {
   keepShort,
   leftWords,
   searchWords,
+  sourceName,
   stakeWords,
   weekday,
   withWord,
@@ -231,4 +232,22 @@ test("when a duel ended, by Bulgaria's day: today, yesterday, else its date, wit
   const spring = at(2027, 3, 28, 21) + 30 * 60_000; // 00:30 on 29 March in Sofia
   assert.equal(endedWords(at(2027, 3, 27, 23), spring), "вчера");
   assert.equal(endedWords(at(2027, 3, 27, 21), spring), "27\u00a0март");
+});
+
+test("a source as an entry cites it: a wiki by its Bulgarian name and language, a Bulgarian page by its title", () => {
+  assert.equal(
+    sourceName("https://bg.wikipedia.org/wiki/%D0%90%D1%81%D0%BF%D0%B0%D1%80%D1%83%D1%85"),
+    "Уикипедия: Аспарух",
+  );
+  assert.equal(sourceName("https://bg.wikipedia.org/wiki/Кан_(титла)"), "Уикипедия: Кан (титла)");
+  assert.equal(sourceName("https://en.wikipedia.org/wiki/Battle_of_Waterloo"), "Уикипедия (англ.)");
+  assert.equal(sourceName("https://de.wiktionary.org/wiki/Haus"), "Уикиречник (нем.)");
+  assert.equal(sourceName("https://ja.wikipedia.org/wiki/x"), "Уикипедия");
+  assert.equal(sourceName("https://commons.wikimedia.org/wiki/File:x.jpg"), "Общомедия");
+  assert.equal(sourceName("https://www.bta.bg/bg/news/1"), "БТА");
+  assert.equal(sourceName("https://www.imdb.com/title/tt0111161/"), "imdb.com");
+  // A title that isn't Bulgarian, or isn't a title, isn't shown.
+  assert.equal(sourceName("https://bg.wikipedia.org/wiki/Special:Search"), "Уикипедия");
+  assert.equal(sourceName("https://bg.wikipedia.org/wiki/%E0%A4%A"), "Уикипедия");
+  assert.equal(sourceName("not an address"), "not an address");
 });

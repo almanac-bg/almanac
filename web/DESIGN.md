@@ -16,7 +16,8 @@ this file passes the rule for later (DECISIONS.md).
   in a dashed ring; близо is half filled (a square its upper left half, ◩). Colour is never their only sign. **Dashes
   mean wrong**, and only that.
 - **The almanac's forms, never a paper texture:** the issue's coloured sheet and its turned corner, ink and grey in
-  the book. The folded corner belongs to the issue's cover and the Алманах's chapter cards, nothing else.
+  the book, and the Алманах set as a book is (a title page, contents with a thumb index, numbered entries, their
+  sources), by type and rules alone. The folded corner belongs to the issue's cover, nothing else.
 - **One obvious action per screen:** `.btn.primary`, a full-width bar of ink, raised a little („Започни“, „Напред“,
   „Сподели“). Everything else is an outlined `.btn` or a `.link`.
 - **Numerals are the heroes:** the date, the score, the question's number, a chapter's ink, the streak, in Sofia Sans
@@ -156,23 +157,32 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   second and a half; nothing moves. With less motion it shows as long and goes at once, with no fade. A chapter reads
   the facts from its address once (`?fact=<id>`, one for each), opens on the page that holds them, the first of them
   in sight, and the address becomes the chapter's own: a reload or the way back marks nothing.
-- **Алманах:** its head (whose book it is and what ink and grey mean, nothing to play there: a game is a chapter's, from its page; no lifetime totals), then the chapters, each a folded
-  card in its colour with its seal as the badge (40px), its ink („180 с мастило“), its rank over its bar and what's left to
-  the next under it („Тетрадка“, the bar, „още 15 до „Книга““: a card has no room for both under the bar); a counter at zero is hidden, and the head says once how ink is written; a
-  chapter's card before its first rank has its glyph for the badge and the same foot as the others, „Още без печат“
-  over its bar, empty, and „още 1 до „Бележка““ under it (never a blank block of colour), as tall as the row it stands
-  in, the foot at the card's foot.
-  Two across on a phone, five on a big screen (the page's whole width, the head a reading width).
-  The chapters in their numbers' order (Глава 1, 2, …), always: a book's contents, never resorted. A chapter's game
+- **Алманах:** set as a book is (owner, 2026-12-11), by type and rules on the page's surfaces, never a paper texture.
+  Its title page (`.book-head`, centred on a card): „Алманах“ in spaced capitals over a double rule, whose book it is
+  (`h1`), since when it's kept („Воден от 13 октомври 2026 г.“, the day of the player's first game), and under a
+  hairline what ink and grey mean (nothing to play there: a game is a chapter's, from its page; no lifetime totals).
+  Then „Съдържание“, its contents on one card: a row a chapter (`.toc-row`), its seal (44px; before its first rank its
+  glyph) on a rounded square of its colour, „Глава 1“ (a kicker) over its name, dots leading from the name to its ink
+  at the row's end as a page number stands, „с мастило“ under the figure; under them as wide as the words where it
+  stands (`standing()`: the bar, „Книга“ under its left end, „още 15 до „Том““ under its right; before a rank „Още без
+  печат“ and „още 1 до „Бележка““). Down the card's right edge each row's colour, a thumb index. A counter at zero is
+  hidden (the title page says once how ink is written). The chapters in their numbers' order (Глава 1, 2, …), always:
+  a book's contents, never resorted. On a big screen the book is open: the title page on the left page, staying in
+  sight, the contents on the right, 44rem at most. A chapter's game
   left is over: nothing waits here for it (a reload of its page alone goes back into it); mid-question, the way out
   asks „Ако излезеш сега, играта свършва.“
-- **A chapter:** its head on its sheet (glyph, name, the seal, its ink, and under them as wide as the head its bar,
-  the rank and „още 16 до „Книга““ under it: `standing()`), „Играй 10 въпроса“, then its facts, the latest first, each as tall as it holds:
-  ink black on a white card, a straight bar of ink down its left edge; facts met in grey (a hairline, `--line`, lighter
-  text: quieter than ink, never a control's frame). An entry reads in the order it was lived:
-  the dateline, the question small and muted (a kicker), the answer as the headword (big, bold) between it and the
-  fact, then the fact in body text; a statement has no question, its headword right under the dateline; an answer of
-  parts a line each. A picture question shows its picture (a choice of pictures, its answer's) beside the question and
+- **A chapter:** its opening on its sheet (glyph, name, the seal, its ink, and under them as wide as the head its bar,
+  the rank and „още 16 до „Книга““ under it: `standing()`), „Играй 10 въпроса“, then its pages: one card, its running
+  head („Фактите“ and how many) over a double rule, the search, its facts as entries, the latest first, a hairline
+  between them, each as tall as it holds, and the page's number between the turns at its foot. Ink in full ink; facts
+  met in grey in `--grey`, number and all: quieter than ink. An entry reads in the order it was lived: its number in
+  the chapter (`№ 228`, a numeral, the first written 1: the same in a search and on any page, as a book numbers its
+  entries) and at the line's other end its chip and dateline, the question small and muted (a kicker), the answer as
+  the headword (big, bold) between it and the fact, then the fact in body text, and at its foot, in fine print, the
+  pages it was checked on („Източници: Уикипедия: Аспарух · Уикипедия (англ.) · БТА“: a wiki by its Bulgarian name,
+  its language after it if it isn't Bulgarian, a Bulgarian page by its title; a site known here by its name; any
+  other by its address; each a link opened beside the game: `sourceName()`); a statement has no question, its headword
+  right under the dateline; an answer of parts a line each. A picture question shows its picture (a choice of pictures, its answer's) beside the question and
   headword, its whole shape (88px wide on a phone, 112px on a big screen), the fact running on beside it (no hole
   under the headword), credited in the entry's small text; a tap
   („Виж снимката голяма“, a magnifier for a pointer) shows it on a sheet as large as the screen holds it, whole, its
@@ -384,7 +394,7 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
 
 - **The sheet** (`leaf()` in `ui.ts`, `.leaf`): a chapter's colour (`--ts`), the dark ink on it, round corners. With
   `{ next }` its corner is turned (`.folded`, `.fold`): the back of the sheet lighter, a fine shade on its edge, and
-  under it the next sheet's colour (`.leaf-next`) — the issue's cover and the chapter cards only.
+  under it the next sheet's colour (`.leaf-next`) — the issue's cover only.
 - **The glyph** (`glyph()`): a chapter's art on a white rounded tile, without the art's round ground (the tile is its
   ground; the seal's core keeps it). **The chip** (`chip()`): the glyph and the chapter's name on a white pill.
   Wherever a chapter's colour is, its glyph is.

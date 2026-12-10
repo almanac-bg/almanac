@@ -126,6 +126,60 @@ func TestAlmanacEntries(t *testing.T) {
 	}
 }
 
+// Each entry has its number in its chapter, the first written 1, the same in a search and on any page, as a book
+// numbers its entries; and cites the pages it was checked on, a page's address only.
+func TestAlmanacNumbersAndSources(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	ana := w.user()
+	var ids []string
+	for _, chapter := range []string{"history", "movies"} {
+		n := 0
+		for _, q := range w.b.Live(chapter, "") {
+			if q.Extra().Fact != "" && n < 3 {
+				ids, n = append(ids, q.Base().ID), n+1
+			}
+		}
+	}
+	if len(ids) != 6 {
+		t.Fatalf("the sample lacks three facts in History and three in Кино: %v", ids)
+	}
+	// History's three, then Кино's, one after another.
+	w.knows(ana, ids...)
+	mustQuestion(t, w, ids[1]).Extra().Sources = []string{"https://bg.wikipedia.org/wiki/Аспарух", "http://example.com/x",
+		"javascript:alert(1)"}
+	a, err := w.g.AlmanacOf(ctx, ana, AlmanacQuery{Chapter: "history", Limit: AlmanacPage})
+	if err != nil || len(a.Facts) != 3 {
+		t.Fatalf("history: %d facts (%v)", len(a.Facts), err)
+	}
+	for i, f := range a.Facts {
+		if f.N != 3-i {
+			t.Fatalf("entry %d of History, the latest first, is № %d, not %d", i, f.N, 3-i)
+		}
+	}
+	if got := a.Facts[1].Sources; !slices.Equal(got, []string{"https://bg.wikipedia.org/wiki/Аспарух"}) {
+		t.Fatalf("an entry's sources, a page's address only: %v", got)
+	}
+	if a.Facts[0].Sources != nil {
+		t.Fatalf("an entry with no sources cites %v", a.Facts[0].Sources)
+	}
+	// Кино's count from 1, whatever History had; the book's whole, from the first written.
+	if a, _ = w.g.AlmanacOf(ctx, ana, AlmanacQuery{Chapter: "movies", Limit: AlmanacPage}); a.Facts[0].N != 3 || a.Facts[2].N != 1 {
+		t.Fatalf("Кино's entries: %+v", a.Facts)
+	}
+	if a, _ = w.g.AlmanacOf(ctx, ana, AlmanacQuery{Limit: AlmanacPage}); a.Facts[0].N != 6 {
+		t.Fatalf("the book's latest entry is № %d of 6", a.Facts[0].N)
+	}
+	// Found by its words, or on the page after, an entry keeps its number.
+	first := mustQuestion(t, w, ids[0])
+	if a, _ = w.g.AlmanacOf(ctx, ana, AlmanacQuery{Chapter: "history", Search: first.Extra().Fact, Limit: AlmanacPage}); len(a.Facts) != 1 || a.Facts[0].N != 1 {
+		t.Fatalf("History's first, found by its fact: %+v", a.Facts)
+	}
+	if a, _ = w.g.AlmanacOf(ctx, ana, AlmanacQuery{Chapter: "history", Page: 1, Limit: 2}); len(a.Facts) != 1 || a.Facts[0].N != 1 {
+		t.Fatalf("History's second page of twos: %+v", a.Facts)
+	}
+}
+
 // A picture question's entry shows its picture, as the play screen has it, with its credit: the one over the question,
 // or a choice of pictures' answer; a question without one has none.
 func TestAlmanacPictures(t *testing.T) {
