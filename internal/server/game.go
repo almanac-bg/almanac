@@ -316,6 +316,12 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	// The day's ten played: the facts in pencil back today are the last question's way on (Повторение).
+	if res.State.Done && res.State.Kind == "day" {
+		if res.Recall, err = s.game.RecallDue(ctx, user); err != nil {
+			return err
+		}
+	}
 	return ok(w, res)
 }
 

@@ -3,7 +3,7 @@
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { bankQuestions } from "./bank.ts";
-import { knows, moveOn, playedBefore, playRun, readText, startDay } from "./play.ts";
+import { answer, knows, moveOn, playedBefore, playRun, readText, startDay } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 const week = 8 * 24 * 60 * 60 * 1000;
@@ -66,6 +66,8 @@ test("the facts in pencil come back after the day's ten: one known now in ink, o
       await expect(page.locator(".q-said .q-word")).toHaveText("Сега го знаеш!");
       await expect(page.locator(".q-said .q-known")).toHaveText("Вече е с мастило");
       await expect(page.locator(".q-fact.pencil")).toHaveCount(0);
+      // In ink, its „+1“ at its corner (the v7 mockup's).
+      await expect(page.locator(".q-fact.ink .q-tab")).toHaveText("+1");
       await expect(page.locator("article.question.revealed .q-next")).toHaveText("Напред");
     } else {
       await expect(page.locator(".q-said .q-word")).toHaveText("Пак не е това");
@@ -121,4 +123,49 @@ test("nothing comes back before the day's ten are played", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Започни" })).toHaveCount(0);
   await page.getByRole("button", { name: "Играй днешните 10" }).click();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("with facts in pencil due, the tenth question's way on is Повторение, and its last the day's result", async ({
+  page,
+}) => {
+  // A player on their next days, two facts in pencil due back today, of questions the day's ten don't ask.
+  await page.goto("/");
+  await playedBefore(page, 3);
+  await page.goto("/");
+  await startDay(page);
+  const me = await page.evaluate(async () => (await (await fetch("/api/me")).json()).user.id as number);
+  const db = new DatabaseSync(resolve(import.meta.dirname, "..", process.env.E2E_DB || "test-results/e2e.db"));
+  let issue: Set<string>;
+  try {
+    const row = db.prepare("SELECT questions FROM runs WHERE user_id = ? AND kind = 'day'").get(me) as {
+      questions: string;
+    };
+    issue = new Set((JSON.parse(row.questions) as { id: string }[]).map((p) => p.id));
+  } finally {
+    db.close();
+  }
+  const [one, two] = trueOrNot.filter((q) => !issue.has(q.id));
+  if (!one || !two) throw new Error("no two true-or-not questions beside the day's ten");
+
+  // The ten: the last one's way on goes straight into Повторение. The facts written half-way, once a test's quick
+  // answers have made the day a script's (play/fair.go: its book is written again without it).
+  for (let n = 0; n < 10; n++) {
+    await expect(page.locator(".question-head")).toContainText(`${n + 1} от 10`, { timeout: 10_000 });
+    if (n === 5) await knows(page, [one.id, two.id], Date.now() - week);
+    await answer(page);
+    if (n < 9) await moveOn(page);
+  }
+  const go = page.locator("article.question.revealed .q-next");
+  await expect(go).toHaveText("Повторение: 2 факта");
+  await go.click();
+  await expect(page).toHaveURL(/\/recall$/);
+  await page.getByRole("button", { name: "Веднага" }).click();
+  for (const n of [1, 2]) {
+    await expect(page.locator(".question-head")).toContainText(`${n} от 2`);
+    await page.locator("article.question").getByRole("button", { name: "Вярно", exact: true }).click();
+    await expect(page.locator("article.question.revealed .q-next")).toHaveText(n < 2 ? "Напред" : "Виж деня си");
+    await moveOn(page);
+  }
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator(".after-line")).toContainText("От повторението:");
 });

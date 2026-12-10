@@ -20,7 +20,7 @@ import { type ApiError, api, tries } from "../lib/api.ts";
 import { append, type Child, computed, effect, h, listen, onCleanup, type Signal, signal, slot } from "../lib/dom.ts";
 import { type Heat, heatOf, onStage } from "../lib/heat.ts";
 import { calm, tickOn } from "../lib/prefs.ts";
-import { beforeLeaving, hold, release } from "../lib/router.ts";
+import { beforeLeaving, hold, go as open, release } from "../lib/router.ts";
 import { play, playAnswer, playCount } from "../lib/sound.ts";
 import { dateWords, issueOf } from "../lib/words.ts";
 import { cover, playingWhile } from "../state.ts";
@@ -670,7 +670,9 @@ function factCard(
         "p",
         { class: "label q-label" },
         `Знаеш го · ${name}`,
-        how.ink || (recall && how.right) ? h("span", { class: "q-tab" }, "+1") : null,
+        // „+1“ on every card in ink, as the v7 mockup has it: one more fact the book knows (a game at a script's
+        // pace, which writes nothing, looks the same to its player: play/fair.go).
+        h("span", { class: "q-tab" }, "+1"),
       ),
       said,
     );
@@ -832,14 +834,21 @@ function question(
         credit ? h("p", { class: "credit" }, credit) : null,
       ]);
       verdict.hidden = false;
-      onward.textContent = res.state.done ? "Виж деня си" : "Напред";
+      // The day's ten played with facts in pencil back today: its last way on is Повторение, straight away (the cover
+      // said they come back after the ten); else the day's own result.
+      const back = res.state.done && s.kind === "day" ? (res.recall ?? 0) : 0;
+      onward.textContent = back
+        ? `Повторение: ${back} ${back === 1 ? "факт" : "факта"}`
+        : res.state.done
+          ? "Виж деня си"
+          : "Напред";
       onward.hidden = false;
       page.classList.add("revealed");
       // Answered, a question cut to fit its rows is whole again (answering.ts, clamp).
       ans.heading.dispatchEvent(new Event("refit"));
       say(right ? word : `${word}. ${spokenAnswer(q.view, res.reveal)}`.trim());
       // A run's result sounds its own end as it lands (results.ts).
-      due = res.state.done ? reload : next;
+      due = back ? () => open("/recall") : res.state.done ? reload : next;
       // Where answering took the focus away with it (a pad, a list, a deck gone for their answer), it goes to the way
       // on; on an answer chosen, it stays there.
       const focus = document.activeElement;

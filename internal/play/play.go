@@ -379,9 +379,12 @@ type Result struct {
 	// Taken is, of an answer sent again (again), the answer the server took the first time, as it shows (null: none,
 	// the time up or the question given up), which the screen shows: it may not be the one sent now (the same question
 	// answered in another tab first).
-	Taken  json.RawMessage `json:"taken,omitempty"`
-	Reveal any             `json:"reveal"`
-	State  State           `json:"state"`
+	Taken json.RawMessage `json:"taken,omitempty"`
+	// Recall is, of the day's ten answered to their end, how many facts in pencil come back today (RecallDue): the
+	// last question's way on is Повторение then, straight away. Set by the server's answer, not here.
+	Recall int   `json:"recall,omitempty"`
+	Reveal any   `json:"reveal"`
+	State  State `json:"state"`
 }
 
 // state builds what a player sees of a run.

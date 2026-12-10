@@ -195,6 +195,9 @@ export interface Result {
   /** Of an answer sent again, the one the server took the first time (null: none), shown in place of the one sent now:
    * the same question may have been answered in another tab first (play.Result.Taken). */
   taken?: Answer | null;
+  /** Of the day's ten answered to their end, how many facts in pencil come back today: the last way on is
+   * Повторение then (play.Result.Recall). */
+  recall?: number;
   reveal: Reveal;
   state: State;
 }
