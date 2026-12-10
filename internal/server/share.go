@@ -223,7 +223,7 @@ func (s *Server) card(w http.ResponseWriter, r *http.Request) {
 			}
 			drawing = func() ([]byte, error) {
 				return card.DrawQuestion(card.Question{Date: play.DateWords(day), National: bank.DayName(day),
-					Chapter: sh.Asked.Chapter, Text: sh.Asked.Text, Known: sh.Asked.Known, Name: sh.Name})
+					Chapter: sh.Asked.Chapter, Text: sh.Asked.Text, Known: sh.Asked.Known, Name: sh.Name, Shape: sh.Shape})
 			}
 		} else {
 			chapters, err := s.game.IssueChapters(r.Context(), day)
