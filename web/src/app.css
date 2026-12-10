@@ -761,7 +761,8 @@
      No filter on a beam: a blur under its clip-path showed nothing (the clip cuts what it softens), and where nothing
      draws a beam once and moves it (WebKit without a graphics card) it was drawn anew in every frame of the sweep:
      every page on the stage went to a frame a second, and the count's three seconds ran out before „Веднага“ could
-     be tapped (motion.test.ts holds it). */
+     be tapped (motion.test.ts holds it). Even with no filter, that WebKit draws the sweep's every frame, which a
+     phone's graphics card only moves: the browser tests' WebKit plays with less motion (e2e/playwright.config.ts). */
   .lights {
     position: fixed;
     inset: 0;
@@ -8971,15 +8972,27 @@
     background: var(--red);
   }
 
-  /* On the hall's own page it pulses (the one motion that doesn't stop: the hall is live); elsewhere it stays still. */
+  /* On the hall's own page it pulses (the one motion that doesn't stop: the hall is live); elsewhere it stays still.
+     The pulse is a ring of its own, grown and faded (transform and opacity only: motion.test.ts), out to 8px round
+     the dot (9px × 2.78). */
   .eve-page .live {
-    box-shadow: 0 0 0 0 rgb(255 43 74 / 0.6);
+    position: relative;
+  }
+
+  .eve-page .live::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--red);
+    opacity: 0.6;
     animation: live 1.6s infinite;
   }
 
   @keyframes live {
     70% {
-      box-shadow: 0 0 0 8px rgb(255 43 74 / 0);
+      transform: scale(2.78);
+      opacity: 0;
     }
   }
 

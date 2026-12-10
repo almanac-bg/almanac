@@ -26,6 +26,7 @@ test("sounds stay off once turned off, and less motion is the device's", async (
             .some((d) => Number.parseFloat(d) > 0),
         ).length,
     );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   expect(await moving(), "the buttons' transitions").toBeGreaterThan(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await moving(), "a transition with less motion").toBe(0);
@@ -33,6 +34,46 @@ test("sounds stay off once turned off, and less motion is the device's", async (
   await expect(page.locator("h1").first()).toBeVisible();
   expect(await moving(), "a transition with less motion, on the privacy page").toBe(0);
   await page.emulateMedia({ reducedMotion: "no-preference" });
+});
+
+// What moves forever on the stage (its beams of light) costs every frame it moves: it moves only as a layer is moved
+// (its transform, its opacity), with no filter on it, and with less motion it doesn't move at all (motion.test.ts holds
+// the sheets to it; this, the page as the browser draws it).
+test("what moves forever on the stage moves only as a layer, and not at all with less motion", async ({ page }) => {
+  const endless = () =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations === Infinity)
+        .map((a) => {
+          const effect = a.effect as KeyframeEffect;
+          const el = effect.target as Element;
+          const style = getComputedStyle(el, effect.pseudoElement);
+          const moves = new Set(
+            effect
+              .getKeyframes()
+              .flatMap((k) => Object.keys(k))
+              .filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p)),
+          );
+          const name = `${(a as CSSAnimation).animationName ?? "?"} on .${el.className}${effect.pseudoElement ?? ""}`;
+          const other = [...moves].filter((p) => !["transform", "translate", "rotate", "scale", "opacity"].includes(p));
+          return [
+            other.length ? `${name} moves ${other.join(", ")}` : "",
+            style.filter !== "none" ? `${name} has a filter` : "",
+            (style.backdropFilter ?? "none") !== "none" ? `${name} has a backdrop filter` : "",
+          ]
+            .filter(Boolean)
+            .join("; ");
+        }),
+    );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await expect(page.locator("html[data-heat] .lights")).toBeVisible();
+  const moving = await endless();
+  expect(moving.length, "the beams sweep").toBeGreaterThan(0);
+  expect(moving.filter(Boolean), "what moves forever").toEqual([]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await endless(), "what moves forever with less motion").toEqual([]);
 });
 
 // What the day wrote in the book is the line under the dial (the v7 mockup): no card of its ink, its chapters or the

@@ -8,9 +8,10 @@ import { expect, type Page, test } from "./test.ts";
 const mark = (page: Page) => page.evaluate(() => Object.assign(window, { before: true }));
 const marked = (page: Page) => page.evaluate(() => (window as { before?: boolean }).before === true);
 
-/** A deploy since the page loaded: the server's answers say another version. */
-const deployed = (page: Page) =>
-  page.route("**/api/**", async (route) => {
+/** A deploy since the page loaded: the server's answers (those to `which`: all of them by default) say another
+ * version. */
+const deployed = (page: Page, which = "**/api/**") =>
+  page.route(which, async (route) => {
     const res = await route.fetch();
     await route.fulfill({ response: res, headers: { ...res.headers(), "x-almanac-version": "next" } });
   });
@@ -62,7 +63,10 @@ test("a question's report being written keeps a page behind a deploy as it is; w
   await sheet.getByRole("button", { name: "Нещо не е наред с въпроса?" }).first().click();
   const draft = "Източникът дава друга година";
   await sheet.locator("textarea").fill(draft);
-  await deployed(page);
+  // Only the page's question on its return tells of the deploy: an answer to something the page asked for by itself
+  // while away (on CI, /api/evening in the minute run forward) told it first when it came back before the page did,
+  // and then the page had no need to ask: the test waited for /api/me until it timed out.
+  await deployed(page, "**/api/me");
   await mark(page);
 
   // Away for over a minute (gone to look up a source), a deploy meanwhile: back, the page asks, and is behind, but

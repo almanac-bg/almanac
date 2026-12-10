@@ -1,12 +1,16 @@
-// The specs' test: Playwright's, and one more check on every page of its context. An error the page throws and no one
-// catches (an exception or a rejected promise: what the page reports to /api/errors, and the server logs as "client
-// error") fails the test that saw it, instead of passing with a line in the log nobody reads. A problem the page caught
-// itself and reported (`reportProblem`, where "caught") is the page working as meant, and passes.
+// The specs' test: Playwright's, and two more things on every test. An error the page throws and no one catches (an
+// exception or a rejected promise: what the page reports to /api/errors, and the server logs as "client error") fails
+// the test that saw it, instead of passing with a line in the log nobody reads. A problem the page caught itself and
+// reported (`reportProblem`, where "caught") is the page working as meant, and passes. And the other players a test
+// opens (browser.newContext: a friend, a second device) go with it: Playwright closes only the test's own context, so
+// each stayed open in the worker's browser for every test after, the game running in it (its clock, its asking, the
+// stage's light), and WebKit, a dozen of them deep after friends.spec, drew a frame a second and let a page's first
+// load wait out the test (CI, December 2026).
 import { test as base, expect } from "@playwright/test";
 
 export * from "@playwright/test";
 
-export const test = base.extend<{ pageFaults: undefined }>({
+export const test = base.extend<{ pageFaults: undefined; others: undefined }>({
   pageFaults: [
     async ({ context }, use) => {
       const faults: string[] = [];
@@ -17,6 +21,14 @@ export const test = base.extend<{ pageFaults: undefined }>({
       });
       await use(undefined);
       expect(faults, "errors the page threw").toEqual([]);
+    },
+    { auto: true },
+  ],
+  others: [
+    async ({ browser }, use) => {
+      const before = new Set(browser.contexts());
+      await use(undefined);
+      await Promise.all(browser.contexts().map((c) => (before.has(c) ? null : c.close())));
     },
     { auto: true },
   ],
