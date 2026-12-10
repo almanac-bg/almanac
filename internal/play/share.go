@@ -439,6 +439,42 @@ func linkFirst(ctx context.Context, tx *sql.Tx, userID int64, today string, pick
 	return p, l.code, nil
 }
 
+// Via is the shared day a player's day's ten came by (runs.via: its link dealt them its question first), someone
+// else's, as their Днес shows it on every visit and device: the share as the link says it (Share), its link (to ask
+// its owner to be friends by: AskSharer), and whether they have asked already (Sent; a no leaves it so, as the asker
+// sees it: AskSharer).
+type Via struct {
+	Share
+	Link string `json:"link"`
+	Sent bool   `json:"sent,omitempty"`
+}
+
+// ViaOf is the shared day the player's ten of a day came by (Via), nil for none (dealt in the issue's order, or by
+// the player's own link). Днес keeps its sharer as the rival of one with no friends, and the ask, after a reload or on
+// another device (review 2026-12-10: they lived in the page alone).
+func (g *Game) ViaOf(ctx context.Context, userID int64, day string) (*Via, error) {
+	var code sql.NullString
+	err := g.DB.Read.QueryRowContext(ctx, `SELECT via FROM runs WHERE user_id = ? AND kind = 'day' AND day = ?`,
+		userID, day).Scan(&code)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && code.String == "" {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	sh, err := g.Shared(ctx, Issue(day), code.String)
+	if errors.Is(err, ErrNoRun) || err == nil && sh.Owner == userID {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	v := &Via{Share: sh, Link: fmt.Sprintf("%d-%s", sh.Issue, sh.Code)}
+	err = g.DB.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ?
+		AND via_issue = ?)`, userID, sh.Owner, sh.Issue).Scan(&v.Sent)
+	return v, err
+}
+
 // SharerAsks is how many people one shared link may bring its owner friend requests from (AskSharer): enough for the
 // people a day is shared with in a chat, few for a link posted where thousands see it.
 const SharerAsks = 20

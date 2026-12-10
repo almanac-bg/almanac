@@ -721,7 +721,11 @@ func TestRudeNames(t *testing.T) {
 		"Hitler 88", "Хитлер", "сука", "Гъз", "кур", "Pussy cat",
 		// Spaced out, run together with another word, with an ending, and the rest of the bypasses found.
 		"F U C K", "С У К А", "s h i t", "Fuckyou", "Fuckoff", "Shithead", "bitches", "Cunts", "Niggers", "Whores",
-		"Курът", "Гъзът", "Сукин син", "Кучка", "Пачавра", "Мамицата", "Суката"} {
+		"Курът", "Гъзът", "Сукин син", "Кучка", "Пачавра", "Мамицата", "Суката",
+		// Bulgarian swearing in its other forms (review 2026-12-10: „Мамка ви“ and „Путьовци“ passed as groups).
+		"Мамка ви", "Мамка им", "мамка ѝ", "Мамка й", "Мамкави", "Путьовци", "Путьо", "Шибаняци", "шибалник",
+		"Ебам ти", "Ебаваш ли", "Заебан", "Наебаха ни", "Разебахме", "Майната ви", "Кучи син", "Хуесос",
+		"Мръсници", "Копеле", "Копелета", "Курец"} {
 		if !Rude(rude) {
 			t.Errorf("%q isn't rude", rude)
 		}
@@ -740,7 +744,10 @@ func TestRudeNames(t *testing.T) {
 		// Clubs, names and words that sound like a rude one, or have one where a word ends and the next starts.
 		"ФК Левски", "FC Barcelona", "Газ", "Gaz", "Фуксия", "Иван Фукс", "Huy", "Nguyen Huy", "Huynh", "Hu Yang",
 		"Ebi", "Ebbe", "Hui", "Шибанов", "Иван Шибанов", "Cur", "Kunt", "Ebanks", "Кура", "Ебру Гюндеш", "Сукин",
-		"Мамица", "Кучков", "Shitara", "Fuchs", "Ф У К С", "Курта"} {
+		"Мамица", "Кучков", "Shitara", "Fuchs", "Ф У К С", "Курта",
+		// Words the new stems sit inside, innocent: a mother, a road, a bunch, a lunch, a bug.
+		"Мамка и татко", "Мамка има рожден ден", "Майка ти и аз", "Майна", "Пътешественици", "Путин", "Шибил",
+		"Хлебарка", "Заедно", "Небесна", "Ебру", "Копелия", "Кучета", "Изебел", "Пребарвам", "Мръсно коте"} {
 		if Rude(good) {
 			t.Errorf("%q is taken for rude", good)
 		}

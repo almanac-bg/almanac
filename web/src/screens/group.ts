@@ -10,9 +10,10 @@ import { ApiError, api, errorText } from "../lib/api.ts";
 import { type Child, h, lifetime, signal } from "../lib/dom.ts";
 import { onStage } from "../lib/heat.ts";
 import { navigate, title } from "../lib/router.ts";
+import { quoted } from "../lib/words.ts";
 import { player, user } from "../state.ts";
 import { avatar, back, failure, formatNumber, sheet } from "../ui.ts";
-import { type Group, leadersLine, monthName, peopleWords } from "./friends.ts";
+import { type Group, groupLine, monthName } from "./friends.ts";
 
 /** Where a group come by its link waits while its guest plays the day first. */
 const pendingKey = "almanac.group";
@@ -135,7 +136,7 @@ export function group([code = ""]: string[]): Child {
       h(
         "div",
         { class: "paper group-out" },
-        h("p", { class: "group-said" }, `${peopleWords(g.count)} · ${leadersLine(g.leaders ?? [], undefined)}`),
+        h("p", { class: "group-said" }, groupLine(g.count, g.leaders ?? [], undefined)),
         h(
           "p",
           null,
@@ -160,7 +161,7 @@ export function group([code = ""]: string[]): Child {
     const sent = signal<Child>(null);
     const share = async () => {
       const r = await shareWordsOut(
-        `Влез в групата „${g.name}“ в АЛМАНАХ: всеки ден 10 въпроса, а през месеца кой знае повече. ${location.origin}/groups/${g.code}`,
+        `Влез в групата ${quoted(g.name)} в АЛМАНАХ: всеки ден 10 въпроса, а през месеца кой знае повече. ${location.origin}/groups/${g.code}`,
       );
       sent.set(
         r === "copied"
@@ -176,7 +177,7 @@ export function group([code = ""]: string[]): Child {
       );
     };
     return [
-      h("p", { class: "group-said" }, `${peopleWords(g.count)} · ${leadersLine(g.leaders ?? [], me)}`),
+      h("p", { class: "group-said" }, groupLine(g.count, g.leaders ?? [], me)),
       h(
         "ol",
         { class: "paper month-sheet group-sheet" },
@@ -216,7 +217,7 @@ export function group([code = ""]: string[]): Child {
       h(
         "div",
         { class: "card sheet-panel stack" },
-        h("h2", { id: "sheet-title" }, `Излизаш ли от „${g.name}“?`),
+        h("h2", { id: "sheet-title" }, `Излизаш ли от ${quoted(g.name)}?`),
         h("p", null, "Приятелите ти от групата остават."),
         h(
           "button",

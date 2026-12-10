@@ -36,7 +36,7 @@ import { type Child, computed, effect, h, lifetime, onCleanup, signal, untracked
 import { onStage } from "../lib/heat.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { title } from "../lib/router.ts";
-import { formatNumber, weekday } from "../lib/words.ts";
+import { formatNumber, quoted, weekday } from "../lib/words.ts";
 import { playingWhile, user } from "../state.ts";
 import { avatar, chip, failure, leaf } from "../ui.ts";
 
@@ -264,7 +264,7 @@ function lobby(e: Evening, m: Moment, now: () => number, st: { (): Evening | nul
               h("b", null, () => countdownWords(s.starts - now())),
               h("span", null, () => (s.starts - now() > 0 ? "до началото" : "започваме")),
             ]
-          : [h("b", null, String(s.in)), h("span", null, "продължават")],
+          : [h("b", null, String(s.in)), h("span", null, "играят")],
         Number.POSITIVE_INFINITY,
         seen,
       ),
@@ -382,7 +382,7 @@ function paper(p: Paper | undefined): Child {
       "p",
       null,
       p.known === 0 ? "Никой не го знаеше." : `${p.known < 50 ? "Само " : ""}${p.known} % го знаеха.`,
-      p.wrong ? ` ${p.wrongShare} % казаха „${p.wrong}“.` : "",
+      p.wrong ? ` ${p.wrongShare} % казаха ${quoted(p.wrong)}.` : "",
       ` ${right}`,
     ),
   );
@@ -519,6 +519,11 @@ function step(
     send(2);
   };
   const asked = askView(view, submit, locked);
+  // Answered before the page came again (a reload): the answer marked as the tap marked it, the rest locked
+  // (review 2026-12-10: the buttons looked live, and nothing said the answer was in).
+  const given = mine.peek();
+  if (playing && given !== undefined && asked.node instanceof Element)
+    asked.node.querySelectorAll(".option")[given]?.classList.add("picked");
   // The answer, once the server has settled it: marked as the day's run marks it, the player's own with it.
   let revealed = false;
   effect(() => {

@@ -314,7 +314,7 @@ function page(): Child {
                 "a",
                 { class: "paper group-card", href: `/groups/${g.code}` },
                 h("b", null, g.name),
-                h("span", null, `${peopleWords(g.count)} · ${leadersLine(g.leaders ?? [], user()?.id)}`),
+                h("span", null, groupLine(g.count, g.leaders ?? [], user()?.id)),
                 h("span", { class: "chev", "aria-hidden": "true" }, "›"),
               ),
             ),
@@ -572,6 +572,19 @@ export function leadersLine(leaders: Member[], me: number | undefined, month = m
   const named = (m: Member | undefined) => (m === mine ? "ти" : shortName(m?.name ?? ""));
   const who = leaders.length === 2 ? `${named(a)} и ${named(b)}` : `${named(a)} и още ${leaders.length - 1}`;
   return `${who} ${mine ? "водите" : "водят"} ${month} с по ${right}`;
+}
+
+/** A group in a line: how many are in it and who leads the month („6 души · мама води декември с 51 верни“); one alone
+ * in it leads nobody (review 2026-12-10: „1 човек · ти водиш декември“), so their month is said as theirs: „1 човек ·
+ * засега само ти, 85 верни през декември“. */
+export function groupLine(count: number, leaders: Member[], me: number | undefined, month = monthName()): string {
+  const one = leaders[0];
+  if (count === 1 && one) {
+    const right = one.rights === 1 ? "1 верен" : `${formatNumber(one.rights)} верни`;
+    const who = one.id === me ? "засега само ти" : `засега само ${shortName(one.name)}`;
+    return `${peopleWords(count)} · ${who}, ${right} през ${month}`;
+  }
+  return `${peopleWords(count)} · ${leadersLine(leaders, me, month)}`;
 }
 
 /** People counted: „1 човек“, „6 души“. */

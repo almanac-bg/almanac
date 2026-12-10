@@ -4,7 +4,7 @@
 import { append, type Child, effect, h, listen, onCleanup, type Signal, signal } from "../lib/dom.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { play } from "../lib/sound.ts";
-import { hyphenate, keepShort, listWords, withWord } from "../lib/words.ts";
+import { hyphenate, keepShort, listWords, quoted, withWord } from "../lib/words.ts";
 import { formatNumber, formatValue, type VerdictKind } from "../ui.ts";
 import { closerThan, middleHalf, percent, plotOf, rare, withOwn } from "./numbers.ts";
 import { optionSizes, overSizes } from "./sizes.ts";
@@ -167,9 +167,6 @@ export function answered(view: View, reveal: Reveal, given: Answer | null, how?:
   }
   return a.node;
 }
-
-/** An answer named inside a sentence, in quotes unless it brings its own. */
-const quoted = (name: string) => (/^[„"«]/.test(name) ? name : `„${name}“`);
 
 /** The right answer as a screen reader says it after a miss, where one short sentence holds it: „Верният отговор е „Бийтълс“.“
  * (none for an order, pairs or groups: their rows say it). */
@@ -889,7 +886,7 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
     moved = true;
     lay();
     play("key");
-    said.textContent = `„${view.items[item]}“ е на ${ordinal(to + 1, "n")} място.`;
+    said.textContent = `${quoted(view.items[item] ?? "")} е на ${ordinal(to + 1, "n")} място.`;
   };
   // A tap: picks a thing up, puts the one picked up in this one's place, or (on the one picked up) puts it back.
   const tap = (item: number) => {
@@ -897,7 +894,7 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
     const held = picked.peek();
     if (held === item) {
       picked.set(-1);
-      said.textContent = `„${view.items[item]}“ остава на мястото си.`;
+      said.textContent = `${quoted(view.items[item] ?? "")} остава на мястото си.`;
     } else if (held >= 0) {
       const keys = list.contains(document.activeElement);
       picked.set(-1);
@@ -906,7 +903,7 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
     } else {
       picked.set(item);
       play("tap");
-      said.textContent = `Взе „${view.items[item]}“. ${mouse() ? "Щракни" : "Докосни"} мястото, където да отиде.`;
+      said.textContent = `Взе ${quoted(view.items[item] ?? "")}. ${mouse() ? "Щракни" : "Докосни"} мястото, където да отиде.`;
     }
   };
   rows.forEach((row, item) => {
@@ -1189,7 +1186,7 @@ function match(view: MatchView, submit: (a: Answer) => void, locked: Signal<bool
     pairs.update((p) => p.map((r, k) => (k === i ? j : r === j ? -1 : r)));
     chosen.set(null);
     play("key");
-    said.textContent = `„${view.left[i]}“ — „${view.right[j]}“.`;
+    said.textContent = `${quoted(view.left[i] ?? "")} — ${quoted(view.right[j] ?? "")}.`;
   };
   const tap = (side: "left" | "right", i: number) => {
     if (locked.peek()) return;
@@ -1369,7 +1366,7 @@ function split(view: SplitView, submit: (a: Answer) => void, locked: Signal<bool
     play("key");
     // Said here, once: what went where, and what's next on the card (the card itself is drawn anew each time).
     const next = view.items[at + 1];
-    said.textContent = `„${view.items[at]}“: ${view.groups[side]}.${next === undefined ? "" : ` Следва „${next}“.`}`;
+    said.textContent = `${quoted(view.items[at] ?? "")}: ${view.groups[side]}.${next === undefined ? "" : ` Следва ${quoted(next)}.`}`;
     sides.update((s) => [...s, side]);
     if (at + 1 === n) {
       // The last one sent: the answer goes, and says so at once, its pips full, the groups done with (sent).
@@ -1393,7 +1390,7 @@ function split(view: SplitView, submit: (a: Answer) => void, locked: Signal<bool
     sides.update((s) => s.slice(0, -1));
     play("tap");
     lay();
-    said.textContent = `Върнато: „${view.items[sides.peek().length]}“.`;
+    said.textContent = `Върнато: ${quoted(view.items[sides.peek().length] ?? "")}.`;
   };
   const sideButton = (side: number) =>
     h(
@@ -1402,7 +1399,7 @@ function split(view: SplitView, submit: (a: Answer) => void, locked: Signal<bool
         class: `option split-side ${side === 0 ? "to-left" : "to-right"}`,
         type: "button",
         disabled: locked,
-        "aria-label": `Към „${view.groups[side]}“`,
+        "aria-label": `Към ${quoted(view.groups[side] ?? "")}`,
         onclick: () => send(side),
       },
       // The arrow beside the group's name, on its side, never wrapped away from it.

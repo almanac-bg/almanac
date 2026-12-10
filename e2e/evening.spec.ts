@@ -94,6 +94,14 @@ test("three players through an evening: the hall, a round, the final and their p
   await answers(a, 0, true);
   await answers(b, 0, false);
   await answers(c, 0, null);
+  // Over the question, how many play it, never that they go on before the cut (review 2026-12-10).
+  await expect(a.locator(".eve-left")).toHaveText("3 играят · половината минават във финала");
+  // Reloaded with the answer in: still marked, the buttons locked (review 2026-12-10: they looked live, unmarked).
+  await a.reload();
+  const picked = a.locator(".eve-question .answering .picked");
+  await expect(picked).toHaveCount(1);
+  await expect(a.locator(".eve-question .answering button").nth(dealt(0).right)).toHaveClass(/\bpicked\b/);
+  await expect(a.locator(".eve-question .answering button").first()).toHaveAttribute("aria-disabled", "true");
   await expect(a.locator(".eve-said")).toHaveText("Вярно.", { timeout: 20_000 });
   await expect(b.locator(".eve-said")).toHaveText("Грешно.");
   // One leaves for Днес with the answer showing, and comes back by its line once the next question is on: the page,
