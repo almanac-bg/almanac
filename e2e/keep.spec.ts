@@ -109,9 +109,12 @@ test("a guest who signs in to another profile from the reminder under the result
   await playRun(page);
   const guest = (await (await page.request.get("/api/me")).json()).user.name as string;
   const asks = page.locator(".asks");
+  // The mail file holds Ана's code from the other device till the new one comes: waited for past it, or the old code,
+  // used already, is typed (main went red 2026-12-10).
+  const before = mailedCode(email);
   await asks.getByLabel("Имейл").fill(email);
   await asks.getByRole("button", { name: "Напомняй ми по имейл" }).click();
-  await expect.poll(() => mailedCode(email)).not.toBe("");
+  await expect.poll(() => mailedCode(email)).not.toBe(before);
   await asks.getByLabel("Код").fill(mailedCode(email));
   await asks.getByRole("button", { name: "Потвърди" }).click();
   // Днес drawn again as hers (bug hunt 2026-11-23: the guest's row stayed on the board till a reload), and what came

@@ -403,7 +403,8 @@ export async function befriend(a: Page, b: Page): Promise<void> {
   await expect(a.locator(".friend")).not.toHaveCount(0);
 }
 
-/** The last sign-in code mailed to `email` (the test server writes its mail to files). */
+/** The last sign-in code mailed to `email` (the test server writes its mail to files). A second code to the same email
+ * is waited for past the first (`not.toBe(before)`, read before asking): till it comes, the file holds the old one. */
 export function mailedCode(email: string): string {
   try {
     return /\b(\d{6})\b/.exec(readFileSync(`test-results/mail/${email}.txt`, "utf8"))?.[1] ?? "";
