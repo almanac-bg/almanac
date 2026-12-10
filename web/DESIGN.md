@@ -87,7 +87,9 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
     ти?“ over the dial, the dial with the shared answers.
   - On a national day (`bank.NationalDays`) its name is in the masthead, and the share and the card say it after the
     issue; nothing else marks it. The questions dated to the day come first in its draw, but the issue stays one
-    question a chapter, never a themed ten, and those of them on the date have their „На този ден“, as any day's.
+    question a chapter, never a themed ten, and those of them on the date have their „На този ден“, as any day's. On
+    a name day (the best-known saints' days, fixed or moving with Easter: `bank.DayName`, „Никулден“, „Цветница“) its
+    name is there the same way, a national day's first; its draw doesn't change for it (the v7 redesign, 2026-12-09).
   - The streak (`.streak-chip`): the flame (unlit while the day waits: its outline alone, hollow), the
     number (two digits wide, so the words stay put) and „дни без прекъсване“ (one: „ден“), from its first day (owner,
     2026-11-23: a player's second day showed nothing of the first; now „1 ден без прекъсване · С днешния брой серията

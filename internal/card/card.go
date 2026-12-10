@@ -50,7 +50,7 @@ const (
 // Card is what a shared day's card shows.
 type Card struct {
 	// Issue is the day's issue, Date its day in words („21 ноември“), and National the name of the national day it is
-	// (bank.NationalName), if it is one.
+	// or the name day (bank.DayName), if it is one.
 	Issue    int
 	Date     string
 	National string
