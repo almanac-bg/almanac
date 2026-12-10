@@ -139,6 +139,10 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 		board.Place = 0
 	}
 	out["board"] = board
+	// Вечерта, as Днес says it: on the result, when tonight's is; on the cover, the player's place last night.
+	if out["evening"], err = s.game.EveningLineOf(ctx, viewer, day); err != nil {
+		return nil, err
+	}
 	if u != nil {
 		friends, err := s.game.FriendsBoard(ctx, day, u.ID)
 		if err != nil {

@@ -14,8 +14,8 @@ import (
 // that question, writes it in ink („мастило“, the one word for it): the one mark of the day's ten, the same that
 // counts in its score. Every other fact met is in the book in grey („в молив“), as met: a miss in the issue, any answer
 // in a game of a kind that went (a chapter's game, a duel's: their facts stay), and a right answer in the issue to a
-// question met before, in any game or in the Арена (a question it served, answered or watched: arena_answers; the Арена itself
-// writes nothing in the book). Grey counts toward no grade, and turns to ink only in a recall („Повторение“, recall.go: a fact in pencil back a
+// question met before, in any game or in the Арена or Вечерта (a question they served, answered or watched:
+// arena_answers, evening_answers; they write nothing in the book). Grey counts toward no grade, and turns to ink only in a recall („Повторение“, recall.go: a fact in pencil back a
 // week after it was last met, answered right): nothing is ink twice, and a fact met before is in
 // ink only so. A game played at a script's speed (ShadowScript, fair.go) writes nothing. A question that counts for nobody in
 // its day (Pick.Void, day.go) writes nothing, and what it wrote goes when it's voided. The issue played a second
@@ -82,13 +82,15 @@ func rewriteFacts(tx *sql.Tx, userID int64) error {
 }
 
 // arenaMetRule is the rule's last part, apart from factsRule (which the browser tests keep a copy of, over runs alone):
-// a fact the rule wrote in ink (?1's) goes grey if the Арена served its question to the player before it, as metBefore
-// says as the answer comes. It goes from the player's matches (arena_matches_user) to what each served by its key, as
+// a fact the rule wrote in ink (?1's) goes grey if the Арена, or Вечерта (evening_answers, by the player's seats), served
+// its question to the player before it, as metBefore says as the answer comes. It goes from the player's matches (arena_matches_user) to what each served by its key, as
 // metBeforeSQL's last part does (TestHistoryQueriesGoByThePlayer).
 // A fact recalled (recall.go) stays in ink: it was in pencil, the Арена's meeting with it before or not, and recalled.
-const arenaMetRule = `UPDATE facts SET ink = 0 WHERE user_id = ?1 AND ink AND EXISTS (SELECT 1
+const arenaMetRule = `UPDATE facts SET ink = 0 WHERE user_id = ?1 AND ink AND (EXISTS (SELECT 1
 		FROM arena_matches m CROSS JOIN arena_answers x ON x.match_id = m.id
 		WHERE m.user_id = ?1 AND +x.question_id = facts.question_id AND x.at < facts.at)
+	OR EXISTS (SELECT 1 FROM evening_seats s CROSS JOIN evening_answers x ON x.seat_id = s.id
+		WHERE s.user_id = ?1 AND +x.question_id = facts.question_id AND x.at < facts.at))
 	AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.id = facts.run_id AND r.kind = 'recall')`
 
 // writeFact writes the fact of the question a run stands at (r.at), just answered (right or not, or let run out), at a
@@ -126,7 +128,7 @@ func (g *Game) writeFact(tx *sql.Tx, r *run, at int64, right bool) (bool, error)
 // (by the question's answers, in time: only the few from before its day), or in another game of theirs begun late
 // enough to be played into it (a day's or a recall's, in its grace: dayLate), by their own games: never by everyone's
 // answers to the day's question; or
-// in the Арена, at any time before this answer (a day played late, in its grace, after a match that served it).
+// in the Арена or Вечерта, at any time before this answer (a day played late, in its grace, after a match that served it).
 func metBefore(tx *sql.Tx, r *run, id string) (bool, error) {
 	start, _ := dayBounds(r.day)
 	var met bool
@@ -147,7 +149,9 @@ const metBeforeSQL = `SELECT EXISTS (SELECT 1 FROM answers a JOIN runs o ON o.id
 	OR EXISTS (SELECT 1 FROM runs o CROSS JOIN answers a ON a.run_id = o.id
 		WHERE o.user_id = ?2 AND o.started_at >= ?4 AND o.id <> ?5 AND +a.question_id = ?1)
 	OR EXISTS (SELECT 1 FROM arena_matches m CROSS JOIN arena_answers x ON x.match_id = m.id
-		WHERE m.user_id = ?2 AND +x.question_id = ?1)`
+		WHERE m.user_id = ?2 AND +x.question_id = ?1)
+	OR EXISTS (SELECT 1 FROM evening_seats s CROSS JOIN evening_answers x ON x.seat_id = s.id
+		WHERE s.user_id = ?2 AND +x.question_id = ?1)`
 
 // Written is a fact as the book has it: its question, and ink or grey.
 type written struct {

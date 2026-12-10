@@ -1,6 +1,6 @@
 // Package play is the game: runs through a set of questions (the day's, and Повторение's: recall.go), one question at
-// a time, against the server's clock; the Алманах they write; friends; and the Арена, matches of twenty apart from the
-// rest (arena.go). Runs of the kinds that went (a chapter's game, a duel's: the owner, 2026-12-09) stay as history: the
+// a time, against the server's clock; the Алманах they write; friends; Вечерта, the day's live hall at 21:00, a
+// question a round until two are left (evening.go); and the Арена, matches of twenty apart from the rest (arena.go). Runs of the kinds that went (a chapter's game, a duel's: the owner, 2026-12-09) stay as history: the
 // facts they wrote are the book's, and nothing plays them on.
 //
 // A question's time runs only while it's shown: Show starts it, Answer stops it. How long it is is the server's
@@ -124,6 +124,8 @@ type Game struct {
 	daysAhead daysCache             // today's questions and the days ahead's (ahead.go)
 	drawn     func(day string)      // if set, told of each day ahead drawn (tests make the drawing slow with it)
 	versions  versions              // the questions' versions kept (versions.go)
+	evenings  eveningCache          // the latest look at the evening, shared a second (evening.go)
+	paper     paperCache            // the day's Вечерният брой (evening.go)
 
 	later laters // what follows the runs just finished, under way (after.go)
 }

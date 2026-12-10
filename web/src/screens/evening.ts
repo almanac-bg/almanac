@@ -1,0 +1,560 @@
+// Вечерта (/evening), the day's live hall at 21:00, on the night's stage (play/evening.go has the rules). Its moments:
+// shut (when it is, and Вечерният брой), the day not played yet (the day first), the hall open (a ring of faces, the
+// countdown in its middle, the friends in it), too few at 21:00, a question (the faces still in over it, its round,
+// the seconds, the question and its answers as the day's run draws them), its answer, the cut (who goes on, the hall
+// thinning; the final's two), and the end (the place, the winner, tomorrow). The page sits the player down by itself
+// as the hall opens (after 21:00, to watch), and asks the server at each of the evening's moments, and every second
+// besides; the clock is the server's.
+//
+// Днес carries two lines of it: on the day's result, when tonight's is (eveLine); on the next day's cover, the place
+// last night (lastNight).
+
+import {
+  countdownWords,
+  type Evening,
+  type EveningLine,
+  type EveQuestion,
+  type HallFace,
+  leftWords,
+  lineWords,
+  type Moment,
+  momentOf,
+  nextAsk,
+  type Paper,
+  placeWords,
+  roundWords,
+  untilWords,
+  type Who,
+} from "../game/evening.ts";
+import { firstNames } from "../game/knew.ts";
+import { ask as askView, wholeWords } from "../game/questions.ts";
+import { shareWordsOut } from "../game/share.ts";
+import type { Answer, View } from "../game/types.ts";
+import { api, errorText, keepAnswer, lastOf, serverNow } from "../lib/api.ts";
+import { type Child, computed, effect, h, lifetime, onCleanup, signal, untracked } from "../lib/dom.ts";
+import { onStage } from "../lib/heat.ts";
+import { ordinal } from "../lib/ordinal.ts";
+import { title } from "../lib/router.ts";
+import { formatNumber, weekday } from "../lib/words.ts";
+import { playingWhile, user } from "../state.ts";
+import { avatar, chip, failure, leaf } from "../ui.ts";
+
+/** The time of day of a moment, in Bulgaria: „21:00“. */
+const clockAt = (ms: number): string =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Sofia", hour: "2-digit", minute: "2-digit" }).format(
+    new Date(ms),
+  );
+
+/** The page's address, as the hall's link is shared. */
+const hallLink = () => `${location.origin}/evening`;
+
+export function evening(): Child {
+  title("Вечерта");
+  onStage("night");
+  const life = lifetime();
+  const st = signal<Evening | null>(lastOf<Evening>("/api/evening") ?? null);
+  const now = signal(serverNow());
+  const problem = signal<unknown>(null);
+  let timer = 0;
+  let asking = false;
+  let sat = false;
+  const look = async () => {
+    window.clearTimeout(timer);
+    if (asking) return;
+    asking = true;
+    try {
+      let e = await api<Evening>("GET", "/api/evening");
+      if (life.aborted) return;
+      // In the hall by itself, once: the day played, the hall open or the game on (after 21:00, to watch).
+      const m = momentOf(e, serverNow()).is;
+      if (user.peek() && e.played && !e.me?.seat && !sat && m !== "closed" && m !== "end" && m !== "few") {
+        sat = true;
+        e = await api<Evening>("POST", "/api/evening/seat", {}).catch(() => e);
+        if (life.aborted) return;
+      }
+      keepAnswer("/api/evening", e);
+      st.set(e);
+      problem.set(null);
+    } catch (err) {
+      if (!life.aborted) problem.set(err);
+    } finally {
+      asking = false;
+      ahead();
+    }
+  };
+  // The next look: at the evening's next moment, and meanwhile every second while the hall waits or plays (its
+  // faces, a clock gone astray), once a minute while it's shut.
+  const ahead = () => {
+    if (life.aborted) return;
+    const e = st.peek();
+    const t = serverNow();
+    const m = e ? momentOf(e, t).is : "closed";
+    const every = problem.peek() ? 3000 : ["closed", "first", "few", "end"].includes(m) ? 60_000 : 1000;
+    const next = e ? nextAsk(e, t) - t : every;
+    timer = window.setTimeout(look, Math.max(150, Math.min(next, every)));
+  };
+  const tick = window.setInterval(() => now.set(serverNow()), 250);
+  onCleanup(() => {
+    window.clearTimeout(timer);
+    window.clearInterval(tick);
+  });
+  const seen = () => {
+    if (!document.hidden) look();
+  };
+  document.addEventListener("visibilitychange", seen);
+  onCleanup(() => document.removeEventListener("visibilitychange", seen));
+  look();
+
+  const moment = computed<Moment | null>(() => {
+    const e = st();
+    return e ? momentOf(e, now()) : null;
+  });
+  // The screen is drawn anew only as the moment changes (a step's question, its clock out and its answer are one
+  // screen); within it, what counts down or comes from the server follows them. A step whose question hasn't come yet
+  // (a cut whose outcome hasn't) keeps the screen before it, for the moment it takes to come.
+  let held: { key: string; m: Moment | null } = { key: "", m: null };
+  const scene = computed(() => {
+    const m = moment();
+    const e = st();
+    if (!m || !e) {
+      held = { key: problem() ? "problem" : "", m: null };
+      return held;
+    }
+    let key: string = m.is;
+    if ("k" in m) {
+      const q = e.q?.n === m.k ? e.q : undefined;
+      const ready = m.is === "cut" ? q?.out !== undefined : !!q;
+      if (!ready && held.m) return held;
+      key = m.is === "cut" ? `cut ${m.k}` : `step ${m.k}`;
+    }
+    if (key === held.key) return held;
+    held = { key, m };
+    return held;
+  });
+  return h("div", { class: "eve-page" }, () => {
+    const { m } = scene();
+    return untracked(() => {
+      const e = st.peek();
+      if (!e || !m) return problem() ? failure(problem(), look) : h("p", { class: "muted" }, "…");
+      if (!("k" in m)) return lobby(e, m, now, st);
+      playingWhile();
+      return m.is === "cut" ? cut(e, m.k) : step(e, m.k, moment, st, now);
+    });
+  });
+}
+
+/** The masthead over the hall: live, and when („Неделя, 21:00“), or the round. */
+function masthead(e: Evening, right: Child = `${weekday(e.day)}, ${clockAt(e.starts)}`): HTMLElement {
+  return h(
+    "p",
+    { class: "masthead eve-mast" },
+    h("span", null, h("i", { class: "live", "aria-hidden": "true" }), "Игра на живо"),
+    h("span", null, right),
+  );
+}
+
+/** The hall's ring: up to its count of faces, the player's own marked (and in it, if they have a seat), those out
+ * dimmed; `mid` in its middle. */
+function ring(e: Evening, mid: Child, outBy = Number.POSITIVE_INFINITY, seen = new Set<number>()): HTMLElement {
+  const mine = e.me?.seat && !e.me.late ? e.me.face : undefined;
+  const faces: HallFace[] = [...e.ring];
+  if (mine !== undefined && !faces.some((f) => f.face === mine)) {
+    faces.pop();
+    faces.unshift({ face: mine, out: e.me?.out });
+  }
+  const few = faces.length <= 12;
+  const hall = h("div", { class: few ? "hall few" : "hall", "aria-hidden": "true" });
+  faces.forEach((f, i) => {
+    const a = (i / Math.max(faces.length, 1)) * 2 * Math.PI;
+    const r = few ? 42 : i % 2 === 0 ? 46 : 35;
+    const out = f.out && f.out <= outBy;
+    const seat = h(
+      "span",
+      {
+        class: ["seat", f.face === mine ? "you" : "", out ? "out" : "", seen.has(f.face) ? "" : "new"]
+          .filter(Boolean)
+          .join(" "),
+        style: {
+          left: `${(50 + r * Math.sin(a)).toFixed(2)}%`,
+          top: `${(50 - r * Math.cos(a)).toFixed(2)}%`,
+          "animation-delay": `${Math.round((i * 500) / faces.length)}ms`,
+        },
+      },
+      avatar(f.face),
+    );
+    hall.append(seat);
+    seen.add(f.face);
+  });
+  hall.append(h("div", { class: "hall-mid" }, mid));
+  return hall;
+}
+
+/** The hall before and around the game: shut, the day first, open, too few, and the end. */
+function lobby(e: Evening, m: Moment, now: () => number, st: { (): Evening | null; peek(): Evening | null }): Child {
+  const head = [masthead(e), h("h1", { class: "eve-h" }, "Вечерта")];
+  const about = h(
+    "p",
+    { class: "eve-sub" },
+    "Цяла България, в една зала. Всеки кръг половината продължават, до финал на двама.",
+  );
+  const at = clockAt(e.starts);
+  const seen = new Set<number>();
+  switch (m.is) {
+    case "closed":
+      return h(
+        "section",
+        { class: "evening" },
+        head,
+        about,
+        h("p", { class: "eve-when" }, () => `Днес в ${at} · след ${untilWords(e.starts - now())}`),
+        h("p", { class: "eve-note" }, `Залата отваря в ${clockAt(e.opens)}.`),
+        e.played ? paper(e.paper) : dayFirst(at),
+      );
+    case "first":
+      return h("section", { class: "evening" }, head, about, dayFirst(at));
+    case "open":
+      return h(
+        "section",
+        { class: "evening" },
+        head,
+        about,
+        // the ring as people come in, each new face sitting down
+        () => {
+          const s = st() ?? e;
+          return untracked(() =>
+            ring(
+              s,
+              [
+                h("b", null, () => countdownWords(e.starts - now())),
+                h("span", null, () => (e.starts - now() > 0 ? "до началото" : "започваме")),
+              ],
+              Number.POSITIVE_INFINITY,
+              seen,
+            ),
+          );
+        },
+        () => {
+          const s = st();
+          const names = firstNames(s?.friends ?? []);
+          if (names.length)
+            return h(
+              "p",
+              { class: "eve-friends" },
+              h("b", null, listWords(names)),
+              names.length === 1 ? " е в залата" : " са в залата",
+            );
+          const n = s?.seats ?? 0;
+          return h("p", { class: "eve-friends" }, n === 1 ? "В залата си ти." : `В залата сте ${n}.`);
+        },
+        paper(e.paper),
+      );
+    case "few":
+      return few(e, at);
+    default:
+      return end(e, at);
+  }
+}
+
+/** Names in a line: „Мария“, „Мария и Калин“, „Мария, Калин и Деси“; past four, „и още N“. */
+function listWords(names: string[]): string {
+  if (names.length > 4) return `${names.slice(0, 3).join(", ")} и още ${names.length - 3}`;
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} и ${names[names.length - 1]}`;
+}
+
+/** The day first: the hall is for one who has played it. */
+function dayFirst(at: string): Child {
+  return h(
+    "div",
+    { class: "eve-first" },
+    h("p", null, `Първо изиграй днешните 10. После — Вечерта в ${at}.`),
+    h("a", { class: "btn primary big", href: "/" }, "Към днешния брой"),
+    h("p", { class: "eve-note" }, "Вечерният брой се вижда, след като изиграеш деня."),
+  );
+}
+
+/** Вечерният брой: the day's question that tripped Bulgaria up, how few knew it, the wrong answer most gave, the
+ * right one. */
+function paper(p: Paper | undefined): Child {
+  if (!p) return null;
+  const right =
+    p.truth !== undefined
+      ? p.truth
+        ? "Твърдението е вярно."
+        : "Твърдението не е вярно."
+      : `Вярно: ${p.number !== undefined ? formatNumber(p.number) + (p.unit ? ` ${p.unit}` : "") : (p.right ?? "")}.`;
+  return h(
+    "section",
+    { class: "eve-paper" },
+    h("p", { class: "kicker" }, "Вечерният брой"),
+    h("h2", null, "Въпросът, който спъна България днес"),
+    h("p", { class: "eq" }, wholeWords(p.text)),
+    h(
+      "p",
+      null,
+      `${p.known < 50 ? "Само " : ""}${p.known} % го знаеха.`,
+      p.wrong ? ` ${p.wrongShare} % казаха „${p.wrong}“.` : "",
+      ` ${right}`,
+    ),
+  );
+}
+
+/** Too few at 21:00: no game, said as it is, and the hall's link to bring someone tomorrow. */
+function few(e: Evening, at: string): Child {
+  const said = signal("");
+  const mine = e.me?.seat && !e.me.late;
+  const words =
+    e.seats === 1 && mine
+      ? `Тази вечер в залата си само ти. Утре в ${at} — доведи приятел.`
+      : e.seats === 0
+        ? `Тази вечер никой не влезе в залата. Утре в ${at} — доведи приятел.`
+        : `Тази вечер в залата беше само един човек. Утре в ${at} — доведи приятел.`;
+  return h(
+    "section",
+    { class: "evening" },
+    masthead(e),
+    h("h1", { class: "eve-h" }, "Вечерта"),
+    h("p", { class: "eve-sub" }, words),
+    h(
+      "button",
+      {
+        class: "btn primary big",
+        type: "button",
+        onclick: async () => {
+          const r = await shareWordsOut(
+            `Вечерта в АЛМАНАХ: цяла България в една зала, всеки ден в ${at}. ${hallLink()}`,
+          );
+          said.set(r === "copied" ? "Връзката е копирана." : typeof r === "object" ? r.text : "");
+        },
+      },
+      "Сподели залата",
+    ),
+    h("p", { class: "eve-note", role: "status" }, said),
+  );
+}
+
+/** The end: the player's place, big, and of how many; who won; tomorrow. */
+function end(e: Evening, at: string): Child {
+  const me = e.me;
+  const winners = e.winners ?? [];
+  const mine = me?.face;
+  const won = winners.some((w) => w.face === mine) && !!me?.place;
+  const named = winners.filter((w) => w.name);
+  const others = named.filter((w) => w.face !== mine).map((w) => w.name);
+  const who =
+    winners.length > 1
+      ? won
+        ? `Първи сте ти и ${others[0] ?? "още един"}.`
+        : named.length
+          ? `Първи са ${others.join(" и ")}.`
+          : "Финалът завърши наравно."
+      : won
+        ? "Ти спечели Вечерта."
+        : named[0]
+          ? `Спечели ${named[0].name}.`
+          : "Вечерта има победител.";
+  return h(
+    "section",
+    { class: "evening eve-end" },
+    masthead(e),
+    me?.place
+      ? h("h1", { class: "eve-place" }, h("b", null, ordinal(me.place, "n")), h("span", null, ` място от ${e.seats}`))
+      : h("h1", { class: "eve-h" }, "Вечерта"),
+    h(
+      "div",
+      { class: "eve-winners", "aria-hidden": "true" },
+      winners.map((w) => avatar(w.face)),
+    ),
+    h("p", { class: "eve-sub" }, who),
+    h("p", { class: "eve-when" }, `Утре в ${at}`),
+    h("a", { class: "btn big", href: "/" }, "Към Днес"),
+  );
+}
+
+/** Whether the player is still in the game at step k (a seat taken by 21:00, not out before it). */
+const inAt = (e: Evening, k: number) => !!e.me?.seat && !e.me.late && (!e.me.out || e.me.out > k);
+
+/** A step: the faces still in over it, its round and seconds (or that the player is watching), the question and its
+ * answers; once the clock is out, locked; once settled, the answer, as the day's run marks it. */
+function step(
+  e: Evening,
+  k: number,
+  moment: () => Moment | null,
+  st: { (): Evening | null; peek(): Evening | null },
+  now: () => number,
+): Child {
+  const q = e.q?.n === k ? e.q : undefined;
+  if (!q) return h("p", { class: "muted" }, "…");
+  const playing = inAt(e, k);
+  const shown = performance.now();
+  const mine = signal<number | undefined>(e.me?.pick);
+  const sent = signal("");
+  const open = () => {
+    const m = moment();
+    return m?.is === "question" && m.k === k;
+  };
+  const locked = signal(true);
+  effect(() => locked.set(!playing || mine() !== undefined || !open()));
+  const view: View =
+    q.type === "truefalse" ? { type: "truefalse", text: q.text } : { type: "choice", text: q.text, choices: q.choices };
+  const submit = (a: Answer) => {
+    if (locked.peek()) return;
+    const pick = "pick" in a ? a.pick : "truth" in a ? (a.truth ? 0 : 1) : -1;
+    mine.set(pick);
+    const at = Math.round(performance.now() - shown);
+    const send = (left: number): Promise<void> =>
+      api("POST", "/api/evening/answer", { n: k, pick, at }).then(
+        () => {},
+        (err) => {
+          if (left > 0 && open()) return send(left - 1);
+          sent.set(errorText(err));
+        },
+      );
+    send(2);
+  };
+  const asked = askView(view, submit, locked);
+  // The answer, once the server has settled it: marked as the day's run marks it, the player's own with it.
+  let revealed = false;
+  effect(() => {
+    const s = st();
+    const now = s?.q?.n === k ? s.q : undefined;
+    if (revealed || now?.right === undefined) return;
+    revealed = true;
+    const given = mine.peek() ?? s?.me?.pick;
+    const answer: Answer | null =
+      given === undefined ? null : q.type === "truefalse" ? { truth: given === 0 } : { pick: given };
+    asked.reveal(q.type === "truefalse" ? { id: "", truth: now.right === 0 } : { id: "", pick: now.right }, answer);
+  });
+  const secs = () => Math.max(0, Math.ceil((e.starts + k * e.step + e.clock - now()) / 1000));
+  const inNow = e.ring.filter((f) => !f.out || f.out > k);
+  const two = q.round === 0 && e.two?.length === 2 ? e.two : null;
+  return h(
+    "article",
+    { class: `question eve-question ch-${q.chapter}` },
+    h(
+      "div",
+      { class: "eve-bar" },
+      h(
+        "a",
+        { class: "game-leave", href: "/", "aria-label": "Към Днес", title: "Към Днес" },
+        h("span", { class: "i i-close", "aria-hidden": "true" }),
+      ),
+      h(
+        "p",
+        { class: "masthead eve-mast" },
+        h("span", null, h("i", { class: "live", "aria-hidden": "true" }), "Вечерта"),
+        h("span", null, roundWords(q, e.rounds)),
+      ),
+      playing
+        ? h("span", { class: "eve-secs", role: "timer" }, () => `${secs()} с`)
+        : h("span", { class: "eve-watch" }, h("i", { class: "live", "aria-hidden": "true" }), "Гледаш"),
+    ),
+    two
+      ? h(
+          "div",
+          { class: "eve-two" },
+          two.map((w) => face(w, e)),
+        )
+      : h(
+          "div",
+          { class: "eve-strip", "aria-hidden": "true" },
+          inNow.slice(0, 24).map((f) => h("span", { class: f.face === e.me?.face ? "you" : "" }, avatar(f.face))),
+        ),
+    h("p", { class: "eve-left" }, two ? "Финал · по-бързият верен отговор печели" : leftWords(q)),
+    leaf(q.chapter, [chip(q.chapter), h("h1", { class: "ask" }, wholeWords(q.text, true))], "q-leaf"),
+    h("div", { class: "answering" }, asked.node),
+    h("p", { class: "eve-said", role: "status" }, () => {
+      if (sent()) return sent();
+      const s = st();
+      const done = s?.q?.n === k && s.q.right !== undefined;
+      if (!playing) return "";
+      if (!done)
+        return moment()?.is === "question" ? "" : mine() === undefined ? "Времето изтече." : "Чакаме останалите…";
+      const right = s?.me?.right;
+      return mine() === undefined && s?.me?.pick === undefined ? "Без отговор." : right ? "Вярно." : "Грешно.";
+    }),
+  );
+}
+
+/** One of the final's two: their face and first name („ти“ for the player). */
+function face(w: Who, e: Evening): HTMLElement {
+  const you = w.face === e.me?.face;
+  return h(
+    "span",
+    { class: you ? "eve-one you" : "eve-one" },
+    avatar(w.face, { size: "l" }),
+    h("b", null, you ? "ти" : (w.name.split(" ")[0] ?? "")),
+  );
+}
+
+/** The cut after a round: who goes on, the hall thinning (or the final's two), and where the player stands. */
+function cut(e: Evening, k: number): Child {
+  const q: EveQuestion | undefined = e.q?.n === k ? e.q : undefined;
+  if (!q || q.out === undefined) return h("p", { class: "muted" }, "…");
+  const on = q.left - q.out;
+  const next = on <= 2 ? "Следва финалът." : `Следва кръг ${k + 2}.`;
+  const out = `Отпаднаха ${q.out}.`;
+  const me = e.me;
+  const said =
+    me?.seat && !me.late && me.out === k + 1
+      ? h("span", null, h("b", null, `Отпадна в кръг ${k + 1}.`), ` ${me.place ? placeWords(me.place, e.seats) : ""}.`)
+      : inAt(e, k + 1)
+        ? h("span", null, h("b", null, "Продължаваш."), ` ${out} ${next}`)
+        : `${out} ${next}`;
+  const two = on === 2 && e.two?.length === 2 ? e.two : null;
+  return h(
+    "section",
+    { class: "evening eve-cut" },
+    masthead(e, roundWords(q, e.rounds)),
+    h("h1", { class: "eve-h" }, two ? "Финал" : "Вечерта"),
+    h("p", { class: "eve-sub" }, said),
+    two
+      ? h(
+          "div",
+          { class: "eve-two big" },
+          two.map((w) => face(w, e)),
+        )
+      : ring(
+          e,
+          [h("b", null, String(on)), h("span", null, "продължават")],
+          k + 1,
+          new Set(e.ring.map((f) => f.face).concat(e.me?.face ?? [])),
+        ),
+  );
+}
+
+/** The evening on the day's result, under the rivals: when tonight's is, the hall open, playing now; the way to it.
+ * Once it's over, nothing: the result says nothing of tomorrow, and the place comes on the next day's cover. */
+export function eveLine(l: EveningLine | undefined): Child {
+  if (!l) return null;
+  const t = signal(serverNow());
+  const every = window.setInterval(() => t.set(serverNow()), 30_000);
+  onCleanup(() => window.clearInterval(every));
+  return () =>
+    t() >= l.ends
+      ? null
+      : untracked(() =>
+          h(
+            "a",
+            { class: "eve-line", href: "/evening" },
+            h("i", { class: "live", "aria-hidden": "true" }),
+            h(
+              "span",
+              { class: "eve-line-words" },
+              h("b", null, "Вечерта"),
+              h("span", { class: "when" }, () => lineWords(l, t(), clockAt(l.starts))),
+            ),
+            h("span", { class: "chev", "aria-hidden": "true" }, "›"),
+          ),
+        );
+}
+
+/** Last night's place, on the next day's cover, for a player who had one. */
+export function lastNight(l: EveningLine | undefined): Child {
+  if (!l?.last) return null;
+  return h(
+    "a",
+    { class: "eve-last", href: "/evening" },
+    h("i", { class: "live", "aria-hidden": "true" }),
+    h("span", null, "Снощи във Вечерта: ", h("b", null, placeWords(l.last.place, l.last.of)), "."),
+  );
+}

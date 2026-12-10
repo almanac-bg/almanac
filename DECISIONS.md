@@ -85,7 +85,7 @@ packages' doc comments; this file holds only what must not drift.
     entries „Знам го“ in ink and „В молив“ in pencil, the latest first.
     These are the only levels, titles and unlocks; nothing else adds up across games (no XP, currencies, goals,
     achievements, notes as rewards, lifetime totals, rating, divisions, leagues, rooms). Anything live stays out until
-    the owner reopens it.
+    the owner reopens it: he reopened it once, for Вечерта (2026-12-09, v7, below), which keeps a place and nothing else.
     Профил names the book's whole ink beside „Оценки“ (2026-11-22): it is ink, summed, earned only by the day's issue,
     so it adds no second score. No statistics of one's answers on it (2026-11-22, the owner: a chapter's „% верни“ on
     the profile was mocked up and declined, „не ме кефи, остави“): not to be proposed again.
@@ -177,6 +177,24 @@ packages' doc comments; this file holds only what must not drift.
   2026-11-18, after the product review's classroom items).
 - **Duels and chapter games went (the owner, 2026-12-09, v7):** the game outside the day is Повторение (and,
   apart, the Арена); a chapter is a leaf of the book, never a game.
+- **Вечерта** (the owner, 2026-12-09, v7: „one game, one day“, ten quiet questions by day and one loud live hall at
+  21:00; rules by the session, 2026-12-10, `play/evening.go`). Every day at 21:00 Bulgarian time, at `/evening`, part
+  of Днес (no place of its own), on the night's stage. The hall opens at 20:50 to anyone who has finished the day's
+  ten (the day first, always: watching too); in it by 21:00 is a seat, after it is watching („● Гледаш“). One question
+  a round, 15 seconds, a choice without pictures or a true-or-not, the same for the whole hall; then the cut: the
+  better half go on, ceil(n/2), right before wrong or none, then the faster (as sent, clamped as the Арена's), then
+  the earlier seat; two left play the final, the faster right answer wins, up to five questions, after them the faster
+  answer of the last, and neither answering, both first. Fewer than two at 21:00: no game, said as it is, with the
+  hall's link to share. No simulated players, ever. A place is kept („4‑то място от 37“), said on the next day's cover
+  („Снощи във Вечерта“); the day's result has a line of when tonight's is, until it's over; the questions it served are met (never asked again,
+  as the Арена's), and it writes nothing else: no ink, no pencil, nothing to the day, the streak, grades or the month.
+  Вечерният брой, the day's question the fewest knew, shows on the hall's page only to one who has played the day.
+  The session's choices: a fixed timeline from 21:00 (a step every 25 s: 15 s to answer, settled 2 s after, the
+  answer and the cut in the rest), settled by whichever call comes first (and the server's minute), so a restart
+  loses nothing; the page sits a player down by itself as the hall opens; a seat's rounds from the seats at 21:00
+  (easy, then medium, then hard; the final medium); none of today's or the days ahead's questions, nor any of the
+  hall's facts in pencil; watchers' questions met too; a visitor (no profile) sees faces, never names; a wrong answer
+  named in Вечерният брой from 30 % of the day's answers; no push and no mail.
 - **Accessibility for special needs comes later, not now.** No new work for screen readers, extra time, pausing the
   pace or similar needs until the owner calls for it; what the game already has (contrast, labels, the axe checks)
   stays and isn't broken. Layout that breaks for ordinary players (large system text, small tap targets) is not this:

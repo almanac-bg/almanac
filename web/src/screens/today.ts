@@ -15,6 +15,7 @@
 
 import { picture } from "../art/picture.ts";
 import { dial } from "../game/dial.ts";
+import type { EveningLine } from "../game/evening.ts";
 import { type FriendDay, firstNames } from "../game/knew.ts";
 import { issueMarks, type LinkDare } from "../game/link.ts";
 import { news } from "../game/news.ts";
@@ -47,6 +48,7 @@ import { go, goBack, hold, release, title } from "../lib/router.ts";
 import { count, dateWords, issueOf, onDay, stakeHour, weekday } from "../lib/words.ts";
 import { cover, notice, player, playing, user } from "../state.ts";
 import { avatar, chapterName, failure, formatNumber, sheet, stakeLine, textWords, tiles } from "../ui.ts";
+import { eveLine, lastNight } from "./evening.ts";
 import { monthName } from "./friends.ts";
 import { pendingGroup } from "./group.ts";
 import {
@@ -100,6 +102,8 @@ export interface Today {
   recall?: number;
   /** Днес drawn for yesterday's issue (lateView): until when it can be finished, and the way on to today's. */
   late?: { until: number; today: () => void };
+  /** Вечерта (play.EveningLine): tonight's, on the result; the player's place last night, on the cover. */
+  evening?: EveningLine;
 }
 
 /** The day as Днес's page came with it (server/pages.go): its first draw, without asking; every later one asks. */
@@ -464,6 +468,8 @@ export function today() {
           ? null
           : h("p", { class: "streak-notice", role: "status" }, streakSaid.long),
         first ? null : untold(t),
+        // Last night's place in Вечерта, for one who had one.
+        first || t.late ? null : lastNight(t.evening),
       ),
     );
   }
@@ -798,6 +804,8 @@ function result(
       // 5. The day's rivals, the player's friends who played it, and where the player stands in all of България (none
       // for yesterday's issue finished late: Днес hasn't its board).
       t.late ? null : () => rivals(fresh(), run, sharer),
+      // 6. Вечерта, tonight at 21:00: when, and the way to it.
+      t.late ? null : () => eveLine(fresh().evening),
       t.late ? null : () => placeLine(fresh().board),
     ),
   );

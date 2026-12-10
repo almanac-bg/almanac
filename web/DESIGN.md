@@ -180,6 +180,23 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   grey too: „Повторение“, the number known now big („2 от 3“), what it wrote in words („Два факта вече са с мастило.
   Един остава в молив и ще се върне след седмица.“), the news of a grade risen, „Виж деня си“, and „Прегледай
   въпросите“ quiet. A miss in the issue says it too, „В молив · ще се върне след седмица“.
+- **Вечерта** (`/evening`, screens/evening.ts), the live hall at 21:00, on the night's stage (`onStage("night")`: near
+  black, its hard shadows dark red, lit red from the middle), red only for what's live (`.live`, a dot that pulses
+  on the hall's page alone).
+  Shut: the masthead („● Игра на живо · Четвъртък, 21:00“), „Вечерта“ big, its one line („Цяла България, в една
+  зала. Всеки кръг половината продължават, до финал на двама.“), when („Днес в 21:00 · след 3 ч 12 мин“), and
+  Вечерният брой on paper (`.eve-paper`) for one who has played the day; one who hasn't: „Първо изиграй днешните 10.
+  После — Вечерта в 21:00.“ and the way to the issue. Open (from 20:50): the hall (`.hall`), the faces in two staggered
+  rings (one, for twelve or fewer), each sitting down as it comes, the player's ringed in yellow, round a paper disc
+  counting down („4:12 / до началото“), and who is in („Мария и Калин са в залата“, or „В залата сте 37.“). A question:
+  the bar (the cross, „● Вечерта · Кръг 2 от 5“, the seconds; a watcher's „● Гледаш“), the faces still in (24 at
+  most), „19 продължават · половината минават в кръг 3“, the question and its answers as the day's run draws them,
+  marked as it marks them once settled, the verdict under them („Вярно.“). The cut: „Продължаваш. Отпаднаха 18.
+  Следва кръг 2.“ or „Отпадна в кръг 2. 12‑о място от 37.“, the hall again with those out greyed; before the final,
+  „Финал“ and the two faces large. The end: the place big („4‑то“, „място от 37“), the winner's face, who won, „Утре
+  в 21:00“. Too few at 21:00: „Тази вечер в залата си само ти. Утре в 21:00 — доведи приятел.“ and „Сподели залата“.
+  On Днес: the result's line under the rivals (`.eve-line`: „● Вечерта“, when; from 20:50 „Залата е отворена“, then
+  „Играе се сега“; over, it goes: the result says nothing of tomorrow), and on the next day's cover „● Снощи във Вечерта: 4‑то място от 37.“
 - **A chapter:** one leaf of the book, „‹ Съдържание“ over it: its head (the seal, 64px; „Глава 3“; the name; „Много
   добър 5 · 50 знам · 2 в молив“; a rule under it), what's left to the next grade in a line („Още 15 факта с мастило
   до Добър 4.“, none at Отличен), then its facts, the latest first: ink ruled down the left in the

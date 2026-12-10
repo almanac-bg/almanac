@@ -1202,7 +1202,7 @@ test.describe("a finger's room", () => {
 
   test("every control on its own has 44px to tap", async ({ page }) => {
     test.setTimeout(90_000);
-    for (const path of ["/", "/settings", "/me", "/almanac", "/friends"]) {
+    for (const path of ["/", "/settings", "/me", "/almanac", "/friends", "/evening"]) {
       await page.goto(path);
       await expect(page.locator("main :is(h1, h2)").first()).toBeVisible();
       expect(await smallTargets(page), path).toEqual([]);

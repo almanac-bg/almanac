@@ -88,6 +88,9 @@ var mergeSteps = []mergeStep{
 	{sql: `DELETE FROM arena_players WHERE user_id = CASE WHEN ` + guestArenaKept + ` THEN ?1 ELSE ?2 END`},
 	{carries: []string{"arena_players.user_id"}, sql: `UPDATE arena_players SET user_id = ?1 WHERE user_id = ?2`},
 	{carries: []string{"arena_matches.user_id"}, sql: `UPDATE arena_matches SET user_id = ?1 WHERE user_id = ?2`},
+	// Вечерта: the guest's seats, with what they answered, come along but on an evening the account was in the hall
+	// too (one seat an evening: the account's stays), whose seat goes with the guest.
+	{carries: []string{"evening_seats.user_id"}, sql: `UPDATE OR IGNORE evening_seats SET user_id = ?1 WHERE user_id = ?2`},
 	// The guest's groups become the account's, the account in each once, in it if either was (its friends with them
 	// came by the friends' step); the groups the guest made, the account's.
 	{carries: []string{"chat_group_members.user_id"}, sql: `INSERT INTO chat_group_members (group_id, user_id, joined,
