@@ -115,7 +115,19 @@ What the rules ask (the questions skill has the details):
   hardest to the easiest, the first for an expert and the last enough for most who know the subject; the wrong options
   of the first clue's kind, some of them fitting a clue taken alone; the fact, every claim of it on a page you read;
   the difficulty by the rubric (the first clue's answer, if the last clue makes it easy). A right answer is worth 100,
-  60 or 30 points by the clue it came at, so a clue that gives it away early costs the game its point. Set `sources`
+  60 or 30 points by the clue it came at, so a clue that gives it away early costs the game its point. What the
+  checkers of the first chunks (11 Dec 2026) caught most, in fixes that read well:
+  - **a clue only one option fits by its kind:** „the fish that give it“ with caviar the only fish product of the
+    four; read each clue against all four options, not only the answer;
+  - **the grammar of a clue:** „в нея“, „тя“, „родена е“ under „Кое е това ястие?“ leaves only the options of that
+    gender; write a clue every option could take in its grammar;
+  - **a new clue or fact that gives another question away or retells its fact:** a year, a party, an office another
+    question asks (`bank related` for each, as below), and a word another question's answer is („дестилация“);
+  - **a name the Russian way:** a foreign name or term as bg.wikipedia or another Bulgarian source writes it
+    (Бедржих Хрозни, not Грозни; Кора, not Коре);
+  - **a side detail beyond the source:** a birthplace, a „the oldest“ with no scope; and a fact resting on one
+    unsourced sentence of a wiki.
+  Set `sources`
   and the `theme` (a label: `changed` stays unless what it asks changed). What doesn't hold: the smallest fix (a clue
   reworded or replaced, an option changed), or replace it (`why`: wrong or weak) with a new clues question in the
   same cell.
