@@ -11,9 +11,9 @@ test("the day: ten questions, the result, the review, and one try only", async (
   await expect(page.getByRole("link", { name: /История/ })).toHaveCount(0);
   await startDay(page);
   await playRun(page);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("от 10");
-  // A first result is quiet: the right answers, no points, XP, level or goals (the game has none).
-  await expect(page.locator(".screen")).not.toContainText(/XP|[Нн]иво \d|Цели за деня|точк/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/\d+\s?точк[аи]/);
+  // A first result is quiet: its points, no XP, level or goals (the game has none).
+  await expect(page.locator(".screen")).not.toContainText(/XP|[Нн]иво \d|Цели за деня/);
   // The first result's action sits under the score and what the day wrote in the book: keeping the game and being
   // reminded (or, until that's there to ask, sharing it). Chapters are played from the Алманах, duels from Приятели.
   await expect(page.locator(".result-main > :is(.result-score, .day-news) + .result-share.result-first")).toBeVisible();
@@ -22,7 +22,7 @@ test("the day: ten questions, the result, the review, and one try only", async (
   const review = page.getByRole("dialog", { name: "Въпросите" });
   await page.getByRole("button", { name: "Прегледай въпросите" }).click();
   await expect(review.locator(".reviewed")).toHaveCount(10);
-  await expect(review.locator(".review-of")).toHaveText(/^Брой\s\d+ · \d+ \S+ · \d+ от 10$/);
+  await expect(review.locator(".review-of")).toHaveText(/^Брой\s\d+ · \d+ \S+ · \d+ точк[аи]$/);
   await expect(review.locator(".lit")).toHaveCount(0);
   // Shown, not answered: no answer, row or key in it is a stop for the keyboard (they do nothing).
   const stops = await review.evaluate(
@@ -63,7 +63,7 @@ test("the day: ten questions, the result, the review, and one try only", async (
     "aria-selected",
     "true",
   );
-  await expect(page.locator(".day-board .rank-row.me")).toContainText(/\d\sот\s10$/);
+  await expect(page.locator(".day-board .rank-row.me")).toContainText(/\d\sточк[аи]$/);
   // A row is the place, the name and the score: no level, no title.
   await expect(page.locator(".day-board .lv, .day-board .who-title")).toHaveCount(0);
   await page.goto("/me");
@@ -252,11 +252,13 @@ test("the day left after its third question waits on Днес, and goes on from 
     await moveOn(page);
   }
   await expect(page.locator(".summary")).toBeVisible({ timeout: 10_000 });
-  // Ten answers, each given and counted: the score is the right ones of the ten.
+  // Ten answers, each given and counted: the score is the points of the ten, 100 for each right one and part of 100
+  // for one close.
   await expect(page.locator(".summary .tiles .tile:is(.right, .near, .wrong)")).toHaveCount(10);
   const rights = await page.locator(".summary .tiles .tile.right").count();
-  await expect(page.locator(".summary .score-n")).toHaveText(String(rights));
   const { run } = await (await page.request.get("/api/day")).json();
+  await expect(page.locator(".summary .score-n")).toHaveText(String(run.points));
+  expect(run.points).toBeGreaterThanOrEqual(100 * rights);
   const { questions } = await (await page.request.get(`/api/runs/${run.id}/review`)).json();
   expect(questions.map((q: { n: number }) => q.n)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   expect(questions.every((q: { given: unknown }) => q.given !== null)).toBe(true);

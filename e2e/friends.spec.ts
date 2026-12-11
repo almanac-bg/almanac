@@ -41,7 +41,7 @@ test("friends on the day: who has played it, and how each went", async ({ browse
   await expect(friends.locator(".rank-row .mini")).toHaveCount(2);
   await expect(friends.locator(".rank-row.me .rank-you")).toHaveText(" ти");
   await expect(friends.locator(".rank-row").filter({ hasText: ana }).locator(".rank-score")).toHaveText(
-    /^\d+\sот\s10$/,
+    /^\d+\sточк[аи]$/,
   );
   // A face and a name, no seal on either (the owner, 2026-11-22).
   const row = friends.locator(".rank-row").filter({ hasText: ana });

@@ -162,7 +162,7 @@ for (const scheme of ["light", "dark"] as const) {
     // starts the audio (lib/sound.ts) just as axe reads the page, and Firefox on CI's Linux crashed under that now and
     // then.
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-    await expect(card.locator(".duel-card-score")).toHaveText("8:6");
+    await expect(card.locator(".duel-card-score")).toHaveText("850:600");
     // The two rows of marks, ten small squares each, right filled and близо half: nothing says how fast.
     await expect(card.locator(".duel-card-row")).toHaveCount(2);
     await expect(card.locator(".mini > i")).toHaveCount(20);
