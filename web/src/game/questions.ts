@@ -1356,8 +1356,9 @@ function split(view: SplitView, submit: (a: Answer) => void, locked: Signal<bool
   };
 }
 
-/** „Подсказки“: the clues one under another, each with its number (a right answer is right whichever clue it came by: no worth is shown); the
- * ones still to come count down. The four options are there from the start: answer as soon as you know. */
+/** „Подсказки“: the clues one under another, each with what a right answer is worth by it (100, 60, 30 points: struck
+ * through once the next is out); the ones still to come count down. The four options are there from the start:
+ * answer as soon as you know, for the most. */
 function clues(
   view: CluesView,
   submit: (a: Answer) => void,
@@ -1374,7 +1375,12 @@ function clues(
   };
   const born = performance.now() - view.sinceMs; // when the question showed, on this screen's clock
   const rows = Array.from({ length: view.total }, (_, i) =>
-    h("li", { class: "clue" }, h("span", { class: "clue-worth" }, String(i + 1)), h("span", { class: "clue-text" })),
+    h(
+      "li",
+      { class: "clue" },
+      h("span", { class: "clue-worth", title: "точки" }, String(view.worth?.[i] ?? i + 1)),
+      h("span", { class: "clue-text" }),
+    ),
   );
   const list = h("ol", { class: "clues" }, rows);
   // The clues still to come, in one line under those out: „Още 2 подсказки: след 10 с и 20 с“.

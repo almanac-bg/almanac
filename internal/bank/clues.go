@@ -126,15 +126,22 @@ func (d *dealtClues) ViewAt(since time.Duration) any {
 	for i, s := range d.Steps() {
 		steps[i] = s.Milliseconds()
 	}
+	worth := make([]int, len(d.q.Clues))
+	for i := range worth {
+		worth[i] = Points(ClueWorth[min(i, ClueCount-1)])
+	}
 	return struct {
 		view
 		Clues   []string `json:"clues"`
 		Total   int      `json:"total"`
 		StepsMs []int64  `json:"stepsMs"`
 		// SinceMs is how long the question had shown when this view was made: the screen counts to the next clue.
-		SinceMs int64    `json:"sinceMs"`
+		SinceMs int64 `json:"sinceMs"`
+		// Worth is what a right answer is worth by each clue (ClueWorth, in points): the screen shows it by the clue.
+		Worth   []int    `json:"worth"`
 		Choices []string `json:"choices"`
-	}{viewOf(&d.q.Head, &d.q.Tail), d.q.Clues[:min(out, len(d.q.Clues))], len(d.q.Clues), steps, since.Milliseconds(), shown}
+	}{viewOf(&d.q.Head, &d.q.Tail), d.q.Clues[:min(out, len(d.q.Clues))], len(d.q.Clues), steps, since.Milliseconds(),
+		worth, shown}
 }
 
 // Grade is the answer as if it came with the first clue: GradeAt knows when it came.

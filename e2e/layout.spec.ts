@@ -717,8 +717,13 @@ for (const size of sizes)
         await dayAs(page, (day) => {
           day.national = longestNational;
           day.duel = { id: 1, from: { name: "Maximilian von Bulgarien", look: { avatar: "fox" } }, more: 2 };
-          const run = day.run as { total: number; rights: number; trail: unknown[] } | null;
-          if (run) [run.rights, run.trail] = [run.total, run.trail.map(() => ({ right: true }))];
+          const run = day.run as { total: number; rights: number; points: number; trail: unknown[] } | null;
+          if (run)
+            [run.rights, run.points, run.trail] = [
+              run.total,
+              run.total * 100,
+              run.trail.map(() => ({ right: true, points: 100 })),
+            ];
         });
         await page.route(/\/api\/almanac\?/, async (route) => {
           const res = await route.fetch();
@@ -1116,8 +1121,8 @@ test.describe("a list's pages, twice the text, 375 × 667", () => {
     const duel = (id: number) => ({
       id,
       state: "won",
-      you: { name: "Заек 817", rights: 7, done: true, look: { avatar: "hare" } },
-      opponent: { name: `Мария ${id}`, tag: `maria${id}`, rights: 5, done: true, look: { avatar: "fox" } },
+      you: { name: "Заек 817", rights: 7, points: 750, done: true, look: { avatar: "hare" } },
+      opponent: { name: `Мария ${id}`, tag: `maria${id}`, rights: 5, points: 520, done: true, look: { avatar: "fox" } },
       runId: id,
       first: true,
       createdAt: Date.now(),

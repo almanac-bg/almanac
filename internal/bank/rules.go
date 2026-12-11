@@ -153,7 +153,7 @@ func waivedBy(waivers []Waiver) map[[2]string]bool {
 // what Load does, and `bank lint` lists. A server never runs it (Load).
 func (b *Bank) Lint() []Problem { return b.lint(b.waivers, b.where) }
 
-// lint runs every rule over a loaded bank's questions not retired (those of a kind Off too: newLintBank) and says what it found: errors for what a question added
+// lint runs every rule over a loaded bank's questions not retired (newLintBank) and says what it found: errors for what a question added
 // since StrictFrom breaks, warnings for the rest, nothing for what a waiver covers. where says each question's file
 // and line. The bank keeps what the waivers lift (Bank.Estimate reads it).
 func (b *Bank) lint(waivers []Waiver, where map[string]Problem) []Problem {

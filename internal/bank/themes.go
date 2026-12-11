@@ -142,15 +142,14 @@ func (b *Bank) themeIDs(category string) []string {
 	return ids
 }
 
-// ruleTheme: every live question the game deals names its chapter's theme (in a bank with themes). The kinds Off
-// aren't held to it: nothing counts them.
+// ruleTheme: every live question names its chapter's theme (in a bank with themes).
 func ruleTheme(l *lintBank) []finding {
 	if l.bank.Themes == nil {
 		return nil
 	}
 	var out []finding
 	for _, q := range l.live {
-		if q.Extra().Theme == "" && KindOn(q.Base().Type) {
+		if q.Extra().Theme == "" {
 			out = append(out, finding{ids: []string{q.Base().ID}, msg: "no theme: one of " + q.Base().Category + "'s in " +
 				ThemesFile + " (" + strings.Join(l.bank.themeIDs(q.Base().Category), ", ") + ")"})
 		}

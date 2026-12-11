@@ -84,23 +84,8 @@ func (b *Bank) InCategory(category string) []Question {
 	return out
 }
 
-// Off are the kinds the game doesn't deal, each with the day it went off. Their questions stay in the bank as they
-// are, and a play already dealt one (today's issue drawn before, a duel's second side, a review) still shows it; but
-// no draw takes one (Live leaves them out: the day, the chapter games, duels), nothing counts them (the balance, the
-// day's runway, the plan), and no new one is written (check.go, add.go). The rules still read them (newLintBank), so
-// that they stay ready, their waivers with them. Switching a kind back on is taking it out of here: nothing else
-// changes. None is off: „Подсказки“, off from 2026-11-23 while an answer was only right or wrong, came back with
-// points on 2026-12-11 (DECISIONS.md, „Points“), a right answer worth less with each clue it waited for.
-var Off = map[string]string{}
-
-// KindOn is whether the game deals questions of a kind: not one Off.
-func KindOn(kind string) bool {
-	_, off := Off[kind]
-	return !off
-}
-
-// Playable is whether a question may be dealt: not retired, and of a kind the game deals (KindOn).
-func Playable(q Question) bool { return !q.Extra().Retired && KindOn(q.Base().Type) }
+// Playable is whether a question may be dealt: not retired. Every kind is dealt (DECISIONS.md, „Points“).
+func Playable(q Question) bool { return !q.Extra().Retired }
 
 // Live lists the questions that may be dealt (Playable), of the category and type asked ("" for any).
 func (b *Bank) Live(category, typ string) []Question {
@@ -308,8 +293,7 @@ func decodeFile(data []byte, category string, fail func(line int, id, msg string
 		_ = json.Unmarshal(raw, &probe)
 		newQuestion, ok := types[probe.Type]
 		if !ok {
-			kinds := slices.DeleteFunc(Types(), func(k string) bool { return !KindOn(k) })
-			fail(line, probe.ID, fmt.Sprintf("unknown type %q (the kinds: %s)", probe.Type, strings.Join(kinds, ", ")))
+			fail(line, probe.ID, fmt.Sprintf("unknown type %q (the kinds: %s)", probe.Type, strings.Join(Types(), ", ")))
 			continue
 		}
 		q := newQuestion()

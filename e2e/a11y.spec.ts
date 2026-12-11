@@ -73,7 +73,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.locator(".question-head")).toContainText(`${n + 1} от 10`);
       await expect(page.locator("h1.ask")).toBeFocused();
       await answer(page);
-      await expect(region).toHaveText(/^(Точно!|Вярно!|Близо, но не се брои\.|Не е това\.|Времето изтече\.)/);
+      await expect(region).toHaveText(/^(Точно!|Вярно!|Близо!|Не е това\.|Времето изтече\.)/);
       // The verdict on the screen says nothing by itself: the region says it.
       await expect(page.locator(".after .verdict")).not.toHaveAttribute("role");
       if (n === 0) {
@@ -124,9 +124,10 @@ for (const scheme of ["light", "dark"] as const) {
       name,
       tag,
       rights: rights.filter((p) => p === 1).length,
+      points: rights.reduce((n, p) => n + (p === 1 ? 100 : p === 2 ? 50 : 0), 0),
       done: true,
       look: { avatar: "hare" },
-      marks: rights.map((p) => ({ right: p === 1, close: p === 2 })),
+      marks: rights.map((p) => ({ right: p === 1, close: p === 2, points: p === 1 ? 100 : p === 2 ? 50 : 0 })),
     });
     const duel = {
       id: 1,

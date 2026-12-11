@@ -39,8 +39,7 @@ type Added struct {
 
 // Add puts a batch (from) into the bank in dir: its new questions at the end of their categories' files, its changed
 // ones in their places, the questions it retires marked so, its pictures among the bank's. It checks first and writes
-// nothing unless all of it holds: each question decodes strictly, of a kind the game deals (KindOn: never a new one
-// Off); a new one takes the next numbers of its own category's ids and is added today or in the few days before
+// nothing unless all of it holds: each question decodes strictly; a new one takes the next numbers of its own category's ids and is added today or in the few days before
 // (newFaults); a changed one is a live question of that category and of the same kind (never another: a day drawn
 // already holds it in a place of its kind), keeps its added, is updated today, and is changed today if and only if
 // what it asks changed (askedChanges); and the bank with the batch in it passes Check (its rules too) with no errors. The files are written in the bank's
@@ -79,12 +78,6 @@ func Add(dir, from, checkedBy string, dry bool) (Added, error) {
 				continue
 			}
 			seen[id] = true
-			if typ := item.q.Base().Type; !KindOn(typ) {
-				if old, ok := b.Get(id); !ok || old.Base().Type != typ {
-					fault("%s: no new %s question is written: the kind is off since %s (bank.Off)", at, typ, Off[typ])
-					continue
-				}
-			}
 			if old, ok := b.Get(id); ok {
 				faults := changeFaults(old, item.q, c.ID, today)
 				for _, f := range faults {

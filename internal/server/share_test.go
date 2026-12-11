@@ -121,9 +121,9 @@ func TestSharingTheDay(t *testing.T) {
 		fmt.Sprintf("%d-%s-%d.png", issue+1, shape, points), // not out yet
 		fmt.Sprintf("0%d-%s-%d.png", issue, shape, points),  // a leading zero
 		fmt.Sprintf("00%d-%s-%d.png", issue, shape, points),
-		fmt.Sprintf("%d-%s-%d.png", issue, shape[:9], points), // fewer than ten marks
-		fmt.Sprintf("%d-%s.png", issue, shape),                // no points
-		fmt.Sprintf("%d-%s-0%d.png", issue, shape, points),    // the points with a leading zero
+		fmt.Sprintf("%d-%s-%d.png", issue, shape[:9], points),                                          // fewer than ten marks
+		fmt.Sprintf("%d-%s.png", issue, shape),                                                         // no points
+		fmt.Sprintf("%d-%s-0%d.png", issue, shape, points),                                             // the points with a leading zero
 		"1-0000000000-100.png", "1-1111111111-1001.png", "1-1000000000-200.png", "1-1111111111-+1.png", // not the shape's
 		"0-1111111111-1000.png", "1-11111111111-1000.png", "1-4-0.png", "1--0.png", "1-1111-400.png",
 		"1-1111111111-1000.jpg", "1-1111111114-900.png", "+1-1111111111-1000.png",

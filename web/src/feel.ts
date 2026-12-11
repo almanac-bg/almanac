@@ -306,7 +306,7 @@ export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 
     at(i * gap, () => play(li.classList.contains("wrong") ? "dud" : "pip", lift));
   });
   const lands = Math.max(700, (pips.length - 1) * gap + 160);
-  // The numeral alone lands: „от 10“ beside it is there from the start, the place it fills (the whole score hidden
+  // The numeral alone lands: „точки“ beside it is there from the start, the place it fills (the whole score hidden
   // left a hole the size of the screen's biggest number for most of a second).
   const score = hero.querySelector(".score-n");
   if (score)
@@ -371,7 +371,7 @@ export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 
   });
 }
 
-/** What a duel's moment needs besides its card (screens/duelcards.ts): each side's right answers question by question (the
+/** What a duel's moment needs besides its card (screens/duelcards.ts): each side's points question by question (the
  * other's none while the duel waits for them), and the end's sound. */
 export interface DuelPlan {
   mine: number[];
@@ -382,7 +382,7 @@ export interface DuelPlan {
 /**
  * A duel's result as a moment on its card, once (at most 1.6 s; a tap anywhere jumps to the end). The verdict waits
  * while the duel is gone through question by question, 75 ms apart, a pluck on the scale for each of the player's
- * right ones and a muted thud for each that wasn't; the two scores count up with them, so the lead changes hands as it
+ * answers worth points and a muted thud for each that wasn't; the two scores count up with them, so the lead changes hands as it
  * did, and the card's rows of marks fill pair by pair. Then the verdict (the chip, and the line under the marks) and
  * the scores land, with the end's sound (the motif over a low D for a win, a soft fall for a loss). Resolves once
  * it's over.

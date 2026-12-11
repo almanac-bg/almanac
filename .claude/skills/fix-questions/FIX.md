@@ -31,10 +31,9 @@ never edit it), `<work>` (this pass's folder) and your chunk's name.
   `updated` today, `sources`, a fact, `day` if dated, and its `theme` (one of the chapter's in the bank's
   `themes.json`: the retired one's if it still fits, else a theme of the chapter short of its target). A changed
   question keeps its `theme` (it's a label). Rule `estimate` is the exception: a small count becomes a
-  **choice** about the same subject, in the same difficulty. **Never a `clues` question**, as a replacement or a
-  change: „Подсказки“ are switched off since 2026-11-23 (`bank.Off`; `bank add` refuses one). The bank's old clues
-  questions are never dealt, but `bank lint` still reads them (kept ready, should they come back): a finding on one
-  is fixed in place like any other's. An order keeps four items: a game deals all four.
+  **choice** about the same subject, in the same difficulty. A question never changes its kind in a fix (`bank add`
+  refuses it). Clues („Подсказки“) are dealt again since 2026-12-11 (the day has one medium clue question): a finding
+  on one is fixed in place like any other's, and one without a `theme` gets one. An order keeps four items: a game deals all four.
 - **waive** a hint's false alarm: `answer-giveaway`, `pair-giveaway` and `long-answer` are hints, found by the words
   alone; when the other question is about something else (the answer is only named, not told for that subject), waive
   it and say what each asks. Never to keep a real give-away.
@@ -109,6 +108,17 @@ What the rules ask (the questions skill has the details):
   set `sources` to the pages that hold it (a sources-only change: `changed` stays). What doesn't: the smallest fix
   (a hedge the source has, a side detail dropped, another fact), sourced. Read its `bank related` list too: a fact
   that tells another's answer or another's fact is fixed here as well.
+- **judge: clues** („Подсказки“, back in the game since 2026-12-11 after the passes of their time skipped them):
+  check the whole question as a new one is checked (`<repo>/.claude/skills/new-questions/VERIFY.md`, "Check every
+  question"): the answer right under every source and no option also right; **each clue true of the answer only** (no
+  wrong option fits it as well as the answer), none naming the answer or giving it away by a word from it, from the
+  hardest to the easiest, the first for an expert and the last enough for most who know the subject; the wrong options
+  of the first clue's kind, some of them fitting a clue taken alone; the fact, every claim of it on a page you read;
+  the difficulty by the rubric (the first clue's answer, if the last clue makes it easy). A right answer is worth 100,
+  60 or 30 points by the clue it came at, so a clue that gives it away early costs the game its point. Set `sources`
+  and the `theme` (a label: `changed` stays unless what it asks changed). What doesn't hold: the smallest fix (a clue
+  reworded or replaced, an option changed), or replace it (`why`: wrong or weak) with a new clues question in the
+  same cell.
 - **judge: audit** (what an independent audit found, with its evidence and sources): a lead, not a verdict. Confirm
   it from pages you read yourself; fix what holds by the rule it breaks (a give-away, a fact that overclaims, a label),
   keep what doesn't, and say which.

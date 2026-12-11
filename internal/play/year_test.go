@@ -16,7 +16,7 @@ import (
 // day's whole shape: ten questions, one from each chapter, none a day before had; easy, then medium, then hard, the
 // first a plain easy choice; among the easy ones a picture and a true-or-not, among the medium ones a picture and one
 // puzzle (an order, a match or a split, in turn day by day), among the hard ones a number, the day's last, and an
-// estimate; at least BGFloor about Bulgaria; no subject twice; nothing retired, of a kind switched off, or due for
+// estimate; at least BGFloor about Bulgaria; no subject twice; nothing retired or due for
 // review; a question of a date only on its date, and on it. TestAYearOfDays holds the same over the real bank, where
 // it's there; this one runs wherever the tests do.
 func TestAYearOfShapes(t *testing.T) {

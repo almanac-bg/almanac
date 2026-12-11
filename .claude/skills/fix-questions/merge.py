@@ -84,7 +84,7 @@ for ch in chunks:
         judged.setdefault(it["id"], [])
         judged[it["id"]] = sorted(set(judged[it["id"]]) | {j.split(":")[0] for j in it["judge"]})
 for new in renum.values():
-    judged[new] = ["easy-picture", "false-fact"]
+    judged[new] = ["clues", "easy-picture", "false-fact"]
 json.dump(judged, open(f"{work}/judged.json", "w"), ensure_ascii=False)
 for c, lst in qs.items():
     json.dump(lst, open(f"{out}/{c}.json", "w"), ensure_ascii=False, indent=2)

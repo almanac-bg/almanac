@@ -16,9 +16,9 @@
 import { picture } from "../art/picture.ts";
 import type { FriendDay } from "../game/knew.ts";
 import { news } from "../game/news.ts";
-import { closeLine, percent, withOwn } from "../game/numbers.ts";
+import { percent, withOwn } from "../game/numbers.ts";
 import { answerWords } from "../game/questions.ts";
-import { land, opensReview, perfectHead, reviewSheet } from "../game/results.ts";
+import { land, opensReview, perfectHead, pointsNoun, reviewSheet } from "../game/results.ts";
 import { getReady, leftLine, playRun, shownHere, starting } from "../game/run.ts";
 import { cardFile, cardPath, type SharedDay, shareCard, shareDay, shareText } from "../game/share.ts";
 import type { Board, Mark, Reviewed, Score, State } from "../game/types.ts";
@@ -32,7 +32,7 @@ import { type RemindAsks, remindAnswered, remindAsks } from "../lib/keep.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { pushable, pushOn, turnOn } from "../lib/push.ts";
 import { go, goBack, hold, release, title } from "../lib/router.ts";
-import { count, dateWords, issueOf, onDay, stakeHour, weekday, withWord } from "../lib/words.ts";
+import { count, dateWords, issueOf, onDay, pointsWords, stakeHour, weekday, withWord } from "../lib/words.ts";
 import { cover, notice, player, playing, user } from "../state.ts";
 import {
   avatar,
@@ -106,20 +106,20 @@ export interface Today {
 /** The day as Днес's page came with it (server/pages.go): its first draw, without asking; every later one asks. */
 let inPage = boot.day as Today | undefined;
 
-/** A day shared (server/share.go): its day, its issue, and its shape (play.Share: each of the ten, '1' right, '2'
- * близо, '0' wrong, '3' one that counts for nobody); its link as the answers and a request send it („13-k4f2m7qa“),
- * and whether it's the player's own: never whose it is. */
+/** A day shared (server/share.go): its day, its issue, its shape (play.Share: each of the ten, '1' right, '2'
+ * близо, '0' wrong, '3' one that counts for nobody) and its points; its link as the answers and a request send it
+ * („13-k4f2m7qa“), and whether it's the player's own: never whose it is. */
 interface Shared {
   day: string;
   issue: number;
   shape: string;
+  points: number;
   link: string;
   mine?: boolean;
 }
 
-/** A shared day's score in words, from its shape: „2 от 10“, never parted at a line's end. */
-const sharedWords = (shape: string) =>
-  `${[...shape].filter((c) => c === "1").length} от ${[...shape].filter((c) => c !== "3").length}`;
+/** A shared day's score in words: „740 точки“, never parted at a line's end. */
+const sharedWords = (points: number) => pointsWords(points).replace(" ", "\u00a0");
 
 /** The day shared by the link the page was opened at, until Днес has taken it (sharedDay). */
 let sharedIn = (boot.shared as Shared | undefined) ?? null;
@@ -472,7 +472,7 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean): 
             t.late
               ? "Десет въпроса от вчера"
               : lead
-                ? `Някой позна ${sharedWords(lead.shape)}. А ти?`
+                ? `Някой събра ${sharedWords(lead.points)}. А ти?`
                 : "Десет въпроса за днес",
           ),
           at
@@ -658,7 +658,7 @@ function result(
       known.set(true);
     });
   const of = outOf(run);
-  const perfect = of > 0 && run.rights === of;
+  const perfect = of > 0 && run.rights === of; // every one right, whatever the points
   // None right: the questions missed and their facts, open right under the score, the rest a tap away.
   const zero = of > 0 && run.rights === 0;
   // None right: the questions missed, under the score, once they're here (none, while the review hasn't come: the
@@ -675,7 +675,7 @@ function result(
   const openReview = (at?: number) =>
     reviewSheet({
       load: () => reviewOf(run.id),
-      of: `Брой\u00a0${t.issue ?? issueOf(t.day)} · ${dateWords(t.day)} · ${run.rights} от ${of}`,
+      of: `Брой\u00a0${t.issue ?? issueOf(t.day)} · ${dateWords(t.day)} · ${pointsWords(run.points)}`,
       at,
       friends:
         fresh.peek().befriended === false && !fresh.peek().friends?.length
@@ -709,9 +709,8 @@ function result(
   const score = h(
     "h1",
     { class: "score" },
-    h("b", { class: "score-n" }, String(run.rights)),
-    h("span", { class: "score-of" }, `от ${of}`),
-    closeLine(run.trail) ? h("span", { class: "score-close" }, closeLine(run.trail)) : null,
+    h("b", { class: "score-n" }, String(run.points)),
+    h("span", { class: "score-of" }, pointsNoun(run.points)),
   );
   const hero = leaf(
     order[0] ?? "general",
@@ -732,7 +731,7 @@ function result(
           const avg = fresh().board.average;
           return avg ? h("p", { class: "score-bg" }, `България днес: средно ${averageWords(avg)}`) : null;
         },
-        shared ? h("p", { class: "score-bg" }, `По връзката: ${sharedWords(shared.shape)}`) : null,
+        shared ? h("p", { class: "score-bg" }, `По връзката: ${sharedWords(shared.points)}`) : null,
       ]),
     ],
     "result-score score-leaf",
@@ -939,9 +938,8 @@ function rightAnswer(q: Reviewed): Child {
   return answer ? h("p", { class: "miss-a" }, textWords(answer)) : null;
 }
 
-/** The day's average right answers, always to one decimal, wherever it's said: „6,0“, „6,2“ (never „6“ on one result
- * and „6,1“ on another). */
-const averageWords = (avg: number) => avg.toLocaleString("bg", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** The day's average points, whole, wherever it's said: „620“. */
+const averageWords = (avg: number) => formatNumber(Math.round(avg));
 
 /** A question of the ten by its place, as the result's line names it („Десетият“). */
 const lastWords = [
@@ -1006,8 +1004,7 @@ function dayBoard(t: Today, run: State, among: Signal<Among | null>, sharer: (()
 }
 
 /** The day among the player's friends: each who played, best first, the player among them. A row says what places
- * it: the right answers („8 от 10“; a tie between them broken as play/board.go says, never by time: those still equal
- * share a place, the server's); the player's own row washed, „ти“ after the name. No friend has played yet: the
+ * it: its points („740 точки“; never time: those equal share a place, the server's); the player's own row washed, „ти“ after the name. No friend has played yet: the
  * player's own row all the same, and why it's alone (no friends at all: the way to Приятели to add some, or, come by
  * someone's link to the day, the way to ask them: `sharer`). */
 function ofFriends(t: Today, sharer: (() => Child) | null): Child {
@@ -1079,7 +1076,7 @@ function askSharer(link: string, asked: Signal<boolean>): () => Child {
 function everyone(t: Today, run: State): Child {
   const b = t.board;
   const mine = b.mine && b.place && !b.top.some((s) => s.me) ? b.mine : null;
-  const placeSaid = !!b.place && !!b.mine?.rights && !t.firstDay && b.place <= Math.ceil(b.players / 2);
+  const placeSaid = !!b.place && !!b.mine?.points && !t.firstDay && b.place <= Math.ceil(b.players / 2);
   return [
     spreadChart(b, run),
     b.players < 2
@@ -1109,20 +1106,21 @@ function ownRow(mine: Score, place: number, shown: number): Child {
   return [apart ? h("li", { class: "rank-skip", "aria-hidden": "true" }, "…") : null, scoreRow(mine, place, apart)];
 }
 
-/** How all of България did with the day: how many got each count of right answers, the player's own bar in ink with
- * „ти“ over it and the average dashed. From ten players (play.Board.Spread: people only). */
+/** How all of България did with the day: how many got each hundred of points (the last bar, all of them), the
+ * player's own bar in ink with „ти“ over it and the average dashed; every other hundred named under the bars. From ten
+ * players (play.Board.Spread: people only). */
 function spreadChart(b: Board, run: State): Child {
   const spread = b.spread;
   if (!spread?.length) return null;
   const most = Math.max(1, ...spread);
   const avg = b.average ?? 0;
-  const mine = Math.min(run.rights, spread.length - 1);
+  const mine = Math.min(Math.floor(run.points / 100), spread.length - 1);
   return h(
     "div",
     {
       class: "spread-chart",
       role: "img",
-      "aria-label": `Колко играчи имат по колко верни отговора: най-много имат ${spread.indexOf(Math.max(...spread))}. Ти: ${run.rights}.`,
+      "aria-label": `Колко играчи имат по колко точки: най-много имат от ${spread.indexOf(Math.max(...spread)) * 100} нагоре. Ти: ${run.points}.`,
     },
     h(
       "div",
@@ -1133,7 +1131,7 @@ function spreadChart(b: Board, run: State): Child {
       avg
         ? h(
             "span",
-            { class: "spread-avg", style: { left: `${((avg + 0.5) / spread.length) * 100}%` } },
+            { class: "spread-avg", style: { left: `${(avg / 100 / spread.length) * 100}%` } },
             h("span", null, `средно ${averageWords(avg)}`),
           )
         : null,
@@ -1141,7 +1139,7 @@ function spreadChart(b: Board, run: State): Child {
     h(
       "div",
       { class: "spread-ticks", "aria-hidden": "true" },
-      spread.map((_, i) => h("span", { class: i === mine ? "me" : undefined }, String(i))),
+      spread.map((_, i) => h("span", { class: i === mine ? "me" : undefined }, i % 2 ? "" : String(i * 100))),
     ),
   );
 }
@@ -1181,7 +1179,7 @@ function shareButton(run: State, t: Today, streak: () => number, known: () => bo
 function shareSheet(run: State, t: Today, streak: number): void {
   const issue = t.issue ?? issueOf(t.day);
   const national = t.national ? `${dateWords(t.day)} · ${t.national}` : undefined;
-  const day: SharedDay = { issue, rights: run.rights, of: outOf(run), streak, marks: run.trail, national };
+  const day: SharedDay = { issue, points: run.points, streak, marks: run.trail, national };
   const text = signal("");
   const said = signal("");
   const card = signal<File | null>(null);
@@ -1189,7 +1187,7 @@ function shareSheet(run: State, t: Today, streak: number): void {
   shareText(run.id, day).then(text.set, (err) => said.set(errorText(err)));
   // Fetched as the sheet opens, so a tap on „Сподели картинката“ shares at once; shown once it's here (from the
   // browser's cache), the tiles until then or without it.
-  cardFile(issue, run.trail).then(card.set, () => {});
+  cardFile(issue, run.trail, run.points).then(card.set, () => {});
   const send = async () => {
     said.set("");
     try {
@@ -1226,7 +1224,7 @@ function shareSheet(run: State, t: Today, streak: number): void {
       card()
         ? h("img", {
             class: "share-card",
-            src: cardPath(issue, run.trail),
+            src: cardPath(issue, run.trail, run.points),
             alt: `АЛМАНАХ, Брой ${issue}, ${dateWords(t.day)}: как мина всеки от десетте въпроса`,
             width: 1200,
             height: 630,

@@ -793,7 +793,7 @@ function question(
       ].map(waiting);
       // The verdict is said once, in plain words, through the run's live region (not its own, made already full, nor
       // anything counting up from nothing).
-      const told = verdict(kind, verdictSays(kind, q.view.type));
+      const told = verdict(kind, verdictSays(kind, q.view.type), res.points);
       if (told instanceof HTMLElement) told.removeAttribute("role");
       append(after, [told, crowd, rightSaid(q.view, res.reveal, kind), ...rest]);
       settle(page, head, after, asked.node, at, () => {

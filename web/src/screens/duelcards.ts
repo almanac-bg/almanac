@@ -16,7 +16,7 @@ import type { Reviewed } from "../game/types.ts";
 import { api, errorText } from "../lib/api.ts";
 import { type Child, h, signal } from "../lib/dom.ts";
 import type { SoundName } from "../lib/sound.ts";
-import { endedWords, leftWords, withWord } from "../lib/words.ts";
+import { endedWords, leftWords, pointsWords, withWord } from "../lib/words.ts";
 import { avatar, formatNumber, type Look, mini, nameWords, sheet } from "../ui.ts";
 import type { DuelMark, Duels, DuelView, PlayedPage, Side } from "./duel.ts";
 
@@ -37,22 +37,14 @@ const bare = (s?: Side) => s?.look?.avatar?.split("/")[0];
 /** A duel that has a result. */
 const ended = (d: DuelView) => d.state === "won" || d.state === "lost" || d.state === "draw";
 
-/** What broke a tie on even right answers (DuelView.tieBy), as a duel's card says it: „Равен брой верни · реши
- * по-близкото число“, the only thing that breaks one (time never counts: even in both, it's „Равенство“, with nothing
- * more to say); "" for a duel won on right answers, a draw, or none ended. */
-function tieWords(d: DuelView): string {
-  if (d.state !== "won" && d.state !== "lost") return "";
-  return d.tieBy === "number" ? "Равен брой верни · реши по-близкото число" : "";
-}
-
 /** What a duel's card says on one quiet line under its two sides; "" for nothing to say. An open one: that the
  * player's own game is begun and not finished, or their score while the other has the same ten to play. A played one:
- * why one that ran out has no score (and the player's own, if they played), that a player is gone (their game went
- * with them), and what broke a tie on even right answers. The pair's record is said once, on the friend (Приятели),
- * not on each duel. */
+ * why one that ran out has no score (and the player's own, if they played), and that a player is gone (their game
+ * went with them). More points win, the same are a draw: nothing breaks a tie. The pair's record is said once, on the
+ * friend (Приятели), not on each duel. */
 function noteLine(d: DuelView): string {
   const them = d.opponent;
-  const mine = `Ти: ${formatNumber(d.you?.rights ?? 0)} от ${total}`;
+  const mine = `Ти: ${pointsWords(d.you?.points ?? 0)}`;
   if (d.state === "yours") return d.first ? "Довърши своята игра." : "";
   if (d.state === "theirs") return mine;
   if (d.state === "expired") {
@@ -61,7 +53,7 @@ function noteLine(d: DuelView): string {
     return "Без резултат.";
   }
   if (them?.gone) return "Играчът вече го няма.";
-  return tieWords(d);
+  return "";
 }
 
 /** One side of a duel's card: the avatar, the name under it (the player's own: „Ти“); never a link. */
@@ -91,7 +83,7 @@ function cardMiddle(d: DuelView): Child {
   return [
     d.opponent?.gone
       ? null
-      : h("b", { class: "duel-card-score" }, score(d.you?.rights ?? 0), ":", score(d.opponent?.rights ?? 0)),
+      : h("b", { class: "duel-card-score" }, score(d.you?.points ?? 0), ":", score(d.opponent?.points ?? 0)),
     h(
       "strong",
       { class: `duel-chip ${d.state}` },
@@ -128,7 +120,7 @@ function marksRows(d: DuelView): Child {
 function sheetOf(d: DuelView): string {
   const whose = `Дуел ${withWord(d.opponent?.name ?? "")}`;
   return ended(d) && !d.opponent?.gone
-    ? `${whose} · ${formatNumber(d.you?.rights ?? 0)}:${formatNumber(d.opponent?.rights ?? 0)}`
+    ? `${whose} · ${formatNumber(d.you?.points ?? 0)}:${formatNumber(d.opponent?.points ?? 0)}`
     : whose;
 }
 
@@ -299,8 +291,8 @@ function firstTime(key: string): boolean {
 function land(card: HTMLElement, d: DuelView): void {
   if (!ended(d) || !firstTime(`${d.id}:${d.state}`)) return;
   const end: SoundName = d.state === "won" ? "win" : d.state === "lost" ? "lose" : "end";
-  const rights = (s?: Side) => (s?.marks ?? []).map((m) => (m.right ? 1 : 0));
-  void feel.duel(card, { mine: rights(d.you), theirs: rights(d.opponent), end }, hands());
+  const points = (s?: Side) => (s?.marks ?? []).map((m) => m.points ?? (m.right ? 100 : 0));
+  void feel.duel(card, { mine: points(d.you), theirs: points(d.opponent), end }, hands());
 }
 
 /** One of the player's two groups of duels in Приятели (`which`: „Чакащи дуели“, „Завършени дуели“), under its

@@ -23,8 +23,7 @@ func loadSample(t *testing.T) *Bank {
 	return b
 }
 
-// ofType are a bank's questions of a kind, not retired, of a kind Off too (Live leaves those out): what a play already
-// dealt one still shows.
+// ofType are a bank's questions of a kind, not retired.
 func ofType(b *Bank, typ string) []Question {
 	var out []Question
 	for _, q := range b.Questions {
@@ -33,14 +32,6 @@ func ofType(b *Bank, typ string) []Question {
 		}
 	}
 	return out
-}
-
-// allOn deals every kind for the rest of a test, those Off too: a test of what the rules make of a kind while it's
-// dealt. Not in a parallel test: Off is the package's.
-func allOn(t *testing.T) {
-	off := Off
-	Off = map[string]string{}
-	t.Cleanup(func() { Off = off })
 }
 
 func TestSampleLoads(t *testing.T) {
@@ -474,28 +465,15 @@ func TestBalance(t *testing.T) {
 	for _, share := range TypeMix {
 		sum += share
 	}
-	dealt := slices.DeleteFunc(Types(), func(k string) bool { return !KindOn(k) })
-	if math.Abs(sum-1) > 1e-9 || len(TypeMix) != len(dealt) || len(TypeOrder) != len(dealt) {
-		t.Fatalf("the kinds' aim adds up to %v over %d kinds (%d in the reports, of %d dealt)", sum, len(TypeMix),
-			len(TypeOrder), len(dealt))
-	}
-	// With every kind on, the aim is the owner's, every kind in it.
-	if len(typeAim) != len(Types()) {
-		t.Fatalf("the aim has %d kinds of %d", len(typeAim), len(Types()))
-	}
-	if _, ok := TypeMix["clues"]; !ok {
-		t.Error("clues are dealt, yet the bank doesn't aim for them")
+	if math.Abs(sum-1) > 1e-9 || len(TypeMix) != len(Types()) || len(TypeOrder) != len(Types()) ||
+		len(typeAim) != len(Types()) {
+		t.Fatalf("the kinds' aim adds up to %v over %d kinds (%d in the reports, %d aimed, of %d)", sum, len(TypeMix),
+			len(TypeOrder), len(typeAim), len(Types()))
 	}
 }
 
-// Every kind is dealt: „Подсказки“ came back with points (DECISIONS.md, „Points“), a right answer worth less with each
-// clue it waited for.
-func TestEveryKindOn(t *testing.T) {
-	for _, k := range Types() {
-		if !KindOn(k) {
-			t.Errorf("%s is off", k)
-		}
-	}
+// „Подсказки“ are dealt, a right answer worth less with each clue it waited for (DECISIONS.md, „Points“).
+func TestCluesPayByTheClue(t *testing.T) {
 	b := loadSample(t)
 	if len(b.Live("", "clues")) == 0 {
 		t.Fatal("no clues are live")
@@ -512,77 +490,6 @@ func TestEveryKindOn(t *testing.T) {
 	}
 	if g, _ := d.GradeAt(json.RawMessage(fmt.Sprintf(`{"pick":%d}`, (rev.Pick+1)%4)), 0); g.Right || g.Points() != 0 {
 		t.Errorf("a wrong pick: %+v", g)
-	}
-}
-
-// A kind Off (as „Подсказки“ were from 2026-11-23 to 2026-12-11): its questions stay in the bank as they are, but
-// nothing deals them (Live), and no new one is written: bank add refuses one, and so does the check of a question
-// added since.
-func TestKindOff(t *testing.T) {
-	was := Off
-	Off = map[string]string{"clues": "2026-11-23"}
-	t.Cleanup(func() { Off = was })
-	if KindOn("clues") || !KindOn("split") || !KindOn("match") || !KindOn("order") {
-		t.Fatal("clues aren't off")
-	}
-	b := loadSample(t)
-	if len(ofType(b, "clues")) == 0 {
-		t.Fatal("the sample has no clues to keep")
-	}
-	if n := len(b.Live("", "clues")); n != 0 {
-		t.Errorf("%d clues are live", n)
-	}
-	if slices.ContainsFunc(b.Live("", ""), func(q Question) bool { return q.Base().Type == "clues" }) {
-		t.Error("clues among the live questions")
-	}
-	if Playable(ofType(b, "clues")[0]) {
-		t.Error("a clues question is playable")
-	}
-
-	// A question added since the day clues went off is an error; one from before loads as it is.
-	clues := func(added string) *Clues {
-		return &Clues{Head: Head{ID: "gen-900", Type: "clues", Difficulty: Medium, Text: "Кой е този човек?"},
-			Clues: []string{"Първо.", "Второ.", "Трето."}, Answer: "А", Wrong: []string{"Б", "В", "Г"},
-			Tail: Tail{Fact: "Факт.", Added: added, Updated: added}}
-	}
-	off := func(errs []string) bool {
-		return slices.ContainsFunc(errs, func(e string) bool { return strings.Contains(e, "no new clues question") })
-	}
-	if errs, _ := checkQuestion(clues(Off["clues"]), "2026-12-01"); !off(errs) {
-		t.Errorf("a clues question added on the day they went off: %v", errs)
-	}
-	if errs, _ := checkQuestion(clues("2026-11-14"), "2026-12-01"); off(errs) {
-		t.Errorf("an old clues question refused: %v", errs)
-	}
-
-	// bank add refuses a new clues question, and a change of a question into one.
-	dir := t.TempDir()
-	if err := os.CopyFS(dir, os.DirFS(sample)); err != nil {
-		t.Fatal(err)
-	}
-	batch := t.TempDir()
-	q := ofType(b, "clues")[0]
-	_, last := lastID(b.InCategory(q.Base().Category))
-	prefix, _, _ := splitID(q.Base().ID)
-	fresh := clues(time.Now().Format(time.DateOnly))
-	fresh.ID, fresh.Category = fmt.Sprintf("%s-%d", prefix, last+1), q.Base().Category
-	data, _ := Format([]Question{fresh})
-	if err := os.WriteFile(filepath.Join(batch, q.Base().Category+".json"), data, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Add(dir, batch, "test", true); err == nil || !strings.Contains(err.Error(), "no new clues question") {
-		t.Errorf("bank add took a new clues question: %v", err)
-	}
-	choice := ofType(b, "choice")[0]
-	into := clues("2026-11-14")
-	into.ID, into.Category = choice.Base().ID, choice.Base().Category
-	data, _ = Format([]Question{into})
-	batch = t.TempDir()
-	if err := os.WriteFile(filepath.Join(batch, into.Category+".json"), data, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Add(dir, batch, "test", true); err == nil || !strings.Contains(err.Error(), "no new clues question") {
-		t.Errorf("bank add turned a choice into clues: %v", err)
 	}
 }
 

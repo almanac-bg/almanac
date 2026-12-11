@@ -14,9 +14,6 @@ func TestCluesDealt(t *testing.T) {
 	w.use(biggerSample(t, 20))
 	ctx := t.Context()
 	b := w.inPlay.Load()
-	if !bank.KindOn("clues") {
-		t.Fatal("clues are off")
-	}
 	clues := func(picks []Pick) int {
 		n := 0
 		for _, p := range picks {
