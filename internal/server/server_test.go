@@ -1124,13 +1124,13 @@ func TestReminderNamesAFriend(t *testing.T) {
 	_, run = ana.call("POST", "/api/day", map[string]any{})
 	playRun(ana, run)
 	_, board := ana.call("GET", "/api/day", nil)
-	rights := -1
+	points := -1
 	for _, r := range board["board"].(map[string]any)["top"].([]any) {
 		if r := r.(map[string]any); r["name"] == anaName {
-			rights = int(r["rights"].(float64))
+			points = int(r["points"].(float64))
 		}
 	}
-	if want := fmt.Sprintf("%s позна %d от 10 днес. Серията ти е 1 ден.", anaName, rights); s.reminder(ctx, today, boID).Body != want {
+	if want := fmt.Sprintf("%s събра %s днес. Серията ти е 1 ден.", anaName, play.PointsWords(points)); s.reminder(ctx, today, boID).Body != want {
 		t.Fatalf("with a friend: %q, want %q", s.reminder(ctx, today, boID).Body, want)
 	}
 	// Cy isn't Ana's friend, and has no streak.

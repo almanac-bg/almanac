@@ -29,6 +29,7 @@ package bank
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"strings"
 )
@@ -166,11 +167,13 @@ type Dealt interface {
 
 // Graded is what an answer was worth.
 type Graded struct {
-	// Score runs from 0 (wrong) to 1 (perfect). Only a number lands in between (by how close it is); every other kind
-	// is 1 or 0, right or not: an order, a match and a split are all or nothing. The game counts only Right in a
-	// score; a score short of right but above nothing is „близо“, the number's alone (DECISIONS.md).
+	// Score runs from 0 (wrong) to 1 (perfect), its Points a hundred times that (DECISIONS.md, „Points“): a choice and
+	// a true-or-not 1 or 0; a number by how close it is (Closeness); an order, a match and a split by the share of their
+	// items or pairs in place; clues by how many of them the right answer waited for (ClueWorth).
 	Score float64
-	// Right is whether it counts as a right answer (for streaks and stats).
+	// Right is whether it counts as a right answer: everything in place, a number from RightFrom, clues by any of them.
+	// It is what writes ink, and what mastery and the crowd count (never a partial score); short of it but worth
+	// something is „близо“.
 	Right bool
 	// Exact marks a number guessed spot on.
 	Exact bool
@@ -179,6 +182,24 @@ type Graded struct {
 	Given json.RawMessage
 	// Shown is the same answer as the deal showed it (for going over a run afterwards).
 	Shown json.RawMessage
+}
+
+// MaxPoints is what a right answer is worth, whatever its kind.
+const MaxPoints = 100
+
+// Points is what an answer of a score is worth: a hundred times it, in whole points.
+func Points(score float64) int { return int(math.Round(MaxPoints * min(max(score, 0), 1))) }
+
+// Points is what the answer is worth (Points of its Score).
+func (g Graded) Points() int { return Points(g.Score) }
+
+// share is the score of an answer with right of n parts in place (an order's items, a match's pairs, a split's items):
+// each part its share of the whole; right is whether all of them are.
+func share(right, n int) (score float64, all bool) {
+	if n == 0 {
+		return 0, false
+	}
+	return float64(right) / float64(n), right == n
 }
 
 // rng is the generator a deal shuffles with: the same seed, the same deal, on every platform and Go version.

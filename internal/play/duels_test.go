@@ -537,23 +537,22 @@ func TestSweepRereadsTheDuel(t *testing.T) {
 	}
 }
 
-// The same right answers and as close on the number: a draw, however much quicker one was (time never counts); a
-// closer number wins.
+// As many points: a draw, however much quicker one was (time never counts); more points win, by however few.
 func TestDuelEvenIsADraw(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	ana, bo := w.user(), w.user()
 	w.befriend(ana, bo)
-	duel := func(closer int) DuelView {
+	duel := func(more int) DuelView {
 		t.Helper()
 		id, err := w.g.DuelFriend(ctx, ana, bo)
 		if err != nil {
 			t.Fatal(err)
 		}
 		w.playSide(ana, id, repeat(w.right, Length))
-		// Ana's game took ten minutes longer than Bo's will, her number `closer` nearer (in thousandths).
-		if _, err := w.db.Write.Exec(`UPDATE runs SET closeness = closeness + ?
-			WHERE id = (SELECT a_run FROM duels WHERE id = ?)`, closer, id); err != nil {
+		// Ana's game took ten minutes longer than Bo's will, and is worth `more` points more.
+		if _, err := w.db.Write.Exec(`UPDATE runs SET points = points + ?
+			WHERE id = (SELECT a_run FROM duels WHERE id = ?)`, more, id); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := w.db.Write.Exec(`UPDATE answers SET ms = ms + 60000
@@ -567,14 +566,14 @@ func TestDuelEvenIsADraw(t *testing.T) {
 		}
 		return d
 	}
-	if d := duel(0); d.State != DuelDraw || d.TieBy != "" {
+	if d := duel(0); d.State != DuelDraw || d.You.Points != d.Opponent.Points || d.You.Points == 0 {
 		t.Fatalf("even, ten minutes apart: %+v", d)
 	}
 	if list, _ := w.g.DuelsOf(ctx, ana); len(list.Played) == 0 || list.Played[0].State != DuelDraw {
 		t.Fatalf("Ana's duels: %+v", list)
 	}
-	if d := duel(100); d.State != DuelLost || d.TieBy != TieNumber {
-		t.Fatalf("Ana's number nearer: %+v", d)
+	if d := duel(5); d.State != DuelLost || d.Opponent.Points != d.You.Points+5 {
+		t.Fatalf("Ana's five points more: %+v", d)
 	}
 }
 

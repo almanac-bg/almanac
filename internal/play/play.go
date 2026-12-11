@@ -159,14 +159,14 @@ type run struct {
 	at           int
 	shownAt      sql.NullInt64
 	rights       int
-	tie          tiebreak // what decides between the same right answers (board.go)
+	points       int // the score (board.go): each answer's points, those that count (day.go)
 	finished     bool
 	shadow       int  // why it counts for its player alone (fair.go: ShadowScript…), 0 if it doesn't
 	pencil       bool // a day's issue played a second time in one browser: writes pencil only (ink.go)
 }
 
 const runColumns = `id, user_id, kind, coalesce(day, ''), coalesce(chapter, ''), questions,
-	at, shown_at, rights, closeness, finished_at IS NOT NULL, shadow, pencil <> 0`
+	at, shown_at, rights, points, finished_at IS NOT NULL, shadow, pencil <> 0`
 
 type scanner interface{ Scan(...any) error }
 
@@ -174,7 +174,7 @@ func scanRun(row scanner) (*run, error) {
 	var r run
 	var picks string
 	err := row.Scan(&r.id, &r.userID, &r.kind, &r.day, &r.chapter, &picks,
-		&r.at, &r.shownAt, &r.rights, &r.tie.closeness, &r.finished, &r.shadow, &r.pencil)
+		&r.at, &r.shownAt, &r.rights, &r.points, &r.finished, &r.shadow, &r.pencil)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoRun
 	}
@@ -291,6 +291,9 @@ type State struct {
 	Void   int `json:"void,omitempty"`
 	At     int `json:"at"`
 	Rights int `json:"rights"`
+	// Points is the score: the points of the answers so far (DECISIONS.md, „Points“), out of bank.MaxPoints a question
+	// that counts.
+	Points int `json:"points"`
 	// Trail is how each answered question went, in order.
 	Trail []Mark `json:"trail"`
 	// Question is the one shown now, if one is.
@@ -303,17 +306,23 @@ type State struct {
 	Against []DuelMark `json:"against,omitempty"`
 }
 
-// Mark is how one answer went: right, or close („близо“: closeAnswer), or that its question counts for nobody (Void:
-// day.go), answered or not.
+// Mark is how one answer went: right, or close („близо“: closeAnswer), with its points, or that its question counts
+// for nobody (Void: day.go), answered or not.
 type Mark struct {
-	Right bool `json:"right"`
-	Close bool `json:"close,omitempty"`
-	Void  bool `json:"void,omitempty"`
+	Right  bool `json:"right"`
+	Close  bool `json:"close,omitempty"`
+	Points int  `json:"points,omitempty"`
+	Void   bool `json:"void,omitempty"`
 }
 
-// closeAnswer is whether an answer of a score is close („близо“): worth something, but not right (a number short of
-// bank.RightFrom; never another kind's: an order, a match and a split are right or not, graded 1 or 0). It counts as not right, in the score and everywhere else.
-func closeAnswer(score float64, right bool) bool { return score > 0 && !right }
+// markOf is the mark of an answer of a score.
+func markOf(score float64, right bool) Mark {
+	return Mark{Right: right, Close: closeAnswer(score, right), Points: bank.Points(score)}
+}
+
+// closeAnswer is whether an answer of a score is close („близо“): worth some points, but not right (a number short of
+// bank.RightFrom, an order, a match or a split with some of it in place, never all). It writes no ink.
+func closeAnswer(score float64, right bool) bool { return bank.Points(score) > 0 && !right }
 
 // Shown is the question on screen, with the time it has left.
 type Shown struct {
@@ -334,8 +343,10 @@ type Shown struct {
 // Result is how an answer went, the answer itself, and the run after it.
 type Result struct {
 	Score float64 `json:"score"`
-	Right bool    `json:"right"`
-	Exact bool    `json:"exact,omitempty"`
+	// Points is what the answer was worth (bank.Points of its Score).
+	Points int  `json:"points"`
+	Right  bool `json:"right"`
+	Exact  bool `json:"exact,omitempty"`
 	// Ink is a right answer that wrote its fact in the Алманах in ink (writeFact: in the issue, met there first): the
 	// run says „Записано с мастило“.
 	Ink      bool `json:"ink,omitempty"`
@@ -354,7 +365,7 @@ type Result struct {
 func (g *Game) state(tx *sql.Tx, r *run) (State, error) {
 	s := State{
 		ID: r.id, Kind: r.kind, Day: r.day, Chapter: r.chapter, Total: len(r.picks), Void: len(r.picks) - r.counted(),
-		At: r.at, Rights: r.rights, Done: r.finished,
+		At: r.at, Rights: r.rights, Points: r.points, Done: r.finished,
 	}
 	rows, err := tx.Query(`SELECT n, score, is_right FROM answers WHERE run_id = ? ORDER BY n`, r.id)
 	if err != nil {
@@ -368,7 +379,7 @@ func (g *Game) state(tx *sql.Tx, r *run) (State, error) {
 		if err := rows.Scan(&a.n, &score, &a.m.Right); err != nil {
 			return s, err
 		}
-		a.m.Close = closeAnswer(score, a.m.Right)
+		a.m = markOf(score, a.m.Right)
 		marks = append(marks, a)
 	}
 	if err := rows.Err(); err != nil {
@@ -421,7 +432,7 @@ func (g *Game) settle(tx *sql.Tx, r *run) (bool, error) {
 			at = ran
 		}
 	}
-	_, err := g.record(tx, r, bank.Graded{}, false, ms, at)
+	_, err := g.record(tx, r, bank.Graded{}, ms, at)
 	return err == nil && r.finished, err
 }
 
@@ -469,10 +480,10 @@ func (g *Game) settles(tx *sql.Tx, r *run) (bool, error) {
 	return open, nil
 }
 
-// record keeps an answer (to a number, if it's one: what decides a tie, tiebreak), and moves the run to the next
+// record keeps an answer (its points the run's), and moves the run to the next
 // question (or its end), as kept at `at`: when it came, or when its time ran out (settle). It says whether the answer wrote
 // its fact in ink (writeFact).
-func (g *Game) record(tx *sql.Tx, r *run, gr bank.Graded, number bool, ms int64, at time.Time) (bool, error) {
+func (g *Game) record(tx *sql.Tx, r *run, gr bank.Graded, ms int64, at time.Time) (bool, error) {
 	var given, shown any
 	if gr.Given != nil {
 		given, shown = string(gr.Given), string(gr.Shown)
@@ -494,7 +505,7 @@ func (g *Game) record(tx *sql.Tx, r *run, gr bank.Graded, number bool, ms int64,
 	if err != nil {
 		return false, err
 	}
-	r.tie.add(gr.Score, number)
+	r.points += gr.Points()
 	r.at++
 	if gr.Right {
 		r.rights++
@@ -504,16 +515,16 @@ func (g *Game) record(tx *sql.Tx, r *run, gr bank.Graded, number bool, ms int64,
 	if r.at >= len(r.picks) {
 		return ink, g.finish(tx, r, at)
 	}
-	_, err = tx.Exec(`UPDATE runs SET at = ?, shown_at = NULL, rights = ?, closeness = ? WHERE id = ?`,
-		r.at, r.rights, r.tie.closeness, r.id)
+	_, err = tx.Exec(`UPDATE runs SET at = ?, shown_at = NULL, rights = ?, points = ? WHERE id = ?`,
+		r.at, r.rights, r.points, r.id)
 	return ink, err
 }
 
 // finish ends a run where it is, at `at` (its last answer's), and notes that what follows it is due (after.go).
 func (g *Game) finish(tx *sql.Tx, r *run, at time.Time) error {
 	r.finished = true
-	_, err := tx.Exec(`UPDATE runs SET at = ?, shown_at = NULL, rights = ?, closeness = ?, finished_at = ? WHERE id = ?`,
-		r.at, r.rights, r.tie.closeness, store.Ms(at), r.id)
+	_, err := tx.Exec(`UPDATE runs SET at = ?, shown_at = NULL, rights = ?, points = ?, finished_at = ? WHERE id = ?`,
+		r.at, r.rights, r.points, store.Ms(at), r.id)
 	if err != nil {
 		return err
 	}
@@ -716,18 +727,17 @@ func (g *Game) answer(ctx context.Context, userID, runID int64, n int, answer js
 		if late > Grace && gr.Given == nil {
 			res.TimedOut = true // only an answer is taken late: no answer late is the time run out (late.go)
 		}
-		number := d.Question().Base().Type == "number"
 		kept := g.Now()
 		if res.TimedOut && due.Before(kept) {
 			kept = due // its time ran out: kept then, as settle keeps it, not when the screen said so
 		}
-		if res.Ink, err = g.record(tx, r, gr, number, min(took, limit).Milliseconds(), kept); err != nil {
+		if res.Ink, err = g.record(tx, r, gr, min(took, limit).Milliseconds(), kept); err != nil {
 			return err
 		}
 		if err := g.markByLink(ctx, tx, r); err != nil {
 			return err
 		}
-		res.Score, res.Right, res.Exact, res.Given = gr.Score, gr.Right, gr.Exact, gr.Shown
+		res.Score, res.Points, res.Right, res.Exact, res.Given = gr.Score, gr.Points(), gr.Right, gr.Exact, gr.Shown
 		res.State, err = g.state(tx, r)
 		return err
 	})
@@ -770,6 +780,7 @@ func (g *Game) again(tx *sql.Tx, r *run, n int) (Result, bank.Dealt, error) {
 	if err != nil {
 		return res, nil, err
 	}
+	res.Points = bank.Points(res.Score)
 	took := time.Duration(ms) * time.Millisecond
 	res.Taken = json.RawMessage("null")
 	if given.Valid {
@@ -797,6 +808,7 @@ type Reviewed struct {
 	Given   json.RawMessage `json:"given"` // as shown; null: no answer
 	Right   bool            `json:"right"`
 	Close   bool            `json:"close,omitempty"`
+	Points  int             `json:"points"`
 	// Void is an answer to a question that counts for nobody (day.go): in no score.
 	Void bool `json:"void,omitempty"`
 }
@@ -846,7 +858,7 @@ func (g *Game) Review(ctx context.Context, userID, runID int64) ([]Reviewed, err
 			rows.Close()
 			return nil, err
 		}
-		it.Close = closeAnswer(score, it.Right)
+		it.Close, it.Points = closeAnswer(score, it.Right), bank.Points(score)
 		it.Given = json.RawMessage("null")
 		if shown.Valid {
 			it.Given = json.RawMessage(shown.String)

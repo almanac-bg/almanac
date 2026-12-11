@@ -20,7 +20,7 @@ import (
 // Sharing the day's result (play/share.go): the link a player shares, made as they first share their day (POST
 // /api/runs/{id}/share: the text to share, ending with it); the page it opens (/d/<issue>-<code>: the app, with the
 // shared day in its boot, which shows the day's issue to play while it lasts, and the card in its preview: pages.go);
-// and the card (GET /card/<issue>-<shape>.png: internal/card, drawn with the issue's chapters).
+// and the card (GET /card/<issue>-<shape>-<points>.png: internal/card, drawn with the issue's chapters).
 //
 // What it costs, if one network does it all day: a link is made once for each finished day, and asked for within
 // sharesPlayer a player and sharesNet a network an hour (with their site's); a card is the same for every result of
@@ -40,10 +40,11 @@ const (
 )
 
 // sharePath is a shared day's link (play.Share.Path), and cardName a card's file: only as cardOf spells it (the issue
-// without a leading zero, then its ten marks), so that no card is drawn, kept or cached under a second name.
+// without a leading zero, its ten marks, then its points without one), so that no card is drawn, kept or cached under a
+// second name.
 var (
 	sharePath = regexp.MustCompile(`^/d/([0-9]{1,5})-([a-z2-9]{8})$`)
-	cardName  = regexp.MustCompile(`^([1-9][0-9]{0,4})-([0-3]{10})\.png$`)
+	cardName  = regexp.MustCompile(`^([1-9][0-9]{0,4})-([0-3]{10})-(0|[1-9][0-9]{0,3})\.png$`)
 )
 
 // standIn is the header that marks the site's picture sent in a card's place, past its budget: the page sharing the
@@ -104,7 +105,7 @@ func (s *Server) sharedOf(r *http.Request) (play.Share, bool) {
 // cached (the browser, Cloudflare, the apps' previews), so a release that draws cards anew asks for them under a new
 // address (?v=, which the card's handler ignores: game/share.ts, cardPath, the same) and no old drawing is shared.
 func cardOf(sh play.Share, version string) string {
-	p := fmt.Sprintf("/card/%d-%s.png", sh.Issue, sh.Shape)
+	p := fmt.Sprintf("/card/%d-%s-%d.png", sh.Issue, sh.Shape, sh.Points)
 	if version != "" {
 		p += "?v=" + url.QueryEscape(version)
 	}
@@ -155,15 +156,17 @@ func (c *cards) draw(ctx context.Context, name string, of card.Card) ([]byte, er
 	return b, nil
 }
 
-// card is a shared day's card: the issue's (one that has come out) and the shape's in its name, nothing else.
+// card is a shared day's card: the issue's (one that has come out), the shape's and the points' in its name (points
+// that could be the shape's: play.Fits), nothing else.
 func (s *Server) card(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("file")
 	m := cardName.FindStringSubmatch(name)
-	issue := 0
+	issue, points := 0, 0
 	if m != nil {
 		issue, _ = strconv.Atoi(m[1])
+		points, _ = strconv.Atoi(m[3])
 	}
-	if issue < 1 || issue > play.Issue(s.game.Today()) {
+	if issue < 1 || issue > play.Issue(s.game.Today()) || !play.Fits(m[2], points) {
 		http.NotFound(w, r)
 		return
 	}
@@ -180,7 +183,7 @@ func (s *Server) card(w http.ResponseWriter, r *http.Request) {
 		chapters, err := s.game.IssueChapters(r.Context(), day)
 		if err == nil {
 			b, err = s.cards.draw(r.Context(), name, card.Card{Issue: issue, Date: play.DateWords(day),
-				National: bank.NationalName(day), Chapters: chapters, Shape: m[2]})
+				National: bank.NationalName(day), Chapters: chapters, Shape: m[2], Points: points})
 		}
 		if err != nil {
 			if r.Context().Err() == nil {

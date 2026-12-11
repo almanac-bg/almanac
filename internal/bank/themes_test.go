@@ -54,7 +54,7 @@ var genThemes = map[string][]Theme{"gen": {
 }}
 
 // A question names its chapter's theme: an error for one added since ThemesFrom, a warning for an older one, nothing for
-// a kind the game doesn't deal; a theme the chapter doesn't have is always an error.
+// a kind the game doesn't deal (bank.Off); a theme the chapter doesn't have is always an error.
 func TestThemeRule(t *testing.T) {
 	old := choice("gen-1", "Кое ястие е с точени кори?", "Баница", "Таратор", "Мусака", "Сарми")
 	fresh := choice("gen-2", "Коя супа е студена?", "Таратор", "Боб чорба", "Шкембе чорба", "Курбан")
@@ -65,8 +65,15 @@ func TestThemeRule(t *testing.T) {
 	b := bankOf(old, fresh, tagged, clues)
 	b.Themes = genThemes
 	got := slices.DeleteFunc(found(b), func(s string) bool { return !strings.Contains(s, "theme ") })
-	if !slices.Equal(got, []string{"theme gen-1", "!theme gen-2"}) {
+	if !slices.Equal(got, []string{"theme gen-1", "!theme gen-2", "!theme gen-4"}) {
 		t.Errorf("found %v", got)
+	}
+	off := Off
+	Off = map[string]string{"clues": "2026-11-23"}
+	got = slices.DeleteFunc(found(b), func(s string) bool { return !strings.Contains(s, "theme ") })
+	Off = off
+	if !slices.Equal(got, []string{"theme gen-1", "!theme gen-2"}) {
+		t.Errorf("found %v, the clues off", got)
 	}
 	b.Themes = nil
 	if got := slices.DeleteFunc(found(b), func(s string) bool { return !strings.Contains(s, "theme ") }); len(got) > 0 {

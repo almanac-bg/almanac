@@ -973,31 +973,6 @@ func TestFriendRequests(t *testing.T) {
 	}
 }
 
-func TestDuelScore(t *testing.T) {
-	base := duelScore{rights: 7, tie: tiebreak{closeness: 500}}
-	for _, c := range []struct {
-		name string
-		o    duelScore
-		want int
-		by   string
-	}{
-		{"more right answers", duelScore{rights: 8}, 1, ""},
-		{"fewer right answers, closer", duelScore{rights: 6, tie: tiebreak{closeness: 1000}}, -1, ""},
-		{"a closer number", duelScore{rights: 7, tie: tiebreak{closeness: 600}}, 1, TieNumber},
-		{"even in both", duelScore{rights: 7, tie: base.tie}, 0, ""},
-	} {
-		if got := base.against(c.o); got != c.want {
-			t.Errorf("%s: %d, want %d", c.name, got, c.want)
-		}
-		if got := c.o.against(base); got != -c.want {
-			t.Errorf("%s, the other way: %d, want %d", c.name, got, -c.want)
-		}
-		if got := base.tieBy(c.o); got != c.by {
-			t.Errorf("%s: broken by %q, want %q", c.name, got, c.by)
-		}
-	}
-}
-
 // requestsIn is how many friend requests wait for a player's answer.
 func (w *world) requestsIn(user int64) int {
 	w.t.Helper()

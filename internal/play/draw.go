@@ -30,17 +30,17 @@ const (
 )
 
 // daySlots is the day's shape: one question from each chapter, easy to hard; a picture and a true-or-not among the easy
-// ones, a picture (while the bank has medium ones: whileAny) and the day's one puzzle (an order, a match or a split:
-// dayPuzzle) among the medium ones, and a number among the hard ones; the rest plain choices. One puzzle a day, not
-// three: a puzzle is all or nothing, the easiest question to slip on, and three of them could sink a day on slips
-// alone. Where each sits in its band is drawn with the day (inBands), the same for everyone who plays it, so that the
+// ones, „Подсказки“, a picture (while the bank has medium ones: whileAny) and the day's one puzzle (an order, a match
+// or a split: dayPuzzle) among the medium ones, and a number among the hard ones; the rest plain choices. One puzzle
+// a day, so the day stays mostly questions to know; clues every day since points made waiting for one worth something
+// (DECISIONS.md, „Points“). Where each sits in its band is drawn with the day (inBands), the same for everyone who plays it, so that the
 // days don't all have one shape. A slot whose type a chapter lacks takes the nearest it has instead (choose).
 var daySlots = []slot{
 	{bank.Easy, "choice", noPicture, ""},
 	{bank.Easy, "choice", withPicture, ""},
 	{bank.Easy, "truefalse", noPicture, ""},
 	{bank.Medium, "choice", noPicture, ""},
-	{bank.Medium, "choice", noPicture, ""},
+	{bank.Medium, "clues", noPicture, ""},
 	{bank.Medium, "choice", whileAny, ""},
 	{bank.Medium, puzzle, noPicture, ""},
 	{bank.Hard, "choice", noPicture, ""},
@@ -411,8 +411,8 @@ func metFirst(wishes []func(bank.Question) bool, met map[string]bool) []func(ban
 }
 
 // sharedKinds are the kinds that take turns at a chapter's game's one slot for them ("split" in chapterSlots), and
-// newKinds those of them the game deals (bank.KindOn): one or the other in each run. „Подсказки“ are off (bank.Off), so
-// the slot is a split's in every run; a day drawn before with clues has a split in their place (mendDay).
+// newKinds those of them the game deals (bank.KindOn): one or the other in each run. A kind Off (bank.Off) leaves the
+// slot to the other, and a day drawn before with one has a split in its place (mendDay).
 var (
 	sharedKinds = []string{"split", "clues"}
 	newKinds    = slices.DeleteFunc(slices.Clone(sharedKinds), func(k string) bool { return !bank.KindOn(k) })

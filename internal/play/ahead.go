@@ -66,7 +66,7 @@ import (
 // DayRules names the day's draw as it is, and the days after tomorrow are drawn again whenever it changes. It ends with
 // what drawDay makes of a fixed bank on fixed days and seeds (TestDayRulesNameTheDraw): a change to how a day is drawn
 // fails that test until DayRules says so, rather than reach the days drawn ahead a season late.
-const DayRules = "2026-11-23 one puzzle a day (order, match, split in turn), a medium picture while any; draw 1d9fecb675e8bec5"
+const DayRules = "2026-12-11 clues every day, one puzzle a day (order, match, split in turn), a medium picture while any; draw 609b4c5eb249368e"
 
 // Ahead is how many days ahead of today the day's questions are drawn.
 const Ahead = 90

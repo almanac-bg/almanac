@@ -118,17 +118,17 @@ func TestDayVoidKeepsResultsComparable(t *testing.T) {
 		t.Fatal("a player after the void was shown the void question")
 	}
 	closeness := func(run int64) int {
-		return w.count(`SELECT closeness FROM runs WHERE id = ?`, run)
+		return w.count(`SELECT points FROM runs WHERE id = ?`, run)
 	}
 	want := closeness(sa.ID)
-	if want != 1000 {
-		t.Fatalf("the number, right on: %d", want)
+	if want != 900 {
+		t.Fatalf("nine right of nine: %d points", want)
 	}
 	for who, s := range map[string]State{
 		"before": w.stateOf(before, sb.ID), "missed": w.stateOf(missed, sm.ID), "during": sd, "after": sa,
 	} {
 		if !s.Done || s.Void != 1 || s.Rights != Length-1 || closeness(s.ID) != want {
-			t.Errorf("%s: %+v, not nine right of nine (the number %d)", who, s, closeness(s.ID))
+			t.Errorf("%s: %+v, not nine right of nine (%d points)", who, s, closeness(s.ID))
 		}
 		if len(s.Trail) != Length || !s.Trail[k].Void || s.Trail[k].Right || slices.ContainsFunc(s.Trail[:k], func(m Mark) bool { return m.Void }) {
 			t.Errorf("%s's trail: %+v", who, s.Trail)

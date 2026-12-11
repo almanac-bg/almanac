@@ -192,8 +192,7 @@ func (g *Game) recount(tx *sql.Tx, r *run) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	b := g.Bank()
-	rights, tie := 0, tiebreak{}
+	rights, points := 0, 0
 	for _, a := range all {
 		if a.n >= len(r.picks) || r.picks[a.n].Void {
 			continue
@@ -201,11 +200,10 @@ func (g *Game) recount(tx *sql.Tx, r *run) error {
 		if a.right {
 			rights++
 		}
-		q, ok := b.Get(r.picks[a.n].ID)
-		tie.add(a.score, ok && q.Base().Type == "number")
+		points += bank.Points(a.score)
 	}
-	r.rights, r.tie = rights, tie
-	_, err = tx.Exec(`UPDATE runs SET rights = ?, closeness = ? WHERE id = ?`, r.rights, r.tie.closeness, r.id)
+	r.rights, r.points = rights, points
+	_, err = tx.Exec(`UPDATE runs SET rights = ?, points = ? WHERE id = ?`, r.rights, r.points, r.id)
 	return err
 }
 
@@ -307,7 +305,7 @@ func trailsOf(ctx context.Context, q interface {
 		if err := rows.Scan(&run, &a.n, &score, &a.m.Right); err != nil {
 			return nil, err
 		}
-		a.m.Close = closeAnswer(score, a.m.Right)
+		a.m = markOf(score, a.m.Right)
 		of[run] = append(of[run], a)
 	}
 	if err := rows.Err(); err != nil {

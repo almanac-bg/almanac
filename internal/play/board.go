@@ -10,6 +10,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/almanac-bg/almanac/internal/bank"
 )
 
 // A day's board is everyone who finished the day, and Днес shows it to each player who opens it: counted for each,
@@ -17,12 +19,10 @@ import (
 // (boardCache), and each viewer's own game is set into it exactly, whenever it finished: a player who has just
 // played sees their result and place at once; only the others' come in a moment later.
 //
-// A day's board ranks by right answers, then by what breaks a tie between them (tiebreak): how close the hard number
-// came. Players tell their day as „8 от 10“, so nine right are never under eight; there are no points, and time never
-// counts (DECISIONS.md, „The direction“). Games still equal share a place (1, 2, 2, 4: placed), shown in an order
-// that isn't speed: the viewer first among their equals, so that their own row is never behind one it ties with,
-// then by the game (resultOrder). A duel is decided the same way, and is a draw where the board shares a place
-// (duels.go).
+// A day's board ranks by points (DECISIONS.md, „Points“): each answer's, a right one 100, a close one some; time never
+// counts. Games of equal points share a place (1, 2, 2, 4: placed), shown in an order that isn't speed: the viewer
+// first among their equals, so that their own row is never behind one it ties with, then by the game (resultOrder).
+// A duel is decided the same way, and is a draw where the board shares a place (duels.go).
 
 // BoardTop is how many of the best a board shows.
 const BoardTop = 20
@@ -40,18 +40,18 @@ type Score struct {
 	Name   string `json:"name"`
 	Tag    string `json:"tag,omitempty"`
 	Rights int    `json:"rights"`
-	// Of is how many questions the right answers are out of: the day's that count (day.go).
+	// Points is the game's score, out of bank.MaxPoints for each of Of.
+	Points int `json:"points"`
+	// Of is how many questions the game is of: the day's that count (day.go).
 	Of int `json:"of"`
-	// Place is the row's on its board (1 for the best), shared by games equal in right answers and what breaks a
-	// tie (placed): BoardOf's top rows and FriendsBoard's.
+	// Place is the row's on its board (1 for the best), shared by games of equal points (placed): BoardOf's top rows
+	// and FriendsBoard's.
 	Place int  `json:"place,omitempty"`
 	Me    bool `json:"me,omitempty"`
 	Look
 	// Trail is how each of the ten went, on either board once the viewer has finished the day (FriendsBoard,
 	// BoardOf): the first BoardTop rows' and the viewer's own.
 	Trail []Mark `json:"trail,omitempty"`
-
-	tie tiebreak
 }
 
 // Board is a day's results: the best, and the viewer's place among everyone. A game played at a script's speed is on
@@ -66,12 +66,12 @@ type Board struct {
 	// day.
 	Place int    `json:"place,omitempty"`
 	Mine  *Score `json:"mine,omitempty"`
-	// Average is the right answers of the day's ten on average, to a tenth, once DayCrowdFrom have finished it (0
-	// before): what tells a player whether their eight is good today.
+	// Average is the points of the day on average, whole, once DayCrowdFrom have finished it (0 before): what tells a
+	// player whether their 740 is good today.
 	Average float64 `json:"average,omitempty"`
-	// Spread is how many played the day to each count of right answers, 0 to Of, once DayCrowdFrom have finished it:
-	// the day's board draws it on the result's България tab. People only: a game played at a script's speed is in no
-	// count.
+	// Spread is how many played the day to each hundred of points (0 for under 100, … Of for all of them), once
+	// DayCrowdFrom have finished it: the day's board draws it on the result's България tab. People only: a game played
+	// at a script's speed is in no count.
 	Spread []int `json:"spread,omitempty"`
 }
 
@@ -89,10 +89,10 @@ func (g *Game) boardOf(ctx context.Context, day string, viewer int64) (Board, er
 	}
 	b := Board{Day: day, Players: len(d.runs), Of: d.of, Top: make([]Score, len(d.top), BoardTop)}
 	if len(d.runs) >= DayCrowdFrom {
-		b.Average = math.Round(10*float64(d.rights)/float64(len(d.runs))) / 10
+		b.Average = math.Round(float64(d.points) / float64(len(d.runs)))
 		b.Spread = make([]int, d.of+1)
 		for _, r := range d.runs {
-			b.Spread[min(max(r.rights, 0), d.of)]++
+			b.Spread[min(max(r.points/bank.MaxPoints, 0), d.of)]++
 		}
 	}
 	for i, s := range d.top {
@@ -106,11 +106,11 @@ func (g *Game) boardOf(ctx context.Context, day string, viewer int64) (Board, er
 	var mine Score
 	var r boardRun
 	var avatar string
-	err = g.DB.Read.QueryRowContext(ctx, `SELECT r.id, u.name, u.tag, r.rights, r.closeness,
+	err = g.DB.Read.QueryRowContext(ctx, `SELECT r.id, u.name, u.tag, r.rights, r.points,
 			`+countedOf("r.questions")+`, `+lookColumns+`
 		FROM runs r JOIN users u ON u.id = r.user_id
 		WHERE r.kind = 'day' AND r.day = ? AND r.user_id = ? AND r.finished_at IS NOT NULL`, day, viewer).
-		Scan(&r.id, &mine.Name, &mine.Tag, &mine.Rights, &r.tie.closeness, &mine.Of, &avatar)
+		Scan(&r.id, &mine.Name, &mine.Tag, &mine.Rights, &mine.Points, &mine.Of, &avatar)
 	if errors.Is(err, sql.ErrNoRows) {
 		return b, nil
 	}
@@ -128,7 +128,7 @@ func (g *Game) boardOf(ctx context.Context, day string, viewer int64) (Board, er
 	}
 	mine.Trail = trails[r.id]
 	b.Mine = &mine
-	r.rights, mine.tie = mine.Rights, r.tie
+	r.points = mine.Points
 	// Their place: after everyone ahead of them in the count, which has them already, or not yet: finished since, or
 	// played at a script's speed (counted for nobody else). Their row goes first among those equal to them.
 	ahead := sort.Search(len(d.runs), func(i int) bool { return !d.runs[i].ahead(r) })
@@ -191,24 +191,24 @@ func (g *Game) countBoard(ctx context.Context, day string) (*countedBoard, error
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id, rights, closeness FROM runs WHERE kind = 'day' AND day = ?
+	rows, err := tx.QueryContext(ctx, `SELECT id, points FROM runs WHERE kind = 'day' AND day = ?
 		AND finished_at IS NOT NULL AND `+othersSee("runs")+` ORDER BY `+dayOrder, day)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var r boardRun
-		if err := rows.Scan(&r.id, &r.rights, &r.tie.closeness); err != nil {
+		if err := rows.Scan(&r.id, &r.points); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		d.runs, d.rights = append(d.runs, r), d.rights+r.rights
+		d.runs, d.points = append(d.runs, r), d.points+r.points
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	rows, err = tx.QueryContext(ctx, `SELECT r.id, u.id, u.name, u.tag, r.rights, r.closeness,
+	rows, err = tx.QueryContext(ctx, `SELECT r.id, u.id, u.name, u.tag, r.rights, r.points,
 			`+countedOf("r.questions")+`, `+lookColumns+`
 		FROM runs r JOIN users u ON u.id = r.user_id
 		WHERE r.kind = 'day' AND r.day = ? AND r.finished_at IS NOT NULL AND `+othersSee("r")+`
@@ -222,7 +222,7 @@ func (g *Game) countBoard(ctx context.Context, day string) (*countedBoard, error
 		var run, id int64
 		var s Score
 		var avatar string
-		if err := rows.Scan(&run, &id, &s.Name, &s.Tag, &s.Rights, &s.tie.closeness, &s.Of, &avatar); err != nil {
+		if err := rows.Scan(&run, &id, &s.Name, &s.Tag, &s.Rights, &s.Points, &s.Of, &avatar); err != nil {
 			return nil, err
 		}
 		s.Look = g.lookOf(id, avatar)
@@ -250,7 +250,7 @@ type countedBoard struct {
 	took    time.Duration // how long counting it took
 	of      int           // the day's questions that count (day.go)
 	runs    []boardRun
-	rights  int // the right answers of all of them
+	points  int // the points of all of them
 	top     []Score
 	users   []int64 // who played each of top
 }
@@ -259,23 +259,6 @@ type countedBoard struct {
 func (d *countedBoard) due() bool {
 	return time.Since(d.counted) >= min(boardStale, time.Duration(boardPatience)*d.took)
 }
-
-// tiebreak is what decides between games of the same right answers, on a board and in a duel: how close the hard
-// number came (its score, in thousandths: a number short of right still came near or didn't), and nothing else (no
-// time). A run keeps it (runs.closeness), as it keeps its right answers.
-type tiebreak struct {
-	closeness int
-}
-
-// add counts an answer into what breaks a tie: a number's score.
-func (t *tiebreak) add(score float64, number bool) {
-	if number {
-		t.closeness = int(math.Round(1000 * score))
-	}
-}
-
-// cmp is -1 if t breaks a tie ahead of o, 1 if behind, 0 if neither does.
-func (t tiebreak) cmp(o tiebreak) int { return cmpInt(o.closeness, t.closeness) }
 
 // othersSee is, in SQL over runs (an alias), whether a day's game is on the others' boards and in their counts: not a
 // shadow (fair.go), nor the issue played a second time in one browser (runs.pencil: its answers were in sight).
@@ -291,30 +274,22 @@ func cmpInt(a, b int) int {
 	return 0
 }
 
-// resultOrder is a day's games best first, in SQL over runs under a name (ahead says the same in Go): more right
-// answers, then what breaks a tie (tiebreak). Games equal by it share a place (placed). dayOrder is the whole order of
-// the day's board: among equals, the earlier started (before), never the quicker.
-func resultOrder(runs string) string {
-	return runs + ".rights DESC, " + runs + ".closeness DESC"
-}
+// resultOrder is a day's games best first, in SQL over runs under a name (ahead says the same in Go): more points.
+// Games of equal points share a place (placed). dayOrder is the whole order of the day's board: among equals, the
+// earlier started (before), never the quicker.
+func resultOrder(runs string) string { return runs + ".points DESC" }
 
 var dayOrder = resultOrder("runs") + ", runs.id"
 
 // boardRun is a game on a board, as far as its place goes.
 type boardRun struct {
 	id     int64
-	rights int
-	tie    tiebreak
+	points int
 }
 
-// ahead says whether a game is placed ahead of another on a day's board (resultOrder): more right answers, then what
-// breaks a tie (tiebreak). Neither ahead of the other, they share a place.
-func (r boardRun) ahead(o boardRun) bool {
-	if r.rights != o.rights {
-		return r.rights > o.rights
-	}
-	return r.tie.cmp(o.tie) < 0
-}
+// ahead says whether a game is placed ahead of another on a day's board (resultOrder): more points. Neither ahead of
+// the other, they share a place.
+func (r boardRun) ahead(o boardRun) bool { return r.points > o.points }
 
 // before says whether a game comes before another in the order of a day's board (dayOrder): ahead, or equal and
 // started earlier.
@@ -326,11 +301,11 @@ func (r boardRun) before(o boardRun) bool {
 }
 
 // placed numbers a board's rows (best first, from the first) by their places: one more than how many are ahead, so
-// that rows equal in right answers and what breaks a tie share one (1, 2, 2, 4).
+// that rows of equal points share one (1, 2, 2, 4).
 func placed(rows []Score) {
 	for i := range rows {
 		rows[i].Place = i + 1
-		if i > 0 && rows[i].Rights == rows[i-1].Rights && rows[i].tie == rows[i-1].tie {
+		if i > 0 && rows[i].Points == rows[i-1].Points {
 			rows[i].Place = rows[i-1].Place
 		}
 	}

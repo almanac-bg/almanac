@@ -57,7 +57,7 @@ func TestSharingTheDay(t *testing.T) {
 		t.Fatalf("the link: %q", link)
 	}
 	_, state := p.call("GET", "/api/runs/"+id, nil)
-	rights := int(state["rights"].(float64))
+	points := int(state["points"].(float64))
 	if _, again := p.call("POST", "/api/runs/"+id+"/share", nil); again["url"] != link {
 		t.Fatalf("shared again: %v, not %s", again["url"], link)
 	}
@@ -88,9 +88,10 @@ func TestSharingTheDay(t *testing.T) {
 		}
 	}
 	status, _, body := other.get(path, browserUA)
-	if status != 200 || !strings.Contains(body, fmt.Sprintf(`property="og:image" content="%s/card/%d-%s.png`, g.url, issue, shape)) ||
-		!strings.Contains(body, fmt.Sprintf(`content="%d от 10 · АЛМАНАХ, Брой %d"`, rights, issue)) ||
-		!strings.Contains(body, fmt.Sprintf(`"shared":{"day":"%s","issue":%d,"shape":"%s","link":"%d-%s"}`, day, issue, shape, issue, path[len(path)-8:])) {
+	card := fmt.Sprintf("%d-%s-%d", issue, shape, points)
+	if status != 200 || !strings.Contains(body, fmt.Sprintf(`property="og:image" content="%s/card/%s.png`, g.url, card)) ||
+		!strings.Contains(body, fmt.Sprintf(`content="%s · АЛМАНАХ, Брой %d"`, play.PointsWords(points), issue)) ||
+		!strings.Contains(body, fmt.Sprintf(`"shared":{"day":"%s","issue":%d,"shape":"%s","points":%d,"link":"%d-%s"}`, day, issue, shape, points, issue, path[len(path)-8:])) {
 		t.Fatalf("the shared day's page: %d\n%s", status, body)
 	}
 	// What the page says of the link (its preview, the day shared) names nobody; the day's board under it is
@@ -103,8 +104,8 @@ func TestSharingTheDay(t *testing.T) {
 		}
 	}
 
-	// The card: the issue's and the shape's, for any issue out, of 1200 × 630, cached by anyone.
-	res, err := http.Get(fmt.Sprintf("%s/card/%d-%s.png", g.url, issue, shape))
+	// The card: the issue's, the shape's and the points', for any issue out, of 1200 × 630, cached by anyone.
+	res, err := http.Get(fmt.Sprintf("%s/card/%s.png", g.url, card))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,12 +118,15 @@ func TestSharingTheDay(t *testing.T) {
 	}
 	// Only by its one name, cardOf's: an alias would have the same picture drawn, kept and cached again.
 	for _, name := range []string{
-		fmt.Sprintf("%d-%s.png", issue+1, shape), // not out yet
-		fmt.Sprintf("0%d-%s.png", issue, shape),  // a leading zero
-		fmt.Sprintf("00%d-%s.png", issue, shape),
-		fmt.Sprintf("%d-%s.png", issue, shape[:9]), // fewer than ten marks
-		"0-1111111111.png", "1-11111111111.png", "1-4.png", "1-.png", "1-1111.png", "1-1111111111.jpg",
-		"1-1111111114.png", "+1-1111111111.png",
+		fmt.Sprintf("%d-%s-%d.png", issue+1, shape, points), // not out yet
+		fmt.Sprintf("0%d-%s-%d.png", issue, shape, points),  // a leading zero
+		fmt.Sprintf("00%d-%s-%d.png", issue, shape, points),
+		fmt.Sprintf("%d-%s-%d.png", issue, shape[:9], points), // fewer than ten marks
+		fmt.Sprintf("%d-%s.png", issue, shape),                // no points
+		fmt.Sprintf("%d-%s-0%d.png", issue, shape, points),    // the points with a leading zero
+		"1-0000000000-100.png", "1-1111111111-1001.png", "1-1000000000-200.png", "1-1111111111-+1.png", // not the shape's
+		"0-1111111111-1000.png", "1-11111111111-1000.png", "1-4-0.png", "1--0.png", "1-1111-400.png",
+		"1-1111111111-1000.jpg", "1-1111111114-900.png", "+1-1111111111-1000.png",
 	} {
 		if status, _, _ := other.get("/card/"+name, browserUA); status != 404 {
 			t.Errorf("card %s: %d", name, status)
@@ -130,7 +134,7 @@ func TestSharingTheDay(t *testing.T) {
 	}
 	// The card's own address, its release's (?v=) or none, is one it's served by.
 	for _, version := range []string{"", "v3.64.1"} {
-		at := cardOf(play.Share{Issue: issue, Shape: shape}, version)
+		at := cardOf(play.Share{Issue: issue, Shape: shape, Points: points}, version)
 		if before, after, _ := strings.Cut(at, "?"); cardName.FindStringSubmatch(before[len("/card/"):]) == nil ||
 			(version != "" && after != "v="+version) {
 			t.Errorf("the card's own address isn't one it's served by: %s", at)
@@ -147,17 +151,16 @@ func TestSharingTheDay(t *testing.T) {
 	for range cardsNet {
 		g.srv.allowFrom(r, "card", cardsNet, cardsSite, time.Hour)
 	}
-	another := map[byte]string{'0': "1"}[shape[0]]
-	if another == "" {
-		another = "0"
+	another := fmt.Sprintf("%d-1111111111-1000", issue)
+	if another == card {
+		another = fmt.Sprintf("%d-1111111111-999", issue)
 	}
-	another += shape[1:]
-	status, hdr, _ := other.get(fmt.Sprintf("/card/%d-%s.png", issue, another), browserUA)
+	status, hdr, _ := other.get(fmt.Sprintf("/card/%s.png", another), browserUA)
 	if status != 200 || hdr.Get("Content-Type") != "image/png" || hdr.Get(standIn) == "" ||
 		hdr.Get("Cache-Control") != "no-store" {
 		t.Fatalf("a card past its budget: %d %v", status, hdr)
 	}
-	status, hdr, _ = other.get(fmt.Sprintf("/card/%d-%s.png", issue, shape), browserUA)
+	status, hdr, _ = other.get(fmt.Sprintf("/card/%s.png", card), browserUA)
 	if status != 200 || hdr.Get(standIn) != "" || !strings.HasPrefix(hdr.Get("Cache-Control"), "public") {
 		t.Fatalf("a card drawn already, past the budget: %d %v", status, hdr)
 	}

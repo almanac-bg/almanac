@@ -154,8 +154,8 @@ func TestOnePuzzleTwoPicturesADay(t *testing.T) {
 		q, _ := b.Get(p.ID)
 		choices += b2i(q.Base().Difficulty == bank.Medium && q.Base().Type == "choice")
 	}
-	if choices != 3 {
-		t.Fatalf("no medium picture left: %d medium choices, not 3", choices)
+	if choices != 2 {
+		t.Fatalf("no medium picture left: %d medium choices, not 2", choices)
 	}
 }
 

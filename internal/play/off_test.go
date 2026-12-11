@@ -7,117 +7,66 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// „Подсказки“ are off (bank.Off, the owner, 2026-11-23): the bank keeps them, but no game deals one: not the day's
-// issue nor the days drawn ahead, not a chapter's game, not a duel. A day drawn before with clues in it has a split of
-// its chapter and difficulty in their place, the rest of it as drawn; today's, being played, stays as it is.
-func TestCluesNeverDealt(t *testing.T) {
+// „Подсказки“ are dealt (DECISIONS.md, „Points“): one in every day's issue, in the medium band, and in chapter games
+// and duels by turns with the split (sharedKinds).
+func TestCluesDealt(t *testing.T) {
 	w := setup(t)
 	w.use(biggerSample(t, 20))
 	ctx := t.Context()
 	b := w.inPlay.Load()
-	clues := map[string]bool{}
-	for _, q := range b.Questions {
-		if q.Base().Type == "clues" && !q.Extra().Retired {
-			clues[q.Base().ID] = true
-		}
+	if !bank.KindOn("clues") {
+		t.Fatal("clues are off")
 	}
-	if len(clues) == 0 || bank.KindOn("clues") {
-		t.Fatal("the sample has no clues, or they're on: nothing to tell")
-	}
-	dealt := func(where string, picks []Pick) {
-		t.Helper()
+	clues := func(picks []Pick) int {
+		n := 0
 		for _, p := range picks {
-			if clues[p.ID] {
-				t.Errorf("%s deals clues: %s", where, p.ID)
+			if q, ok := b.Get(p.ID); ok && q.Base().Type == "clues" {
+				n++
 			}
 		}
+		return n
 	}
-	stored := func() map[string][]Pick {
-		t.Helper()
-		days := map[string][]Pick{}
-		rows, err := w.db.Read.Query(`SELECT day, questions FROM days`)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var day, s string
-			_ = rows.Scan(&day, &s)
-			days[day] = mustPicks(t, s)
-		}
-		return days
-	}
-
-	// The day's issue and the days ahead.
 	if err := w.g.EnsureDays(ctx); err != nil {
 		t.Fatal(err)
 	}
-	days := stored()
-	if len(days) < 2 {
-		t.Fatalf("%d days drawn", len(days))
+	rows, err := w.db.Read.Query(`SELECT day, questions FROM days`)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for day, picks := range days {
-		dealt("the day "+day, picks)
+	days := 0
+	for rows.Next() {
+		var day, s string
+		_ = rows.Scan(&day, &s)
+		days++
+		if n := clues(mustPicks(t, s)); n != 1 {
+			t.Errorf("the day %s deals %d clues, not one", day, n)
+		}
 	}
-	// A chapter's game, in every chapter, for players new to it and for those who know it well.
+	rows.Close()
+	if days < 2 {
+		t.Fatalf("%d days drawn", days)
+	}
+	dealt := 0
 	for _, c := range b.Categories {
-		for range 4 {
+		for range 2 {
 			s, err := w.g.StartChapter(ctx, w.user(), c.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
-			dealt("a game of "+c.ID, w.picks(s.ID))
+			dealt += clues(w.picks(s.ID))
 		}
 	}
-	// A duel.
-	for range 10 {
+	for range 6 {
 		a, o := w.user(), w.user()
 		w.befriend(a, o)
 		id, err := w.g.DuelFriend(ctx, a, o)
 		if err != nil {
 			t.Fatal(err)
 		}
-		dealt("a duel", w.picks(w.playSide(a, id, nil)))
+		dealt += clues(w.picks(w.playSide(a, id, nil)))
 	}
-
-	// Tomorrow, drawn while clues were dealt, has one in its puzzle's place: a split of its chapter and difficulty takes
-	// it, the rest of the day stays.
-	today := w.g.Today()
-	tomorrow := DayShift(today, 1)
-	was := days[tomorrow]
-	i := slices.IndexFunc(was, func(p Pick) bool { q, _ := b.Get(p.ID); return slices.Contains(puzzleKinds, q.Base().Type) })
-	held, _ := b.Get(was[i].ID) // the day's puzzle
-	var clue bank.Question
-	for _, q := range b.InCategory(held.Base().Category) {
-		if clues[q.Base().ID] {
-			clue = q
-			break
-		}
-	}
-	clue.Base().Difficulty = held.Base().Difficulty
-	then := slices.Clone(was)
-	then[i] = Pick{ID: clue.Base().ID, Seed: 7}
-	if _, err := w.db.Write.Exec(`UPDATE days SET questions = ? WHERE day = ?`, string(mustJSON(t, then)), tomorrow); err != nil {
-		t.Fatal(err)
-	}
-	w.swap(bank.Of(b.Categories, b.Questions)) // the bank reloaded: the days are kept up with it
-	if err := w.g.EnsureDays(ctx); err != nil {
-		t.Fatal(err)
-	}
-	now := stored()[tomorrow]
-	for n, p := range now {
-		q, _ := b.Get(p.ID)
-		switch {
-		case n != i && p != was[n]:
-			t.Errorf("tomorrow's question %d changed: %v, was %v", n, p, was[n])
-		case n == i && (q.Base().Type != "split" || q.Base().Category != held.Base().Category ||
-			q.Base().Difficulty != held.Base().Difficulty):
-			t.Errorf("tomorrow's clues are %s (%s, %s, %s) in a split's place", p.ID, q.Base().Category,
-				q.Base().Type, q.Base().Difficulty)
-		}
-	}
-	if !slices.Equal(stored()[today], days[today]) {
-		t.Error("today's issue changed")
+	if dealt == 0 {
+		t.Error("no chapter game nor duel dealt clues")
 	}
 }
 

@@ -308,7 +308,14 @@
     "wrong": ["Хърватия", "Словакия", "Австрия"],
     "fact": "Връх Триглав е изобразен на герба и на знамето на Словения.",
     "added": "2026-11-14",
-    "updated": "2026-11-14"
+    "updated": "2026-12-11",
+    "checked": "2026-12-11",
+    "checkedBy": "points sources fable-5.2",
+    "theme": "europe",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Coat_of_arms_of_Slovenia",
+      "https://en.wikipedia.org/wiki/Flag_of_Slovenia"
+    ]
   },
   {
     "id": "geo-965",

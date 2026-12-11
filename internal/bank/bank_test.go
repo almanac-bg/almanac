@@ -299,16 +299,18 @@ func TestOrderGrading(t *testing.T) {
 				t.Fatalf("%s shown with %v", items[i], v)
 			}
 		}
-		// Every other order is wrong, and worth nothing: an order is never „близо“, not even with one pair swapped.
+		// Every other order is not right, each item in its place worth its share: one pair swapped 50 points, all of
+		// them moved none.
 		swapped := slices.Clone(order)
 		swapped[0], swapped[1] = swapped[1], swapped[0]
-		for _, other := range [][]int{swapped, {3, 2, 1, 0}, {0, 1, 2, 3}, {1, 0, 3, 2}} {
-			if slices.Equal(other, order) {
-				continue
-			}
-			answer, _ := json.Marshal(OrderAnswer{Order: other})
-			if g := grade(t, d, string(answer)); g.Right || g.Score != 0 {
-				t.Fatalf("seed %d: %v graded %+v", seed, other, g)
+		turned := []int{order[1], order[2], order[3], order[0]}
+		for _, other := range []struct {
+			order  []int
+			points int
+		}{{swapped, 50}, {turned, 0}} {
+			answer, _ := json.Marshal(OrderAnswer{Order: other.order})
+			if g := grade(t, d, string(answer)); g.Right || g.Points() != other.points {
+				t.Fatalf("seed %d: %v graded %+v, want %d points", seed, other.order, g, other.points)
 			}
 		}
 		// Left as dealt, it's never right: the deal is never in order already.
@@ -481,16 +483,47 @@ func TestBalance(t *testing.T) {
 	if len(typeAim) != len(Types()) {
 		t.Fatalf("the aim has %d kinds of %d", len(typeAim), len(Types()))
 	}
-	if _, ok := TypeMix["clues"]; ok {
-		t.Error("clues are off (bank.Off), yet the bank aims for them")
+	if _, ok := TypeMix["clues"]; !ok {
+		t.Error("clues are dealt, yet the bank doesn't aim for them")
 	}
 }
 
-// „Подсказки“ are off (the owner, 2026-11-23): their questions stay in the bank as they are, but nothing deals them
-// (Live), and no new one is written: bank add refuses one, and so does the check of a question added since.
-func TestCluesOff(t *testing.T) {
+// Every kind is dealt: „Подсказки“ came back with points (DECISIONS.md, „Points“), a right answer worth less with each
+// clue it waited for.
+func TestEveryKindOn(t *testing.T) {
+	for _, k := range Types() {
+		if !KindOn(k) {
+			t.Errorf("%s is off", k)
+		}
+	}
+	b := loadSample(t)
+	if len(b.Live("", "clues")) == 0 {
+		t.Fatal("no clues are live")
+	}
+	d := ofType(b, "clues")[0].Deal(1).(*dealtClues)
+	var rev struct{ Pick int }
+	_ = json.Unmarshal(mustJSON(d.Reveal(nil)), &rev)
+	right := fmt.Sprintf(`{"pick":%d}`, rev.Pick)
+	for i, want := range []int{100, 60, 30, 30} {
+		g, err := d.GradeAt(json.RawMessage(right), time.Duration(i)*ClueEvery)
+		if err != nil || !g.Right || g.Points() != want {
+			t.Errorf("right after %d clues: %d points (%+v, %v), want %d", i+1, g.Points(), g, err, want)
+		}
+	}
+	if g, _ := d.GradeAt(json.RawMessage(fmt.Sprintf(`{"pick":%d}`, (rev.Pick+1)%4)), 0); g.Right || g.Points() != 0 {
+		t.Errorf("a wrong pick: %+v", g)
+	}
+}
+
+// A kind Off (as „Подсказки“ were from 2026-11-23 to 2026-12-11): its questions stay in the bank as they are, but
+// nothing deals them (Live), and no new one is written: bank add refuses one, and so does the check of a question
+// added since.
+func TestKindOff(t *testing.T) {
+	was := Off
+	Off = map[string]string{"clues": "2026-11-23"}
+	t.Cleanup(func() { Off = was })
 	if KindOn("clues") || !KindOn("split") || !KindOn("match") || !KindOn("order") {
-		t.Fatal("the kinds dealt aren't choice, true-or-not, number, order, match and split")
+		t.Fatal("clues aren't off")
 	}
 	b := loadSample(t)
 	if len(ofType(b, "clues")) == 0 {
@@ -617,15 +650,15 @@ func TestMatchGrading(t *testing.T) {
 		if !slices.Equal(rev.Pairs, right) {
 			t.Fatalf("seed %d: revealed %v, right %v", seed, rev.Pairs, right)
 		}
-		// Two swapped, or one left out: not right, and worth nothing.
+		// Two swapped, or one left out: not right, each pair in place worth its share.
 		swapped := slices.Clone(right)
 		swapped[0], swapped[1] = swapped[1], swapped[0]
-		if g := grade(t, d, string(mustJSON(MatchAnswer{Pairs: swapped}))); g.Right || g.Score != 0 {
+		if g := grade(t, d, string(mustJSON(MatchAnswer{Pairs: swapped}))); g.Right || g.Points() != 50 {
 			t.Fatalf("seed %d: two swapped graded %+v", seed, g)
 		}
 		partial := slices.Clone(right)
 		partial[3] = -1
-		if g := grade(t, d, string(mustJSON(MatchAnswer{Pairs: partial}))); g.Right || g.Score != 0 {
+		if g := grade(t, d, string(mustJSON(MatchAnswer{Pairs: partial}))); g.Right || g.Points() != 75 {
 			t.Fatalf("seed %d: one left out graded %+v", seed, g)
 		}
 	}
@@ -664,11 +697,11 @@ func TestMatchDecoy(t *testing.T) {
 		if !slices.Equal(rev.Pairs, right) || rev.Decoy == nil || view.Right[*rev.Decoy] != "Сидни" {
 			t.Fatalf("seed %d: revealed %+v", seed, rev)
 		}
-		// Three right and the fourth on the decoy: not right, and worth nothing.
+		// Three right and the fourth on the decoy: not right, the three worth theirs.
 		trap := slices.Clone(right)
 		trap[0] = *rev.Decoy
 		g := grade(t, d, string(mustJSON(MatchAnswer{Pairs: trap})))
-		if g.Right || g.Score != 0 {
+		if g.Right || g.Points() != 75 {
 			t.Fatalf("seed %d: three and the decoy graded %+v", seed, g)
 		}
 		// The log keeps the decoy as the place past the pairs, whatever the deal.
@@ -686,7 +719,7 @@ func TestMatchDecoy(t *testing.T) {
 	}
 }
 
-// A split is right or not: every item in its group, or nothing.
+// A split is right with every item in its group; each one there is worth its share.
 func TestSplitGrading(t *testing.T) {
 	q := &Split{Head: Head{Type: "split", Text: "Бозайник ли е?"}, Groups: [2]string{"Бозайник", "Не е бозайник"},
 		Items: []SplitItem{{"Делфин", 0}, {"Прилеп", 0}, {"Кит", 0}, {"Пингвин", 1}, {"Акула", 1}, {"Костенурка", 1}}}
@@ -710,16 +743,16 @@ func TestSplitGrading(t *testing.T) {
 		if !slices.Equal(rev.Sides, right) {
 			t.Fatalf("seed %d: revealed %v, right %v", seed, rev.Sides, right)
 		}
-		// One sent wrong, or one left where it is: not right, and worth nothing.
+		// One sent wrong, or one left where it is: not right, the other five worth theirs.
 		wrong := slices.Clone(right)
 		wrong[0] = 1 - wrong[0]
-		if g := grade(t, d, string(mustJSON(SplitAnswer{Sides: wrong}))); g.Right || g.Score != 0 {
+		if g := grade(t, d, string(mustJSON(SplitAnswer{Sides: wrong}))); g.Right || g.Points() != 83 {
 			t.Fatalf("seed %d: one wrong graded %+v", seed, g)
 		}
 		left := slices.Clone(right)
 		left[5] = -1
 		g := grade(t, d, string(mustJSON(SplitAnswer{Sides: left})))
-		if g.Right || g.Score != 0 {
+		if g.Right || g.Points() != 83 {
 			t.Fatalf("seed %d: one left graded %+v", seed, g)
 		}
 		// The log keeps the bank's order, whatever the deal.

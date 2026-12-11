@@ -180,12 +180,9 @@ func (d *dealtMatch) Grade(answer json.RawMessage) (Graded, error) {
 			right++
 		}
 	}
-	// Right or not, like an order: every pair joined right, and none wrong (DECISIONS.md: „близо“ is the number's
-	// alone; a puzzle is all or nothing).
+	// Each pair joined right is its share (DECISIONS.md, „Points“); right is every one of them.
 	g := Graded{Given: mustJSON(MatchAnswer{Pairs: bank}), Shown: mustJSON(MatchAnswer{Pairs: a.Pairs})}
-	if right == n {
-		g.Score, g.Right = 1, true
-	}
+	g.Score, g.Right = share(right, n)
 	return g, nil
 }
 
