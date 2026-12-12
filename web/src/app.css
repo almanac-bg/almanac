@@ -2097,7 +2097,26 @@
     white-space: nowrap;
   }
 
-  .option > .row-end > .value {
+  /* A choice's, in its words after them (questions.ts, rowEnd): at the row's end, beside the words' last line where
+     that has room for it, else under it, together; never a box beside all their lines, which under a name of two lines
+     (two by two on a phone on its side) put it on a third of its own. The ✓'s room is kept beside every line (below),
+     the box reaching into it, so a ✓ alone always has its room beside the last line; on the line's middle. */
+  .option-words > .row-end {
+    float: right;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-block: calc((1lh - 30px) / 2);
+    margin-right: calc(-30px - var(--space-3));
+    margin-left: var(--space-3);
+    white-space: nowrap;
+  }
+
+  .choices > .option:is(.right, .wrong) > .option-words {
+    padding-right: calc(30px + var(--space-3));
+  }
+
+  .option .row-end > .value {
     max-width: none;
     margin-left: 0;
   }
@@ -7802,19 +7821,6 @@
     line-height: 1.2;
   }
 
-  /* The player's row and the right one: what the answer brings („ти“, the share, the ✓ or ✕) on the words' line
-     while they fit it together; where the words need the width, it goes to the row's foot, at its end, rather than
-     squeeze the words to a word a line. A ✓ or ✕ alone always has its room beside them. */
-  .run-question.answered .choices > .option:is(.right, .wrong) {
-    flex-wrap: wrap;
-    row-gap: var(--space-1);
-  }
-
-  .run-question.answered .choices > .option:is(.right, .wrong) > .option-words {
-    flex: 1 1 auto;
-    max-width: calc(100% - 32px - 30px - 2 * var(--space-3));
-  }
-
   .run-question.answered .choices > .option.dim .letter {
     height: 24px;
     background: none;
@@ -8616,15 +8622,20 @@
     padding-bottom: calc(var(--inset) + max(30px, 1.5rem) + var(--space-1));
   }
 
-  .tight .choices > .option:is(.right, .wrong) > .row-end {
+  .tight .choices > .option:is(.right, .wrong) > .option-words {
+    padding-right: 0;
+  }
+
+  .tight .choices > .option:is(.right, .wrong) > .option-words > .row-end {
     position: absolute;
     right: var(--inset);
     bottom: var(--inset);
     left: var(--inset);
     justify-content: flex-end;
+    margin: 0;
   }
 
-  .tight .choices > .option:is(.right, .wrong) > .row-end > .yours {
+  .tight .choices > .option:is(.right, .wrong) > .option-words > .row-end > .yours {
     margin-right: auto;
   }
 
