@@ -198,7 +198,7 @@ func yearBank(t *testing.T) (b *bank.Bank, dated map[string]string) {
 }
 
 // An answer almost right is „близо“ and worth its part (DECISIONS.md, „Points“), and never right: a number half its
-// tolerance off about 50 points, a match with a pair left out 75, a split with an item left where it is 83, an order with
+// tolerance off 25 points, a match with a pair left out 75, a split with an item left where it is 75, an order with
 // two swapped 50; a choice and a true-or-not missed are wrong and worth nothing. Games are played until each kind has
 // been met so.
 func TestAlmostIsClose(t *testing.T) {
@@ -245,12 +245,8 @@ func TestAlmostIsClose(t *testing.T) {
 			q := w.question(s.ID, n)
 			kind := q.Base().Type
 			met[kind] = true
-			want := map[string]int{"number": 50, "match": 75, "split": 83, "order": 50}[kind]
-			got := m.Points
-			if kind == "number" && got >= 45 && got <= 55 {
-				got = want // the guess snapped to the number's step: about half
-			}
-			if m.Right || m.Close != (want > 0) || got != want {
+			want := map[string]int{"number": 25, "match": 75, "split": 75, "order": 50}[kind]
+			if m.Right || m.Close != (want > 0) || m.Points != want {
 				t.Fatalf("%s, a %s answered almost: marked %+v, want %d points", q.Base().ID, kind, m, want)
 			}
 			points += m.Points
