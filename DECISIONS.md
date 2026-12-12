@@ -70,7 +70,7 @@ packages' doc comments; this file holds only what must not drift.
       is then worth on average what the last clue is: the owner's call, knowingly.
     - **Order:** 25 for each item in its right place. **Match:** 25 for each right pair. Both from two of them only:
       one alone is 0, two 50, three 75 (the owner, 2026-12-12: an order sent as dealt, or pairs joined blindly, put
-      one in place more often than not). **Split:** each item in its right group is its share of 100, down to a quarter
+      one in place more often than not; an order is dealt with one in place at most, so sent untouched it's 0). **Split:** each item in its right group is its share of 100, down to a quarter
       (the owner, 2026-12-12: points come in steps of 25, never 17 a piece and a day of 653): 6 right 100, 5 75, 4 and
       3 50, 2 25, 1 0.
     - **Number** (the owner, 2026-12-12, in place of 100 × its closeness): the number itself (within half a step) is
