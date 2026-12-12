@@ -173,6 +173,7 @@ enough to be worth a look, not always.
 | `number-rank` (hint) | Across the bank, and within a category, a choice of numbers has its answer about as often the smallest, the second, the third and the largest of its four: never mostly in the middle, where a player who doesn't know picks. Write the wrong numbers on either side as the question allows (all above, all below), not always around the answer |
 | `long-answer` (hint) | The answer isn't half again as long as every wrong option and 10 letters longer |
 | `answer-word` | No clue, and no question text, shares a word with the answer that no wrong option has („Кой е този водопад?“ — „Ниагарският водопад“; „френски лекари“ — „Лекари без граници“) |
+| `clue-option` (hint) | No clue names a wrong option: it rules that option out for nothing and says nothing of the answer („Областен град е между Сливен и Елхово.“ with Сливен an option). Matched by stems, so read each finding |
 | `dated` | A question for a day (`on`) has its day's line (`day`), ending in a period, and the line names the date („На 3 март 1878 г. …“; a moving feast's names the feast). One whose text names its date may go without it |
 | `own-date` | A true-or-not for a day names no date and isn't about the day itself, nor has a choice for a day its date for the answer: dealt on it under „На този ден“, „3 юни е Световният ден на велосипеда.“ answers itself, and so do its mirror („…празнува Коледа на 7 януари.“ on 25 December) and „…са родени в един и същи ден.“ |
 | `decoy` | A match has a decoy |

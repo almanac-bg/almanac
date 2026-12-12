@@ -1081,7 +1081,7 @@ function settle(page: HTMLElement, head: Head, after: HTMLElement, answers: Chil
     let cut = 0;
     // (Under the answers, the panel first: the right answer itself goes whole under the head too.)
     for (const el of page.querySelectorAll(
-      ":scope > .q-leaf, :scope > .picture, .answering :is(.hint, .option, .options > *, .clues > *, .clues-next)",
+      ":scope > .q-leaf, :scope > .picture, .answering :is(.hint, .option, .options > *, .clues > *)",
     )) {
       const r = el.getBoundingClientRect();
       if (r.height && r.top < edge - 1 && r.bottom > edge + 1)

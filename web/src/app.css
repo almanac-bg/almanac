@@ -2886,7 +2886,7 @@
     margin-top: var(--space-2);
   }
 
-  /* ---- „Подсказки“: the clues out one under another, each with its number, and those to come in a line ---- */
+  /* ---- „Подсказки“: the three clues one under another, each with its worth, those to come in their place already ---- */
   .clues {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -2919,11 +2919,41 @@
     text-align: right;
   }
 
-  .clue-text {
+  /* The clue's room and the clue (or the time to it) in one place: the room, as long as the clue and unseen, keeps the
+     height it will take from the start, and never gives it back (questions.ts, clues). */
+  .clue-body {
+    display: grid;
     flex: 1;
     min-width: 0;
+  }
+
+  .clue-body > * {
+    grid-area: 1 / 1;
+  }
+
+  .clue-text,
+  .clue-room {
     font-weight: 700;
     line-height: 1.375rem;
+  }
+
+  .clue-room {
+    visibility: hidden;
+  }
+
+  /* A clue to come: its worth and the time to it, quiet, in the room it will take. */
+  .clue.later {
+    background: transparent;
+  }
+
+  .clue.later .clue-worth {
+    color: var(--ink-3);
+  }
+
+  .clue.later .clue-text {
+    align-self: center;
+    color: var(--ink-3);
+    font: var(--t-label);
   }
 
   /* The last clue out. */
@@ -2934,13 +2964,6 @@
   .clue.past .clue-worth {
     color: var(--ink-3);
     text-decoration: line-through;
-  }
-
-  /* The clues still to come, in one line under those out: „Още 2 подсказки: след 10 с и 20 с“. */
-  .clues-next {
-    margin-top: calc(-1 * var(--space-1));
-    color: var(--ink-3);
-    font: var(--t-label);
   }
 
   /* ---- „Раздели“: the things one by one on a card, sent left or right; the two groups under them ---- */
@@ -7917,6 +7940,38 @@
 
     .run-question .option {
       --row: 3.25rem;
+    }
+
+    /* The clues a size smaller, in a wider column, so that all three in their room and the four answers under them
+       fit the screen at the start of the longest (questions.ts, clues). */
+    .run-question .clues {
+      gap: 4px;
+    }
+
+    .run-question .clue {
+      gap: var(--space-2);
+      min-height: 0;
+      padding: 6px 10px 6px 8px;
+    }
+
+    .run-question .clue-worth {
+      width: 2rem;
+      font-size: 1.125rem;
+    }
+
+    .run-question :is(.clue-text, .clue-room) {
+      font-size: 0.9375rem;
+      line-height: 1.25rem;
+    }
+
+    /* And the answers under them a size smaller too: four long names of two lines each still fit. */
+    .run-question .stack:has(> .clues) > .options {
+      gap: 6px;
+    }
+
+    .run-question .stack:has(> .clues) .option {
+      font-size: 1rem;
+      line-height: 1.25;
     }
 
     .run-question .number {

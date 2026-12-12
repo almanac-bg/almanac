@@ -823,7 +823,7 @@ async function landed(page: Page): Promise<string[]> {
     const box = (s: string) => document.querySelector(s)?.getBoundingClientRect();
     const head = box(".question-top")?.bottom ?? 0;
     for (const el of document.querySelectorAll(
-      "article.question > :is(.q-leaf, .picture), article.question .answering :is(.option, .hint, .clues > *, .clues-next)",
+      "article.question > :is(.q-leaf, .picture), article.question .answering :is(.option, .hint, .clues > *)",
     )) {
       const r = el.getBoundingClientRect();
       if (r.height && r.top < head - 1 && r.bottom > head + 1)
@@ -867,7 +867,7 @@ async function answerInPlace(page: Page): Promise<string[]> {
     }
     const parts = [
       ...document.querySelectorAll(
-        "article.question > :is(.q-leaf, .picture), article.question .answering :is(.options > *, .clues > *, .clues-next)",
+        "article.question > :is(.q-leaf, .picture), article.question .answering :is(.options > *, .clues > *)",
       ),
     ].map((el) => ({ el, r: el.getBoundingClientRect() }));
     for (const { el, r } of parts)
@@ -1081,6 +1081,43 @@ test("Настройки' three-way switch: every choice on one line, on a 320px
 // Between a phone and a laptop (a tablet upright), the page a phone's column in the middle, the places' bar under it
 // as wide: never a phone's page stretched from edge to edge. (A laptop with the browser's text at twice its size is the
 // same case, its media queries counted in that text; a style on the page, as textAt sets it, doesn't move them.)
+// „Подсказки“: every clue has its place from the start, as tall as it will be, so the next coming out moves nothing:
+// not the clues over it, not the options under them (DESIGN.md, Play). The longest clues question, on a narrow phone
+// and on a laptop.
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 1366, height: 900 },
+])
+  test.describe(`the clues coming out, ${viewport.width} × ${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("the next clue comes out in its place, and nothing moves", async ({ page }) => {
+      test.setTimeout(60_000);
+      const q = kinds().find((k) => k.q.type === "clues")?.q;
+      if (!q) throw new Error("no clues question");
+      await page.goto("/");
+      await dealt(page, "history", [q.id]);
+      await page.goto("/play/history");
+      await page.getByRole("button", { name: "Продължи", exact: true }).click();
+      await page.getByRole("button", { name: "Веднага" }).click();
+      const clues = page.locator("article.question .clue");
+      await expect(clues).toHaveCount(3);
+      await expect(clues.nth(1)).toHaveClass(/later/);
+      await expect(clues.nth(1)).toContainText(/след \d+\sс/);
+      const boxes = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll("article.question :is(.clue, .choices > .option)")].map((e) => {
+            const r = e.getBoundingClientRect();
+            return `${Math.round(r.top + scrollY)}+${Math.round(r.height)}`;
+          }),
+        );
+      const before = await boxes();
+      await expect(clues.nth(1)).not.toHaveClass(/later/, { timeout: 15_000 });
+      await expect(clues.nth(1)).toContainText(q.clues?.[1] ?? "");
+      expect(await boxes()).toEqual(before);
+    });
+  });
+
 test.describe("a tablet, 768 × 1024", () => {
   test.use({ viewport: { width: 768, height: 1024 } });
 

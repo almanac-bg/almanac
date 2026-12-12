@@ -144,6 +144,50 @@ func ruleAnswerWord(q Question) []string {
 	return out
 }
 
+// ruleClueOption: no clue names a wrong option (every word of its own, those the answer doesn't share), which rules it
+// out for nothing: „Областен град е между Сливен и Елхово.“ with Сливен among the options leaves three, and teaches
+// nothing about the answer. A clue says what is true of the answer alone, never what isn't of the others. A hint: a
+// word is matched by its stem, so „лопатовидни рога“ names Лопатар to it; a word too short for a stem (лъв, Хук) must
+// stand whole.
+func ruleClueOption(q Question) []string {
+	c, ok := q.(*Clues)
+	if !ok {
+		return nil
+	}
+	tokens := func(s string) map[string]bool {
+		set := map[string]bool{}
+		for _, w := range letterWords(s) {
+			if st := stem(w); st != "" {
+				set[st] = true
+			} else if utf8.RuneCountInString(w) >= 2 {
+				set[strings.ToLower(w)] = true
+			}
+		}
+		return set
+	}
+	answer := tokens(c.Answer)
+	var out []string
+	for _, w := range c.Wrong {
+		var own []string
+		for t := range tokens(w) {
+			if !answer[t] {
+				own = append(own, t)
+			}
+		}
+		if len(own) == 0 {
+			continue
+		}
+		for i, clue := range c.Clues {
+			in := tokens(clue)
+			if !slices.ContainsFunc(own, func(t string) bool { return !in[t] }) {
+				out = append(out, fmt.Sprintf("clue %d names the wrong option %s, ruling it out for nothing: %s", i+1, w, clue))
+				break
+			}
+		}
+	}
+	return out
+}
+
 func ruleDecoy(q Question) []string {
 	if m, ok := q.(*Match); ok && m.Decoy == "" && m.Added < DecoysFrom {
 		return []string{"a match without a decoy: whoever knows three pairs gets the fourth"}
