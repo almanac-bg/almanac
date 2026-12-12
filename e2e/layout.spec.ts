@@ -1376,7 +1376,7 @@ test.describe("the questions gone over, twice the text, 320 × 568", () => {
 });
 
 // The day's board's rows, on a phone and on a laptop: every row's ten squares start in one column, whatever its
-// score's digits („10 от 10“ is wider than „9 от 10“), on both its tabs.
+// score's digits („1000 точки“ is wider than „0 точки“), on both its tabs.
 for (const width of [390, 1366])
   test.describe(`the day's board at ${width} px`, () => {
     test.use({
@@ -1395,8 +1395,7 @@ for (const width of [390, 1366])
       // another place, so that it asks for the day.
       const row = (name: string, rights: number, place: number, me = false) => ({
         name,
-        rights,
-        of: 10,
+        points: rights * 100,
         place,
         me,
         trail: Array.from({ length: 10 }, (_, i) => ({ right: i < rights })),
@@ -1417,7 +1416,7 @@ for (const width of [390, 1366])
         await page.locator(".day-board").getByRole("tab", { name: tab }).click();
         const minis = page.locator(".day-board .rank-row .mini");
         await expect(minis).toHaveCount(4);
-        await expect(page.locator(".day-board .rank-row .rank-score").first()).toHaveText(/^10\sот\s10$/);
+        await expect(page.locator(".day-board .rank-row .rank-score").first()).toHaveText(/^1000\sточки$/);
         const lefts = await minis.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().left));
         expect(Math.max(...lefts) - Math.min(...lefts), `${tab}: the squares start at ${lefts}`).toBeLessThanOrEqual(1);
       }

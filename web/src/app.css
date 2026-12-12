@@ -6878,10 +6878,10 @@
     text-align: center;
   }
 
-  /* A board's score, as wide on every row („9 от 10“ as „10 от 10“, 3.49rem here and up to 3.7rem as other systems
-     draw the font): the squares after it start in one column. In rem, so that it grows with the text. */
+  /* A board's score, as wide on every row („0 точки“ as „1000 точки“, 4.78rem in Chromium and up to 5.1rem as other
+     systems draw the font): the squares after it start in one column. In rem, so that it grows with the text. */
   .rank-score {
-    min-width: 4rem;
+    min-width: 5.1rem;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
