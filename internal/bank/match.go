@@ -180,9 +180,9 @@ func (d *dealtMatch) Grade(answer json.RawMessage) (Graded, error) {
 			right++
 		}
 	}
-	// Each pair joined right is its share (DECISIONS.md, „Points“); right is every one of them.
+	// Each pair joined right is its share, from two of them (pieces); right is every one of them.
 	g := Graded{Given: mustJSON(MatchAnswer{Pairs: bank}), Shown: mustJSON(MatchAnswer{Pairs: a.Pairs})}
-	g.Score, g.Right = share(right, n)
+	g.Score, g.Right = pieces(right, n)
 	return g, nil
 }
 
