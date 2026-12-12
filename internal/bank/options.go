@@ -188,6 +188,49 @@ func ruleClueOption(q Question) []string {
 	return out
 }
 
+// ruleOwnPair: a match's left shares no rare word with its own right that no other right (nor the decoy) has, and a
+// split's item none with its own group's name that the other group's lacks: the pair, or the item, is joined by its
+// words, for points, with nothing known (Германий — Германия, „Интервю с вампир“ to Вампири). A hint, by stems.
+func ruleOwnPair(q Question) []string {
+	var out []string
+	switch q := q.(type) {
+	case *Match:
+		for i, p := range q.Pairs {
+			others := []string{q.Decoy}
+			for j, o := range q.Pairs {
+				if j != i {
+					others = append(others, o.Right)
+				}
+			}
+			if w := sharedOnly(p.Left, p.Right, others...); w != "" {
+				out = append(out, fmt.Sprintf("the pair %s — %s shares „%s…“, which no other right has: it joins by its words", p.Left, p.Right, w))
+			}
+		}
+	case *Split:
+		for _, it := range q.Items {
+			if it.Group < 0 || it.Group > 1 {
+				continue
+			}
+			if w := sharedOnly(it.Text, q.Groups[it.Group], q.Groups[1-it.Group]); w != "" {
+				out = append(out, fmt.Sprintf("the item %s shares „%s…“ with its group %s, which the other hasn't: it sorts by its words", it.Text, w, q.Groups[it.Group]))
+			}
+		}
+	}
+	return out
+}
+
+// sharedOnly is a stem a and b share that none of others has, or "".
+func sharedOnly(a, b string, others ...string) string {
+	not := stemSet(others...)
+	in := stemSet(b)
+	for _, s := range stems(a) {
+		if in[s] && !not[s] {
+			return s
+		}
+	}
+	return ""
+}
+
 func ruleDecoy(q Question) []string {
 	if m, ok := q.(*Match); ok && m.Decoy == "" && m.Added < DecoysFrom {
 		return []string{"a match without a decoy: whoever knows three pairs gets the fourth"}

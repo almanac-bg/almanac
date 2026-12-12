@@ -34,8 +34,8 @@ never edit it), `<work>` (this pass's folder) and your chunk's name.
   **choice** about the same subject, in the same difficulty. A question never changes its kind in a fix (`bank add`
   refuses it). Clues („Подсказки“) are dealt again since 2026-12-11 (the day has one medium clue question): a finding
   on one is fixed in place like any other's, and one without a `theme` gets one. An order keeps four items: a game deals all four.
-- **waive** a hint's false alarm: `answer-giveaway`, `pair-giveaway` and `long-answer` are hints, found by the words
-  alone; when the other question is about something else (the answer is only named, not told for that subject), waive
+- **waive** a hint's false alarm: `answer-giveaway`, `pair-giveaway`, `clue-option`, `own-pair` and `long-answer` are
+  hints, found by the words alone; when the other question is about something else (the answer is only named, not told for that subject), waive
   it and say what each asks. Never to keep a real give-away.
 - **waive**: only a true exception to a rule (a question about a word itself, a proverb to finish, a temperature
   below zero). Say why in a sentence. Never to keep a weak question.
@@ -47,6 +47,12 @@ What the rules ask (the questions skill has the details):
 - **giveaway, pair-giveaway, shared-items, answer-word, options, long-answer**: remove the leak or the tell with the
   smallest change: drop a year from a fact, change an option or an item, reword. The question named on the other side
   may be the one to change; change whichever loses least, and only one of the two.
+- **own-pair**: a pair (or a split's item) that joins by a word its two sides share gives its points for nothing:
+  reword the right (or the item) so that knowing joins it, not the word (Германий — „Наречен на родината на
+  откривателя си“ is still a giveaway; Германий — a fact of the element itself is not), or change the pair. When every
+  pair of a match joins so (his-999: Константин — Константинопол…), the match asks nothing: ask what can't be read off
+  the names, or replace it (`why`: weak). A word shared where the other group, or another right, has it too isn't
+  found; a word shared but beside the point (a colour in a description) may be waived, said why.
 - **same-identity**: keep the better of the two, replace the other (`why`: twin).
 - **length**: say the same in fewer words (a clause the answer doesn't need, an option's extra word); never drop
   what makes it answerable or fair.
