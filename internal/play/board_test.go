@@ -109,10 +109,9 @@ func TestDayCrowdCountedByOne(t *testing.T) {
 	}
 }
 
-// A day's boards rank by right answers, then by how close the hard number came: nine right are never under eight,
-// however close an eight's number came; among as many right, the closer number goes first. The same on the day's
-// board, its places, the friends' board and the friends' list.
-func TestDayBoardsRankRightsFirst(t *testing.T) {
+// A day's boards rank by points, not by right answers: an eight with more points (a closer number, more of its puzzle
+// in place) is ahead of a nine. The same on the day's board, its places, the friends' board and the friends' list.
+func TestDayBoardsRankByPoints(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	stale := boardStale
@@ -122,9 +121,9 @@ func TestDayBoardsRankRightsFirst(t *testing.T) {
 	nine, quick, slow := w.user(), w.user(), w.user()
 	w.befriend(nine, quick)
 	w.befriend(nine, slow)
-	// Each finishes the day, then their game is set to the case: Bo's eight right came closer on the number than
-	// Ana's nine, and than Vi's eight.
-	set := map[int64][2]int{nine: {9, 100}, quick: {8, 700}, slow: {8, 400}}
+	// Each finishes the day, then their game is set to the case: Bo's eight right came to more points than Ana's nine,
+	// and than Vi's eight.
+	set := map[int64][2]int{nine: {9, 850}, quick: {8, 870}, slow: {8, 700}}
 	for _, user := range []int64{slow, quick, nine} {
 		s, err := w.g.StartDay(ctx, user)
 		if err != nil {
@@ -132,7 +131,7 @@ func TestDayBoardsRankRightsFirst(t *testing.T) {
 		}
 		c := set[user]
 		w.play(user, s.ID, append(repeat(w.right, c[0]), repeat(w.wrong, Length-c[0])...)...)
-		if _, err := w.db.Write.ExecContext(ctx, `UPDATE runs SET closeness = ? WHERE id = ?`, c[1], s.ID); err != nil {
+		if _, err := w.db.Write.ExecContext(ctx, `UPDATE runs SET points = ? WHERE id = ?`, c[1], s.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -152,12 +151,12 @@ func TestDayBoardsRankRightsFirst(t *testing.T) {
 		}
 		return out
 	}
-	want := []int64{nine, quick, slow}
+	want := []int64{quick, nine, slow}
 	b, err := w.g.BoardOf(ctx, today, quick)
-	if err != nil || !slices.Equal(order(b.Top), want) || b.Place != 2 || !b.Top[1].Me {
+	if err != nil || !slices.Equal(order(b.Top), want) || b.Place != 1 || !b.Top[0].Me || b.Top[0].Points != 870 {
 		t.Fatalf("the day's board, as Bo sees it: %v place %d %v", order(b.Top), b.Place, err)
 	}
-	for user, place := range map[int64]int{nine: 1, quick: 2, slow: 3} {
+	for user, place := range map[int64]int{quick: 1, nine: 2, slow: 3} {
 		if b, _ := w.g.BoardOf(ctx, today, user); b.Place != place {
 			t.Fatalf("player %d's place: %d, not %d", user, b.Place, place)
 		}
@@ -166,7 +165,7 @@ func TestDayBoardsRankRightsFirst(t *testing.T) {
 	if err != nil || !slices.Equal(order(f), []int64{nine, slow}) {
 		t.Fatalf("the friends' board, as Vi sees it: %v %v", order(f), err)
 	}
-	if f, _ := w.g.FriendsBoard(ctx, today, nine); !slices.Equal(order(f), want) || !f[0].Me {
+	if f, _ := w.g.FriendsBoard(ctx, today, nine); !slices.Equal(order(f), want) || !f[1].Me {
 		t.Fatalf("the friends' board, as Ana sees it: %v", order(f))
 	}
 	list, err := w.g.FriendsOf(ctx, nine)
@@ -239,36 +238,8 @@ func TestBoardTrails(t *testing.T) {
 	}
 }
 
-// A player's day as a board tells it: nothing before it's finished; its right answers after, to anyone; a game
-// played at a script's speed to its player alone.
-func TestDayRights(t *testing.T) {
-	w := setup(t)
-	ctx := t.Context()
-	ana, bo := w.user(), w.user()
-	today := w.g.Today()
-	if _, played, err := w.g.DayRights(ctx, ana, today, bo); err != nil || played {
-		t.Fatalf("before: %v %v", played, err)
-	}
-	s, _ := w.g.StartDay(ctx, ana)
-	w.play(ana, s.ID, append(repeat(w.right, 6), repeat(w.wrong, Length-6)...)...)
-	for _, viewer := range []int64{0, ana, bo} {
-		if n, played, err := w.g.DayRights(ctx, ana, today, viewer); err != nil || !played || n != 6 {
-			t.Fatalf("as %d sees it: %d %v %v", viewer, n, played, err)
-		}
-	}
-	if _, err := w.db.Write.ExecContext(ctx, `UPDATE runs SET shadow = 1 WHERE id = ?`, s.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, played, _ := w.g.DayRights(ctx, ana, today, bo); played {
-		t.Fatal("a script's game, told to another")
-	}
-	if n, played, _ := w.g.DayRights(ctx, ana, today, ana); !played || n != 6 {
-		t.Fatal("a script's game, kept from its player")
-	}
-}
-
-// The day's average shows once DayCrowdFrom have finished the day, to a tenth, and how many got each count of right
-// answers with it.
+// The day's average shows once DayCrowdFrom have finished the day, in whole points, and how many got each hundred of
+// points with it.
 func TestBoardAverage(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
@@ -294,7 +265,7 @@ func TestBoardAverage(t *testing.T) {
 		if i < DayCrowdFrom-1 && b.Spread != nil {
 			t.Fatalf("the spread of %d players: %v", i+1, b.Spread)
 		}
-		if i == DayCrowdFrom-1 && b.Average != 2.9 {
+		if i == DayCrowdFrom-1 && b.Average != 290 {
 			t.Fatalf("the average of %d players: %v", i+1, b.Average)
 		}
 		if want := []int{2, 2, 1, 1, 1, 1, 1, 1, 0, 0, 0}; i == DayCrowdFrom-1 && !slices.Equal(b.Spread, want) {
@@ -303,28 +274,28 @@ func TestBoardAverage(t *testing.T) {
 	}
 }
 
-// A game is placed ahead of another by right answers, then by how close the hard number came, and nothing else: as
-// many right and as close, neither is ahead (they share a place), and the board shows the earlier started first.
+// A game is placed ahead of another by points, and nothing else: as many points, neither is ahead (they share a
+// place), and the board shows the earlier started first.
 func TestBoardRunAhead(t *testing.T) {
-	nine := boardRun{id: 2, rights: 9, tie: tiebreak{closeness: 0}}
-	eight := boardRun{id: 1, rights: 8, tie: tiebreak{closeness: 700}}
-	closer := boardRun{id: 5, rights: 8, tie: tiebreak{closeness: 750}}
-	even := boardRun{id: 4, rights: 8, tie: eight.tie}
+	nine := boardRun{id: 2, points: 900}
+	eight := boardRun{id: 1, points: 870}
+	closer := boardRun{id: 5, points: 875}
+	even := boardRun{id: 4, points: 870}
 	if !nine.ahead(eight) || eight.ahead(nine) || nine.ahead(nine) || !nine.ahead(closer) {
 		t.Fatal("ahead")
 	}
 	if !closer.ahead(eight) || eight.ahead(closer) {
-		t.Fatal("the closer number isn't ahead")
+		t.Fatal("more points aren't ahead")
 	}
 	if eight.ahead(even) || even.ahead(eight) {
-		t.Fatal("as many right and as close: one ahead")
+		t.Fatal("as many points: one ahead")
 	}
 	if !eight.before(even) || even.before(eight) || !closer.before(eight) || !nine.before(closer) || eight.before(eight) {
 		t.Fatal("the board's order")
 	}
 }
 
-// Games as many right and as close on the number share a place (1, 2, 2, 4), however long each took: time never
+// Games of as many points share a place (1, 2, 2, 4), however long each took: time never
 // counts. On the day's board and the friends' board, the viewer's row goes first among their equals; a game the count
 // doesn't have yet is placed as one it has.
 func TestBoardSharesPlaces(t *testing.T) {
@@ -338,23 +309,23 @@ func TestBoardSharesPlaces(t *testing.T) {
 	w.befriend(nine, slow)
 	w.befriend(nine, quick)
 	w.befriend(nine, four)
-	finish := func(user int64, rights, closeness int, ms int64) {
+	finish := func(user int64, rights, points int, ms int64) {
 		s, err := w.g.StartDay(ctx, user)
 		if err != nil {
 			t.Fatal(err)
 		}
 		w.play(user, s.ID, append(repeat(w.right, rights), repeat(w.wrong, Length-rights)...)...)
-		if _, err := w.db.Write.ExecContext(ctx, `UPDATE runs SET closeness = ? WHERE id = ?`, closeness, s.ID); err != nil {
+		if _, err := w.db.Write.ExecContext(ctx, `UPDATE runs SET points = ? WHERE id = ?`, points, s.ID); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := w.db.Write.ExecContext(ctx, `UPDATE answers SET ms = ? WHERE run_id = ?`, ms/Length, s.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// Slow and Quick: eight right, as close on the number; Slow took ten times as long, and started first.
-	finish(nine, 9, 100, 50_000)
-	finish(slow, 8, 700, 500_000)
-	finish(quick, 8, 700, 50_000)
+	// Slow and Quick: as many points; Slow took ten times as long, and started first.
+	finish(nine, 9, 900, 50_000)
+	finish(slow, 8, 840, 500_000)
+	finish(quick, 8, 840, 50_000)
 	tags := map[string]int64{}
 	for _, id := range []int64{nine, slow, quick, four} {
 		var tag string
@@ -391,7 +362,7 @@ func TestBoardSharesPlaces(t *testing.T) {
 	if _, err := w.g.BoardOf(ctx, today, 0); err != nil {
 		t.Fatal(err)
 	}
-	finish(four, 8, 400, 10_000)
+	finish(four, 8, 800, 10_000)
 	b, _ = w.g.BoardOf(ctx, today, four)
 	check("as the fourth sees it, not counted yet", b.Top, b.Place, 4, []int64{nine, slow, quick, four},
 		[]int{1, 2, 2, 4})
@@ -413,22 +384,6 @@ func TestBoardSharesPlaces(t *testing.T) {
 	list, err := w.g.FriendsOf(ctx, nine)
 	if err != nil || len(list) != 3 || list[2].ID != four {
 		t.Fatalf("Nine's friends: %+v %v", list, err)
-	}
-}
-
-// What breaks a tie is counted answer by answer: the number's score, in thousandths; nothing else.
-func TestTiebreakAdds(t *testing.T) {
-	var a, b tiebreak
-	for range Length - 1 {
-		a.add(1, false)
-	}
-	a.add(0.62, true) // the number close
-	b.add(1, true)    // the number right on
-	if a.closeness != 620 || b.closeness != 1000 {
-		t.Fatalf("%+v %+v", a, b)
-	}
-	if b.cmp(a) != -1 || a.cmp(b) != 1 || a.cmp(a) != 0 {
-		t.Fatal("the closer number doesn't break the tie")
 	}
 }
 

@@ -21,7 +21,7 @@ async function standIn(page: Page, sheet: boolean): Promise<void> {
 
 // On a national day its date and name come after the issue (any test day may be one: 8 декември was).
 const shape =
-  /^АЛМАНАХ · Брой \d+(?: · \d{1,2} [а-я]+ · [^·\n]+)? · (\d+)\/10( · серия \d+ дни)?\n[■◩□]{10}\nhttps?:\/\/\S+(\/d\/\d+-[a-z2-9]{8})$/;
+  /^АЛМАНАХ · Брой \d+(?: · \d{1,2} [а-я]+ · [^·\n]+)? · (\d+) точк[аи]( · серия \d+ дни)?\n([■◩□]{10})\nhttps?:\/\/\S+(\/d\/\d+-[a-z2-9]{8})$/;
 
 test("the day shared: its score and shape and a link, which brings another to the same ten", async ({
   page,
@@ -39,32 +39,35 @@ test("the day shared: its score and shape and a link, which brings another to th
   await page.getByRole("button", { name: "Сподели", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Сподели резултата" });
   const card = sheet.locator(".share-card");
-  await expect(card).toHaveAttribute("src", /^\/card\/\d+-[0-3]{10}\.png\?v=[^&]+$/);
+  await expect(card).toHaveAttribute("src", /^\/card\/\d+-[0-3]{10}-\d+\.png\?v=[^&]+$/);
   await expect.poll(() => card.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1200);
-  await expect(sheet.locator(".share-text")).toContainText("/10");
+  await expect(sheet.locator(".share-text")).toContainText("точк");
   await sheet.getByRole("button", { name: "Сподели", exact: true }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { sent: string[] }).sent.length)).toBe(1);
   await expect(sheet).toBeHidden();
   const text = await page.evaluate(() => (window as unknown as { sent: string[] }).sent[0] ?? "");
   const m = text.match(shape);
   expect(m, text).not.toBeNull();
-  const [, rights = "", , link = ""] = m ?? [];
+  const [, points = "", , squares = "", link = ""] = m ?? [];
+  const rights = [...squares].filter((c) => c === "■").length;
   // The day's result says the same score.
-  await expect(page.locator(".score-n")).toHaveText(rights);
+  await expect(page.locator(".score-n")).toHaveText(points);
 
   // Whoever opens the link: Днес, the score shared and its shape over the same ten, and no name.
   const other = await browser.newContext({ ...test.info().project.use, baseURL: test.info().project.use.baseURL });
   const visitor = await other.newPage();
   await visitor.goto(link);
   await expect(visitor).toHaveURL(/\/$/);
-  await expect(visitor.getByRole("heading", { name: `Някой позна ${rights} от 10. А ти?` })).toBeVisible();
+  await expect(
+    visitor.getByRole("heading", { name: new RegExp(`^Някой събра ${points} точк[аи]\\. А ти\\?$`) }),
+  ).toBeVisible();
   await expect(visitor.locator(".shared-score .tile")).toHaveCount(10);
-  await expect(visitor.locator(".shared-score .tile.right")).toHaveCount(Number(rights));
+  await expect(visitor.locator(".shared-score .tile.right")).toHaveCount(rights);
   await startDay(visitor);
   await expect(visitor.locator(".question-head")).toContainText("1 от 10");
   // Played: the score shared stays on the result, beside the visitor's own.
   await playRun(visitor);
-  await expect(visitor.locator(".score-leaf")).toContainText(`По връзката: ${rights} от 10`);
+  await expect(visitor.locator(".score-leaf")).toContainText(new RegExp(`По връзката: ${points}\\sточк[аи]`));
   // With no friends yet, the board's Приятели asks whoever sent the link, and names nobody.
   const board = visitor.locator(".day-board");
   await board.getByRole("tab", { name: "Приятели" }).click();
@@ -104,10 +107,10 @@ test("the day shared: its score and shape and a link, which brings another to th
   await page.locator(".day-board").getByRole("tab", { name: "Приятели" }).click();
   await expect(page.locator(".day-board")).toContainText("Още нямаш приятели.");
   await expect(page.getByRole("button", { name: "Покани човека, който ти прати връзката" })).toHaveCount(0);
-  await expect(page.locator(".score-leaf")).toContainText(`По връзката: ${rights} от 10`);
+  await expect(page.locator(".score-leaf")).toContainText(new RegExp(`По връзката: ${points}\\sточк[аи]`));
   // Not on a later visit by Днес's own address: nothing of it is kept.
   await page.goto("/");
-  await expect(page.locator(".score-n")).toHaveText(rights);
+  await expect(page.locator(".score-n")).toHaveText(points);
   await expect(page.locator(".score-leaf")).not.toContainText("По връзката");
 
   // A link that isn't is a page that isn't.
@@ -166,5 +169,5 @@ test("a national day: the cover names it under the date, and the share says it a
   await sheet.getByRole("button", { name: "Копирай текста" }).click();
   await expect(sheet.getByRole("status")).toHaveText("Копирано.");
   const [copied = ""] = await page.evaluate(() => (window as unknown as { copied: string[] }).copied);
-  expect(copied).toMatch(/^АЛМАНАХ · Брой \d+ · \d{1,2} [а-я]+ · Освобождението · \d+\/10\n[■◩□]{10}\n/);
+  expect(copied).toMatch(/^АЛМАНАХ · Брой \d+ · \d{1,2} [а-я]+ · Освобождението · \d+ точк[аи]\n[■◩□]{10}\n/);
 });

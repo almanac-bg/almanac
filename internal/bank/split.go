@@ -147,12 +147,9 @@ func (d *dealtSplit) Grade(answer json.RawMessage) (Graded, error) {
 			right++
 		}
 	}
-	// Right or not, like an order: every item sent to its group (DECISIONS.md: „близо“ is the number's alone; a puzzle
-	// is all or nothing).
+	// Each item sent to its group is its share (DECISIONS.md, „Points“); right is every one of them.
 	g := Graded{Given: mustJSON(SplitAnswer{Sides: bank}), Shown: mustJSON(SplitAnswer{Sides: a.Sides})}
-	if right == n {
-		g.Score, g.Right = 1, true
-	}
+	g.Score, g.Right = share(right, n)
 	return g, nil
 }
 

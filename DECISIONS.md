@@ -58,23 +58,35 @@ packages' doc comments; this file holds only what must not drift.
     player has friends (2026-11-22, the owner: a „Класация“ link to a page of its own was a detour): it takes the place
     of „Приятели днес“ and „България днес“, so the
     result holds no more than before, and it has no page of its own.
-  - **The issue is asked once.** Its score is the number right out of 10; a close answer is „близо“, not right. No
-    points and no bonus. No played question is asked again (no Втори шанс, no past issues), and a share link opened
+  - **The issue is asked once.** Its score is its points (below); a close answer is „близо“, not right. No bonus.
+    No played question is asked again (no Втори шанс, no past issues), and a share link opened
     after its day opens today's issue.
-  - **Time never counts:** not in the score, not in a tie (board places are shared; a duel even in right answers and
-    the hard number's closeness is a draw), not in a duel's play (nothing says when the other side answered).
-  - **Right or not** (owner, 2026-11-21, the direction audit): „близо“ is the number's alone. An order is right or
-    wrong (dealt all four of its items again since 2026-11-23, the owner; three from 21 Nov); a hard question and a
-    player's mastery count right answers, never a partial score. Every right answer sounds the same: nothing counts a
-    row of them.
-  - **The kinds** (owner, 2026-11-23): choice (with pictures), true-or-not, number, order (4 items), match and split.
-    Clues („Подсказки“) are switched off (2026-11-23, the owner): with only right or wrong, waiting for clues was
-    pointless. Their questions stay in the bank, never dealt, and no new one is written (`bank.Off`); match and split,
-    converted to choices on 21–22 Nov, came back as they were.
-  - **The issue's shape** (2026-11-23): one puzzle a day (an order, a match or a split, in turn), so that a single
-    slip on an all-or-nothing puzzle can't sink the day as three of them could, and two pictures (an easy one, and a
-    medium one while the bank has them, written for by the runway); the rest plain choices, a true-or-not and the hard
-    number last (`daySlots`).
+  - **Points** (owner, 2026-12-11, in place of „the number right“ and of 2026-11-21's „Right or not“): counting
+    only right answers made a clue pointless to wait for and an order worth nothing unless all four were in place, so
+    the day and a duel are scored in points, which open every kind. A right answer is 100, whatever its kind; a
+    question can give part of it (`bank.Graded.Points`):
+    - **Clues:** 100 at the first clue, 60 at the second, 30 at the third. The owner proposed 100/50/25 and asked for
+      better: a blind guess among four is worth 25, so the last clue has to pay more than guessing at the first, and
+      a 50/50 guess (50) less than the second clue.
+    - **Order:** 25 for each item in its right place. **Match:** 25 for each right pair. **Split:** each item in its
+      right group is its share of 100 (six items: 17 each).
+    - **Number:** 100 × its closeness over the whole tolerance: exact is 100, half the tolerance off 50, the
+      tolerance's edge 0. The owner asked for points "within the allowed range", and the tolerance is that range:
+      what was „близо“ now pays by how close. „Вярно“ is still within a fifth of the tolerance (`bank.RightFrom`).
+    - **What stays right or not:** ink, a player's mastery, the crowd's share and „Знаеше ли?“ count right answers
+      only; „близо“ is any answer with points that isn't right. Ten right is still the perfect day, whatever the
+      points. Every right answer sounds the same: nothing counts a row of them.
+  - **Time never counts:** not in the score, not in a tie (board places are shared by equal points; a duel even in
+    points is a draw), not in a duel's play (nothing says when the other side answered). The one place the clock pays is a
+    clue question: its clues come out ten seconds apart (`bank.ClueEvery`), and a right answer is worth the clue it
+    came by, so knowing sooner pays more.
+  - **The kinds** (owner, 2026-11-23; clues again 2026-12-11): choice (with pictures), true-or-not, number, order (4
+    items), match, split and clues („Подсказки“). Clues were switched off on 2026-11-23 (with only right or wrong,
+    waiting for them was pointless) and came back with points; the switch itself (`bank.Off`) is gone (the owner,
+    2026-12-11): every kind is dealt, and a kind that doesn't work is fixed or taken out, not kept switched off.
+  - **The issue's shape** (2026-11-23; a clue a day since 2026-12-11): one puzzle a day (an order, a match or a
+    split, in turn), one medium clue question, and two pictures (an easy one, and a medium one while the bank has
+    them, written for by the runway); the rest plain choices, a true-or-not and the hard number last (`daySlots`).
   - **Ink.** A right answer in the issue, the first time a player meets that question, writes its fact in ink. Every
     other fact a player meets (a miss, or any answer in chapter games and duels) is in the book in grey, as met: never
     counted, never promised to turn into ink. A chapter shows one number, its ink.
@@ -162,7 +174,7 @@ packages' doc comments; this file holds only what must not drift.
     never before the player has finished, never anyone's answers. The day is the same ten for everyone, and this turns
     a score into something to talk about. The day's issue only: a duel's dialog shows its two sides, a chapter's game
     has no friends in it. The faces there are the avatars alone, as everywhere.
-  - **The player's nouns are a closed list:** Брой, близо, серия, тема, Алманах (глави, факти, мастило), печат, игра
+  - **The player's nouns are a closed list:** Брой, точки (the owner, 2026-12-11), близо, серия, тема, Алманах (глави, факти, мастило), печат, игра
     по тема, приятели, класация, дуел, споделяне, профил, напомняне. Adding one is the owner's
     call.
   - **What questions are about is a „тема“; „глава“ is the book's word** (owner, 2026-11-22, undoing „глава“

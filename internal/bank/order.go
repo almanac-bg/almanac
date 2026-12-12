@@ -209,10 +209,16 @@ func (d *dealtOrder) Grade(answer json.RawMessage) (Graded, error) {
 		seen[shown] = true
 		bank[i] = d.order[shown]
 	}
-	g := Graded{Given: mustJSON(OrderAnswer{Order: bank}), Shown: mustJSON(OrderAnswer{Order: a.Order})}
-	if slices.Equal(bank, d.q.right()) {
-		g.Score, g.Right = 1, true
+	// Each item in its place is its share (DECISIONS.md, „Points“): with four, three in place can't be, so 0, 25, 50 or
+	// 100.
+	right := 0
+	for i, b := range d.q.right() {
+		if bank[i] == b {
+			right++
+		}
 	}
+	g := Graded{Given: mustJSON(OrderAnswer{Order: bank}), Shown: mustJSON(OrderAnswer{Order: a.Order})}
+	g.Score, g.Right = share(right, n)
 	return g, nil
 }
 

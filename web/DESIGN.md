@@ -21,7 +21,7 @@ this file passes the rule for later (DECISIONS.md).
   „Сподели“). Everything else is an outlined `.btn` or a `.link`.
 - **Numerals are the heroes:** the date, the score, the question's number, a chapter's ink, the streak, in Sofia Sans
   Extra Condensed, heavy.
-- **Only what the game counts:** the score is the number right out of ten; ink per chapter, its seal; the streak.
+- **Only what the game counts:** the score is points (100 a right answer, part of 100 for a puzzle, a clue or a number partly right: DECISIONS.md, „Points“); ink per chapter, its seal; the streak.
   Nothing else adds up. A wrong game is never celebrated; a best rank rising and ten of ten are the big moments.
 - **The seal is the only ornament.** It is never the logo (the rosette's four petals).
 - **The mark has one version:** the rosette light on an ink tile, its upper left petal gold (the icons, the browser's tab, the bar by night); by day on the page its petals are ink. One gold, the game's. The icons are drawn by `internal/card/icon.go`, never by hand.
@@ -61,7 +61,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
     три минути · Днес играха N души“ (the count from 100 players). Left half-way: „Следва въпрос 4 от 10.“ and its
     tiles so far, and „Продължи“; yesterday's left so just before midnight, while the game lets it be finished
     (`play.DayGrace`), comes first, with its date and „Вчерашният брой. Довърши го до 00:15.“ Come by a shared link:
-    „Някой позна 7 от 10. А ти?“ and the shared tiles.
+    „Някой събра 740 точки. А ти?“ and the shared tiles.
   - On a national day (`bank.NationalDays`) its name is one quiet line under the date, in the weekday's type
     (`.issue-national`: „3 март“, „Освобождението“), and the share and the card say it after the issue; nothing else
     marks it. The questions dated to the day come first in its draw, but the issue stays one question a chapter, never
@@ -89,9 +89,9 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
     friend's yes), but for a friend's duel waiting, under the streak.
 - **The day's result** (Днес once the day is played). On a big screen the player's own day (1–5) is the left page and
   the day's board (6) the right one, the room to itself:
-  1. The score on a sheet of the issue's first chapter: „Брой 9 · 20 ноември“, the score as the hero numeral „7 от
-     10“, the tiles, „На десетия въпрос вярно отговарят 14 %“ (nothing before a crowd: the tenth is
-     always the hardest), and with a crowd „България днес: средно 6,2“ (the average always to one decimal: „6,0“); come by that day's shared link (or opened it having played), „По връзката: 2 от 10“ under it, for the page's life, nothing kept. Ten of ten:
+  1. The score on a sheet of the issue's first chapter: „Брой 9 · 20 ноември“, the score as the hero numeral „740“
+     with „точки“ after it, the tiles, „На десетия въпрос вярно отговарят 14 %“ (nothing before a crowd: the tenth is
+     always the hardest), and with a crowd „България днес: средно 620“ (the average in whole points); come by that day's shared link (or opened it having played), „По връзката: 210 точки“ under it, for the page's life, nothing kept. Ten right, whatever the points:
      the game's mark drawn large beside the score (64–128px, as much as the score leaves room for), „Всички
      верни“ under it at the date's size. The card opens the day's questions (below): a tap anywhere on it,
      and each tile at its own question. None right: right under the score, „Въпросите“ open
@@ -143,8 +143,8 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   player's own page, never under the board), by a tap on the score's card, and by a tile, at its question.
 - **The questions gone over** (`reviewSheet()`, `.review-sheet`): one dialog for every game (the day's issue, a
   chapter's game, a duel), on the game's sheet: „Въпросите“ and „Затвори“ at its head, which stays as the questions
-  scroll under it; under it whose they are („Брой 11 · 22 ноември · 7 от 10“, „История · 6 от 10“, „Дуел с Иво ·
-  8:6“); then a card a question: its number and its chapter's chip (`chip()`), how it went with its sign, as a duel's
+  scroll under it; under it whose they are („Брой 11 · 22 ноември · 740 точки“, „История · 610 точки“, „Дуел с Иво ·
+  810:600“); then a card a question: its number and its chapter's chip (`chip()`), how it went with its sign, as a duel's
   sides say it (never a true-or-not's answer: „✓ Точно“ in ink, or „✓ Вярно“ for a number near enough but not spot on, as
   the run says it; „✕ Грешно“, „◩ Близо“, „– Без отговор“ quieter), the question, the answers as given with the right one, how others answered, the
   fact, and „Нещо не е наред с въпроса?“. In a duel, in place of the one word, how it went for the two side by side
@@ -227,9 +227,9 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   its end, the duel question by question: the player's row of marks over the other's (`.duel-card-marks`: a 20px
   avatar, then ten small squares in ink as the boards draw them, `mini()`: right filled, близо half, wrong hollow; the
   player's alone while the friend still has theirs to play); then one quiet line where there's more to say: „Довърши
-  своята игра.“ once its first question was shown, „Ти: 8 от 10“ while waiting, why it ran out („Иво не го изигра
-  навреме.“), what broke a tie on even right answers („Равен брой верни · реши по-близкото число“: nothing else does;
-  even in that too, „Равенство“ and nothing more). A duel the player's to play has „Играй“ at its foot, a link to its
+  своята игра.“ once its first question was shown, „Ти: 810 точки“ while waiting, why it ran out („Иво не го изигра
+  навреме.“), an even duel „Равенство“ and nothing more (points
+  alone decide it). A duel the player's to play has „Играй“ at its foot, a link to its
   game and the card's one action (the card itself leads nowhere, owner, 2026-11-22), ringed in ink and filled, the
   page's action. Once the player's own game in it is played (one waiting for the friend, one played), the card opens
   its questions' dialog, on any day: a button laid over the whole card (`.duel-card-open`),
@@ -510,8 +510,7 @@ to show it whole; nothing over the question.
   at its end; match, two columns from their tops, the left lettered А–Г and a right one joined taking its left one's
   letter (never colour), each letter on its cell's edge where the line joins it (with few words to a line, one column
   over the other, the letters beside the words, no lines); split, a card sent left or right, each group's arrow beside
-  its name; clues (switched off since 2026-11-23: no game deals new ones, and none is written; the screen stays for a
-  game that dealt one before), coming out as their time does, those still to come in one line („Още 2 подсказки: след
+  its name; clues, each with what a right answer is worth by it (100, 60, 30), coming out as their time does, those still to come in one line („Още 2 подсказки: след
   10 с и 20 с“); number, typed on the game's own pad (keys
   44px at the least; with large text what's typed stays in sight under the head), answered as what was said, the
   answer (not again where it was spot on), and both on a scale with its key (the answer a filled square; „ти,
@@ -529,7 +528,9 @@ to show it whole; nothing over the question.
   for ink, on a question of the date „На този ден“ and what happened that day, „Знаеше ли?“ and the fact, a picture's credits (a choice of pictures' too, here where nothing covers
   them), and „Напред“ (the one action).
 - **Verdicts** are a fixed set, never an answer's own word: „Точно!“, „Вярно!“ (a number near enough to count, not
-  spot on), „Не е това.“, „Близо, но не се брои.“, „Времето изтече.“ The verdict's sign is ink: a filled disc with ✓, a half-filled disc, a ✕ or a clock in a dashed
+  spot on), „Не е това.“, „Близо!“ (points, but not right: a
+  number off by more than a fifth of its tolerance, a puzzle partly in place, never ink), „Времето изтече.“ Beside a
+  verdict with points, what the answer took: „+100 точки“, „+60 точки“ (`.verdict-points`) The verdict's sign is ink: a filled disc with ✓, a half-filled disc, a ✕ or a clock in a dashed
   ring.
 - **Leaving** while a question's time runs asks in a sheet at the foot („Остани“, „Излез“).
 
@@ -611,13 +612,13 @@ Look at all of them together after changing one: 200, 64, 40 and 32px, by day an
 
 ## The share
 
-- **The text:** „АЛМАНАХ · Брой 42 · 8/10 · серия 23 дни“, the name first (seen without its preview, it says what it is; the streak from three days; on a national day its date and name after
-  the issue, „АЛМАНАХ · Брой 112 · 3 март · Освобождението · 8/10“), the squares ■ right, ◩ близо (U+25E9, the upper left half, as the tiles), □ not, and the
+- **The text:** „АЛМАНАХ · Брой 42 · 740 точки · серия 23 дни“, the name first (seen without its preview, it says what it is; the streak from three days; on a national day its date and name after
+  the issue, „АЛМАНАХ · Брой 112 · 3 март · Освобождението · 740 точки“), the squares ■ right, ◩ близо (U+25E9, the upper left half, as the tiles), □ not, and the
   link whole, „https://almanac.bg/d/…“, so that every messenger links it (`game/share.ts`). Unsigned.
-- **The card** (`internal/card`, `/card/<issue>-<shape>.png`), drawn once, by the server, one look in every theme: the
+- **The card** (`internal/card`, `/card/<issue>-<shape>-<points>.png`), drawn once, by the server, one look in every theme: the
   picture a shared link's preview shows, and the one the sheet shows and shares. The mark and the name, „Брой 9 · 20
-  ноември“ small (on a national day „3 март · Освобождението“ after it), the score big as the result's hero („6 от
-  9“: a thumbnail says it at a glance), „Десет въпроса на ден, едни и същи за цяла България.“ under it (the card
+  ноември“ small (on a national day „3 март · Освобождението“ after it), the score big as the result's hero („740
+  точки“: a thumbnail says it at a glance), „Десет въпроса на ден, едни и същи за цяла България.“ under it (the card
   alone, with no title, says what it is), the ten tiles two rows of five (filled with the glyph on a white tile, the
   upper left half, dashed and hollow: they part in grey too), and almanac.bg. No streak, no name, no answer. In the
   same look the site's own picture (`/og.png`): the mark and the name,
@@ -632,7 +633,7 @@ Look at all of them together after changing one: 200, 64, 40 and 32px, by day an
 - **Standard Bulgarian,** to one player with „ти“, short plain sentences, gender-neutral („ако броят още те чака“).
   Bulgarian words, not Russian ones, and not loanwords where a Bulgarian word is in common use (`language.test.ts`).
 - **Buttons are verbs:** „Започни“, „Продължи“, „Напред“, „Сподели“, „Играй 10 въпроса“.
-- **The nouns are a closed list** (DECISIONS.md): Брой, близо, серия, тема, Алманах (глави, факти, мастило), печат, игра
+- **The nouns are a closed list** (DECISIONS.md): Брой, точки, близо, серия, тема, Алманах (глави, факти, мастило), печат, игра
   по тема, приятели, класация, дуел, споделяне, профил, напомняне. What questions are about is a „тема“; „глава“ only
   in the Алманах itself („Глава 1“ over a chapter's name), never out of the book (`language.test.ts`). A rank's six names are the
   seal's states; „звание“ is not a word the game uses.

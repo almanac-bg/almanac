@@ -44,6 +44,9 @@ export function formatValue(n: number): string {
 /** A count with its noun, one or many, in Bulgarian digits: „1 ден“, „12 дни“, „1 234 отговора“. */
 export const count = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
 
+/** A score in words: „740 точки“, „1 точка“ (play.PointsWords, the same). */
+export const pointsWords = (n: number) => count(n, "точка", "точки");
+
 /** Several things in a sentence, as Bulgarian lists them: „Мария, Бо и Ци“. */
 export function listWords(list: string[]): string {
   return list.length > 1 ? `${list.slice(0, -1).join(", ")} и ${list.at(-1)}` : (list[0] ?? "");

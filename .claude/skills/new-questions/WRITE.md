@@ -19,8 +19,8 @@ never edit it), `<batch>` (this batch's folder) and your category.
 - **`cells`**: what to write: `count` questions of `kinds` and `difficulty` (with a picture over the question if
   `picture`), `bg` of them about Bulgaria, and `spares` more of the same. Write `count + spares` of each: the
   checker's drops come out of the spares.
-  - Never a `clues` question: „Подсказки“ are switched off (2026-11-23), and `bank add` refuses one. The place
-    clues shared with splits is a split's.
+  - A `clues` question („Подсказки“, dealt again since 2026-12-11, one a day in the medium band) follows the
+    skill's format: three clues from the hardest to the easiest, each true of the answer only, none naming it.
   - A `number` is an **estimate**: a year, or a quantity of more than 20 of its steps, with one accepted value and
     the tolerance of the skill's formula (`bank check` says the figure). A small count is a choice in disguise. The
     day ends on a hard number, and only a quantity takes that place (a unit, an answer above 20: the day's draw
@@ -78,7 +78,7 @@ never edit it), `<batch>` (this batch's folder) and your category.
   values an order or number question asks). This is where most drops come from. **Grep before you research**, in
   every category's file, and the facts above all: a number or a year you mean to ask (a height, an order's item) is
   most often already shown in another question's fact next to the same subject, and the check refuses yours for it.
-  A finding against one of the bank's old clues questions (never dealt, still read) is fixed like any other.
+  A finding against one of the bank's clues questions is fixed like any other.
 - **Confirm from a source you have read in this session**: the answer, each wrong option being wrong, every number,
   date and name, and the fact; a foreign name or title as Bulgarian pages write it (VERIFY.md, 9). Reliable: bg.wikipedia.org, en.wikipedia.org, Britannica, official and institutional
   sites, Wikimedia Commons file pages for pictures. Fetch the page itself with WebFetch: it's more reliable than search

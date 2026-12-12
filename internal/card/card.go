@@ -59,6 +59,8 @@ type Card struct {
 	// Shape is how each of the issue's ten went, in its order (play.Share.Shape): '1' right, '2' близо, '3' one that
 	// counts for nobody, anything else wrong.
 	Shape string
+	// Points is the day's score (play.Share.Points).
+	Points int
 }
 
 // The day's colours (web/DESIGN.md).
@@ -131,10 +133,12 @@ func Draw(c Card) ([]byte, error) {
 		size *= (Width - 2*64) / w
 	}
 	p.write(p.face("sofia-sans-800", size), ink, 64, 158, head, 0)
-	// The score, the card's hero as it's the result's: its number of right set big, „от 10“ after it on its baseline,
-	// both smaller should they ever be wider than the column. A thumbnail of the card says it at a glance.
-	rights, of := strings.Count(c.Shape, "1"), len(c.Shape)-strings.Count(c.Shape, "3")
-	n, rest := fmt.Sprint(rights), fmt.Sprintf("от %d", of)
+	// The score, the card's hero as it's the result's: its points set big, „точки“ after it on its baseline, both
+	// smaller should they ever be wider than the column. A thumbnail of the card says it at a glance.
+	n, rest := fmt.Sprint(c.Points), "точки"
+	if c.Points == 1 {
+		rest = "точка"
+	}
 	big, small := 270.0, 66.0
 	if w := p.measure(p.face("sofia-sans-extra-condensed-900", big), n, 0) + 18 +
 		p.measure(p.face("sofia-sans-900", small), rest, 0); w > column {

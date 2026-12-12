@@ -231,8 +231,15 @@
     ],
     "answer": "Мария Кюри",
     "wrong": ["Лиза Майтнер", "Розалинд Франклин", "Ада Лъвлейс"],
-    "fact": "Записките на Мария Кюри и днес са радиоактивни и се пазят в оловни кутии.",
+    "fact": "Записките на Мария Кюри и днес са радиоактивни: Националната библиотека на Франция ги дава само по строг протокол.",
     "added": "2026-11-14",
-    "updated": "2026-11-14"
+    "updated": "2026-12-11",
+    "checked": "2026-12-11",
+    "checkedBy": "points sources fable-5.2",
+    "theme": "chemistry",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Marie_Curie",
+      "https://www.bnf.fr/fr/les-cahiers-de-marie-curie-conserves-la-bnf-sont-ils-radioactifs"
+    ]
   }
 ]

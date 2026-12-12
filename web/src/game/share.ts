@@ -1,25 +1,25 @@
 // Sharing the day's result (server/share.go, play/share.go): its issue, the score and its tiles, never an answer, and
-// the link that brings whoever opens it to the same ten: „АЛМАНАХ · Брой 42 · 8/10 · серия 23 дни“, the tiles as squares (■ right,
+// the link that brings whoever opens it to the same ten: „АЛМАНАХ · Брой 42 · 740 точки · серия 23 дни“, the tiles as squares (■ right,
 // ◩ близо, □ not), the link. The link is made as the day is first shared (the server's), and kept for the page's life,
 // so a second tap shares at once; where there's no sheet, the text is copied. The card is the server's, the picture
-// the link's preview shows (internal/card, /card/<issue>-<shape>.png), fetched as the sheet opens; it goes on its own,
+// the link's preview shows (internal/card, /card/<issue>-<shape>-<points>.png), fetched as the sheet opens; it goes on its own,
 // where the device's share sheet takes a picture: never with the text, which an app given both may drop, link and all.
 // What it looks like is the screen's: this is only what it does, for any screen to use.
 
 import { api } from "../lib/api.ts";
 import { version } from "../lib/boot.ts";
+import { pointsWords } from "../lib/words.ts";
 import type { Mark } from "./types.ts";
 
 /** How sharing went: sent on (or at least the share sheet closed with a choice), copied, given up (the sheet closed
  * without one), or neither possible: the text, for the player to copy by hand. */
 export type Shared = "shared" | "copied" | "cancelled" | { text: string };
 
-/** A finished day as it's shared: its issue, how many were right of how many count, the streak with it, and how each
- * question went; on a national day its date and name („3 март · Освобождението“: bank.NationalName). */
+/** A finished day as it's shared: its issue, its points, the streak with it, and how each question went; on a
+ * national day its date and name („3 март · Освобождението“: bank.NationalName). */
 export interface SharedDay {
   issue: number;
-  rights: number;
-  of: number;
+  points: number;
   streak: number;
   marks: Mark[];
   national?: string;
@@ -33,15 +33,15 @@ export function squares(marks: Mark[]): string {
     .join("");
 }
 
-/** The text a day is shared with: „АЛМАНАХ · Брой 42 · 8/10 · серия 23 дни“ (the game's name first, so that the text
- * says what it is where no preview shows; the streak from three days; on a national day its date and name after the
- * issue, „АЛМАНАХ · Брой 112 · 3 март · Освобождението · 8/10“), its squares, and the link (`url`) whole, its scheme
+/** The text a day is shared with: „АЛМАНАХ · Брой 42 · 740 точки · серия 23 дни“ (the game's name first, so that the
+ * text says what it is where no preview shows; the streak from three days; on a national day its date and name after
+ * the issue, „АЛМАНАХ · Брой 112 · 3 март · Освобождението · 740 точки“), its squares, and the link (`url`) whole, its scheme
  * too: a messenger links „https://almanac.bg/d/…“, and not every one links it without. Unsigned: nothing in it says
  * whose it is. */
 export function shareWords(d: SharedDay, url: string): string {
   const national = d.national ? ` · ${d.national}` : "";
   const streak = d.streak >= 3 ? ` · серия ${d.streak} дни` : "";
-  return `АЛМАНАХ · Брой ${d.issue}${national} · ${d.rights}/${d.of}${streak}\n${squares(d.marks)}\n${url}`;
+  return `АЛМАНАХ · Брой ${d.issue}${national} · ${pointsWords(d.points)}${streak}\n${squares(d.marks)}\n${url}`;
 }
 
 const links = new Map<number, Promise<string>>();
@@ -90,18 +90,18 @@ export async function shareWordsOut(text: string): Promise<Shared> {
   }
 }
 
-/** Where the day's card is (server/share.go, cardOf): its issue, and how each of its ten went as play.Share.Shape
- * spells it, in the issue's order: 1 right, 2 близо, 3 one that counts for nobody, 0 not; and the release, since a
- * card is cached a week and a release may draw it anew. */
-export function cardPath(issue: number, marks: Mark[], release = version): string {
+/** Where the day's card is (server/share.go, cardOf): its issue, how each of its ten went as play.Share.Shape spells
+ * it, in the issue's order (1 right, 2 близо, 3 one that counts for nobody, 0 not), and its points; and the release,
+ * since a card is cached a week and a release may draw it anew. */
+export function cardPath(issue: number, marks: Mark[], points: number, release = version): string {
   const shape = marks.map((m) => (m.void ? "3" : m.right ? "1" : m.close ? "2" : "0")).join("");
-  return `/card/${issue}-${shape}.png${release ? `?v=${encodeURIComponent(release)}` : ""}`;
+  return `/card/${issue}-${shape}-${points}.png${release ? `?v=${encodeURIComponent(release)}` : ""}`;
 }
 
 /** The day's card (cardPath) as a file to share; null where the server didn't give it, or gave the site's picture in
  * its place (past its budget, marked X-Stand-In), which isn't the day's. */
-export async function cardFile(issue: number, marks: Mark[]): Promise<File | null> {
-  const r = await fetch(cardPath(issue, marks));
+export async function cardFile(issue: number, marks: Mark[], points: number): Promise<File | null> {
+  const r = await fetch(cardPath(issue, marks, points));
   if (!r.ok || r.headers.get("Content-Type") !== "image/png" || r.headers.has("X-Stand-In")) return null;
   return new File([await r.blob()], `almanah-${issue}.png`, { type: "image/png" });
 }

@@ -91,7 +91,7 @@ func TestRefused(t *testing.T) {
 			}
 		})
 	}
-	if tried < 23 {
+	if tried < 22 {
 		t.Fatalf("%d fixtures in %s: some have gone", tried, root)
 	}
 }

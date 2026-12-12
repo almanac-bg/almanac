@@ -220,7 +220,15 @@
     "wrong": ["„Немили-недраги“", "„Тютюн“", "„Железният светилник“"],
     "fact": "Първото книжно издание на романа е на английски: излиза в Лондон през 1894 г., месеци преди българското.",
     "added": "2026-11-14",
-    "updated": "2026-11-14",
-    "bg": true
+    "updated": "2026-12-11",
+    "checked": "2026-12-11",
+    "checkedBy": "points sources fable-5.2",
+    "bg": true,
+    "theme": "bg_lit",
+    "sources": [
+      "https://bg.wikipedia.org/wiki/Под_игото",
+      "https://en.wikipedia.org/wiki/Under_the_Yoke",
+      "https://bnr.bg/en/post/101306729/first-ever-edition-of-bulgaria-s-most-emblematic-novel-was-in-english"
+    ]
   }
 ]

@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closeLine, closeWords, percent, withOwn } from "./numbers.ts";
-import type { Mark } from "./types.ts";
-
-const right: Mark = { right: true };
-const close: Mark = { right: false, close: true };
-const wrong: Mark = { right: false };
+import { percent, withOwn } from "./numbers.ts";
 
 test("the player's own answer is in the crowd they're shown: what they picked never reads 0%, and it adds up", () => {
   // Twenty others today, sixteen right (the answer is second), four on the third; the player picked the first.
@@ -20,14 +15,4 @@ test("the player's own answer is in the crowd they're shown: what they picked ne
     percent(withOwn({ answers: 1000, right: 0.5, picks: [0.5, 0.5, 0, 0] }, 3, false).picks?.[3] ?? 0),
     "под 1\u00a0%",
   );
-});
-
-test("a score says its close answers, not right but not nothing", () => {
-  assert.equal(closeWords([wrong, wrong, close, wrong]), "\u00a0· 1\u00a0близо");
-  assert.equal(closeWords([right, close, close, { ...close, void: true }]), "\u00a0· 2\u00a0близо");
-  assert.equal(closeWords([right, wrong]), "");
-  assert.equal(closeWords(), "");
-  // On a line of its own, under the score: no dot to start it.
-  assert.equal(closeLine([wrong, close]), "1\u00a0близо");
-  assert.equal(closeLine([right]), "");
 });

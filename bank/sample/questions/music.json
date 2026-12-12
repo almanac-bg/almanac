@@ -217,6 +217,13 @@
     "wrong": ["Волфганг Амадеус Моцарт", "Йохан Себастиан Бах", "Франц Шуберт"],
     "fact": "Според разказите на премиерата на Деветата симфония Бетовен не чува аплодисментите и една от певиците го обръща към залата.",
     "added": "2026-11-14",
-    "updated": "2026-11-14"
+    "updated": "2026-12-11",
+    "checked": "2026-12-11",
+    "checkedBy": "points sources fable-5.2",
+    "theme": "classical",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Caroline_Unger",
+      "https://www.history.com/this-day-in-history/may-7/beethoven-ninth-symphony-debuts-vienna"
+    ]
   }
 ]

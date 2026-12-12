@@ -16,7 +16,7 @@ import (
 // day's whole shape: ten questions, one from each chapter, none a day before had; easy, then medium, then hard, the
 // first a plain easy choice; among the easy ones a picture and a true-or-not, among the medium ones a picture and one
 // puzzle (an order, a match or a split, in turn day by day), among the hard ones a number, the day's last, and an
-// estimate; at least BGFloor about Bulgaria; no subject twice; nothing retired, of a kind switched off, or due for
+// estimate; at least BGFloor about Bulgaria; no subject twice; nothing retired or due for
 // review; a question of a date only on its date, and on it. TestAYearOfDays holds the same over the real bank, where
 // it's there; this one runs wherever the tests do.
 func TestAYearOfShapes(t *testing.T) {
@@ -86,8 +86,8 @@ func TestAYearOfShapes(t *testing.T) {
 				t.Fatalf("%s ends on %s (%s): a day ends on its hard number, an estimate", day, p.ID, h.Type)
 			}
 		}
-		shape := map[string]int{"easy choice": 1, "easy choice with a picture": 1, "easy truefalse": 1, "medium choice": 2,
-			"medium choice with a picture": 1, "medium " + puzzle: 1, "hard choice": 2, "hard number": 1}
+		shape := map[string]int{"easy choice": 1, "easy choice with a picture": 1, "easy truefalse": 1, "medium choice": 1,
+			"medium clues": 1, "medium choice with a picture": 1, "medium " + puzzle: 1, "hard choice": 2, "hard number": 1}
 		for place, n := range shape {
 			if kinds[place] != n {
 				t.Fatalf("%s: %d of %q, want %d (the day: %v)", day, kinds[place], place, n, kinds)
@@ -159,7 +159,8 @@ func yearBank(t *testing.T) (b *bank.Bank, dated map[string]string) {
 			choice("easy", map[string]any{"image": picture})
 			add(category, map[string]any{"type": "truefalse", "difficulty": "easy", "text": fmt.Sprintf("Твърдение %d.", n), "answer": k%2 == 0})
 			choice("medium", nil)
-			choice("medium", nil)
+			add(category, map[string]any{"type": "clues", "difficulty": "medium", "text": text("Кой е"),
+				"clues": []string{"Първо.", "Второ.", "Трето."}, "answer": answer(), "wrong": wrong})
 			choice("medium", map[string]any{"image": picture})
 			choice("hard", nil)
 			choice("hard", nil)
@@ -179,11 +180,9 @@ func yearBank(t *testing.T) (b *bank.Bank, dated map[string]string) {
 						map[string]any{"text": "Д", "group": 0}, map[string]any{"text": "Е", "group": 1}}})
 			}
 		}
-		// What no day takes: a kind switched off, a retired question, one due for review before the year, and years
-		// in the hard number's place (never while an estimate is left).
+		// What no day takes: a retired question, one due for review before the year, and years in the hard number's
+		// place (never while an estimate is left).
 		for range 5 {
-			add(category, map[string]any{"type": "clues", "difficulty": "medium", "text": text("Кой е"),
-				"clues": []string{"Първо.", "Второ.", "Трето."}, "answer": answer(), "wrong": wrong})
 			choice("easy", map[string]any{"retired": true, "retiredWhy": "wrong"})
 			choice("hard", map[string]any{"reviewBy": "2026-12-31"})
 			add(category, map[string]any{"type": "number", "difficulty": "hard", "text": text("През коя година"),
@@ -198,11 +197,11 @@ func yearBank(t *testing.T) (b *bank.Bank, dated map[string]string) {
 	return bank.Of(categories, questions), dated
 }
 
-// „Близо“ is the number's alone (DECISIONS.md, „Right or not“): in a game, a number within its tolerance but short of
-// right is marked close, and counts as not right; a match with a pair left out, a split with an item left where it
-// is, an order with two swapped, a choice and a true-or-not missed are wrong and nothing more, whatever part of them
-// was right. Games are played until each kind has been met so.
-func TestOnlyANumberIsClose(t *testing.T) {
+// An answer almost right is „близо“ and worth its part (DECISIONS.md, „Points“), and never right: a number half its
+// tolerance off about 50 points, a match with a pair left out 75, a split with an item left where it is 83, an order with
+// two swapped 50; a choice and a true-or-not missed are wrong and worth nothing. Games are played until each kind has
+// been met so.
+func TestAlmostIsClose(t *testing.T) {
 	w := setup(t)
 	user := w.user()
 	met := map[string]bool{}
@@ -241,13 +240,23 @@ func TestOnlyANumberIsClose(t *testing.T) {
 		if state.Rights != 0 {
 			t.Fatalf("%d right answers, of none: almost isn't right", state.Rights)
 		}
+		points := 0
 		for n, m := range state.Trail {
 			q := w.question(s.ID, n)
 			kind := q.Base().Type
 			met[kind] = true
-			if m.Right || m.Close != (kind == "number") {
-				t.Fatalf("%s, a %s answered almost: marked %+v", q.Base().ID, kind, m)
+			want := map[string]int{"number": 50, "match": 75, "split": 83, "order": 50}[kind]
+			got := m.Points
+			if kind == "number" && got >= 45 && got <= 55 {
+				got = want // the guess snapped to the number's step: about half
 			}
+			if m.Right || m.Close != (want > 0) || got != want {
+				t.Fatalf("%s, a %s answered almost: marked %+v, want %d points", q.Base().ID, kind, m, want)
+			}
+			points += m.Points
+		}
+		if state.Points != points {
+			t.Fatalf("the game's %d points, its answers' %d", state.Points, points)
 		}
 		w.wait(time.Minute)
 	}

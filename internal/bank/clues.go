@@ -8,7 +8,7 @@ import (
 
 // Clues is „Подсказки“: three clues to one answer, from the hardest to the easiest, and four options from the start.
 // The clues come one at a time as the question's time runs (ClueEvery apart). A wrong answer ends the question, as any
-// answer does. The kind is off (Off: DECISIONS.md, „The kinds“): its questions stay in the bank, never dealt.
+// answer does. A right answer is worth less with each clue it waited for (ClueWorth: DECISIONS.md, „Points“).
 type Clues struct {
 	Head
 	// Clues go from the hardest to the easiest; the last one alone should give it away to most.
@@ -32,7 +32,10 @@ const (
 	clueMax   = 110 // a clue: three of them, one under another, on a phone
 )
 
-// ClueWorth is what a right answer is worth after each number of clues: all of it from the first, less from each next.
+// ClueWorth is what a right answer is worth after each number of clues: all of it (100 points) from the first, 60 from
+// the second, 30 from the third. Each is above what a guess before it is worth on average: a blind one of the four
+// options 25, one of two left 50; so the clue waited for always pays more than a gamble before it, and knowing sooner
+// more still. With 50 and 25 a blind guess at the first clue paid what the last one did.
 var ClueWorth = [ClueCount]float64{1, 0.6, 0.3}
 
 func init() { register("clues", func() Question { return &Clues{} }) }
@@ -123,15 +126,22 @@ func (d *dealtClues) ViewAt(since time.Duration) any {
 	for i, s := range d.Steps() {
 		steps[i] = s.Milliseconds()
 	}
+	worth := make([]int, len(d.q.Clues))
+	for i := range worth {
+		worth[i] = Points(ClueWorth[min(i, ClueCount-1)])
+	}
 	return struct {
 		view
 		Clues   []string `json:"clues"`
 		Total   int      `json:"total"`
 		StepsMs []int64  `json:"stepsMs"`
 		// SinceMs is how long the question had shown when this view was made: the screen counts to the next clue.
-		SinceMs int64    `json:"sinceMs"`
+		SinceMs int64 `json:"sinceMs"`
+		// Worth is what a right answer is worth by each clue (ClueWorth, in points): the screen shows it by the clue.
+		Worth   []int    `json:"worth"`
 		Choices []string `json:"choices"`
-	}{viewOf(&d.q.Head, &d.q.Tail), d.q.Clues[:min(out, len(d.q.Clues))], len(d.q.Clues), steps, since.Milliseconds(), shown}
+	}{viewOf(&d.q.Head, &d.q.Tail), d.q.Clues[:min(out, len(d.q.Clues))], len(d.q.Clues), steps, since.Milliseconds(),
+		worth, shown}
 }
 
 // Grade is the answer as if it came with the first clue: GradeAt knows when it came.

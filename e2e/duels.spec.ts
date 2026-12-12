@@ -53,7 +53,7 @@ test("a duel with a friend: played first and sent, played back when they can, it
   await expect(sent.locator(".mini > i")).toHaveCount(10);
   await expect(sent.locator(".duel-card-side")).toHaveCount(2);
   await expect(sent.locator(".duel-card-mid")).toHaveText(/Чакаш\s*още 7\sдни/);
-  await expect(sent.locator(".duel-card-note")).toHaveText(/Ти: \d+ от 10/);
+  await expect(sent.locator(".duel-card-note")).toHaveText(/Ти: \d+\s(точки|точка)/);
   // Nothing of hers to do there: no „Играй“, no name a link (a profile is the friends' list's); the card is her
   // questions.
   await expect(sent.locator(".duel-card-go")).toHaveCount(0);
@@ -350,8 +350,8 @@ test("every duel played, beyond the ten listed, in a dialog a page at a time", a
   const duel = (id: number) => ({
     id,
     state: id % 2 ? "won" : "lost",
-    you: { name: "Заек 817", rights: 7, done: true, look: { avatar: "hare" } },
-    opponent: { name: `Мария ${id}`, tag: `maria${id}`, rights: 5, done: true, look: { avatar: "fox" } },
+    you: { name: "Заек 817", rights: 7, points: 750, done: true, look: { avatar: "hare" } },
+    opponent: { name: `Мария ${id}`, tag: `maria${id}`, rights: 5, points: 520, done: true, look: { avatar: "fox" } },
     runId: id,
     first: true,
     createdAt: Date.now(),

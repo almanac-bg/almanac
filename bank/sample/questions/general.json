@@ -219,7 +219,11 @@
     "wrong": ["Тодоровден", "Трифон Зарезан", "Сирни заговезни"],
     "fact": "Свалената мартеница по обичай се връзва на цъфнало дърво или се слага под камък.",
     "added": "2026-11-14",
-    "updated": "2026-11-14",
-    "bg": true
+    "updated": "2026-12-11",
+    "checked": "2026-12-11",
+    "checkedBy": "points sources fable-5.2",
+    "bg": true,
+    "theme": "customs",
+    "sources": ["https://bg.wikipedia.org/wiki/Мартеница"]
   }
 ]

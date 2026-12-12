@@ -56,17 +56,6 @@ func waitingFull(tx *sql.Tx, from, to int64, email string) (bool, error) {
 // MaxFriends is how many friends a player may have: plenty for the people they know, too few for a list of strangers.
 const MaxFriends = 200
 
-// DayRights is how many of a day's ten a player got right, once they've finished it (played false before), as a viewer
-// sees it (0: nobody signed in): a game played at a script's speed is its player's alone (fairFor).
-func (g *Game) DayRights(ctx context.Context, userID int64, day string, viewer int64) (rights int, played bool, err error) {
-	err = g.DB.Read.QueryRowContext(ctx, `SELECT r.rights FROM runs r WHERE r.user_id = ? AND r.kind = 'day' AND r.day = ?
-		AND r.finished_at IS NOT NULL AND `+fairFor("r", "?"), userID, day, viewer).Scan(&rights)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, nil
-	}
-	return rights, err == nil, err
-}
-
 // befriend makes two players friends (if they aren't yet) and settles any requests between them, in the write that
 // read what made them friends (a request), so that one called off meanwhile can't. a is the one who asked (whose
 // request b accepted): told of the yes (AcceptedOf), once.
@@ -550,7 +539,7 @@ func (g *Game) FriendsBoard(ctx context.Context, day string, userID int64) ([]Sc
 func (g *Game) friendsBoard(ctx context.Context, day string, userID int64, trails int) ([]Score, error) {
 	// From the player and their friends to each one's game of the day (runs_one_a_day): CROSS JOIN keeps that order,
 	// so it costs as many as they are, not as many as the day has players.
-	rows, err := g.DB.Read.QueryContext(ctx, `SELECT r.id, u.id, u.name, u.tag, r.rights, r.closeness,
+	rows, err := g.DB.Read.QueryContext(ctx, `SELECT r.id, u.id, u.name, u.tag, r.rights, r.points,
 			`+countedOf("r.questions")+`, `+lookColumns+`
 		FROM (SELECT ?2 AS id UNION SELECT friend_id FROM friends WHERE user_id = ?2) f
 		CROSS JOIN runs r ON r.user_id = f.id AND r.kind = 'day' AND r.day = ?1
@@ -568,7 +557,7 @@ func (g *Game) friendsBoard(ctx context.Context, day string, userID int64, trail
 		var s Score
 		var run, id int64
 		var avatar string
-		if err := rows.Scan(&run, &id, &s.Name, &s.Tag, &s.Rights, &s.tie.closeness, &s.Of, &avatar); err != nil {
+		if err := rows.Scan(&run, &id, &s.Name, &s.Tag, &s.Rights, &s.Points, &s.Of, &avatar); err != nil {
 			return nil, err
 		}
 		s.Me, s.Look = id == userID, g.lookOf(id, avatar)

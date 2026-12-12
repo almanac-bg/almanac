@@ -19,8 +19,8 @@ rank in a chapter says how much of it the book holds in ink; played alone, with 
 places: Днес (the day's issue, the same ten for everyone, asked once, its result shared without the answers, and on it the
 day's board), Алманах (the player's book: a chapter per subject, ink from the issues, every other fact met in grey, a seal
 per chapter named for the book), Приятели (friends, and duels with them on one's own time, on one
-page). The streak is the habit and forgives two missed days a week. The score is the number right; nothing
-else adds up but ink and the streak. DECISIONS.md, „The direction“, is final: it lists the player's nouns and the rule
+page). The streak is the habit and forgives two missed days a week. The score is points (100 a right answer, part of it
+for a puzzle, a clue or a number partly right); nothing else adds up but ink and the streak. DECISIONS.md, „The direction“, is final: it lists the player's nouns and the rule
 every later change passes. Apart from all this, at `/arena` and linked from none of it, is the Арена: a live match of
 twenty where speed counts, for players with a profile, an exception the owner made (DECISIONS.md, „The Арена is a world of its own“).
 

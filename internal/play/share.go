@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/almanac-bg/almanac/internal/bank"
 	"github.com/almanac-bg/almanac/internal/store"
 )
 
@@ -34,16 +35,30 @@ type Share struct {
 	Day   string `json:"day"`
 	Issue int    `json:"issue"`
 	// Shape is how each of the day's ten went, in the issue's order, as the tiles show it (and the card: internal/card):
-	// '1' right, '2' close („близо“: not right, half a tile), '0' wrong or not answered, '3' a question that counts for
-	// nobody (Mark.Void), which has no place in the score.
+	// '1' right, '2' close („близо“: some points, not right; half a tile), '0' wrong or not answered, '3' a question
+	// that counts for nobody (Mark.Void), which has no place in the score.
 	Shape string `json:"shape"`
+	// Points is the day's score (DECISIONS.md, „Points“).
+	Points int `json:"points"`
 }
 
-// Rights is how many of the questions that count were right.
-func (s Share) Rights() int { return strings.Count(s.Shape, "1") }
+// PointsWords is a score in words: „740 точки“, „1 точка“ (a score is never over 1 000, so never grouped).
+func PointsWords(points int) string {
+	if points == 1 {
+		return "1 точка"
+	}
+	return fmt.Sprintf("%d точки", points)
+}
 
-// Counted is how many questions count: the score is Rights of Counted.
+// Counted is how many questions count: the score is out of bank.MaxPoints for each.
 func (s Share) Counted() int { return len(s.Shape) - strings.Count(s.Shape, "3") }
+
+// Fits is whether points could be a day's of a shape: none over what its right and close answers could be worth,
+// none at all without one. A card's name says both (server/share.go), and a name that couldn't be a day isn't drawn.
+func Fits(shape string, points int) bool {
+	worth := strings.Count(shape, "1") + strings.Count(shape, "2")
+	return points >= 0 && points <= bank.MaxPoints*worth && (points > 0) == (worth > 0)
+}
 
 // Path is the link's path: /d/9-k4f2m7qa.
 func (s Share) Path() string { return fmt.Sprintf("/d/%d-%s", s.Issue, s.Code) }
@@ -106,7 +121,7 @@ func (g *Game) Share(ctx context.Context, userID, runID int64) (Share, error) {
 	if st.Kind != "day" || !st.Done {
 		return Share{}, ErrNotShared
 	}
-	sh := Share{Day: st.Day, Issue: Issue(st.Day), Shape: shapeOf(st.Trail)}
+	sh := Share{Day: st.Day, Issue: Issue(st.Day), Shape: shapeOf(st.Trail), Points: st.Points}
 	err = g.DB.Tx(ctx, func(tx *sql.Tx) error {
 		err := tx.QueryRow(`SELECT code FROM shares WHERE run_id = ?`, runID).Scan(&sh.Code)
 		if !errors.Is(err, sql.ErrNoRows) {
@@ -151,7 +166,7 @@ func (g *Game) Shared(ctx context.Context, issue int, code string) (Share, error
 	if Issue(st.Day) != issue {
 		return Share{}, ErrNoRun
 	}
-	return Share{Code: code, Owner: userID, Day: st.Day, Issue: issue, Shape: shapeOf(st.Trail)}, nil
+	return Share{Code: code, Owner: userID, Day: st.Day, Issue: issue, Shape: shapeOf(st.Trail), Points: st.Points}, nil
 }
 
 // SharerAsks is how many people one shared link may bring its owner friend requests from (AskSharer): enough for the

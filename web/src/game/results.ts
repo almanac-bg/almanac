@@ -8,15 +8,15 @@ import { api, errorText } from "../lib/api.ts";
 import { type Child, h, signal } from "../lib/dom.ts";
 import { calm } from "../lib/prefs.ts";
 import { play } from "../lib/sound.ts";
+import { pointsWords } from "../lib/words.ts";
 import { avatar, chapterName, chip, fact, type Look, leaf, sheet, tiles, who } from "../ui.ts";
 import { type FriendDay, fewFriends, friendsLine, groupWords, markAt, shortName } from "./knew.ts";
-import { closeLine, closeWords } from "./numbers.ts";
 import { answered, crowdLine, picture } from "./questions.ts";
 import { report } from "./report.ts";
 import { trail } from "./run.ts";
 import type { Answer, Reviewed, Score, State, TheirMark, View } from "./types.ts";
 
-/** A finished run: the score as the screen's big number (its right answers), a line about it (the place), and the
+/** A finished run: the score as the screen's big number (its points), a line about it (the place), and the
  * marks; right under it what to do next (`next`: the gold action, then „Прегледай въпросите“ and the others, as
  * buttons, or with `quiet` as plain links in a line); then whatever the screen adds (`more`: what the game earned).
  * The questions open in their dialog (reviewSheet): by the button, by a tap on the score's card, and by a tile, at its
@@ -39,7 +39,7 @@ export function summary(
     });
     return asked;
   };
-  const of = `${chapter ? `${chapterName(chapter)} · ` : ""}${s.rights} от ${outOf(s)}`;
+  const of = `${chapter ? `${chapterName(chapter)} · ` : ""}${pointsWords(s.points)}`;
   const open = (at?: number) => reviewSheet({ load, of, at });
   const button = h(
     "button",
@@ -70,8 +70,8 @@ export function opensReview(card: HTMLElement, open: () => void): void {
   });
 }
 
-/** A finished game's score, as its result has it: the right answers big (the close ones beside them), a line about
- * it, and the marks. */
+/** A finished game's score, as its result has it: its points big, „точки“ beside them, a line about it, and the
+ * marks. Ten of ten is every answer right (a number near enough, clues by any of them), whatever the points. */
 export function scoreCard(s: State, line: Child) {
   const perfect = outOf(s) > 0 && s.rights === outOf(s);
   return h(
@@ -85,14 +85,8 @@ export function scoreCard(s: State, line: Child) {
       h(
         "h1",
         { class: "score" },
-        h("b", { class: "score-n" }, String(s.rights)),
-        h(
-          "span",
-          { class: "score-of" },
-          h("span", { class: "num-word" }, "от "),
-          String(outOf(s)),
-          h("span", { class: "num-word" }, closeWords(s.trail)),
-        ),
+        h("b", { class: "score-n" }, String(s.points)),
+        h("span", { class: "score-of" }, h("span", { class: "num-word" }, pointsNoun(s.points))),
       ),
     ),
     line,
@@ -100,8 +94,8 @@ export function scoreCard(s: State, line: Child) {
   );
 }
 
-/** A chapter's game, as its result has it: on the chapter's sheet, its chip (the glyph and the name), the right
- * answers big, and the tiles in its colour, each a way to its question gone over (`open`). */
+/** A chapter's game, as its result has it: on the chapter's sheet, its chip (the glyph and the name), its points
+ * big, and the tiles in its colour, each a way to its question gone over (`open`). */
 export function chapterCard(s: State, chapter: string, open?: (at: number) => void): HTMLElement {
   const perfect = outOf(s) > 0 && s.rights === outOf(s);
   return leaf(
@@ -112,9 +106,8 @@ export function chapterCard(s: State, chapter: string, open?: (at: number) => vo
       h(
         "h1",
         { class: "score" },
-        h("b", { class: "score-n" }, String(s.rights)),
-        h("span", { class: "score-of" }, `от ${outOf(s)}`),
-        closeLine(s.trail) ? h("span", { class: "score-close" }, closeLine(s.trail)) : null,
+        h("b", { class: "score-n" }, String(s.points)),
+        h("span", { class: "score-of" }, pointsNoun(s.points)),
       ),
       tiles(
         s.trail,
@@ -128,8 +121,15 @@ export function chapterCard(s: State, chapter: string, open?: (at: number) => vo
   );
 }
 
-/** How many questions a game's right answers are out of: all but those that count for nobody (Mark.void). */
+/** How many questions a game is of: all but those that count for nobody (Mark.void). */
 const outOf = (s: State) => s.total - (s.void ?? 0);
+
+/** The word beside a score's numeral: „точки“, „точка“ for one. */
+export const pointsNoun = (n: number) => (n === 1 ? "точка" : "точки");
+
+/** A verdict's word with what the answer was worth, where it's worth something: „Близо · 75 точки“. */
+const worthWord = (word: string, kind: Verdict, points?: number) =>
+  kind === "right" || kind === "close" ? `${word} · ${pointsWords(points ?? (kind === "right" ? 100 : 0))}` : word;
 
 /** What the game's feel (feel.ts) needs of the app, as it is now. */
 export const hands = () => ({ calm: calm.peek(), play, format: (n: number) => String(n) });
@@ -303,7 +303,7 @@ function reviewed(all: Reviewed[], versus?: Versus, friends: FriendDay[] = []): 
     { class: "review" },
     all.map((it) => {
       const kind = it.void ? "void" : it.right ? "right" : it.close ? "close" : it.given ? "wrong" : "missed";
-      const word = verdictWord(kind, it.view, it.given, it.reveal.value);
+      const word = worthWord(verdictWord(kind, it.view, it.given, it.reveal.value), kind, it.points);
       const theirs = versus?.marks[it.n];
       const theirKind =
         theirs && (theirs.right ? "right" : theirs.close ? "close" : theirs.missed ? "missed" : "wrong");
@@ -336,7 +336,14 @@ function reviewed(all: Reviewed[], versus?: Versus, friends: FriendDay[] = []): 
               "p",
               { class: "duel-q-sides" },
               side("Ти", versus.mine, kind, word),
-              theirKind ? side(versus.name, versus.theirs, theirKind, verdictWord(theirKind, it.view)) : null,
+              theirKind
+                ? side(
+                    versus.name,
+                    versus.theirs,
+                    theirKind,
+                    worthWord(verdictWord(theirKind, it.view), theirKind, theirs?.points),
+                  )
+                : null,
             )
           : null,
         picture(it.view),
@@ -460,8 +467,8 @@ export function boardRow(
   );
 }
 
-/** A row's score, as its place is decided: the right answers (a tie is broken by the server: play/board.go). */
-const scoreOf = (s: Score) => [String(s.rights), h("small", { class: "sub" }, ` от ${s.of}`)];
+/** A row's score, as its place is decided: its points (play/board.go). */
+const scoreOf = (s: Score) => [String(s.points), h("small", { class: "sub" }, ` ${pointsNoun(s.points)}`)];
 
 /** A board of results: the best, and the viewer among them. */
 export function board(title: string, scores: Score[], place?: number, mine?: Score): Child {

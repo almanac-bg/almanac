@@ -216,7 +216,14 @@
     "wrong": ["Електронната поща", "Езикът Java", "Wi-Fi"],
     "fact": "Първият уебсайт, пуснат през 1991 г., и днес може да се види на адрес info.cern.ch.",
     "added": "2026-11-14",
-    "updated": "2026-11-14"
+    "updated": "2026-12-11",
+    "checked": "2026-12-11",
+    "checkedBy": "points sources fable-5.2",
+    "theme": "computing",
+    "sources": [
+      "https://home.cern/science/computing/the-birth-of-the-web/where-web-was-born/",
+      "https://en.wikipedia.org/wiki/World_Wide_Web"
+    ]
   },
   {
     "id": "tec-965",

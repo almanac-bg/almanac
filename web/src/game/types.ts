@@ -72,6 +72,8 @@ export interface CluesView extends ViewBase {
   stepsMs: number[];
   /** How long the question had shown when this view was made. */
   sinceMs: number;
+  /** What a right answer is worth by each clue, in points (bank.ClueWorth: 100, 60, 30). */
+  worth?: number[];
   choices: string[];
 }
 
@@ -141,8 +143,10 @@ export type Answer =
 
 export interface Mark {
   right: boolean;
-  /** Close („близо“): worth something, not right; it counts as not right (play.Mark.Close). */
+  /** Close („близо“): worth some points, not right; it writes no ink (play.Mark.Close). */
   close?: boolean;
+  /** What the answer was worth, 0 to 100 (play.Mark.Points). */
+  points?: number;
   /** A question of the day that counts for nobody: found wrong, or changed, during its day (play/day.go). */
   void?: boolean;
 }
@@ -171,6 +175,8 @@ export interface State {
   void?: number;
   at: number;
   rights: number;
+  /** The score: the points of the answers so far, out of 100 a question that counts (play.State.Points). */
+  points: number;
   trail: Mark[];
   question?: Shown;
   done: boolean;
@@ -183,11 +189,14 @@ export interface State {
 export interface TheirMark {
   right?: boolean;
   close?: boolean;
+  points?: number;
   missed?: boolean;
 }
 
 export interface Result {
   score: number;
+  /** What the answer was worth, 0 to 100 (play.Result.Points). */
+  points: number;
   right: boolean;
   exact?: boolean;
   /** A right answer's fact, written in the Алманах in ink (the issue, met there first) or not (grey); not said, nothing
@@ -209,6 +218,7 @@ export interface Reviewed {
   given: Answer | null;
   right: boolean;
   close?: boolean;
+  points?: number;
   /** An answer to a question that counts for nobody (Mark.void): in no score. */
   void?: boolean;
 }
@@ -218,9 +228,11 @@ export interface Score {
   /** The player's tag: a link to their profile. */
   tag?: string;
   rights: number;
-  /** How many questions `rights` is out of: the day's that count (ten, but for one that counts for nobody). */
+  /** The game's score (play.Score.Points), out of 100 for each of `of`. */
+  points: number;
+  /** How many questions the game is of: the day's that count (ten, but for one that counts for nobody). */
   of: number;
-  /** The row's place on its board (play.Score.Place): shared by those as many right and as close on the number. */
+  /** The row's place on its board (play.Score.Place): shared by those of as many points. */
   place?: number;
   me?: boolean;
   avatar?: string;
@@ -236,8 +248,9 @@ export interface Board {
   top: Score[];
   place?: number;
   mine?: Score;
-  /** The day's right answers on average, once ten have played it. */
+  /** The day's points on average, whole, once ten have played it. */
   average?: number;
-  /** How many played the day to each count of right answers, 0 to `of`, once ten have (people only). */
+  /** How many played the day to each hundred of points (0 under 100, … `of` for all of them), once ten have (people
+   * only). */
   spread?: number[];
 }

@@ -1,1 +1,1 @@
-unknown type "riddle" (the kinds: choice, match, number, order, split, truefalse)
+unknown type "riddle" (the kinds: choice, clues, match, number, order, split, truefalse)

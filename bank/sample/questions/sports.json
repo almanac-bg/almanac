@@ -216,6 +216,13 @@
     "wrong": ["Марк Спиц", "Райън Лохте", "Иън Торп"],
     "fact": "Фелпс има 23 олимпийски титли — над два пъти повече от всеки друг спортист.",
     "added": "2026-11-14",
-    "updated": "2026-11-14"
+    "updated": "2026-12-11",
+    "checked": "2026-12-11",
+    "checkedBy": "points sources fable-5.2",
+    "theme": "athletics_swimming",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Michael_Phelps",
+      "https://en.wikipedia.org/wiki/List_of_multiple_Olympic_gold_medalists"
+    ]
   }
 ]

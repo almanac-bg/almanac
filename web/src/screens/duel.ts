@@ -23,6 +23,8 @@ import { signIn } from "./signin.ts";
 export interface DuelMark {
   right: boolean;
   close?: boolean;
+  /** What the answer was worth, 0 to 100. */
+  points?: number;
   missed?: boolean;
 }
 
@@ -30,6 +32,8 @@ export interface Side {
   name: string;
   tag?: string;
   rights: number;
+  /** The side's score (play.DuelSide.Points): more wins, the same is a draw. */
+  points: number;
   done: boolean;
   look?: Look;
   /** A player who has gone since (play.DuelSide.Gone): their game went with them, so their score isn't known. */
@@ -55,8 +59,6 @@ export interface DuelView {
   /** When an open duel lapses. */
   until?: number;
   lapsed?: "you" | "they";
-  /** Of one won on even right answers: what broke the tie (play.DuelView.TieBy), the number nearer. */
-  tieBy?: "number";
 }
 
 /** The player's duels, as Приятели lists them (play.Duels). */

@@ -216,6 +216,10 @@
     "wrong": ["Ленивец", "Голяма панда", "Вомбат"],
     "fact": "Евкалиптовите листа дават толкова малко енергия, че коалата я пести, като спи по-голямата част от денонощието.",
     "added": "2026-11-14",
-    "updated": "2026-11-14"
+    "updated": "2026-12-11",
+    "checked": "2026-12-11",
+    "checkedBy": "points sources fable-5.2",
+    "theme": "mammals",
+    "sources": ["https://en.wikipedia.org/wiki/Koala", "https://www.discoverwildlife.com/mammals/koala-bear"]
   }
 ]

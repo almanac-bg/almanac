@@ -35,8 +35,7 @@ import (
 // questions) warns RunwayWarn days before a place runs out: Ahead of them before the stop, and 60 more to write the
 // batch. Of the questions that fit, those nobody has answered come first. A day ahead whose question has left the
 // bank, or is due for review by its day (overdue), has that question replaced in its own place, the rest kept as drawn
-// (mendDay); drawn again only if a place has no question that fits it so. One of a kind the game no longer deals
-// (bank.Off) is replaced the same way, and a day after tomorrow whose question changed its kind is drawn again
+// (mendDay); drawn again only if a place has no question that fits it so. A day after tomorrow whose question changed its kind is drawn again
 // (shaped). All the days after tomorrow are drawn again when the draw's rules change (DayRules), so that a day drawn
 // ahead is drawn by today's rules, never an older version's, or the bank's dated questions do (bank.Tail.On), so that
 // each takes its date (drawnBy). Not when its questions about Bulgaria do: every day is drawn with BGFloor of them, a
@@ -66,7 +65,7 @@ import (
 // DayRules names the day's draw as it is, and the days after tomorrow are drawn again whenever it changes. It ends with
 // what drawDay makes of a fixed bank on fixed days and seeds (TestDayRulesNameTheDraw): a change to how a day is drawn
 // fails that test until DayRules says so, rather than reach the days drawn ahead a season late.
-const DayRules = "2026-11-23 one puzzle a day (order, match, split in turn), a medium picture while any; draw 1d9fecb675e8bec5"
+const DayRules = "2026-12-11 clues every day, one puzzle a day (order, match, split in turn), a medium picture while any; draw 609b4c5eb249368e"
 
 // Ahead is how many days ahead of today the day's questions are drawn.
 const Ahead = 90
@@ -458,9 +457,8 @@ func dealsOn(b *bank.Bank, picks []Pick, day string) bool {
 	})
 }
 
-// mendDay replaces each question of a day drawn ahead that can't be dealt on it (dealsOn: retired, of a kind the game
-// no longer deals, or due for review by then) with another in its own place: of the same chapter, difficulty, kind (a
-// split for clues, which share its place: newKinds) and picture (fitsPlace: an estimate for the number), about
+// mendDay replaces each question of a day drawn ahead that can't be dealt on it (dealsOn: retired, or due for review by
+// then) with another in its own place: of the same chapter, difficulty, kind and picture (fitsPlace: an estimate for the number), about
 // Bulgaria if it was, dealable on the day, never a question another day has, naming no subject the
 // day's other questions do; those nobody has answered first, then those apart from the days before (recent). The rest
 // of the day stays as drawn, its shape and its chapters too. Not mended (false) if a question has gone from the bank
@@ -489,9 +487,6 @@ func mendDay(b *bank.Bank, day string, picks []Pick, used, answered, recent map[
 		}
 		h := old.Base()
 		s := slot{difficulty: h.Difficulty, typ: h.Type, picture: noPicture}
-		if !bank.KindOn(s.typ) && slices.Contains(sharedKinds, s.typ) && len(newKinds) > 0 {
-			s.typ = newKinds[0]
-		}
 		if bank.HasPictures(old) {
 			s.picture = withPicture
 		}
@@ -523,7 +518,7 @@ func mendDay(b *bank.Bank, day string, picks []Pick, used, answered, recent map[
 	return out, true
 }
 
-// allLive is whether the bank has each of the picks, live: not retired, and of a kind the game deals (bank.Playable).
+// allLive is whether the bank has each of the picks, live: not retired (bank.Playable).
 func allLive(b *bank.Bank, picks []Pick) bool {
 	for _, p := range picks {
 		if q, ok := b.Get(p.ID); !ok || !bank.Playable(q) {

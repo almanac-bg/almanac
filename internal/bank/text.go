@@ -143,8 +143,7 @@ type lintBank struct {
 	df   map[string]int
 }
 
-// newLintBank is a bank as the rules see it: every question not retired, of a kind Off too (bank.Off), so that one
-// switched back on is ready, its waivers kept.
+// newLintBank is a bank as the rules see it: every question not retired.
 func newLintBank(b *Bank) *lintBank {
 	l := &lintBank{bank: b, df: map[string]int{}}
 	for _, q := range b.Questions {

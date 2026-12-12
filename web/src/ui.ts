@@ -20,7 +20,7 @@ export type VerdictKind = "exact" | "right" | "partial" | "wrong" | "time";
 export const verdictWords: Record<VerdictKind, string> = {
   exact: "Точно!",
   right: "Точно!",
-  partial: "Близо, но не се брои.",
+  partial: "Близо!",
   wrong: "Не е това.",
   time: "Времето изтече.",
 };
@@ -32,14 +32,19 @@ export function verdictSays(kind: VerdictKind, type?: string): string {
   return kind === "right" && type === "number" ? "Вярно!" : verdictWords[kind];
 }
 
-/** How an answer went: its sign and the word. Nothing counts a row of right answers: a game's score is its right
- * answers (DECISIONS.md, the closed list of nouns). */
-export function verdict(kind: VerdictKind, words = verdictWords[kind]): Child {
+/** How an answer went: its sign, the word, and what it was worth (`points`: „+75 точки“, where it's worth some).
+ * Nothing counts a row of right answers: a game's score is its points (DECISIONS.md, „Points“). */
+export function verdict(kind: VerdictKind, words = verdictWords[kind], points = 0): Child {
   return h(
     "div",
     { class: `verdict ${kind}`, role: "status" },
     h("span", { class: "verdict-sign", "aria-hidden": "true" }),
-    h("div", { class: "verdict-says" }, h("strong", { class: "verdict-word" }, words)),
+    h(
+      "div",
+      { class: "verdict-says" },
+      h("strong", { class: "verdict-word" }, words),
+      points > 0 ? h("span", { class: "verdict-points" }, `+${points}\u00a0${points === 1 ? "точка" : "точки"}`) : null,
+    ),
   );
 }
 
@@ -543,11 +548,11 @@ export const isOwnTag = (tag: string) => !!tag && tag.toLowerCase() === user.pee
 /** Where a player's profile is: by their tag; one's own is Профил, wherever it's named (a board, friends, a duel). */
 export const profileHref = (tag: string) => (isOwnTag(tag) ? "/me" : `/players/${tag}`);
 
-/** A day's score as a row says it (a friend's, a board's): the right answers in a heavy numeral, „от 10“ small beside
- * them, never parted from them. */
-export const rightsOf = (rights: number, of: number): Child => [
-  h("b", { class: "rank-n" }, String(rights)),
-  h("small", null, ` от ${of}`),
+/** A day's score as a row says it (a friend's, a board's): its points in a heavy numeral, „точки“ small beside them,
+ * never parted from them. */
+export const pointsOf = (points: number): Child => [
+  h("b", { class: "rank-n" }, String(points)),
+  h("small", null, points === 1 ? "\u00a0точка" : "\u00a0точки"),
 ];
 
 const latinVowel = /[aeiouyàáâãäåæèéêëìíîïòóôõöøùúûüý]/i;
@@ -715,7 +720,7 @@ export const scoreRow = (s: Score, place: number | null, gap = false) =>
     s,
     s.tag,
     nameWords(s.name, s.me ? h("span", { class: "rank-you" }, " ти") : null),
-    [h("span", { class: "rank-score" }, rightsOf(s.rights, s.of)), s.trail?.length ? mini(s.trail) : null],
+    [h("span", { class: "rank-score" }, pointsOf(s.points)), s.trail?.length ? mini(s.trail) : null],
     place === null ? null : h("span", { class: "rank-place" }, String(place)),
   );
 

@@ -96,9 +96,6 @@ type DuelView struct {
 	Until int64 `json:"until,omitempty"`
 	// Lapsed is, of a duel that expired, who didn't play it in time: "you" or "they" (none: cut off, from before).
 	Lapsed string `json:"lapsed,omitempty"`
-	// TieBy is, of a duel won on even right answers, what broke the tie (duelScore): TieNumber, the number nearer;
-	// "" for a draw, or a duel won on right answers.
-	TieBy string `json:"tieBy,omitempty"`
 	// Record is how the player's duels against this person went, this one with them.
 	Record *Record `json:"record,omitempty"`
 
@@ -111,7 +108,9 @@ type DuelSide struct {
 	Name   string `json:"name"`
 	Tag    string `json:"tag,omitempty"`
 	Rights int    `json:"rights"`
-	Done   bool   `json:"done"`
+	// Points is the side's score (DECISIONS.md, „Points“): more wins the duel, the same is a draw.
+	Points int  `json:"points"`
+	Done   bool `json:"done"`
 	// Started is whether the side's game has begun: a question shown (its time running, or run out), or answered (a
 	// duel made first may be left before it begins: not listed, and gone DuelUnbegun after).
 	Started bool  `json:"-"`
@@ -122,19 +121,15 @@ type DuelSide struct {
 	// other's once the duel has a result.
 	// While the player plays, the other's come with the run, each as far as the player has come (State.Against).
 	Marks []DuelMark `json:"marks,omitempty"`
-
-	score duelScore
 }
 
-// TieNumber is what broke a tie on even right answers (DuelView.TieBy): the hard number nearer, the only thing that
-// does.
-const TieNumber = "number"
-
-// DuelMark is how one question of a duel went for one side: right, or close („близо“: closeAnswer), and whether
-// nothing was given (Missed: the time ran out). Never how long it took: a duel isn't a race (time never counts).
+// DuelMark is how one question of a duel went for one side: right, or close („близо“: closeAnswer), its points, and
+// whether nothing was given (Missed: the time ran out). Never how long it took: a duel isn't a race (time never
+// counts).
 type DuelMark struct {
 	Right  bool `json:"right"`
 	Close  bool `json:"close,omitempty"`
+	Points int  `json:"points,omitempty"`
 	Missed bool `json:"missed,omitempty"`
 }
 
@@ -380,23 +375,22 @@ func (g *Game) duelNews(ctx context.Context, n DuelNews) {
 func (g *Game) settleDuel(ctx context.Context, duelID int64, cut bool) error {
 	type side struct {
 		id, run       int64
-		score         duelScore
+		points        int
 		done, present bool
 	}
 	var a, b side
 	settled := false
 	err := g.DB.Tx(ctx, func(tx *sql.Tx) error {
 		var bID, bRun sql.NullInt64
-		var bRights, bClose sql.NullInt64
+		var bPoints sql.NullInt64
 		var bDone sql.NullBool
-		err := tx.QueryRow(`SELECT d.a_id, ra.id, ra.rights, ra.closeness,
+		err := tx.QueryRow(`SELECT d.a_id, ra.id, ra.points,
 				ra.finished_at IS NOT NULL,
-				rb.user_id, rb.id, rb.rights, rb.closeness, rb.finished_at IS NOT NULL
+				rb.user_id, rb.id, rb.points, rb.finished_at IS NOT NULL
 			FROM duels d JOIN users ua ON ua.id = d.a_id JOIN runs ra ON ra.id = d.a_run
 			LEFT JOIN runs rb ON rb.id = d.b_run
 			WHERE d.id = ? AND d.ended_at IS NULL`, duelID).
-			Scan(&a.id, &a.run, &a.score.rights, &a.score.tie.closeness,
-				&a.done, &bID, &bRun, &bRights, &bClose, &bDone)
+			Scan(&a.id, &a.run, &a.points, &a.done, &bID, &bRun, &bPoints, &bDone)
 		if errors.Is(err, sql.ErrNoRows) {
 			settled = true // the other side's last answer settled it a moment ago: it's done
 			return nil
@@ -404,17 +398,17 @@ func (g *Game) settleDuel(ctx context.Context, duelID int64, cut bool) error {
 		if err != nil {
 			return err
 		}
-		b = side{id: bID.Int64, run: bRun.Int64, done: bDone.Bool, present: bRun.Valid,
-			score: duelScore{rights: int(bRights.Int64), tie: tiebreak{closeness: int(bClose.Int64)}}}
+		b = side{id: bID.Int64, run: bRun.Int64, done: bDone.Bool, present: bRun.Valid, points: int(bPoints.Int64)}
 		if !a.done || !b.present || !b.done {
 			settled = true // not played to its end yet: nothing to settle
 			return nil
 		}
+		// More points wins; the same is a draw (DECISIONS.md, „Points“).
 		score := 0.5
-		switch a.score.against(b.score) {
-		case -1:
+		switch {
+		case a.points > b.points:
 			score = 1
-		case 1:
+		case a.points < b.points:
 			score = 0
 		}
 		// The result is the duel's (duels.outcome): a run keeps nothing of whom it was against.
@@ -738,20 +732,18 @@ func (g *Game) duelsOf(ctx context.Context, userID int64, which string, args ...
 		var mine, theirs DuelSide
 		if err := rows.Scan(&v.ID, &v.First, &v.CreatedAt, &v.EndedAt, &v.Until, &sent, &fullWeek, &outcome,
 			&v.RunID, &v.theirRun, &v.against,
-			&mine.Done, &mine.Rights, &mine.score.tie.closeness, &mine.Started,
+			&mine.Done, &mine.Rights, &mine.Points, &mine.Started,
 			&there, &theirs.Name, &theirs.Tag, &avatar,
-			&theirs.Done, &theirs.Rights, &theirs.score.tie.closeness, &theirs.Started); err != nil {
+			&theirs.Done, &theirs.Rights, &theirs.Points, &theirs.Started); err != nil {
 			return nil, err
 		}
 		if you != nil {
 			mine.ID, mine.Name, mine.Tag, mine.Look = you.ID, you.Name, you.Tag, you.Look
-			mine.score.rights = mine.Rights
 			v.You = &mine
 		}
 		if there {
 			look := g.lookOf(v.against, avatar)
 			theirs.ID, theirs.Look = v.against, &look
-			theirs.score.rights = theirs.Rights
 			v.Opponent = &theirs
 		} else {
 			// Every duel has another side: none is one who's gone.
@@ -792,11 +784,7 @@ func (g *Game) duelsOf(ctx context.Context, userID int64, which string, args ...
 		}
 		// The other's score shows once there's a result.
 		if !v.hasResult() {
-			v.Opponent.Rights = 0
-		}
-		// A result on even right answers says what broke the tie, in a list too (Приятели's rows).
-		if (v.State == DuelWon || v.State == DuelLost) && v.You != nil && !v.Opponent.Gone {
-			v.TieBy = v.You.score.tieBy(v.Opponent.score)
+			v.Opponent.Rights, v.Opponent.Points = 0, 0
 		}
 		out = append(out, v)
 	}
@@ -804,9 +792,9 @@ func (g *Game) duelsOf(ctx context.Context, userID int64, which string, args ...
 }
 
 // runSide are, of a duel's run r (joined: none if the side hasn't started), what its side shows: whether it's done, its
-// right answers and its closeness (what breaks a tie), and whether it has begun (DuelSide.Started).
+// right answers and its points, and whether it has begun (DuelSide.Started).
 func runSide(r string) string {
-	return `coalesce(` + r + `.finished_at IS NOT NULL, 0), coalesce(` + r + `.rights, 0), coalesce(` + r + `.closeness, 0),
+	return `coalesce(` + r + `.finished_at IS NOT NULL, 0), coalesce(` + r + `.rights, 0), coalesce(` + r + `.points, 0),
 		coalesce(` + r + `.at > 0 OR ` + r + `.shown_at IS NOT NULL OR EXISTS (SELECT 1 FROM answers WHERE run_id = ` + r + `.id), 0)`
 }
 
@@ -925,7 +913,8 @@ func (g *Game) duelMarks(ctx context.Context, runs []int64) (map[int64][]DuelMar
 		if err := rows.Scan(&run, &score, &m.Right, &m.Missed); err != nil {
 			return nil, err
 		}
-		m.Close = closeAnswer(score, m.Right)
+		mk := markOf(score, m.Right)
+		m.Close, m.Points = mk.Close, mk.Points
 		out[run] = append(out[run], m)
 	}
 	return out, rows.Err()
@@ -961,35 +950,11 @@ func duelAgainst(tx *sql.Tx, runID int64, at int) ([]DuelMark, error) {
 		for len(out) < n { // a question with no answer of theirs (one that counts for nobody): nothing to say of it
 			out = append(out, DuelMark{Missed: true})
 		}
-		m.Close = closeAnswer(score, m.Right)
+		mk := markOf(score, m.Right)
+		m.Close, m.Points = mk.Close, mk.Points
 		out = append(out, m)
 	}
 	return out, rows.Err()
-}
-
-// duelScore is one side's game in a duel as its result goes: its right answers and what breaks a tie between the
-// same (tiebreak, as on the day's board). Not its time: that never counts.
-type duelScore struct {
-	rights int
-	tie    tiebreak
-}
-
-// against is -1 if s wins against o, 1 if it loses, 0 for a draw: more right answers wins; the same, what breaks a tie
-// on the board (tiebreak); even in that too, a draw.
-func (s duelScore) against(o duelScore) int {
-	if s.rights != o.rights {
-		return cmpInt(o.rights, s.rights)
-	}
-	return s.tie.cmp(o.tie)
-}
-
-// tieBy is what broke a tie between two games of even right answers (TieBy), "" if their right answers differ or
-// nothing did (a draw).
-func (s duelScore) tieBy(o duelScore) string {
-	if s.rights == o.rights && s.tie != o.tie {
-		return TieNumber
-	}
-	return ""
 }
 
 // duelResults is, in a query whose ?1 is a player, every duel they've played to a result, one row each: the other

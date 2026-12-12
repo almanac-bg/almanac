@@ -10,8 +10,11 @@ func TestShareShape(t *testing.T) {
 		{Right: true}, {Close: true}, {Right: true}, {Right: true}, {},
 	}}
 	sh := Share{Code: "k4f2m7qa", Day: "2026-11-20", Issue: Issue("2026-11-20"), Shape: shapeOf(s.Trail)}
-	if sh.Shape != "1101312110" || sh.Rights() != 6 || sh.Counted() != 9 {
-		t.Fatalf("shape %q, %d right of %d", sh.Shape, sh.Rights(), sh.Counted())
+	if sh.Shape != "1101312110" || sh.Counted() != 9 {
+		t.Fatalf("shape %q, of %d", sh.Shape, sh.Counted())
+	}
+	if PointsWords(640) != "640 точки" || PointsWords(1) != "1 точка" || PointsWords(0) != "0 точки" {
+		t.Fatal(PointsWords(640), PointsWords(1))
 	}
 	if got := sh.Path(); got != "/d/9-k4f2m7qa" {
 		t.Fatalf("the path: %q", got)
@@ -30,5 +33,23 @@ func TestIssueDay(t *testing.T) {
 	}
 	if DateWords("2026-11-20") != "20 ноември" {
 		t.Error(DateWords("2026-11-20"))
+	}
+}
+
+// A card's points must be ones its shape could be worth: none above a hundred for each right or close answer, and
+// some exactly when there is one.
+func TestFits(t *testing.T) {
+	for _, c := range []struct {
+		shape  string
+		points int
+		fits   bool
+	}{
+		{"1101312110", 640, true}, {"1101312110", 700, true}, {"1101312110", 701, false},
+		{"0000000000", 0, true}, {"0000000000", 10, false}, {"0000000020", 0, false}, {"0000000020", 40, true},
+		{"1111111111", 1000, true}, {"1111111111", -1, false},
+	} {
+		if got := Fits(c.shape, c.points); got != c.fits {
+			t.Errorf("%s with %d: %v", c.shape, c.points, got)
+		}
 	}
 }
