@@ -213,23 +213,27 @@ export async function flaws(page: Page): Promise<string[]> {
 
     // A row's sign (✓, ✕) and its value never on a line of their own: each beside something else of its row (the
     // words, the letter, the value, what's with it at the row's end: .row-end), or set in its corner.
-    for (const mark of document.querySelectorAll(".option .sign, .option > .value, .option > .row-end > .value")) {
+    for (const mark of document.querySelectorAll(".option .sign, .option > .value, .option .row-end > .value")) {
       const set = (e: Element | null) => !!e && getComputedStyle(e).position === "absolute";
       if (!shown(mark) || set(mark) || (mark.parentElement?.matches(".row-end") && set(mark.parentElement))) continue;
       const r = mark.getBoundingClientRect();
       const mid = r.top + r.height / 2;
-      const near = (box: Element | null | undefined, not: Element) =>
-        [...(box?.children ?? [])].filter((e) => e !== not && shown(e));
+      const near = (box: Element | null | undefined, not: Element): DOMRect[] =>
+        [...(box?.children ?? [])].filter((e) => e !== not && shown(e)).map((e) => e.getBoundingClientRect());
       let others = near(mark.parentElement, mark);
-      // Alone at the row's end: beside the row's own parts, then.
-      if (!others.length && mark.parentElement?.matches(".row-end"))
-        others = near(mark.closest(".option"), mark.parentElement);
-      if (
-        !others.some((e) => {
-          const o = e.getBoundingClientRect();
-          return o.top <= mid && mid <= o.bottom;
-        })
-      )
+      const end = mark.parentElement?.matches(".row-end") ? mark.parentElement : null;
+      // Alone at the row's end: beside the row's own parts, then; in a choice's words (after them, questions.ts,
+      // rowEnd), beside a line of the words themselves, which the box they're in always is.
+      if (!others.length && end?.parentElement?.matches(".option-words")) {
+        const words = document.createTreeWalker(end.parentElement, NodeFilter.SHOW_TEXT);
+        for (let t = words.nextNode(); t; t = words.nextNode()) {
+          if (end.contains(t)) continue;
+          const range = document.createRange();
+          range.selectNodeContents(t);
+          others.push(...range.getClientRects());
+        }
+      } else if (!others.length && end) others = near(mark.closest(".option"), end);
+      if (!others.some((o) => o.top <= mid && mid <= o.bottom))
         out.push(`on a line of its own: ${name(mark)} in ${name(mark.closest(".option") ?? mark)}`);
     }
 

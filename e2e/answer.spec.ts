@@ -4,7 +4,7 @@
 // every kind of question ends at each size is layout.spec.ts's.
 
 import { beside } from "./kinds.ts";
-import { answer, moveOn, startDay } from "./play.ts";
+import { answer, dealt, moveOn, startDay } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 /** What watching an answer come into place saw: how many times the head changed size, in how many frames the right
@@ -104,22 +104,29 @@ async function inSight(page: Page): Promise<void> {
 }
 
 /** Where the fact ended, on a phone: its first line in sight in the panel, not under „Напред“ nor below the screen;
- * or, where the player's row and the right one leave it no room (a wrong pick of three lines over the right one, on a
- * phone on its side), those two right under the head: the page moved as far as it may (DESIGN.md, The answer). */
+ * or, where the player's row and the right one leave it no room, those two right under the head: the page moved as far
+ * as it may (DESIGN.md, The answer). On a phone on its side the answers' shares can do that: a pick's „ти“, share and ✕
+ * on the line under its name where they don't fit beside it, and „Без отговор“ under the answers (a wrong pick of two
+ * lines alone leaves the room: its „ти“ and ✕ beside the last, below). */
 async function factInSight(page: Page): Promise<void> {
-  const seen = await page.evaluate(() => {
+  const seen = await factSeen(page);
+  if (seen !== false) return;
+  const room = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll(".run-question button.option:is(.right, .wrong)")];
+    const head = document.querySelector(".question-top")?.getBoundingClientRect().bottom ?? 0;
+    return rows.length ? Math.min(...rows.map((r) => r.getBoundingClientRect().top)) - head : Number.POSITIVE_INFINITY;
+  });
+  expect(room, "the fact's first line is in sight, or the answers leave it no room").toBeLessThanOrEqual(16);
+}
+
+/** Whether the fact's first line is in sight in the panel (null: no fact). */
+function factSeen(page: Page): Promise<boolean | null> {
+  return page.evaluate(() => {
     const line = document.querySelector(".after .fact p")?.getBoundingClientRect();
     if (!line) return null;
     const y = line.top + 10;
-    const rows = [...document.querySelectorAll(".run-question button.option:is(.right, .wrong)")];
-    const head = document.querySelector(".question-top")?.getBoundingClientRect().bottom ?? 0;
-    return {
-      fact: y < innerHeight && !!document.elementFromPoint(line.left + 8, y)?.closest(".fact"),
-      room: rows.length ? Math.min(...rows.map((r) => r.getBoundingClientRect().top)) - head : Number.POSITIVE_INFINITY,
-    };
+    return y < innerHeight && !!document.elementFromPoint(line.left + 8, y)?.closest(".fact");
   });
-  if (seen && !seen.fact)
-    expect(seen.room, "the fact's first line is in sight, or the answers leave it no room").toBeLessThanOrEqual(16);
 }
 
 /** Plays the day's ten, checking each answer's moment; `before` checks each question as it's asked, `after` each
@@ -264,6 +271,36 @@ test.describe("on its side", () => {
     });
     expect(pictures, "a choice of pictures").toBeGreaterThan(0);
     expect(words, "a choice of words").toBeGreaterThan(0);
+  });
+
+  test("a wrong pick of two lines has its „ти“ and ✕ beside its last line, and the fact's first line shows under the right one", async ({
+    page,
+  }) => {
+    // „Волфганг Амадеус Моцарт“ takes two lines in a column of two: once its „ти“ and ✕ took a third, and with the
+    // right one under it, the fact's first line ended below the screen.
+    await page.goto("/");
+    await dealt(page, "music", ["mus-964"]);
+    await page.goto("/play/music");
+    await page.getByRole("button", { name: "Продължи", exact: true }).click();
+    await page.getByRole("button", { name: "Веднага" }).click();
+    await page.locator(".choices > .option", { hasText: "Моцарт" }).click();
+    await expect(page.locator(".after .fact p")).toBeVisible();
+    const mine = page.locator(".choices > .option.wrong");
+    const lines = await mine.evaluate((row) => {
+      const end = row.querySelector(".row-end")?.getBoundingClientRect();
+      const tops = new Set<number>();
+      const texts = document.createTreeWalker(row.querySelector(".option-words") as Node, NodeFilter.SHOW_TEXT);
+      for (let t = texts.nextNode(); t; t = texts.nextNode()) {
+        if (t.parentElement?.closest(".row-end")) continue;
+        const range = document.createRange();
+        range.selectNodeContents(t);
+        for (const r of range.getClientRects()) tops.add(Math.round(r.top));
+      }
+      const last = Math.max(...tops);
+      return { words: tops.size, beside: !!end && end.top < last + 24 && end.bottom > last };
+    });
+    expect(lines).toEqual({ words: 2, beside: true });
+    await expect.poll(() => factSeen(page), { message: "the fact's first line is in sight" }).toBe(true);
   });
 });
 

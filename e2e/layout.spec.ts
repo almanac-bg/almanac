@@ -213,14 +213,24 @@ async function packed(page: Page): Promise<string[]> {
       const end = row.querySelector<HTMLElement>(".row-end");
       const letter = row.querySelector<HTMLElement>(".letter");
       if (!words || !end || !letter || getComputedStyle(end).position === "absolute") continue;
-      if (end.offsetTop < words.offsetTop + words.offsetHeight - 1) continue; // beside them
-      const range = document.createRange();
-      range.selectNodeContents(words);
-      const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      // The words' own lines (what the answer brings is in their box, after them: questions.ts, rowEnd).
+      const rects: DOMRect[] = [];
+      const texts = document.createTreeWalker(words, NodeFilter.SHOW_TEXT);
+      for (let t = texts.nextNode(); t; t = texts.nextNode()) {
+        if (end.contains(t)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(t);
+        rects.push(...range.getClientRects());
+      }
+      const box = end.getBoundingClientRect();
+      const mid = box.top + box.height / 2;
+      if (rects.some((r) => r.top <= mid && mid <= r.bottom)) continue; // beside them
+      const lines = new Set(rects.map((r) => Math.round(r.top))).size;
+      const width = Math.max(...rects.map((r) => r.right)) - Math.min(...rects.map((r) => r.left));
       const style = getComputedStyle(row);
       const inner = row.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
       const gaps = 2 * (Number.parseFloat(style.columnGap) || 0);
-      if (lines === 1 && range.getBoundingClientRect().width + end.offsetWidth + letter.offsetWidth + gaps <= inner)
+      if (lines === 1 && width + end.offsetWidth + letter.offsetWidth + gaps <= inner)
         out.push(`what the answer brings under one line of words with room for it: ${words.textContent}`);
     }
     return out;

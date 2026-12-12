@@ -501,9 +501,9 @@ to show it whole; nothing over the question.
   (the answer, below), and moved, the head's foot falls between two parts, never across one: no scrap of the sheet,
   a clue or a row left under it. On a
   laptop the sheet stays whole under the head however far the page moves. The crowd's shares fill in
-  behind each answer. After a choice's words, in this order: „ти“, the share, the ✓ or ✕, in one box (`.row-end`) on a
-  line with them, or together on the line under them, at the row's end, where they'd squeeze the words (with large
-  text, in the row's foot). An order's value and its ✓ or ✕ are such a box too, never broken.
+  behind each answer. After a choice's words, in this order: „ти“, the share, the ✓ or ✕, in one box (`.row-end`) at the row's end,
+  beside the words' last line, or together on the line under it where that line hasn't the room (with large text, in
+  the row's foot); the ✓'s room is kept beside every line, so a ✓ alone is always beside the last. An order's value and its ✓ or ✕ are such a box too, never broken.
 - **Each kind:** true-or-not, two side by side, answered with the ✓ or ✕ beside the word and „ти“ under the player's
   wrong one; order, its four rows of 48px picked up and put down or dragged by their grip, answered as the right order — a row
   in place with a solid ✓, one out of place hollow and dashed with „при теб: 3-то“ under its words, its value and ✕

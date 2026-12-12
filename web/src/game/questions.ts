@@ -100,7 +100,7 @@ function crowdOnAll(buttons: HTMLElement[], crowd: Crowd | undefined, mine: numb
     if (!c || x === undefined) return [];
     const share = h("span", { class: "value crowd-share unseen" }, percent(x));
     // After the words (and „ти“), before the ✓ or ✕ at the row's end.
-    const sign = b.querySelector(":scope > .row-end > .sign, :scope > .sign");
+    const sign = b.querySelector(":scope > .option-words > .row-end > .sign, :scope > .sign");
     if (sign) sign.before(share);
     else (b.querySelector(".pic-frame") ?? b).append(share);
     return [{ b, share, x }];
@@ -291,6 +291,14 @@ const sign = () => h("span", { class: "sign", "aria-hidden": "true" });
  * name (held to the last word of it). */
 const yours = () => h("span", { class: "yours" }, "ти");
 
+/** A choice's box for what the answer brings („ти“, the share, the ✓ or ✕), made the first time it's asked for: the
+ * last thing in the row's words, so that it sits beside their last line (app.css), never beside all their lines as a
+ * box of its own, which under a name of two lines went to a third. */
+function rowEnd(b: HTMLElement): HTMLElement {
+  const words = b.querySelector(":scope > .option-words") ?? b;
+  return words.querySelector(":scope > .row-end") ?? words.appendChild(h("span", { class: "row-end" }) as HTMLElement);
+}
+
 function choice(view: ChoiceView, submit: (a: Answer) => void, locked: Signal<boolean>, display: boolean): Asked {
   const pictures = view.pictures;
   const names = pictures?.map(() => h("span", { class: "pic-name" })) ?? [];
@@ -354,10 +362,9 @@ function choice(view: ChoiceView, submit: (a: Answer) => void, locked: Signal<bo
           if (cell) append(cell, [wholeWords(name)]);
           b.setAttribute("aria-label", `${letters[i]}: ${name}`);
         }
-        // A choice's words' \u201e\u0442\u0438\u201c, share and \u2713 or \u2715 in one box at the row's end: beside the words, or together under
-        // them (app.css). A picture's in its corners and under its name.
-        const end = () =>
-          b.querySelector(":scope > .row-end") ?? b.appendChild(h("span", { class: "row-end" }) as HTMLElement);
+        // A choice's „ти“, share and ✓ or ✕ in one box after its words, in them: at the row's end, beside their last
+        // line or together under it (app.css). A picture's in its corners and under its name.
+        const end = () => rowEnd(b);
         if (how === "wrong") names[i] ? names[i].append("\u00a0", yours()) : end().append(yours());
         if (how !== "dim") (b.querySelector(".pic-frame") ?? end()).append(sign());
       };
@@ -1456,10 +1463,9 @@ function clues(
         if (i === mine) b.classList.add("mine");
         // „ти“, the share and the ✓ or ✕ in one box at the row's end, as a choice's (choice).
         if (how === "dim") return;
-        const end = h("span", { class: "row-end" }) as HTMLElement;
+        const end = rowEnd(b);
         if (how === "wrong") end.append(yours());
         end.append(sign());
-        b.append(end);
       };
       const own = buttons[mine];
       if (own) mark(own, mine);
