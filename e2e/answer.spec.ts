@@ -103,15 +103,23 @@ async function inSight(page: Page): Promise<void> {
   expect(at.bottom).toBeLessThanOrEqual((at.panel ?? 0) + 1);
 }
 
-/** Where the fact ended, on a phone: its first line in sight in the panel, not under „Напред“ nor below the screen. */
+/** Where the fact ended, on a phone: its first line in sight in the panel, not under „Напред“ nor below the screen;
+ * or, where the player's row and the right one leave it no room (a wrong pick of three lines over the right one, on a
+ * phone on its side), those two right under the head: the page moved as far as it may (DESIGN.md, The answer). */
 async function factInSight(page: Page): Promise<void> {
   const seen = await page.evaluate(() => {
     const line = document.querySelector(".after .fact p")?.getBoundingClientRect();
     if (!line) return null;
     const y = line.top + 10;
-    return y < innerHeight && !!document.elementFromPoint(line.left + 8, y)?.closest(".fact");
+    const rows = [...document.querySelectorAll(".run-question button.option:is(.right, .wrong)")];
+    const head = document.querySelector(".question-top")?.getBoundingClientRect().bottom ?? 0;
+    return {
+      fact: y < innerHeight && !!document.elementFromPoint(line.left + 8, y)?.closest(".fact"),
+      room: rows.length ? Math.min(...rows.map((r) => r.getBoundingClientRect().top)) - head : Number.POSITIVE_INFINITY,
+    };
   });
-  if (seen !== null) expect(seen, "the fact's first line is in sight").toBe(true);
+  if (seen && !seen.fact)
+    expect(seen.room, "the fact's first line is in sight, or the answers leave it no room").toBeLessThanOrEqual(16);
 }
 
 /** Plays the day's ten, checking each answer's moment; `before` checks each question as it's asked, `after` each

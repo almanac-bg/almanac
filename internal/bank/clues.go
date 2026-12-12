@@ -3,6 +3,7 @@ package bank
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 	"unicode/utf8"
 )
@@ -128,10 +129,10 @@ func (d *dealtClues) ViewAt(since time.Duration) any {
 		steps[i] = s.Milliseconds()
 	}
 	worth := make([]int, len(d.q.Clues))
-	lengths := make([]int, len(d.q.Clues))
+	lengths := make([][]int, len(d.q.Clues))
 	for i, c := range d.q.Clues {
 		worth[i] = Points(ClueWorth[min(i, ClueCount-1)])
-		lengths[i] = utf8.RuneCountInString(c)
+		lengths[i] = wordLengths(c)
 	}
 	return struct {
 		view
@@ -142,9 +143,9 @@ func (d *dealtClues) ViewAt(since time.Duration) any {
 		SinceMs int64 `json:"sinceMs"`
 		// Worth is what a right answer is worth by each clue (ClueWorth, in points): the screen shows it by the clue.
 		Worth []int `json:"worth"`
-		// Lengths are each clue's letters, those to come too (never their words): the screen keeps each one's room
-		// from the start, so that a clue coming out moves nothing on it.
-		Lengths []int    `json:"lengths"`
+		// Lengths are the letters of each clue's words, those to come too (never the words): the screen keeps each
+		// one's room from the start, broken into lines where the clue will be, so that a clue coming out moves nothing.
+		Lengths [][]int  `json:"lengths"`
 		Choices []string `json:"choices"`
 	}{viewOf(&d.q.Head, &d.q.Tail), d.q.Clues[:min(out, len(d.q.Clues))], len(d.q.Clues), steps, since.Milliseconds(),
 		worth, lengths, shown}
@@ -237,4 +238,15 @@ func NextStep(d Dealt, since time.Duration) time.Duration {
 		}
 	}
 	return 0
+}
+
+// wordLengths is how many letters each word of a clue has, words parted only where a line may break (a space; a
+// no-break space joins two into one).
+func wordLengths(clue string) []int {
+	words := strings.Split(clue, " ")
+	out := make([]int, len(words))
+	for i, w := range words {
+		out[i] = utf8.RuneCountInString(w)
+	}
+	return out
 }

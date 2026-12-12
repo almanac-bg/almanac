@@ -1356,20 +1356,15 @@ function split(view: SplitView, submit: (a: Answer) => void, locked: Signal<bool
   };
 }
 
-/** A clue's room: as many letters as it has, in words of a usual length, to take the lines it will (unseen). */
-function room(length: number): string {
-  const sizes = [6, 4, 8, 5, 7, 3, 6];
-  let out = "";
-  for (let i = 0; out.length < length; i++) {
-    const n = Math.min(sizes[i % sizes.length] ?? 6, length - out.length);
-    out += (out ? " " : "") + "н".repeat(Math.max(n - (out ? 1 : 0), 1));
-  }
-  return out;
+/** A clue's room: a word as long as each of its words, so that it breaks into lines where the clue will (unseen; a
+ * little wider than the clue, app.css, so it never takes a line fewer). */
+function room(words: number[]): string {
+  return words.map((n) => "н".repeat(Math.max(n, 1))).join(" ");
 }
 
 /** „Подсказки“: the clues one under another, each with what a right answer is worth by it (100, 60, 30 points: struck
  * through once the next is out). All of them have their place from the start, as tall as each clue will be (the view's
- * lengths, never its words): one still to come counts down in it, and comes out in it, so nothing on the screen moves.
+ * lengths of its words, never the words): one still to come counts down in it, and comes out in it, so nothing on the screen moves.
  * The four options are there from the start: answer as soon as you know, for the most. */
 function clues(
   view: CluesView,
@@ -1396,7 +1391,7 @@ function clues(
       h(
         "span",
         { class: "clue-body" },
-        h("span", { class: "clue-room", "aria-hidden": "true" }, room(view.lengths?.[i] ?? 0)),
+        h("span", { class: "clue-room", "aria-hidden": "true" }, room(view.lengths?.[i] ?? [])),
         text,
       ),
     ),

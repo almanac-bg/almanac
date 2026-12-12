@@ -2937,8 +2937,11 @@
     line-height: 1.375rem;
   }
 
+  /* A word of the room for each of the clue's, its letters a little apart: a letter's width differs from the room's
+     „н“ (one engine draws a line wider than another), so the room is a bit wider than the clue, and never a line short. */
   .clue-room {
     visibility: hidden;
+    letter-spacing: 0.06em;
   }
 
   /* A clue to come: its worth and the time to it, quiet, in the room it will take. */
