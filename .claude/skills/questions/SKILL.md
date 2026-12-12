@@ -165,6 +165,7 @@ enough to be worth a look, not always.
 | `unit` | A number has its unit; with none it asks a year („През коя година…“) or names its count („Колко държави…“, an octane number, an index). „Каква е височината на…?“ or „Кога е основан…?“ with no unit is refused: the player can't tell what to type, and it is read as a quantity, so a year asked that way gets 3/10 of itself for a tolerance and any guess is right (so does a year asked with „колко“). „няколко“ isn't „колко“: a year's question that says it is still a year's |
 | `anchor` (hint) | An estimate counts what a well-read player can place, not an archive's count: a series' episodes, a hall's seats, a council's members, a dictionary's words, prize money, a fine |
 | `easy-year` | An easy number doesn't ask a year: right only within a fifth of its tolerance (±2 for 1990), so only a date everyone is taught or lived through (1878, 1944, 1989) is easy, and a waiver names it. The year a film came out or a singer died is medium at best, or a choice of years far apart. An error from `bank.EasyYearSince` (2026-11-24) |
+| `rounding` | A number's text doesn't say how to round („закръглено до сто метра“, „с точност до десети“): closeness scores whatever is typed (3 812 and 3 800 for Титикака alike), so the words only lengthen it and puzzle the player (the owner, 2026-12-12). The answer is the value its source gives, the step the precision it has. An error from `bank.RoundingSince` (2026-12-12) |
 | `tolerance` | The tolerance follows the formula (below), within half again either way |
 | `offset-scale` † | On a scale with no zero of its own (°C, an angle or a latitude in °, points, a rating such as Elo) the tolerance is judged: under 1/5 of the answer, never the formula's 3/10 (Topalov's Elo of 2 816 with 840 is a gift); linear |
 | `own-number` † | A number question's text, and a name it quotes, shows no number (in figures or words) within the tolerance of its answer: „Стоте дни“ asked as 110 with 33 answers itself |
@@ -338,7 +339,8 @@ By type:
     wherever it stands in the question, as Bulgarian sources write it (a film by its Bulgarian release title), never
     transliterated by ear or from Russian;
   - text that speaks to the player says „ти“ and is gender-neutral.
-- **Numbers:** something worth estimating (a year, or more than 20 steps) with one accepted value. Pin the source
+- **Numbers:** something worth estimating (a year, or more than 20 steps) with one accepted value, asked plainly:
+  never „закръглено до…“ (the `rounding` rule). Pin the source
   where sources differ („според измерването от 2020 г.“). The tolerance is the formula's.
 - **An estimate a player can place.** The day ends on a hard quantity (the draw puts it last), the moment players
   remember most, so a number needs an **anchor** a well-read player has, and **its text or its fact names it**

@@ -30,7 +30,8 @@ never edit it), `<batch>` (this batch's folder) and your category.
     or fact, never an archive's count (a series' episodes, a hall's seats, a council's members, prize money, the
     species in a plan, a composer's works, a player's goals or awards, the times something was done: the `countable`
     rule refuses them). On an offset scale (°C, °, points, a rating) the tolerance is judged, under 1/5 of the answer;
-    and the text shows no number near the answer, in figures or in a name („Стоте дни“).
+    and the text shows no number near the answer, in figures or in a name („Стоте дни“). It asks plainly, never „закръглено до…“
+    or „с точност до…“ (closeness scores whatever is typed): the answer is the value its source gives.
   - An easy `truefalse` is a common misconception put plainly, never a truism nobody can miss.
   - `picture`: an easy choice with a picture (see Pictures).
   - **`dated`**: one question for each of your `dates`, in order (the first `count`, the spares on the rest), each with

@@ -107,6 +107,8 @@ func TestRulesOfAQuestion(t *testing.T) {
 		{"estimate", number("a", "Колко метра е висок Мусала?", 2925, 880, "м"), false},
 		{"estimate", number("a", "През коя година е Освобождението?", 1878, 15, ""), false},
 		{"tolerance", number("a", "Колко метра е висок Мусала?", 2925, 880, "м"), false},
+		{"rounding", number("a", "Колко метра е висок Мусала, закръглено до сто метра?", 2900, 880, "м"), true},
+		{"rounding", number("a", "Колко километра е полумаратонът (с точност до десети)?", 21.1, 6, "км"), true},
 		{"tolerance", number("a", "Колко метра е висок Мусала?", 2925, 100, "м"), true},
 		{"tolerance", number("a", "През коя година е Освобождението?", 1878, 2, ""), true},
 		{"order-gap", &Order{Head: Head{ID: "a", Type: "order", Text: "Подреди върховете по височина:"}, Unit: "м", Direction: "desc",
