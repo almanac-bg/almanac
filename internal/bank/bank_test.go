@@ -717,7 +717,7 @@ func TestClues(t *testing.T) {
 	d := q.Deal(3)
 	var view struct {
 		Clues   []string
-		Lengths []int
+		Lengths [][]int
 		Choices []string
 	}
 	shown := func(since time.Duration) []string {
@@ -733,8 +733,9 @@ func TestClues(t *testing.T) {
 	if s := mustJSON(d.View()); strings.Contains(string(s), "1873") {
 		t.Error("the first view gave the last clue away")
 	}
-	// Each clue's room is known from the start: its length, never its words.
-	if shown(0); !slices.Equal(view.Lengths, []int{26, 32, 32}) {
+	// Each clue's room is known from the start: its words' lengths, never its words.
+	if shown(0); !slices.EqualFunc(view.Lengths, [][]int{{4, 4, 5, 10}, {7, 5, 2, 5, 9}, {6, 1, 4, 5, 4, 4, 2}},
+		slices.Equal) {
 		t.Errorf("lengths %v", view.Lengths)
 	}
 	if NextStep(d, 0) != ClueEvery || NextStep(d, ClueEvery+time.Second) != ClueEvery-time.Second || NextStep(d, time.Hour) != 0 {

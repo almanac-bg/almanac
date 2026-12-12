@@ -74,8 +74,8 @@ export interface CluesView extends ViewBase {
   sinceMs: number;
   /** What a right answer is worth by each clue, in points (bank.ClueWorth: 100, 50, 25). */
   worth?: number[];
-  /** How many letters each clue has, those to come too (never their words): the screen keeps their room. */
-  lengths?: number[];
+  /** How many letters each clue's words have, those to come too (never the words): the screen keeps their room. */
+  lengths?: number[][];
   choices: string[];
 }
 
