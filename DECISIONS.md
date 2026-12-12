@@ -65,9 +65,9 @@ packages' doc comments; this file holds only what must not drift.
     only right answers made a clue pointless to wait for and an order worth nothing unless all four were in place, so
     the day and a duel are scored in points, which open every kind. A right answer is 100, whatever its kind; a
     question can give part of it (`bank.Graded.Points`):
-    - **Clues:** 100 at the first clue, 60 at the second, 30 at the third. The owner proposed 100/50/25 and asked for
-      better: a blind guess among four is worth 25, so the last clue has to pay more than guessing at the first, and
-      a 50/50 guess (50) less than the second clue.
+    - **Clues:** 100 at the first clue, 50 at the second, 25 at the third (the owner, 2026-12-12, in place of
+      100/60/30: every kind pays in steps of 25, so a day adds up to a round number). A blind guess at the first clue
+      is then worth on average what the last clue is: the owner's call, knowingly.
     - **Order:** 25 for each item in its right place. **Match:** 25 for each right pair. Both from two of them only:
       one alone is 0, two 50, three 75 (the owner, 2026-12-12: an order sent as dealt, or pairs joined blindly, put
       one in place more often than not). **Split:** each item in its right group is its share of 100, down to a quarter

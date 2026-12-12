@@ -72,7 +72,7 @@ export interface CluesView extends ViewBase {
   stepsMs: number[];
   /** How long the question had shown when this view was made. */
   sinceMs: number;
-  /** What a right answer is worth by each clue, in points (bank.ClueWorth: 100, 60, 30). */
+  /** What a right answer is worth by each clue, in points (bank.ClueWorth: 100, 50, 25). */
   worth?: number[];
   /** How many letters each clue has, those to come too (never their words): the screen keeps their room. */
   lengths?: number[];
