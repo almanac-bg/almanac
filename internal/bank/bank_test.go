@@ -493,7 +493,7 @@ func TestCluesPayByTheClue(t *testing.T) {
 	var rev struct{ Pick int }
 	_ = json.Unmarshal(mustJSON(d.Reveal(nil)), &rev)
 	right := fmt.Sprintf(`{"pick":%d}`, rev.Pick)
-	for i, want := range []int{100, 60, 30, 30} {
+	for i, want := range []int{100, 50, 25, 25} {
 		g, err := d.GradeAt(json.RawMessage(right), time.Duration(i)*ClueEvery)
 		if err != nil || !g.Right || g.Points() != want {
 			t.Errorf("right after %d clues: %d points (%+v, %v), want %d", i+1, g.Points(), g, err, want)
@@ -744,7 +744,7 @@ func TestClues(t *testing.T) {
 	pick := string(mustJSON(ChoiceAnswer{Pick: right}))
 	// A right answer is worth less with each clue it took; a wrong one nothing.
 	for took, want := range map[time.Duration]float64{
-		3 * time.Second: 1, ClueEvery + 2*time.Second: 0.6, 25 * time.Second: 0.3, time.Hour: 0.3,
+		3 * time.Second: 1, ClueEvery + 2*time.Second: 0.5, 25 * time.Second: 0.25, time.Hour: 0.25,
 	} {
 		g, err := GradeAt(d, json.RawMessage(pick), took)
 		if err != nil || !g.Right || g.Score != want {
@@ -754,7 +754,7 @@ func TestClues(t *testing.T) {
 	// What's shown and what's paid agree to the millisecond: an answer that came once the next clue was sent is worth
 	// that clue's, never the one before (a script that read it at once and answered in its trip's second was paid
 	// the first's: review 2026-11-18, S27).
-	worth := []float64{1, 0.6, 0.3}
+	worth := []float64{1, 0.5, 0.25}
 	for _, since := range []time.Duration{ClueEvery - time.Millisecond, ClueEvery, ClueEvery + 500*time.Millisecond,
 		ClueEvery + 999*time.Millisecond, 2*ClueEvery - time.Millisecond, 2 * ClueEvery, 2*ClueEvery + 900*time.Millisecond} {
 		g, _ := GradeAt(d, json.RawMessage(pick), since)

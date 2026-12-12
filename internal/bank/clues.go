@@ -33,11 +33,9 @@ const (
 	clueMax   = 110 // a clue: three of them, one under another, on a phone
 )
 
-// ClueWorth is what a right answer is worth after each number of clues: all of it (100 points) from the first, 60 from
-// the second, 30 from the third. Each is above what a guess before it is worth on average: a blind one of the four
-// options 25, one of two left 50; so the clue waited for always pays more than a gamble before it, and knowing sooner
-// more still. With 50 and 25 a blind guess at the first clue paid what the last one did.
-var ClueWorth = [ClueCount]float64{1, 0.6, 0.3}
+// ClueWorth is what a right answer is worth after each number of clues: all of it (100 points) from the first, 50 from
+// the second, 25 from the third (DECISIONS.md, „Points“: the owner's, so that every kind pays in steps of 25).
+var ClueWorth = [ClueCount]float64{1, 0.5, 0.25}
 
 func init() { register("clues", func() Question { return &Clues{} }) }
 

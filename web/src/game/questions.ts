@@ -1367,7 +1367,7 @@ function room(length: number): string {
   return out;
 }
 
-/** „Подсказки“: the clues one under another, each with what a right answer is worth by it (100, 60, 30 points: struck
+/** „Подсказки“: the clues one under another, each with what a right answer is worth by it (100, 50, 25 points: struck
  * through once the next is out). All of them have their place from the start, as tall as each clue will be (the view's
  * lengths, never its words): one still to come counts down in it, and comes out in it, so nothing on the screen moves.
  * The four options are there from the start: answer as soon as you know, for the most. */
