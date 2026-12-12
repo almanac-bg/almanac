@@ -86,7 +86,7 @@ var Rules = []Rule{
 	{Name: "closing", Says: "a hard number can close the day: it is an estimate (Bank.Estimate: a quantity with a unit, over 20, not a count of a list)", Hint: true, all: ruleClosing},
 	{Name: "easy-year", Says: "an easy number doesn't ask a year, unless a waiver names it a date everyone knows (1878): the year of a film or a death is a fan's", From: EasyYearSince, one: ruleEasyYear},
 	{Name: "rounding", Says: "a number's text doesn't say how to round („закръглено до сто метра“): closeness scores any number typed", From: RoundingSince, one: ruleRounding},
-	{Name: "tolerance", Says: "a number's tolerance follows the formula (Tolerance): a well-read guess scores about half", one: ruleTolerance},
+	{Name: "tolerance", Says: "a number's tolerance follows the formula (Tolerance): a well-read guess is about half the tolerance off", one: ruleTolerance},
 	{Name: "offset-scale", Says: "on an offset scale (°C, degrees, points, a rating) the tolerance is judged, never the formula's 3/10", From: AuditFrom, one: ruleOffsetScale},
 	{Name: "own-number", Says: "a number question's text or a name in it shows no number within the tolerance of its answer („Стоте дни“)", From: AuditFrom, one: ruleOwnNumber},
 	{Name: "order-gap", Says: "an order's measured values are 10% apart from their neighbours; exact ones (years, counts) only differ", one: ruleOrderGap},

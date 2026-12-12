@@ -168,9 +168,9 @@ type Dealt interface {
 // Graded is what an answer was worth.
 type Graded struct {
 	// Score runs from 0 (wrong) to 1 (perfect), its Points a hundred times that (DECISIONS.md, „Points“): a choice and
-	// a true-or-not 1 or 0; a number by how close it is (Closeness); an order, a match and a split by the share of their
-	// items or pairs in place (an order's or a match's from two of them: pieces); clues by how many of them the right
-	// answer waited for (ClueWorth).
+	// a true-or-not 1 or 0; a number by how close it is (numberScore: exact, very near or near); an order, a match and
+	// a split by the share of their items or pairs in place (an order's or a match's from two of them: pieces; a
+	// split's down to a quarter: quarters); clues by how many of them the right answer waited for (ClueWorth).
 	Score float64
 	// Right is whether it counts as a right answer: everything in place, a number from RightFrom, clues by any of them.
 	// It is what writes ink, and what mastery and the crowd count (never a partial score); short of it but worth
@@ -202,6 +202,10 @@ func share(right, n int) (score float64, all bool) {
 	}
 	return float64(right) / float64(n), right == n
 }
+
+// quarters is a score down to a quarter (0, 25, 50, 75 or 100 points), so that a day's points come in steps of 25
+// where a kind's parts don't (a split's six items: 17 each).
+func quarters(score float64) float64 { return math.Floor(score*4+1e-9) / 4 }
 
 // pieces is share for an order's items and a match's pairs, but one of them alone in place is worth nothing
 // (DECISIONS.md, „Points“): an order left as dealt, or pairs joined blindly, put one in place more often than not.

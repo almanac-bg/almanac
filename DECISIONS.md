@@ -70,11 +70,12 @@ packages' doc comments; this file holds only what must not drift.
       a 50/50 guess (50) less than the second clue.
     - **Order:** 25 for each item in its right place. **Match:** 25 for each right pair. Both from two of them only:
       one alone is 0, two 50, three 75 (the owner, 2026-12-12: an order sent as dealt, or pairs joined blindly, put
-      one in place more often than not). **Split:** each item in its right group is its share of 100 (six items: 17
-      each).
-    - **Number:** 100 × its closeness over the whole tolerance: exact is 100, half the tolerance off 50, the
-      tolerance's edge 0. The owner asked for points "within the allowed range", and the tolerance is that range:
-      what was „близо“ now pays by how close. „Вярно“ is still within a fifth of the tolerance (`bank.RightFrom`).
+      one in place more often than not). **Split:** each item in its right group is its share of 100, down to a quarter
+      (the owner, 2026-12-12: points come in steps of 25, never 17 a piece and a day of 653): 6 right 100, 5 75, 4 and
+      3 50, 2 25, 1 0.
+    - **Number** (the owner, 2026-12-12, in place of 100 × its closeness): the number itself (within half a step) is
+      100; very close, within a fifth of the tolerance (`bank.RightFrom`), 50 and right („Вярно“); close, anywhere
+      within the tolerance, 25 („близо“); past it 0. Points in steps, so a day adds up to a round number.
     - **What stays right or not:** ink, a player's mastery, the crowd's share and „Знаеше ли?“ count right answers
       only; „близо“ is any answer with points that isn't right. Ten right is still the perfect day, whatever the
       points. Every right answer sounds the same: nothing counts a row of them.

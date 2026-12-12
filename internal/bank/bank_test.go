@@ -220,9 +220,13 @@ func TestNumberGrading(t *testing.T) {
 		right, exact bool
 	}{
 		{"1878", 1, true, true},
-		{"1878.4", 1, true, true}, // onto the grid
-		{"1868", 0.5, false, false},
-		{"1882", 0.8, true, false},
+		{"1878.4", 1, true, true},    // onto the grid
+		{"1882", 0.5, true, false},   // within a fifth of the tolerance: right, „много близо“
+		{"1874", 0.5, true, false},   // either way
+		{"1883", 0.25, false, false}, // past a fifth: „близо“
+		{"1868", 0.25, false, false},
+		{"1897", 0.25, false, false}, // just inside the tolerance
+		{"1898", 0, false, false},    // its edge
 		{"1700", 0, false, false},
 		{"99999", 0, false, false},
 	} {
@@ -235,10 +239,16 @@ func TestNumberGrading(t *testing.T) {
 		t.Errorf("logged %s for a guess off the grid", g.Given)
 	}
 
-	// On a log scale a tolerance is a factor: twice too big with a tolerance of 4 is half off.
+	// On a log scale a tolerance is a factor: twice too big with a tolerance of 4 is half off, „близо“.
 	people := &Number{Head: Head{Type: "number"}, Answer: 1000, Step: 1, Scale: "log", Tolerance: 4}
-	if g := grade(t, people.Deal(0), `{"value":2000}`); g.Score < 0.499 || g.Score > 0.501 {
-		t.Errorf("twice too big scored %v", g.Score)
+	if c := people.Closeness(2000); c < 0.499 || c > 0.501 {
+		t.Errorf("twice too big is %v close", c)
+	}
+	if g := grade(t, people.Deal(0), `{"value":2000}`); g.Points() != 25 || g.Right {
+		t.Errorf("twice too big graded %+v", g)
+	}
+	if g := grade(t, people.Deal(0), `{"value":1100}`); g.Points() != 50 || !g.Right {
+		t.Errorf("a tenth too big graded %+v", g)
 	}
 	if g := grade(t, people.Deal(0), `{"value":250}`); g.Score != 0 {
 		t.Errorf("four times too small scored %v", g.Score)
@@ -635,7 +645,7 @@ func TestMatchDecoy(t *testing.T) {
 	}
 }
 
-// A split is right with every item in its group; each one there is worth its share.
+// A split is right with every item in its group; each one there is worth its share, down to a quarter.
 func TestSplitGrading(t *testing.T) {
 	q := &Split{Head: Head{Type: "split", Text: "Бозайник ли е?"}, Groups: [2]string{"Бозайник", "Не е бозайник"},
 		Items: []SplitItem{{"Делфин", 0}, {"Прилеп", 0}, {"Кит", 0}, {"Пингвин", 1}, {"Акула", 1}, {"Костенурка", 1}}}
@@ -659,16 +669,20 @@ func TestSplitGrading(t *testing.T) {
 		if !slices.Equal(rev.Sides, right) {
 			t.Fatalf("seed %d: revealed %v, right %v", seed, rev.Sides, right)
 		}
-		// One sent wrong, or one left where it is: not right, the other five worth theirs.
-		wrong := slices.Clone(right)
-		wrong[0] = 1 - wrong[0]
-		if g := grade(t, d, string(mustJSON(SplitAnswer{Sides: wrong}))); g.Right || g.Points() != 83 {
-			t.Fatalf("seed %d: one wrong graded %+v", seed, g)
+		// Each in its group its share, down to a quarter: 6 100, 5 75, 4 and 3 50, 2 25, 1 and none nothing.
+		for off, points := range []int{100, 75, 50, 50, 25, 0, 0} {
+			sides := slices.Clone(right)
+			for i := range off {
+				sides[i] = 1 - sides[i]
+			}
+			if g := grade(t, d, string(mustJSON(SplitAnswer{Sides: sides}))); g.Right != (off == 0) || g.Points() != points {
+				t.Fatalf("seed %d: %d wrong graded %+v, want %d points", seed, off, g, points)
+			}
 		}
 		left := slices.Clone(right)
 		left[5] = -1
 		g := grade(t, d, string(mustJSON(SplitAnswer{Sides: left})))
-		if g.Right || g.Points() != 83 {
+		if g.Right || g.Points() != 75 {
 			t.Fatalf("seed %d: one left graded %+v", seed, g)
 		}
 		// The log keeps the bank's order, whatever the deal.

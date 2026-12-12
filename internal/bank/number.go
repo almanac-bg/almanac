@@ -26,8 +26,29 @@ type Number struct {
 	Tail
 }
 
-// RightFrom is how close a number must be to count as a right answer.
+// RightFrom is how close a number must be to count as a right answer: within a fifth of the tolerance.
 const RightFrom = 0.8
+
+// A number is worth points in three steps, not by its closeness itself (DECISIONS.md, „Points“): the number itself
+// (Exact) is 100, a right answer short of it (from RightFrom: „много близо“) 50, any other within the tolerance
+// („близо“) 25. A day then adds up in whole steps of points, never 653.
+const (
+	NearScore     = 0.25
+	VeryNearScore = 0.5
+)
+
+// numberScore is what a guess of a closeness, exact or not, is worth.
+func numberScore(closeness float64, exact bool) float64 {
+	switch {
+	case exact:
+		return 1
+	case closeness >= RightFrom:
+		return VeryNearScore
+	case closeness > 0:
+		return NearScore
+	}
+	return 0
+}
 
 func init() { register("number", func() Question { return &Number{} }) }
 
@@ -169,14 +190,14 @@ func ruleAnchor(q Question) []string {
 	return nil
 }
 
-// The tolerance follows one formula at every difficulty (the owner's rule, 16 Nov 2026): a well-read guess scores
-// about half. Closeness falls from 1 to 0 over the tolerance, so half is half the tolerance away, and the tolerance is
-// twice how far off a well-read guess is:
+// The tolerance follows one formula at every difficulty (the owner's rule, 16 Nov 2026): a well-read guess is half
+// the tolerance off („близо“, 25 points; within a fifth of it is right, 50). Closeness falls from 1 to 0 over the
+// tolerance, and the tolerance is twice how far off a well-read guess is:
 //
-//   - a quantity on a linear scale: 3/10 of the answer (a guess 15% off scores half; within 6% counts right);
+//   - a quantity on a linear scale: 3/10 of the answer (a guess 15% off is half close; within 6% counts right);
 //   - a year: 3·∛(years since it), at least 3 (1939: 13; 1519: 24; 681: 33): a well-read person knows the recent
 //     closer than the distant;
-//   - a log scale: a factor of 3 (a guess √3 times off scores half);
+//   - a log scale: a factor of 3 (a guess √3 times off is half close);
 //   - an offset scale (°C, an angle, a rating's points: OffsetScale): none, a degree's or a point's worth has no
 //     proportion to the answer; judged, within OffsetShare of it (ruleOffsetScale).
 //
@@ -314,9 +335,10 @@ func (d *dealtNumber) Grade(answer json.RawMessage) (Graded, error) {
 		return Graded{}, errors.New("not a number")
 	}
 	guess := d.q.snap(*a.Value)
-	score := d.q.Closeness(guess)
+	near, exact := d.q.Closeness(guess), d.q.Exact(guess)
 	given := mustJSON(NumberAnswer{Value: guess})
-	return Graded{Score: score, Right: score >= RightFrom, Exact: d.q.Exact(guess), Given: given, Shown: given}, nil
+	return Graded{Score: numberScore(near, exact), Right: exact || near >= RightFrom, Exact: exact, Given: given,
+		Shown: given}, nil
 }
 
 func (d *dealtNumber) Reveal(c *Crowd) any {
