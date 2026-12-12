@@ -105,8 +105,12 @@ What the rules ask (the questions skill has the details):
   related` list so the new one doesn't tell another's. If the two facts truly say different things (one subject,
   two facts), waive it on the newer one, the `why` saying the two facts.
 - **rounding** (a number's text says how to round): drop the words („, закръглено до сто метра“, „(с точност до
-  десети)“) and make the answer the value its source gives (Титикака 3 812 м, not 3 800), with the step of that
-  precision and the tolerance by the formula again. Keep the unit the text names („Колко хиляди души…“ stays, its
+  десети)“). Then, by what the sources say: **one sure figure** (Ком 2 016 м; a half marathon 21,1 км), ask plainly
+  and make the answer that figure, the step its precision; **figures that differ, or a value only ever approximate**
+  (Титикака: 3 810 or 3 812 м; a population estimate, a depth, an area), ask with „около“ („Около колко метра над
+  морското равнище е езерото Титикака?“) and keep a round answer that every source rounds to (3 800), or pin the
+  source and give its figure („според преброяването от 2021 г.“). Never an exact answer that another reliable source
+  contradicts: the player who checks must find it true as asked. The tolerance by the formula again. Keep the unit the text names („Колко хиляди души…“ stays, its
   answer in thousands to the step the source allows). What it asks changed: `changed` is today.
 - **easy-year** (an easy number asks a year): judge it by the rubric. A date three adults in four know within ±2
   years (one taught in school or lived through: 1878, 1944, 1989, the euro in 2026) is waived, the `why` saying why
