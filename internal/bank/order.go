@@ -190,7 +190,7 @@ type OrderAnswer struct {
 	Order []int `json:"order"`
 }
 
-// Grade: an order is right with every item in its place, and wrong otherwise (Score 1 or 0): never „близо“.
+// Grade: an order is right with every item in its place; two of them in place are worth half (pieces).
 func (d *dealtOrder) Grade(answer json.RawMessage) (Graded, error) {
 	var a OrderAnswer
 	if err := strictJSON(answer, &a); err != nil {
@@ -209,7 +209,7 @@ func (d *dealtOrder) Grade(answer json.RawMessage) (Graded, error) {
 		seen[shown] = true
 		bank[i] = d.order[shown]
 	}
-	// Each item in its place is its share (DECISIONS.md, „Points“): with four, three in place can't be, so 0, 25, 50 or
+	// Each item in its place is its share, from two of them (pieces): with four, three in place can't be, so 0, 50 or
 	// 100.
 	right := 0
 	for i, b := range d.q.right() {
@@ -218,7 +218,7 @@ func (d *dealtOrder) Grade(answer json.RawMessage) (Graded, error) {
 		}
 	}
 	g := Graded{Given: mustJSON(OrderAnswer{Order: bank}), Shown: mustJSON(OrderAnswer{Order: a.Order})}
-	g.Score, g.Right = share(right, n)
+	g.Score, g.Right = pieces(right, n)
 	return g, nil
 }
 

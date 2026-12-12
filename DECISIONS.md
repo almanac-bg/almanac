@@ -68,8 +68,10 @@ packages' doc comments; this file holds only what must not drift.
     - **Clues:** 100 at the first clue, 60 at the second, 30 at the third. The owner proposed 100/50/25 and asked for
       better: a blind guess among four is worth 25, so the last clue has to pay more than guessing at the first, and
       a 50/50 guess (50) less than the second clue.
-    - **Order:** 25 for each item in its right place. **Match:** 25 for each right pair. **Split:** each item in its
-      right group is its share of 100 (six items: 17 each).
+    - **Order:** 25 for each item in its right place. **Match:** 25 for each right pair. Both from two of them only:
+      one alone is 0, two 50, three 75 (the owner, 2026-12-12: an order sent as dealt, or pairs joined blindly, put
+      one in place more often than not). **Split:** each item in its right group is its share of 100 (six items: 17
+      each).
     - **Number:** 100 × its closeness over the whole tolerance: exact is 100, half the tolerance off 50, the
       tolerance's edge 0. The owner asked for points "within the allowed range", and the tolerance is that range:
       what was „близо“ now pays by how close. „Вярно“ is still within a fifth of the tolerance (`bank.RightFrom`).

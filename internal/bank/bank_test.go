@@ -250,7 +250,7 @@ func TestNumberGrading(t *testing.T) {
 	}
 }
 
-// An order deals all four of its items, never in their right order, and is right or not: no „близо“.
+// An order deals all four of its items, never in their right order; two or more in place are worth their share.
 func TestOrderGrading(t *testing.T) {
 	q := &Order{Head: Head{Type: "order"}, Direction: "asc", Items: []OrderItem{
 		{"Съединението", 1885}, {"Априлското въстание", 1876}, {"Балканската война", 1912}, {"Независимостта", 1908},
@@ -290,15 +290,16 @@ func TestOrderGrading(t *testing.T) {
 				t.Fatalf("%s shown with %v", items[i], v)
 			}
 		}
-		// Every other order is not right, each item in its place worth its share: one pair swapped 50 points, all of
-		// them moved none.
+		// Every other order is not right, each item in its place worth its share from two of them: one pair swapped
+		// 50 points, three turned round with one in place none, all of them moved none.
 		swapped := slices.Clone(order)
 		swapped[0], swapped[1] = swapped[1], swapped[0]
+		oneIn := []int{order[0], order[2], order[3], order[1]}
 		turned := []int{order[1], order[2], order[3], order[0]}
 		for _, other := range []struct {
 			order  []int
 			points int
-		}{{swapped, 50}, {turned, 0}} {
+		}{{swapped, 50}, {oneIn, 0}, {turned, 0}} {
 			answer, _ := json.Marshal(OrderAnswer{Order: other.order})
 			if g := grade(t, d, string(answer)); g.Right || g.Points() != other.points {
 				t.Fatalf("seed %d: %v graded %+v, want %d points", seed, other.order, g, other.points)
@@ -534,7 +535,7 @@ func TestTrueFalseGrading(t *testing.T) {
 	}
 }
 
-// A match is right or not: every pair joined right, or nothing: no „близо“ (the number's alone), no part of a score.
+// A match is right with every pair joined right; two or more pairs are worth their share, one alone nothing.
 func TestMatchGrading(t *testing.T) {
 	q := &Match{Head: Head{Type: "match", Text: "Свържи:"}, Pairs: []MatchPair{
 		{"Франция", "Париж"}, {"Италия", "Рим"}, {"Испания", "Мадрид"}, {"Гърция", "Атина"},
@@ -567,6 +568,14 @@ func TestMatchGrading(t *testing.T) {
 		partial[3] = -1
 		if g := grade(t, d, string(mustJSON(MatchAnswer{Pairs: partial}))); g.Right || g.Points() != 75 {
 			t.Fatalf("seed %d: one left out graded %+v", seed, g)
+		}
+		alone := []int{right[0], -1, -1, -1}
+		if g := grade(t, d, string(mustJSON(MatchAnswer{Pairs: alone}))); g.Right || g.Points() != 0 {
+			t.Fatalf("seed %d: one pair alone graded %+v", seed, g)
+		}
+		ring := []int{right[0], right[2], right[3], right[1]}
+		if g := grade(t, d, string(mustJSON(MatchAnswer{Pairs: ring}))); g.Right || g.Points() != 0 {
+			t.Fatalf("seed %d: one pair right among four joined graded %+v", seed, g)
 		}
 	}
 	d := q.Deal(1)
