@@ -260,7 +260,8 @@ func TestNumberGrading(t *testing.T) {
 	}
 }
 
-// An order deals all four of its items, never in their right order; two or more in place are worth their share.
+// An order deals all four of its items, one in its place at most, so sent as dealt it's worth nothing; two or more in
+// place are worth their share.
 func TestOrderGrading(t *testing.T) {
 	q := &Order{Head: Head{Type: "order"}, Direction: "asc", Items: []OrderItem{
 		{"Съединението", 1885}, {"Априлското въстание", 1876}, {"Балканската война", 1912}, {"Независимостта", 1908},
@@ -315,13 +316,17 @@ func TestOrderGrading(t *testing.T) {
 				t.Fatalf("seed %d: %v graded %+v, want %d points", seed, other.order, g, other.points)
 			}
 		}
-		// Left as dealt, it's never right: the deal is never in order already.
-		if slices.Equal(order, []int{0, 1, 2, 3}) {
-			t.Fatalf("seed %d dealt the right order", seed)
+		// Left as dealt, it's worth nothing: one in its place at most.
+		if g := grade(t, d, `{"order":[0,1,2,3]}`); g.Points() != 0 {
+			t.Fatalf("seed %d: sent as dealt graded %+v", seed, g)
+		}
+		// The logged answer shown again as the deal shows it is the answer given.
+		if again, err := d.(Reshower).Reshow(g.Given); err != nil || string(again) != string(answer) {
+			t.Fatalf("seed %d: %s reshown as %s (%v)", seed, answer, again, err)
 		}
 	}
-	// Every arrangement but the right one comes up: 23 of 24.
-	if len(deals) != 23 {
+	// Every arrangement with one in place at most comes up: 9 with none, 8 with one.
+	if len(deals) != 17 {
 		t.Errorf("400 seeds dealt %d arrangements", len(deals))
 	}
 	d := q.Deal(3)

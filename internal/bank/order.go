@@ -154,11 +154,21 @@ func (q *Order) right() []int {
 // 2026-11-23: three of them were dealt from 21 Nov), but never in their right order already: „Готово“ untouched is
 // never right. An order is right or not („близо“ is the number's alone): one arrangement of 24. A seed whose deal is in
 // order takes the next that isn't, still from the seed alone, so the day's deal is the same for everyone.
+//
+// It's dealt with one item in its place at most, never in order: an order sent as dealt is worth nothing (pieces
+// counts two in place). A seed whose first shuffle did that deals as it always did; one that put two in place
+// (6 of the 24) deals anew, so a game gone over since shows its answer by the bank's items (Reshow).
 func (q *Order) Deal(seed uint64) Dealt {
 	right := q.right()
 	for try := uint64(0); ; try++ {
 		order := shuffle(seed+try*0x9e3779b97f4a7c15, len(q.Items))
-		if len(order) < 2 || !slices.Equal(order, right) {
+		in := 0
+		for i, b := range order {
+			if b == right[i] {
+				in++
+			}
+		}
+		if len(order) < 2 || in < 2 {
 			return &dealtOrder{q: q, order: order}
 		}
 	}
@@ -220,6 +230,28 @@ func (d *dealtOrder) Grade(answer json.RawMessage) (Graded, error) {
 	g := Graded{Given: mustJSON(OrderAnswer{Order: bank}), Shown: mustJSON(OrderAnswer{Order: a.Order})}
 	g.Score, g.Right = pieces(right, n)
 	return g, nil
+}
+
+// Reshow is an answer logged in the bank's terms (Graded.Given) as this deal shows it: a game's answer gone over
+// after its deal changed lines up with the items as they're shown now.
+func (d *dealtOrder) Reshow(given json.RawMessage) (json.RawMessage, error) {
+	var a OrderAnswer
+	if err := strictJSON(given, &a); err != nil {
+		return nil, err
+	}
+	shownAt := make(map[int]int, len(d.order))
+	for i, b := range d.order {
+		shownAt[b] = i
+	}
+	shown := make([]int, len(a.Order))
+	for i, b := range a.Order {
+		at, ok := shownAt[b]
+		if !ok {
+			return nil, errors.New("an order lists every item once")
+		}
+		shown[i] = at
+	}
+	return mustJSON(OrderAnswer{Order: shown}), nil
 }
 
 func (d *dealtOrder) Reveal(c *Crowd) any {

@@ -845,16 +845,17 @@ func (g *Game) Review(ctx context.Context, userID, runID int64) ([]Reviewed, err
 			return nil, ErrReviewOver
 		}
 	}
-	rows, err := g.DB.Read.QueryContext(ctx, `SELECT n, shown, score, is_right FROM answers WHERE run_id = ? ORDER BY n`, r.id)
+	rows, err := g.DB.Read.QueryContext(ctx, `SELECT n, shown, given, score, is_right FROM answers WHERE run_id = ? ORDER BY n`, r.id)
 	if err != nil {
 		return nil, err
 	}
 	var all []Reviewed
+	logged := map[int]json.RawMessage{} // the answers in the bank's terms, for a deal that shows them anew (Reshower)
 	for rows.Next() {
 		var it Reviewed
-		var shown sql.NullString
+		var shown, given sql.NullString
 		var score float64
-		if err := rows.Scan(&it.N, &shown, &score, &it.Right); err != nil {
+		if err := rows.Scan(&it.N, &shown, &given, &score, &it.Right); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -862,6 +863,9 @@ func (g *Game) Review(ctx context.Context, userID, runID int64) ([]Reviewed, err
 		it.Given = json.RawMessage("null")
 		if shown.Valid {
 			it.Given = json.RawMessage(shown.String)
+		}
+		if given.Valid {
+			logged[it.N] = json.RawMessage(given.String)
 		}
 		all = append(all, it)
 	}
@@ -874,6 +878,12 @@ func (g *Game) Review(ctx context.Context, userID, runID int64) ([]Reviewed, err
 		d, ok := g.deal(g.DB.Read, r.picks[it.N])
 		if !ok {
 			continue // gone from the bank since
+		}
+		// An order dealt anew since (bank.Order.Deal) shows the answer by its items, not by where they were shown.
+		if re, ok := d.(bank.Reshower); ok && logged[it.N] != nil {
+			if shown, err := re.Reshow(logged[it.N]); err == nil {
+				it.Given = shown
+			}
 		}
 		// An answer the question as dealt now can't take (its kind or its deal changed under it: an order of three
 		// before all four were dealt again) would show a question with an answer it never had: passed over too.

@@ -165,6 +165,12 @@ type Dealt interface {
 	Reveal(*Crowd) any
 }
 
+// Reshower is a deal that shows an answer logged in the bank's terms (Graded.Given) as it deals now: one whose deal
+// has changed since a game still gone over (an order: Order.Deal).
+type Reshower interface {
+	Reshow(given json.RawMessage) (json.RawMessage, error)
+}
+
 // Graded is what an answer was worth.
 type Graded struct {
 	// Score runs from 0 (wrong) to 1 (perfect), its Points a hundred times that (DECISIONS.md, „Points“): a choice and
