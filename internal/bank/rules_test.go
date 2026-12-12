@@ -122,6 +122,12 @@ func TestRulesOfAQuestion(t *testing.T) {
 		{"answer-word", choice("a", "Кой е този водопад?", "Ниагарският водопад", "Водопадът Виктория", "Игуасу", "Анхел"), false},
 		{"answer-word", &Clues{Head: Head{ID: "a", Type: "clues", Text: "Коя е тази организация?"}, Answer: "Лекари без граници",
 			Wrong: []string{"Червеният кръст", "УНИЦЕФ", "Амнести"}, Clues: []string{"Основават я френски лекари.", "Втора.", "Трета."}}, true},
+		{"clue-option", &Clues{Head: Head{ID: "a", Type: "clues", Text: "Кой е този град?"}, Answer: "Ямбол",
+			Wrong: []string{"Сливен", "Хасково", "Стара Загора"}, Clues: []string{"Край него е Кабиле.", "Има безистен.", "Областен град е между Сливен и Елхово."}}, true},
+		{"clue-option", &Clues{Head: Head{ID: "a", Type: "clues", Text: "Кой е този град?"}, Answer: "Ямбол",
+			Wrong: []string{"Сливен", "Хасково", "Стара Загора"}, Clues: []string{"Край него е Кабиле.", "Има безистен.", "Стои на Тунджа, южно от Стара планина."}}, false},
+		{"clue-option", &Clues{Head: Head{ID: "a", Type: "clues", Text: "Кое е това животно?"}, Answer: "Тюлен",
+			Wrong: []string{"Морски лъв", "Морж", "Делфин"}, Clues: []string{"Ловува край морска гъба.", "Втора.", "Трета."}}, false},
 		{"dated", plain("a"), false},
 		{"dated", func() Question {
 			q := plain("a")

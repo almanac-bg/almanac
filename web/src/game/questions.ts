@@ -4,7 +4,7 @@
 import { append, type Child, effect, h, listen, onCleanup, type Signal, signal } from "../lib/dom.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { play } from "../lib/sound.ts";
-import { hyphenate, keepShort, listWords, withWord } from "../lib/words.ts";
+import { hyphenate, keepShort, withWord } from "../lib/words.ts";
 import { formatNumber, formatValue, type VerdictKind } from "../ui.ts";
 import { percent, rare, withOwn } from "./numbers.ts";
 import { optionSizes, overSizes } from "./sizes.ts";
@@ -1356,9 +1356,21 @@ function split(view: SplitView, submit: (a: Answer) => void, locked: Signal<bool
   };
 }
 
+/** A clue's room: as many letters as it has, in words of a usual length, to take the lines it will (unseen). */
+function room(length: number): string {
+  const sizes = [6, 4, 8, 5, 7, 3, 6];
+  let out = "";
+  for (let i = 0; out.length < length; i++) {
+    const n = Math.min(sizes[i % sizes.length] ?? 6, length - out.length);
+    out += (out ? " " : "") + "н".repeat(Math.max(n - (out ? 1 : 0), 1));
+  }
+  return out;
+}
+
 /** „Подсказки“: the clues one under another, each with what a right answer is worth by it (100, 60, 30 points: struck
- * through once the next is out); the ones still to come count down. The four options are there from the start:
- * answer as soon as you know, for the most. */
+ * through once the next is out). All of them have their place from the start, as tall as each clue will be (the view's
+ * lengths, never its words): one still to come counts down in it, and comes out in it, so nothing on the screen moves.
+ * The four options are there from the start: answer as soon as you know, for the most. */
 function clues(
   view: CluesView,
   submit: (a: Answer) => void,
@@ -1374,33 +1386,32 @@ function clues(
     else if (said) said.textContent = s;
   };
   const born = performance.now() - view.sinceMs; // when the question showed, on this screen's clock
-  const rows = Array.from({ length: view.total }, (_, i) =>
+  const words = Array.from({ length: view.total }, () => h("span", { class: "clue-text" }) as HTMLElement);
+  const rows = words.map((text, i) =>
     h(
       "li",
       { class: "clue" },
       h("span", { class: "clue-worth", title: "точки" }, String(view.worth?.[i] ?? i + 1)),
-      h("span", { class: "clue-text" }),
+      // The clue's room (as long as the clue, unseen) and, in the same place, the clue or the time to it.
+      h(
+        "span",
+        { class: "clue-body" },
+        h("span", { class: "clue-room", "aria-hidden": "true" }, room(view.lengths?.[i] ?? 0)),
+        text,
+      ),
     ),
   );
   const list = h("ol", { class: "clues" }, rows);
-  // The clues still to come, in one line under those out: „Още 2 подсказки: след 10 с и 20 с“.
-  const coming = h("p", { class: "clues-next" });
   const paint = (all?: string[]) => {
     const out = all ?? now.clues;
     const elapsed = performance.now() - born;
-    const when: string[] = [];
     rows.forEach((row, i) => {
       const text = out[i];
-      row.hidden = text === undefined;
-      row.className = `clue${!all && i === out.length - 1 ? " now" : all ? "" : " past"}`;
-      (row.lastChild as HTMLElement).textContent = text ?? "";
-      if (text !== undefined) return;
+      const later = text === undefined;
+      row.className = `clue${later ? " later" : !all && i === out.length - 1 ? " now" : all ? "" : " past"}`;
       const left = Math.ceil(((now.stepsMs[i] ?? 0) - elapsed) / 1000);
-      when.push(left > 0 ? `${left}\u00a0с` : "миг");
+      (words[i] as HTMLElement).textContent = !later ? text : left > 0 ? `след ${left}\u00a0с` : "след миг";
     });
-    const n = when.length;
-    coming.hidden = n === 0;
-    coming.textContent = `Още ${n === 1 ? "1 подсказка" : `${n} подсказки`}: след ${listWords(when)}`;
   };
   paint();
   // Shown only (display), the clues still come: it's never locked out of them by an answer of its own.
@@ -1429,7 +1440,7 @@ function clues(
   );
   if (!display) answerKeys(buttons, locked);
   return {
-    node: h("div", { class: "stack" }, list, coming, said, h("div", { class: "options choices" }, buttons)),
+    node: h("div", { class: "stack" }, list, said, h("div", { class: "options choices" }, buttons)),
     pending: () => null,
     update(next) {
       if (next.type !== "clues" || next.clues.length <= now.clues.length || !open()) return;

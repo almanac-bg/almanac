@@ -93,6 +93,7 @@ var Rules = []Rule{
 	{Name: "number-rank", Says: "across the bank and a category, a choice of numbers has its answer about as often at each of the four ranks, not mostly in the middle", Hint: true, all: ruleNumberRank},
 	{Name: "long-answer", Says: "the answer isn't much longer than every wrong option", Hint: true, one: ruleLongAnswer},
 	{Name: "answer-word", Says: "no clue, and no question text, shares a word with the answer that the wrong options don't", one: ruleAnswerWord},
+	{Name: "clue-option", Says: "no clue names a wrong option: it would rule that option out for nothing („между Сливен и Елхово“ with Сливен an option)", Hint: true, one: ruleClueOption},
 	{Name: "dated", Says: "a question for a day (on) has its day's line (day), ending in a period and naming the date, unless its text names it", one: ruleDated},
 	{Name: "own-date", Says: "a true-or-not for a day names no date and isn't about the day itself, nor has a choice for a day its date for the answer: dealt on it, it would answer itself", one: ruleOwnDate},
 	{Name: "decoy", Says: "a match has a decoy", one: ruleDecoy},

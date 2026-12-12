@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
+	"unicode/utf8"
 )
 
 // Clues is „Подсказки“: three clues to one answer, from the hardest to the easiest, and four options from the start.
@@ -127,8 +128,10 @@ func (d *dealtClues) ViewAt(since time.Duration) any {
 		steps[i] = s.Milliseconds()
 	}
 	worth := make([]int, len(d.q.Clues))
-	for i := range worth {
+	lengths := make([]int, len(d.q.Clues))
+	for i, c := range d.q.Clues {
 		worth[i] = Points(ClueWorth[min(i, ClueCount-1)])
+		lengths[i] = utf8.RuneCountInString(c)
 	}
 	return struct {
 		view
@@ -138,10 +141,13 @@ func (d *dealtClues) ViewAt(since time.Duration) any {
 		// SinceMs is how long the question had shown when this view was made: the screen counts to the next clue.
 		SinceMs int64 `json:"sinceMs"`
 		// Worth is what a right answer is worth by each clue (ClueWorth, in points): the screen shows it by the clue.
-		Worth   []int    `json:"worth"`
+		Worth []int `json:"worth"`
+		// Lengths are each clue's letters, those to come too (never their words): the screen keeps each one's room
+		// from the start, so that a clue coming out moves nothing on it.
+		Lengths []int    `json:"lengths"`
 		Choices []string `json:"choices"`
 	}{viewOf(&d.q.Head, &d.q.Tail), d.q.Clues[:min(out, len(d.q.Clues))], len(d.q.Clues), steps, since.Milliseconds(),
-		worth, shown}
+		worth, lengths, shown}
 }
 
 // Grade is the answer as if it came with the first clue: GradeAt knows when it came.

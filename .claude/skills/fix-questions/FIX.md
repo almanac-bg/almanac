@@ -119,6 +119,8 @@ What the rules ask (the questions skill has the details):
   checkers of the first chunks (11 Dec 2026) caught most, in fixes that read well:
   - **a clue only one option fits by its kind:** „the fish that give it“ with caviar the only fish product of the
     four; read each clue against all four options, not only the answer;
+  - **a clue that names a wrong option** („Областен град е между Сливен и Елхово.“ with Сливен an option): it rules
+    that option out for nothing (the `clue-option` hint finds most);
   - **the grammar of a clue:** „в нея“, „тя“, „родена е“ under „Кое е това ястие?“ leaves only the options of that
     gender; write a clue every option could take in its grammar;
   - **a new clue or fact that gives another question away or retells its fact:** a year, a party, an office another
