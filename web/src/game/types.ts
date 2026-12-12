@@ -227,11 +227,8 @@ export interface Score {
   name: string;
   /** The player's tag: a link to their profile. */
   tag?: string;
-  rights: number;
-  /** The game's score (play.Score.Points), out of 100 for each of `of`. */
+  /** The game's score (play.Score.Points), out of 100 for each of the day's questions that count. */
   points: number;
-  /** How many questions the game is of: the day's that count (ten, but for one that counts for nobody). */
-  of: number;
   /** The row's place on its board (play.Score.Place): shared by those of as many points. */
   place?: number;
   me?: boolean;
@@ -243,14 +240,12 @@ export interface Score {
 export interface Board {
   day: string;
   players: number;
-  /** How many of the day's questions count (ten, but for one that counts for nobody): what `average` is out of. */
-  of: number;
   top: Score[];
   place?: number;
   mine?: Score;
   /** The day's points on average, whole, once ten have played it. */
   average?: number;
-  /** How many played the day to each hundred of points (0 under 100, … `of` for all of them), once ten have (people
+  /** How many played the day to each hundred of points (0 under 100, … the last for all of them right), once ten have (people
    * only). */
   spread?: number[];
 }

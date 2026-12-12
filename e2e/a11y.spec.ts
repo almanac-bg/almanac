@@ -123,7 +123,6 @@ for (const scheme of ["light", "dark"] as const) {
     const side = (name: string, tag: string, rights: number[]) => ({
       name,
       tag,
-      rights: rights.filter((p) => p === 1).length,
       points: rights.reduce((n, p) => n + (p === 1 ? 100 : p === 2 ? 50 : 0), 0),
       done: true,
       look: { avatar: "hare" },

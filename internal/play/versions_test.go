@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	mrand "math/rand/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,8 +14,6 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 	"github.com/almanac-bg/almanac/internal/store"
 )
-
-func newRand() *mrand.Rand { return mrand.New(mrand.NewPCG(1, 2)) }
 
 // editedSample is the sample bank with some of its questions edited (edit is given each, as JSON, by id): the bank as
 // a reload brings it.

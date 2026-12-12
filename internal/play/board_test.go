@@ -33,7 +33,7 @@ func TestBoardKeptAWhile(t *testing.T) {
 	// Bo finishes ahead of Ana after the count: Bo sees their game first, and their place, at once.
 	day(bo, 9)
 	b, err := w.g.BoardOf(ctx, today, bo)
-	if err != nil || b.Players != 2 || len(b.Top) != 2 || !b.Top[0].Me || b.Top[0].Rights != 9 || b.Place != 1 ||
+	if err != nil || b.Players != 2 || len(b.Top) != 2 || !b.Top[0].Me || b.Top[0].Points != 9*bank.MaxPoints || b.Place != 1 ||
 		b.Mine == nil || b.Top[1].Me {
 		t.Fatalf("the day as Bo sees it, just played: %+v %v", b, err)
 	}

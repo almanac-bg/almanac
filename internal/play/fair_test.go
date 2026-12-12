@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/almanac-bg/almanac/internal/bank"
 )
 
 // scriptPace is a script's: every answer in 50 ms.
@@ -138,7 +140,7 @@ func TestScriptedDayIsTheirsAlone(t *testing.T) {
 	// The script's player sees the day as any day: all three, and first place, their own.
 	b, err = w.g.BoardOf(ctx, today, bot)
 	if err != nil || b.Players != 3 || len(b.Top) != 3 || !b.Top[0].Me || b.Place != 1 || b.Mine == nil ||
-		b.Mine.Rights != Length {
+		b.Mine.Points != Length*bank.MaxPoints {
 		t.Fatalf("the day as the script's player sees it: %+v %v", b, err)
 	}
 	// Friends: the script's day is in no friend's board, and in its player's own.

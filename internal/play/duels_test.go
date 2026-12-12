@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/almanac-bg/almanac/internal/bank"
 	"github.com/almanac-bg/almanac/internal/store"
 )
 
@@ -106,7 +108,7 @@ func TestFriendDuel(t *testing.T) {
 		t.Fatalf("Ana's duels once sent: %+v", d)
 	}
 	db, _ := w.g.DuelsOf(ctx, bo)
-	if len(db.Yours) != 1 || db.Yours[0].Until != store.Ms(w.clock.now().Add(DuelFor)) || db.Yours[0].Opponent.Rights != 0 ||
+	if len(db.Yours) != 1 || db.Yours[0].Until != store.Ms(w.clock.now().Add(DuelFor)) || db.Yours[0].Opponent.Points != 0 ||
 		db.Yours[0].First {
 		t.Fatalf("Bo's duels once sent: %+v", db)
 	}
@@ -115,7 +117,7 @@ func TestFriendDuel(t *testing.T) {
 	}
 	// Bo's turn: nothing of how Ana's answers went before he plays them (they come with his run, as far as he goes).
 	d, err := w.g.DuelOf(ctx, bo, id)
-	if err != nil || d.State != DuelYours || len(d.Opponent.Marks) != 0 || d.Opponent.Rights != 0 || len(d.You.Marks) != 0 {
+	if err != nil || d.State != DuelYours || len(d.Opponent.Marks) != 0 || d.Opponent.Points != 0 || len(d.You.Marks) != 0 {
 		t.Fatalf("Bo's turn: %+v %v", d, err)
 	}
 
@@ -135,7 +137,7 @@ func TestFriendDuel(t *testing.T) {
 	}
 	d, err = w.g.DuelOf(ctx, ana, id)
 	if err != nil || d.State != DuelWon || d.Record == nil ||
-		*d.Record != (Record{Won: 1}) || len(d.Opponent.Marks) != Length || d.You.Rights != Length {
+		*d.Record != (Record{Won: 1}) || len(d.Opponent.Marks) != Length || d.You.Points != Length*bank.MaxPoints {
 		t.Fatalf("Ana's result: %+v %v", d, err)
 	}
 	if db, _ = w.g.DuelsOf(ctx, bo); len(db.Played) != 1 || db.Played[0].State != DuelLost ||
@@ -305,7 +307,7 @@ func TestDuelLapses(t *testing.T) {
 		t.Fatalf("a lapsed duel played: %v", err)
 	}
 	// Three right and the rest not played beat ten wrong.
-	if d, _ := w.g.DuelOf(ctx, bo, halfway); d.State != DuelWon || d.You.Rights != 3 {
+	if d, _ := w.g.DuelOf(ctx, bo, halfway); d.State != DuelWon || d.You.Points != 3*bank.MaxPoints {
 		t.Fatalf("Bo's half-played duel: %+v", d)
 	}
 	if there, _ := w.g.DuelExists(ctx, left); there {
@@ -505,7 +507,7 @@ func TestDuelEndsWithItsWeek(t *testing.T) {
 	if d, _ := w.g.DuelOf(ctx, bo, unbegun); d.State != DuelExpired || d.Lapsed != "you" {
 		t.Fatalf("the duel never begun: %+v", d)
 	}
-	if d, _ := w.g.DuelOf(ctx, bo, begun); d.State != DuelWon || d.You.Rights != 3 || !d.You.Done {
+	if d, _ := w.g.DuelOf(ctx, bo, begun); d.State != DuelWon || d.You.Points != 3*bank.MaxPoints || !d.You.Done {
 		t.Fatalf("the duel begun, as it stood: %+v", d)
 	}
 	if news := h.take(); len(news) != 0 {
@@ -561,8 +563,8 @@ func TestDuelEvenIsADraw(t *testing.T) {
 		}
 		w.playSide(bo, id, repeat(w.right, Length))
 		d, err := w.g.DuelOf(ctx, bo, id)
-		if err != nil || d.You.Rights != d.Opponent.Rights {
-			t.Fatalf("not the same score: %+v (%v)", d, err)
+		if err != nil || !d.You.Done || !d.Opponent.Done {
+			t.Fatalf("not both played: %+v (%v)", d, err)
 		}
 		return d
 	}
@@ -651,7 +653,7 @@ func TestUnfriendEndsTheirDuels(t *testing.T) {
 	if _, err := w.g.PlayDuel(ctx, bo, sent); !errors.Is(err, ErrDuelOver) {
 		t.Fatalf("a duel played after unfriending: %v", err)
 	}
-	if d, _ := w.g.DuelOf(ctx, bo, halfway); d.State != DuelWon || d.You.Rights != 3 {
+	if d, _ := w.g.DuelOf(ctx, bo, halfway); d.State != DuelWon || d.You.Points != 3*bank.MaxPoints {
 		t.Fatalf("the duel half-played: %+v", d)
 	}
 	if there, _ := w.g.DuelExists(ctx, unsent); there {
@@ -703,7 +705,7 @@ func TestDuelsPlayedByPage(t *testing.T) {
 		}
 		all = append(all, ids(p.Duels)...)
 	}
-	if len(all) != n || !slices.IsSortedFunc(all, func(a, b int64) int { return cmpInt(int(b), int(a)) }) {
+	if len(all) != n || !slices.IsSortedFunc(all, func(a, b int64) int { return cmp.Compare(b, a) }) {
 		t.Fatalf("all the pages: %v", all)
 	}
 	if p, _ := w.g.DuelsPlayed(ctx, ana, 9); p.Page != 3 || len(p.Duels) != 3 {

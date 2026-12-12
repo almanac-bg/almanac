@@ -31,7 +31,6 @@ export interface DuelMark {
 export interface Side {
   name: string;
   tag?: string;
-  rights: number;
   /** The side's score (play.DuelSide.Points): more wins, the same is a draw. */
   points: number;
   done: boolean;

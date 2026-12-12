@@ -417,21 +417,3 @@ export function faceSpec(n: number): Spec {
   const [turn, mirror] = (orients[c] as [number, boolean][])[o] as [number, boolean];
   return { c, a, b, z: paints.filter((x) => x !== a && x !== b)[z] as string, turn, mirror, t, v: prng(n + 1)() };
 }
-
-/** A face's number from its parts (for a face kept from before numbers): -1 if there is none. */
-export function faceNumber(s: Pick<Spec, "c" | "a" | "b" | "z" | "turn" | "mirror" | "t">): number {
-  return faces().findIndex(([c, p, z, o, t]) => {
-    const pair = pairs[p >> 1] as [string, string];
-    const [a, b] = p & 1 ? [pair[1], pair[0]] : pair;
-    const [turn, mirror] = (orients[c] as [number, boolean][])[o] as [number, boolean];
-    return (
-      c === s.c &&
-      a === s.a &&
-      b === s.b &&
-      t === s.t &&
-      turn === s.turn &&
-      mirror === s.mirror &&
-      paints.filter((x) => x !== a && x !== b)[z] === s.z
-    );
-  });
-}

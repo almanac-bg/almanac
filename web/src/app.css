@@ -6078,15 +6078,9 @@
     font: 900 calc(14px + 0.875rem) / 1 var(--font-sans);
   }
 
-  /* „от“ as big as the 10 beside it. */
+  /* „точки“ in the type of the number beside it, not a word's smaller one. */
   .score-of > .num-word:first-child {
     font-size: 1em;
-  }
-
-  .score-close {
-    flex-basis: 100%;
-    padding-top: 6px;
-    font: 800 0.9375rem / 1.2 var(--font-sans);
   }
 
   /* On the sheet, a hollow or a half tile is see-through: a faint wash of white, its line in the sheet's ink, faded,
