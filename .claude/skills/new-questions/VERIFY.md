@@ -37,7 +37,8 @@ Your prompt gives you: `<skill>` (this folder), `<repo>` (the game's code), `<ba
    count (episodes, seats, a council's members, prize money, works, goals, awards, times): such a number is a DROP or
    a FIX. An easy true-or-not that nobody could miss (a truism, not a misconception) is a FIX. **The category:** it belongs under its category
    (a player of the category expects it there). Orders: exact values, measured ones
-   10% apart. Matches: one right per left, a tempting decoy that fits no left. Splits: every item in its group only,
+   10% apart. Matches: one right per left, a tempting decoy that fits no left, no pair joined by a word its sides share
+   (Германий — Германия). Splits: every item in its group only, none sorted by a word of its group's name,
    under every source. Clues: every clue true of the answer only, none
    naming it nor any wrong option (that rules the option out for nothing: „между Сливен и Елхово“ with Сливен an option), the hardest first and the last one enough for most; the wrong options fit the first clue's kind.
 5. **The difficulty** fits the rubric for players in Bulgaria. Relabel only within the plan's cells: a question that

@@ -220,6 +220,24 @@ func ruleOwnNumber(q Question) []string {
 // EasyYearSince is when the easy-year rule became an error for new questions.
 const EasyYearSince = "2026-11-24"
 
+// RoundingSince is when the rounding rule became an error for new questions.
+const RoundingSince = "2026-12-12"
+
+// rounding is a number's text saying how to round what's typed („закръглено до сто метра“, „с точност до десети“).
+var rounding = regexp.MustCompile(`(?i)закръглен|с точност до`)
+
+// ruleRounding: a number's text doesn't say how to round. The pad takes any number and its closeness scores it (3 812
+// and 3 800 for Титикака alike), so the words only lengthen the question and leave a player wondering what is asked
+// (the owner, 12 Dec 2026). A value with one sure figure is asked plainly, its answer that figure; one the sources give
+// differently, or that is only ever approximate (Титикака: 3 810 or 3 812 м), is asked with „около“, its answer round,
+// or pinned to its source („според преброяването от 2021 г.“), so that the answer shown is true as asked.
+func ruleRounding(q Question) []string {
+	if n, ok := q.(*Number); ok && rounding.MatchString(n.Text) {
+		return []string{"the text says how to round („закръглено до…“): closeness scores any number typed; ask plainly for a sure figure, with „около“ (a round answer) or its source for one the sources give differently"}
+	}
+	return nil
+}
+
 // ruleEasyYear: an easy number doesn't ask a year. A year is right only within a fifth of its tolerance (±2 for 1990,
 // ±3 for 1878), and three adults in four know that closely only the dates everyone is taught or lived through (1878,
 // 1944, 1989): the year a film came out, a singer died or a phone was launched is a fan's, medium at best. The audit of
