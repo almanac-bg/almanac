@@ -539,8 +539,7 @@ func (g *Game) FriendsBoard(ctx context.Context, day string, userID int64) ([]Sc
 func (g *Game) friendsBoard(ctx context.Context, day string, userID int64, trails int) ([]Score, error) {
 	// From the player and their friends to each one's game of the day (runs_one_a_day): CROSS JOIN keeps that order,
 	// so it costs as many as they are, not as many as the day has players.
-	rows, err := g.DB.Read.QueryContext(ctx, `SELECT r.id, u.id, u.name, u.tag, r.rights, r.points,
-			`+countedOf("r.questions")+`, `+lookColumns+`
+	rows, err := g.DB.Read.QueryContext(ctx, `SELECT r.id, u.id, u.name, u.tag, r.points, `+lookColumns+`
 		FROM (SELECT ?2 AS id UNION SELECT friend_id FROM friends WHERE user_id = ?2) f
 		CROSS JOIN runs r ON r.user_id = f.id AND r.kind = 'day' AND r.day = ?1
 		JOIN users u ON u.id = r.user_id
@@ -557,7 +556,7 @@ func (g *Game) friendsBoard(ctx context.Context, day string, userID int64, trail
 		var s Score
 		var run, id int64
 		var avatar string
-		if err := rows.Scan(&run, &id, &s.Name, &s.Tag, &s.Rights, &s.Points, &s.Of, &avatar); err != nil {
+		if err := rows.Scan(&run, &id, &s.Name, &s.Tag, &s.Points, &avatar); err != nil {
 			return nil, err
 		}
 		s.Me, s.Look = id == userID, g.lookOf(id, avatar)

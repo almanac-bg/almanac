@@ -380,7 +380,7 @@ test("a day isn't rubbed in: a place on the board of all България only i
   // The day as the server says it, its board as 53 played it, the player's own row with 3 right or none, high or
   // low, on a first day or past it; Днес opened again from another place, so that it asks for the day. Only a place in
   // the upper half, with some right, past a first day, is said: else how many played.
-  const row = (name: string, rights: number, me = false) => ({ name, rights, points: rights * 100, of: 10, me });
+  const row = (name: string, rights: number, me = false) => ({ name, points: rights * 100, me });
   for (const [rights, place, firstDay] of [
     [3, 20, false],
     [0, 53, false],

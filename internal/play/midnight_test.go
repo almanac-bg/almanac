@@ -28,21 +28,6 @@ func (w *world) at(day, hour, minute, second int) {
 	w.clock.set(time.Date(2026, 11, day, hour, minute, second, 0, Bulgaria))
 }
 
-// sundayLate starts a player's day on Sunday 15 November at 23:58, answers half of it right before midnight, and the
-// other half right at 00:02 (review 2026-11-18, A2, A3).
-func (w *world) sundayLate(user int64) int64 {
-	w.t.Helper()
-	w.at(15, 23, 58, 0)
-	s, err := w.g.StartDay(w.t.Context(), user)
-	if err != nil {
-		w.t.Fatal(err)
-	}
-	w.playOn(user, s.ID, 0, repeat(w.right, Length/2)...)
-	w.at(16, 0, 2, 0)
-	w.playOn(user, s.ID, Length/2, repeat(w.right, Length-Length/2)...)
-	return s.ID
-}
-
 // What follows a run is judged by the run, not by when it's done: the sweep's retry after midnight still counts the
 // ranks from the Sunday issue's ink, however late it comes.
 func TestAfterRetryAcrossMidnight(t *testing.T) {

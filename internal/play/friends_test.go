@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/almanac-bg/almanac/internal/bank"
 )
 
 // The dot on Приятели is news since the player last looked there (owner, 2026-11-21): a friend request, a duel sent
@@ -261,7 +263,7 @@ func TestFriendsOnTheDaysQuestions(t *testing.T) {
 		}
 		// Each one's marks as they played: right answers first, as many as their score.
 		k := strings.Count(f.Marks, "1")
-		if f.Marks != strings.Repeat("1", k)+strings.Repeat("0", Length-k) || k != order[i].Rights {
+		if f.Marks != strings.Repeat("1", k)+strings.Repeat("0", Length-k) || k*bank.MaxPoints != order[i].Points {
 			t.Fatalf("friend %d's marks %q", i, f.Marks)
 		}
 	}

@@ -617,7 +617,7 @@ func TestBoardAndStreak(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.Players != 3 || b.Place != 2 || b.Top[0].Rights != 10 || !b.Top[1].Me || b.Mine.Rights != 7 {
+	if b.Players != 3 || b.Place != 2 || b.Top[0].Points != 10*bank.MaxPoints || !b.Top[1].Me || b.Mine.Points != 7*bank.MaxPoints {
 		t.Fatalf("board %+v", b)
 	}
 	if n, _ := w.g.Streak(ctx, ana); n != 1 {
@@ -877,7 +877,7 @@ func TestFriends(t *testing.T) {
 	s, _ = w.g.StartDay(ctx, bo)
 	w.play(bo, s.ID, repeat(w.right, Length)...)
 	b, err := w.g.FriendsBoard(ctx, day, ana)
-	if err != nil || len(b) != 2 || b[0].Me || !b[1].Me || b[0].Rights != Length {
+	if err != nil || len(b) != 2 || b[0].Me || !b[1].Me || b[0].Points != Length*bank.MaxPoints {
 		t.Fatalf("the friends' board: %+v %v", b, err)
 	}
 
@@ -1177,13 +1177,6 @@ func TestCalibrate(t *testing.T) {
 			t.Fatalf("calibrated on answers to what it asked before: %+v", c)
 		}
 	}
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return "<nil>"
-	}
-	return *s
 }
 
 func TestCrowds(t *testing.T) {

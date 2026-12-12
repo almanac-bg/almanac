@@ -1121,8 +1121,8 @@ test.describe("a list's pages, twice the text, 375 × 667", () => {
     const duel = (id: number) => ({
       id,
       state: "won",
-      you: { name: "Заек 817", rights: 7, points: 750, done: true, look: { avatar: "hare" } },
-      opponent: { name: `Мария ${id}`, tag: `maria${id}`, rights: 5, points: 520, done: true, look: { avatar: "fox" } },
+      you: { name: "Заек 817", points: 750, done: true, look: { avatar: "hare" } },
+      opponent: { name: `Мария ${id}`, tag: `maria${id}`, points: 520, done: true, look: { avatar: "fox" } },
       runId: id,
       first: true,
       createdAt: Date.now(),

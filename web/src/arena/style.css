@@ -451,18 +451,6 @@ body[data-heat="win"] .ghost-btn {
   opacity: 0.85;
 }
 
-.mock {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 28px 0 10px;
-  opacity: 0.8;
-}
-
-.mock small {
-  font-size: 12px;
-}
-
 .form-label {
   margin-right: 4px;
   font-size: 13px;
@@ -491,8 +479,7 @@ body[data-heat="win"] .ghost-btn {
 
 /* ---------- a game: the head ---------- */
 
-/* The clock: a round dial that empties; it reddens and beats in the last seconds. */
-
+/* what arrives pops in */
 @keyframes pop {
   from {
     transform: scale(0.85);
@@ -500,36 +487,14 @@ body[data-heat="win"] .ghost-btn {
   }
 }
 
-/* The ticker: one line, what just happened. */
+/* ---------- a game: the question ---------- */
 
-@keyframes tick {
-  from {
-    transform: translateY(6px);
-    opacity: 0;
-  }
-}
-
-/* ---------- the stand ---------- */
-
-/* the points: a chip under the face */
-
-/* While a question runs the faces wait dimmed; an answer lights a face up with a short glow. */
-
-/* The reveal: a badge on each face, a tick on lime or a cross on red; the wrong go grey. */
-
-/* under the line: the chip goes red */
-
+/* a live match: a red dot that breathes */
 @keyframes breathe {
   to {
     opacity: 0.4;
   }
 }
-
-/* the final's points: three dots */
-
-/* a word over a face for a moment */
-
-/* ---------- a game: the question ---------- */
 
 .live-dot {
   width: 9px;
@@ -540,17 +505,6 @@ body[data-heat="win"] .ghost-btn {
 }
 
 /* ---------- a game: between the questions ---------- */
-
-/* the round's card, where the question will be */
-
-@keyframes card {
-  from {
-    transform: translateY(20px);
-    opacity: 0;
-  }
-}
-
-/* out: the place, and whether to watch */
 
 /* the final's banner, the game's only one */
 .slam {
@@ -1462,23 +1416,6 @@ body > .confetti {
   background: var(--c);
 }
 
-@keyframes coin {
-  to {
-    transform: translateY(110vh) rotateY(1080deg);
-  }
-}
-
-@keyframes fw {
-  0% {
-    transform: translate(0, 0) scale(1.2);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--dx), calc(var(--dy) + 40px)) scale(0.3);
-    opacity: 0;
-  }
-}
-
 .end.win .turns li.ok .t-gain,
 .end.win .stat i {
   color: var(--black);
@@ -1492,39 +1429,7 @@ body > .confetti {
   margin: 0 4px;
 }
 
-/* ---------- the road to 100: a path ---------- */
-
-.me-page {
-  --k-face: #5ec8ff;
-  --k-title: #ff8fc8;
-  --k-joker: #ffe500;
-  --k-feature: #2fd6a8;
-  --k-win: #c6ff3d;
-  --k-badge: #ffc400;
-  --lit: linear-gradient(180deg, #c6ff3d, #ffe500);
-}
-
-/* the line: each level draws its own piece of it, lit when taken */
-
-@keyframes beckon {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(255, 229, 0, 0.9);
-  }
-  60% {
-    box-shadow: 0 0 0 10px rgba(255, 229, 0, 0);
-  }
-}
-
-/* where the player stands: their own face on the line, the level under it */
-
-/* a short line from the card to the path */
-
-/* a milestone: a medallion on the line and a wide card under it */
-
-/* on a phone the line runs down the left and every card stands to its right, whole */
-
-/* ---------- the show: lights, the slab, the flash, the line, the streak, the final ---------- */
+/* ---------- the show: the lights ---------- */
 
 /* three beams sweep the stage behind everything, in the round's colour */
 .lights {
@@ -1576,39 +1481,7 @@ body[data-heat="out"] .lights,
 body[data-heat="win"] .lights {
   display: none;
 }
-/* slower outside a game: by the animations' rate (main.ts, heat()), as a new duration made the beams jump */
-
-/* the clock runs from lime through yellow to red */
-
-/* the question arrives as a slab */
-
-@keyframes slab {
-  from {
-    transform: translateY(-16px) scale(0.94);
-    opacity: 0;
-  }
-}
-
-/* the right answer shines */
-
-/* the screen flashes the answer's colour */
-
-@keyframes flash {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
-/* a big word over the question */
-
-/* the line between those who go on and those who go */
-
-/* the player's points under their place */
-
-/* the final: face to face, the score between them */
+/* slower outside a game: by the animations' rate (arena.ts, heat()), as a new duration made the beams jump */
 
 @media (prefers-reduced-motion: reduce) {
   .lights i {
@@ -1868,49 +1741,12 @@ body[data-heat="win"]::before {
   box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.55);
 }
 
-/* the line under the clock is one line, so nothing under it moves */
-
-/* the call: a pill over the line under the clock */
-
-@keyframes call {
-  from {
-    transform: translateY(6px) scale(0.92);
-    opacity: 0;
-  }
-  15% {
-    transform: none;
-    opacity: 1;
-  }
-  80% {
-    transform: none;
-    opacity: 1;
-  }
-  to {
-    transform: translateY(-4px);
-    opacity: 0;
-  }
-}
-
-/* the flash: light at the screen's edges, not a wash over it */
-
-/* the streak: a flame and the count by the player's points */
-
 @media (min-width: 960px) {
   .x-i {
     width: 22px;
     height: 22px;
   }
 }
-
-/* Twenty to a stand in six columns: the twelve who go on fill two rows above the line, the eight under it two rows
-   below, and after the first round the six and six one row each. On a phone, while more than twelve are in, the faces
-   go without names (the player's own face is the yellow one), so the question and its answers stay on the screen. */
-
-/* the call keeps its own colours whatever the line's mood */
-
-/* while a call is up, the line under it waits */
-
-/* a slanted name keeps its last letter whole */
 
 /* ---------- twenty-fourth version: the front page ---------- */
 

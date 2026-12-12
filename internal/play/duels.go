@@ -104,10 +104,9 @@ type DuelView struct {
 
 // DuelSide is one side of a duel: who, and (once played) how they did.
 type DuelSide struct {
-	ID     int64  `json:"-"`
-	Name   string `json:"name"`
-	Tag    string `json:"tag,omitempty"`
-	Rights int    `json:"rights"`
+	ID   int64  `json:"-"`
+	Name string `json:"name"`
+	Tag  string `json:"tag,omitempty"`
 	// Points is the side's score (DECISIONS.md, „Points“): more wins the duel, the same is a draw.
 	Points int  `json:"points"`
 	Done   bool `json:"done"`
@@ -732,9 +731,9 @@ func (g *Game) duelsOf(ctx context.Context, userID int64, which string, args ...
 		var mine, theirs DuelSide
 		if err := rows.Scan(&v.ID, &v.First, &v.CreatedAt, &v.EndedAt, &v.Until, &sent, &fullWeek, &outcome,
 			&v.RunID, &v.theirRun, &v.against,
-			&mine.Done, &mine.Rights, &mine.Points, &mine.Started,
+			&mine.Done, &mine.Points, &mine.Started,
 			&there, &theirs.Name, &theirs.Tag, &avatar,
-			&theirs.Done, &theirs.Rights, &theirs.Points, &theirs.Started); err != nil {
+			&theirs.Done, &theirs.Points, &theirs.Started); err != nil {
 			return nil, err
 		}
 		if you != nil {
@@ -784,7 +783,7 @@ func (g *Game) duelsOf(ctx context.Context, userID int64, which string, args ...
 		}
 		// The other's score shows once there's a result.
 		if !v.hasResult() {
-			v.Opponent.Rights, v.Opponent.Points = 0, 0
+			v.Opponent.Points = 0
 		}
 		out = append(out, v)
 	}
@@ -792,9 +791,9 @@ func (g *Game) duelsOf(ctx context.Context, userID int64, which string, args ...
 }
 
 // runSide are, of a duel's run r (joined: none if the side hasn't started), what its side shows: whether it's done, its
-// right answers and its points, and whether it has begun (DuelSide.Started).
+// points, and whether it has begun (DuelSide.Started).
 func runSide(r string) string {
-	return `coalesce(` + r + `.finished_at IS NOT NULL, 0), coalesce(` + r + `.rights, 0), coalesce(` + r + `.points, 0),
+	return `coalesce(` + r + `.finished_at IS NOT NULL, 0), coalesce(` + r + `.points, 0),
 		coalesce(` + r + `.at > 0 OR ` + r + `.shown_at IS NOT NULL OR EXISTS (SELECT 1 FROM answers WHERE run_id = ` + r + `.id), 0)`
 }
 

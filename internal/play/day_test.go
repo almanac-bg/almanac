@@ -298,20 +298,20 @@ func TestVoidDayIsOfNine(t *testing.T) {
 		t.Fatalf("ana: %+v", s)
 	}
 
-	// Results are out of nine.
+	// Results are out of nine: all right is nine questions' points.
 	board, err := w.g.BoardOf(ctx, sb.Day, ana)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if board.Of != Length-1 || board.Mine == nil || board.Mine.Of != Length-1 || len(board.Top) == 0 ||
-		slices.ContainsFunc(board.Top, func(s Score) bool { return s.Of != Length-1 }) {
+	if board.Mine == nil || board.Mine.Points != (Length-1)*bank.MaxPoints || len(board.Top) == 0 ||
+		slices.ContainsFunc(board.Top, func(s Score) bool { return s.Points > (Length-1)*bank.MaxPoints }) {
 		t.Fatalf("the board: %+v", board)
 	}
 	friends, err := w.g.FriendsBoard(ctx, sb.Day, ana)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(friends) != 2 || slices.ContainsFunc(friends, func(s Score) bool { return s.Of != Length-1 }) {
+	if len(friends) != 2 || slices.ContainsFunc(friends, func(s Score) bool { return s.Points > (Length-1)*bank.MaxPoints }) {
 		t.Fatalf("the friends' board: %+v", friends)
 	}
 

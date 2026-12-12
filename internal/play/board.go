@@ -37,13 +37,10 @@ var (
 
 // Score is one player's result on a board.
 type Score struct {
-	Name   string `json:"name"`
-	Tag    string `json:"tag,omitempty"`
-	Rights int    `json:"rights"`
-	// Points is the game's score, out of bank.MaxPoints for each of Of.
+	Name string `json:"name"`
+	Tag  string `json:"tag,omitempty"`
+	// Points is the game's score, out of bank.MaxPoints for each of the day's questions that count (day.go).
 	Points int `json:"points"`
-	// Of is how many questions the game is of: the day's that count (day.go).
-	Of int `json:"of"`
 	// Place is the row's on its board (1 for the best), shared by games of equal points (placed): BoardOf's top rows
 	// and FriendsBoard's.
 	Place int  `json:"place,omitempty"`
@@ -57,11 +54,9 @@ type Score struct {
 // Board is a day's results: the best, and the viewer's place among everyone. A game played at a script's speed is on
 // it for its player alone (fairFor): they see it with the others, and their place among them as if it counted.
 type Board struct {
-	Day     string `json:"day"`
-	Players int    `json:"players"`
-	// Of is how many of the day's questions count (day.go): what its results and Average are out of.
-	Of  int     `json:"of"`
-	Top []Score `json:"top"`
+	Day     string  `json:"day"`
+	Players int     `json:"players"`
+	Top     []Score `json:"top"`
 	// Place is the viewer's (1 for the best; shared with those equal to them: placed), 0 if they haven't finished the
 	// day.
 	Place int    `json:"place,omitempty"`
@@ -69,9 +64,9 @@ type Board struct {
 	// Average is the points of the day on average, whole, once DayCrowdFrom have finished it (0 before): what tells a
 	// player whether their 740 is good today.
 	Average float64 `json:"average,omitempty"`
-	// Spread is how many played the day to each hundred of points (0 for under 100, … Of for all of them), once
-	// DayCrowdFrom have finished it: the day's board draws it on the result's България tab. People only: a game played
-	// at a script's speed is in no count.
+	// Spread is how many played the day to each hundred of points (0 for under 100, … the last for all of them right),
+	// once DayCrowdFrom have finished it: the day's board draws it on the result's България tab. People only: a game
+	// played at a script's speed is in no count.
 	Spread []int `json:"spread,omitempty"`
 }
 
@@ -87,7 +82,7 @@ func (g *Game) boardOf(ctx context.Context, day string, viewer int64) (Board, er
 	if err != nil {
 		return Board{}, err
 	}
-	b := Board{Day: day, Players: len(d.runs), Of: d.of, Top: make([]Score, len(d.top), BoardTop)}
+	b := Board{Day: day, Players: len(d.runs), Top: make([]Score, len(d.top), BoardTop)}
 	if len(d.runs) >= DayCrowdFrom {
 		b.Average = math.Round(float64(d.points) / float64(len(d.runs)))
 		b.Spread = make([]int, d.of+1)
@@ -106,11 +101,10 @@ func (g *Game) boardOf(ctx context.Context, day string, viewer int64) (Board, er
 	var mine Score
 	var r boardRun
 	var avatar string
-	err = g.DB.Read.QueryRowContext(ctx, `SELECT r.id, u.name, u.tag, r.rights, r.points,
-			`+countedOf("r.questions")+`, `+lookColumns+`
+	err = g.DB.Read.QueryRowContext(ctx, `SELECT r.id, u.name, u.tag, r.points, `+lookColumns+`
 		FROM runs r JOIN users u ON u.id = r.user_id
 		WHERE r.kind = 'day' AND r.day = ? AND r.user_id = ? AND r.finished_at IS NOT NULL`, day, viewer).
-		Scan(&r.id, &mine.Name, &mine.Tag, &mine.Rights, &mine.Points, &mine.Of, &avatar)
+		Scan(&r.id, &mine.Name, &mine.Tag, &mine.Points, &avatar)
 	if errors.Is(err, sql.ErrNoRows) {
 		return b, nil
 	}
@@ -208,8 +202,7 @@ func (g *Game) countBoard(ctx context.Context, day string) (*countedBoard, error
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	rows, err = tx.QueryContext(ctx, `SELECT r.id, u.id, u.name, u.tag, r.rights, r.points,
-			`+countedOf("r.questions")+`, `+lookColumns+`
+	rows, err = tx.QueryContext(ctx, `SELECT r.id, u.id, u.name, u.tag, r.points, `+lookColumns+`
 		FROM runs r JOIN users u ON u.id = r.user_id
 		WHERE r.kind = 'day' AND r.day = ? AND r.finished_at IS NOT NULL AND `+othersSee("r")+`
 		ORDER BY `+resultOrder("r")+`, r.id LIMIT ?`, day, BoardTop)
@@ -222,7 +215,7 @@ func (g *Game) countBoard(ctx context.Context, day string) (*countedBoard, error
 		var run, id int64
 		var s Score
 		var avatar string
-		if err := rows.Scan(&run, &id, &s.Name, &s.Tag, &s.Rights, &s.Points, &s.Of, &avatar); err != nil {
+		if err := rows.Scan(&run, &id, &s.Name, &s.Tag, &s.Points, &avatar); err != nil {
 			return nil, err
 		}
 		s.Look = g.lookOf(id, avatar)
@@ -263,16 +256,6 @@ func (d *countedBoard) due() bool {
 // othersSee is, in SQL over runs (an alias), whether a day's game is on the others' boards and in their counts: not a
 // shadow (fair.go), nor the issue played a second time in one browser (runs.pencil: its answers were in sight).
 func othersSee(run string) string { return `NOT ` + run + `.shadow AND NOT ` + run + `.pencil` }
-
-func cmpInt(a, b int) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
-}
 
 // resultOrder is a day's games best first, in SQL over runs under a name (ahead says the same in Go): more points.
 // Games of equal points share a place (placed). dayOrder is the whole order of the day's board: among equals, the

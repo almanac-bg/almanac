@@ -152,16 +152,6 @@ func TestMergeBringsProgress(t *testing.T) {
 	}
 }
 
-// mustStart starts a chapter run for a player, its id.
-func mustStart(t *testing.T, w *world, user int64) int64 {
-	t.Helper()
-	s, err := w.g.startChapter(t.Context(), user, MixChapter)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s.ID
-}
-
 // Each question has its own floor: three orders put down in a second each are no person's; three statements judged in
 // a second each are.
 func TestScriptPacedByFloor(t *testing.T) {
