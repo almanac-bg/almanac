@@ -169,6 +169,7 @@ enough to be worth a look, not always.
 | `tolerance` | The tolerance follows the formula (below), within half again either way |
 | `offset-scale` † | On a scale with no zero of its own (°C, an angle or a latitude in °, points, a rating such as Elo) the tolerance is judged: under 1/5 of the answer, never the formula's 3/10 (Topalov's Elo of 2 816 with 840 is a gift); linear |
 | `own-number` † | A number question's text, and a name it quotes, shows no number (in figures or words) within the tolerance of its answer: „Стоте дни“ asked as 110 with 33 answers itself |
+| `chronology` | An order of when things happened (years, no unit) goes from the earliest: „Подреди от най-ранния към най-новия:“, `asc`. Asked from the latest, players who knew every year put it the other way round. An error from `bank.ChronologySince` (2026-12-13) |
 | `order-gap` | An order's measured values (м, км², кг, жители, %, …: `measured` in order.go) stand 10% apart; exact ones (years, counts, coordinates) only differ |
 | `options` | No option stands out by its form: only the answer with a regnal numeral (Симеон I), only the answer in Latin or in Cyrillic letters (bTV among БНТ, Нова), quotes on some options only |
 | `number-rank` (hint) | Across the bank, and within a category, a choice of numbers has its answer about as often the smallest, the second, the third and the largest of its four: never mostly in the middle, where a player who doesn't know picks. Write the wrong numbers on either side as the question allows (all above, all below), not always around the answer |
@@ -285,7 +286,7 @@ By type:
 
   `bank check` takes a tolerance within half again of the formula, and says the formula's figure when it isn't.
 - **`order`:** four `items` (`text` at most 45 characters and an exact `value`), `direction` (`asc` or `desc`) and
-  `unit`. The text says the direction. A game deals all four (never already in order); each item in its place is 25
+  `unit`. The text says the direction; a timeline (years) always goes from the earliest (`chronology`). A game deals all four (never already in order); each item in its place is 25
   points, and the answer is right only with all four. (A match pays 25 a pair, a split each item's share of 100: right
   only with all of them. Anything with points that isn't right is „близо“.)
 - **`truefalse`:** the text is a statement ending with a period, and `answer` is `true` or `false`. Write about as

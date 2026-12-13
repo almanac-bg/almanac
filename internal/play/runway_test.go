@@ -222,7 +222,15 @@ func TestTheRunwayIsTrue(t *testing.T) {
 	}
 	start := time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
 	places := DayRunway(b, Used{}, start.Format(time.DateOnly))
-	shortest := slices.MinFunc(places, func(x, y Runway) int { return x.Days - y.Days })
+	// A place with a picture while any (whileAny) never leaves a day short: past its pictures it takes a plain choice.
+	never := map[string]bool{}
+	for _, s := range daySlots {
+		if s.picture == whileAny {
+			never[s.place()] = true
+		}
+	}
+	stops := slices.DeleteFunc(slices.Clone(places), func(p Runway) bool { return never[p.Place] })
+	shortest := slices.MinFunc(stops, func(x, y Runway) int { return x.Days - y.Days })
 	for seed := range uint64(3) {
 		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
 			t.Parallel() // each seed draws its own days

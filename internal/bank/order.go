@@ -91,6 +91,35 @@ func ruleOrderGap(q Question) []string {
 	return out
 }
 
+// ChronologySince is when the chronology rule became an error for new questions.
+const ChronologySince = "2026-12-13"
+
+// timeWords are the words of an order that asks when things happened: its text asks „Кога…“, or names its ends by
+// time (най-ранния, най-новия, най-младия…).
+var timeWords = []string{"кога", "най-ранн", "най-рано", "най-късн", "най-нов", "най-млад", "най-възрастн"}
+
+// ruleChronology holds an order of when things happened (years: no unit) to the earliest first, as nearly all of them
+// are and as a player expects a timeline to read: the few asked from the latest („от най-късно родената към най-рано
+// родената“) were put in order the other way round by players who knew every year.
+func ruleChronology(q Question) []string {
+	o, ok := q.(*Order)
+	if !ok || o.Direction != "desc" || o.Unit != "" {
+		return nil
+	}
+	for _, it := range o.Items {
+		if it.Value != float64(int(it.Value)) || it.Value < -5000 || it.Value > 2100 {
+			return nil
+		}
+	}
+	text := fold(o.Text)
+	for _, w := range timeWords {
+		if strings.Contains(text, w) {
+			return []string{"an order of when things happened goes from the earliest („Подреди от най-ранния към най-новия:“), direction asc"}
+		}
+	}
+	return nil
+}
+
 // key: order questions often share a text („Подреди от най-ранното…“), so their items tell them apart.
 func (q *Order) key() string {
 	items := make([]string, len(q.Items))
