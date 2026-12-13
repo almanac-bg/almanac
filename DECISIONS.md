@@ -113,9 +113,11 @@ packages' doc comments; this file holds only what must not drift.
     Профил names the book's whole ink beside „Печати“ (2026-11-22): it is ink, summed, earned only by the day's issue,
     so it adds no second score. No statistics of one's answers on it (2026-11-22, the owner: a chapter's „% верни“ on
     the profile was mocked up and declined, „не ме кефи, остави“): not to be proposed again.
-  - **The streak counts days the issue was played** and forgives up to two missed days a week by itself; an ended
-    streak's number is never named. Днес shows it from its first day (2026-11-23, the owner: a player's second day,
-    the one that decides whether they stay, showed nothing of the first), and on the result too.
+  - **No streak** (the owner, 2026-12-13, „махни „дни без прекъсване“ и всичко свързано с него, не ме кефи
+    идеологически“): nothing counts the days a player has come back, and nothing is lost by missing one. The day's
+    ten are the habit by being worth playing, never by a number to keep alive: no count of days on Днес, on its
+    result, on a profile or in a share, no mail or push that names one or its end, no welcome back after days away.
+    Not to be brought back, nor anything in its place (a count of days played, a calendar of them, a „record“).
   - **Duels on one's own time, with a friend,** challenged directly: „Дуел“ on their row in Приятели or on their
     profile, the only ways (2026-11-22, the owner: the duel against a recording of another's game is gone, and „Нов
     дуел“, its picker, with it). The friend has 7 days. Three sent to one friend wait at most: no fourth until they play
@@ -140,7 +142,7 @@ packages' doc comments; this file holds only what must not drift.
     since one run out unplayed is in it, 2026-11-23); all
     of them open from under it in a dialog, a page at a time (2026-11-22, the owner). A duel the player sent and the
     friend hasn't played isn't listed: it's the friend's to do (2026-11-22, the owner: it only muddled the list).
-    A friend's duel waiting for the player is on Днес too (2026-11-23, the owner): under the streak on the cover,
+    A friend's duel waiting for the player is on Днес too (2026-11-23, the owner): on the cover under the issue,
     „Играй“ beside it; once the day is played, it is the result's action, „Сподели“ then a quiet link. It's the one
     piece of others' news on Днес: a duel waits on the player, and asks for the same few minutes the day does.
   - **Friends** are added by username or email, a request the other says yes to, or from a day someone shared with
@@ -163,8 +165,7 @@ packages' doc comments; this file holds only what must not drift.
     nothing the link shows, nor anything the game answers about it, says whose it is: a request by it (Friends) names
     nobody to its sender until it's accepted (2026-11-24).
   - **A result has a budget:** the score and tiles, what the day wrote in the book (its ink by chapter, a rank risen:
-    2026-11-22, no single question picked out of the ten), the streak with today's in it (2026-11-23, the owner: it
-    grew out of sight once the „Утре“ card went), one action (a friend's duel waiting, else „Сподели“: 2026-11-23, the
+    2026-11-22, no single question picked out of the ten), one action (a friend's duel waiting, else „Сподели“: 2026-11-23, the
     owner), the
     day's board (no „Утре“ card, nothing of tomorrow's issue: 2026-11-22, the owner: superfluous) (Всички · Приятели); with a crowd, how Bulgaria did that day („средно 6,2“). Everything else is in the
     questions' dialog, off the page: one dialog for every game's questions (the day's, a chapter's game's, a
@@ -177,7 +178,7 @@ packages' doc comments; this file holds only what must not drift.
     never before the player has finished, never anyone's answers. The day is the same ten for everyone, and this turns
     a score into something to talk about. The day's issue only: a duel's dialog shows its two sides, a chapter's game
     has no friends in it. The faces there are the avatars alone, as everywhere.
-  - **The player's nouns are a closed list:** Брой, точки (the owner, 2026-12-11), близо, серия, тема, Алманах (глави, факти, мастило), печат, игра
+  - **The player's nouns are a closed list:** Брой, точки (the owner, 2026-12-11), близо, тема, Алманах (глави, факти, мастило), печат, игра
     по тема, приятели, класация, дуел, споделяне, профил, напомняне. Adding one is the owner's
     call.
   - **What questions are about is a „тема“; „глава“ is the book's word** (owner, 2026-11-22, undoing „глава“
@@ -224,18 +225,19 @@ packages' doc comments; this file holds only what must not drift.
   Класации' „Вчера“, the book's notes and profile totals (on the direction), Втори шанс (the questions got wrong, asked again days later), the weekly leagues, rooms
   (playing together with a code; the games played in them stay the players'), and blocking players (a request can
   still be declined, a friend removed); and on 22 Nov the duel against a recording of another's game (a duel is with
-  a friend, challenged directly) and „Нов дуел“. The
+  a friend, challenged directly) and „Нов дуел“; and on 13 Dec the streak, with its mail and its notices (The
+  direction, „No streak“). The
   Алманах's facts are a chapter's entries, the latest first, each dated with where it was learned (the edition's
   mockups, chosen 20 Nov), never one list of them all. Friends are added by username, email or a shared day (Friends).
   Don't bring any of them back, or something in their place, without the owner's call.
 - **Gamification only from what the game really counts:** no invented currencies, no random boxes, never real money.
 - **The Арена is a world of its own** (owner, 6–8 Dec 2026, mockups v1–v46, built as v46 shows): an exception to „The
   direction“, made by the owner and only for `/arena`. It is not one of the three places and is linked from none of the
-  game's pages; its own dark look, sound and words (мач, рунд, опит, жокер) are outside `web/DESIGN.md`. There, and
+  game's pages; its own dark look, sound and words (мач, рунд, опит, жокер, серия) are outside `web/DESIGN.md`. There, and
   only there, the direction's rules are set aside: time counts (a right answer earns more the sooner it comes, ties go
   to the quicker, the final's point to the faster right answer), a row of right answers is named („серия“), one number
   adds up across matches (опит, with its board), and the player's page has statistics of their answers. The day, the
-  Алманах, its ink, ranks and seals, the streak and Приятели are untouched by it, and none of it is brought into them,
+  Алманах, its ink, ranks and seals and Приятели are untouched by it, and none of it is brought into them,
   but for one thing: a question the Арена served counts as met everywhere (not dealt again while others remain, and
   never ink later), as any question played does.
   Only for players with a profile (owner, 8 Dec): without one, no game but the day's issue; /arena sends a visitor

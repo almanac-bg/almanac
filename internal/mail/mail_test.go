@@ -49,12 +49,12 @@ func TestCompose(t *testing.T) {
 // A mail the player may stop says how, for the mail program's own button (RFC 8058).
 func TestComposeUnsubscribe(t *testing.T) {
 	raw := Compose("АЛМАНАХ <no-reply@almanac.bg>", Message{To: "a@b.bg", Subject: "С", Text: "Т",
-		Unsubscribe: "https://almanac.bg/mail/off?k=streak"}, time.Unix(0, 0))
+		Unsubscribe: "https://almanac.bg/mail/off?k=day"}, time.Unix(0, 0))
 	h, err := textproto.NewReader(bufio.NewReader(bytes.NewReader(raw))).ReadMIMEHeader()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.Get("List-Unsubscribe") != "<https://almanac.bg/mail/off?k=streak>" ||
+	if h.Get("List-Unsubscribe") != "<https://almanac.bg/mail/off?k=day>" ||
 		h.Get("List-Unsubscribe-Post") != "List-Unsubscribe=One-Click" {
 		t.Errorf("headers %v", h)
 	}
@@ -134,7 +134,7 @@ func TestOutboxUrgentFirstAndDroppedWhenDead(t *testing.T) {
 	var told []string
 	o.Problem = func(kind string) { told = append(told, kind) }
 	err := db.Tx(t.Context(), func(tx *sql.Tx) error {
-		for _, s := range []string{"streak 1", "streak 2"} {
+		for _, s := range []string{"day 1", "day 2"} {
 			if err := o.Enqueue(tx, Message{To: "x@y.bg", Subject: s, Text: "t"}); err != nil {
 				return err
 			}
@@ -155,7 +155,7 @@ func TestOutboxUrgentFirstAndDroppedWhenDead(t *testing.T) {
 		t.Fatal(err)
 	}
 	o.Flush(t.Context())
-	if got := strings.Join(k.sent, ", "); got != "code, streak 1, streak 2" {
+	if got := strings.Join(k.sent, ", "); got != "code, day 1, day 2" {
 		t.Fatalf("sent %s", got)
 	}
 	if len(told) != 1 || !strings.Contains(told[0], "sign-in codes dropped unsent") {

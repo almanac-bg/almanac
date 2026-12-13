@@ -1,5 +1,5 @@
 // Sharing the day: the share sheet where there is one (with the card where it takes a picture), else the text copied,
-// else the text to copy by hand; the link asked for once; the text the issue, the score, the streak and the tiles.
+// else the text to copy by hand; the link asked for once; the text the issue, the score and the tiles.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cardFile, cardPath, type SharedDay, shareCard, shareDay, shareWords, squares } from "./share.ts";
@@ -9,7 +9,6 @@ import { cardFile, cardPath, type SharedDay, shareCard, shareDay, shareWords, sq
 const day: SharedDay = {
   issue: 9,
   points: 750,
-  streak: 23,
   marks: [
     { right: true },
     { right: true },
@@ -23,7 +22,7 @@ const day: SharedDay = {
     { right: true },
   ],
 };
-const text = "АЛМАНАХ · Брой 9 · 750 точки · серия 23 дни\n■■◩■□■■□■■\nhttps://almanac.bg/d/9-k4f2m7qa";
+const text = "АЛМАНАХ · Брой 9 · 750 точки\n■■◩■□■■□■■\nhttps://almanac.bg/d/9-k4f2m7qa";
 
 /** The server, giving the link; what was asked of it. */
 function serve(): string[] {
@@ -49,16 +48,12 @@ function browser(share?: (data: ShareData) => Promise<void>, copy?: (t: string) 
   });
 }
 
-test("the text: the issue, the score, the streak from three days, the tiles, the link whole (its scheme too: every messenger links it)", () => {
+test("the text: the issue, the score, the tiles, the link whole (its scheme too: every messenger links it)", () => {
   assert.equal(shareWords(day, "https://almanac.bg/d/9-k4f2m7qa"), text);
-  assert.equal(
-    shareWords({ ...day, streak: 2 }, "https://almanac.bg/d/9-x").split("\n")[0],
-    "АЛМАНАХ · Брой 9 · 750 точки",
-  );
   // A national day says its date and name after the issue.
   assert.equal(
     shareWords({ ...day, national: "3 март · Освобождението" }, "https://almanac.bg/d/9-x").split("\n")[0],
-    "АЛМАНАХ · Брой 9 · 3 март · Освобождението · 750 точки · серия 23 дни",
+    "АЛМАНАХ · Брой 9 · 3 март · Освобождението · 750 точки",
   );
   assert.equal(squares([{ right: true }, { right: false, void: true }, { right: false }]), "■□");
   // Близо is the upper left half (U+25E9), as the tiles draw it: apart from ■ at a glance, unlike the left half ◧.

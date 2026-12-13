@@ -112,12 +112,9 @@ func (w *world) prefs(p *player) error {
 		}
 	}
 	if p.profile >= 0 && w.chance(0.5) {
-		yes := w.chance(0.5)
-		for _, kind := range []string{"streak", "day"} {
-			if err := w.exec(`INSERT INTO mail_prefs (user_id, kind, wanted) VALUES (?, ?, ?)
-				ON CONFLICT DO NOTHING`, p.id, kind, b2i(yes && (kind == "streak" || w.chance(0.6)))); err != nil {
-				return err
-			}
+		if err := w.exec(`INSERT INTO mail_prefs (user_id, kind, wanted) VALUES (?, 'day', ?)
+			ON CONFLICT DO NOTHING`, p.id, b2i(w.chance(0.3))); err != nil {
+			return err
 		}
 	}
 	return nil

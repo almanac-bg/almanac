@@ -25,7 +25,7 @@ import (
 //   - the questions' statistics: how players answered each (crowd.go), how hard each is (hardness, Calibrate) and
 //     /admin's counts of answers (FairAnswers).
 //
-// What it isn't left out of: the player's own numbers (their profile, Алманах, streak), which are
+// What it isn't left out of: the player's own numbers (their profile, Алманах), which are
 // theirs; and a duel, which is between two who know each other.
 
 // ShadowScript is a shadow run (runs.shadow; 0: it isn't one): one played at a script's speed (scriptPaced).

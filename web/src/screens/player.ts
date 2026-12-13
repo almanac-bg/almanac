@@ -1,9 +1,7 @@
 // Another player's profile, by their tag (/players/tag), laid out as Профил is (screens/me.ts: one column, on a big
-// screen too): the same head (their avatar, their name and tag, and their streak as it is now under them, never an
-// ended one's), a card of how you stand with
+// screen too): the same head (their avatar, their name and tag), a card of how you stand with
 // them under it (friends: the duels between you and „Дуел“; or the request either way), and the same „Печати“ (ui.ts:
-// profileHead, sealsSection). Nothing that's only theirs (play/profile.go: no week's forgiving), and nothing that's
-// only one's own (Смени, Настройки). One's own, opened by its tag, is Профил: the page goes there (ui.ts, profileHref,
+// profileHead, sealsSection). Nothing that's only one's own (Смени, Настройки). One's own, opened by its tag, is Профил: the page goes there (ui.ts, profileHref,
 // links there already).
 
 import { api, errorText } from "../lib/api.ts";
@@ -20,8 +18,6 @@ interface Profile {
   me?: boolean;
   avatar: string;
   ranks: ChapterRank[];
-  // The streak as it is now (none: none runs).
-  streak?: number;
   friend?: "yes" | "asked" | "asks";
   request?: number;
   record?: { won: number; lost: number; drawn: number };
@@ -69,7 +65,6 @@ export function playerProfile([tag]: string[]): Child {
         h("span", { class: "me-avatar" }, avatar(p.avatar, { size: "l", name: p.name })),
         nameWords(p.name),
         p.tag,
-        () => p.streak,
       ),
       relation(p, load),
       sealsSection(p.ranks, h("p", { class: "seals-none" }, "Още няма печат.")),

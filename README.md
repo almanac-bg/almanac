@@ -26,7 +26,7 @@ internal/bank    въпросите: видовете, банката на ди�
 internal/store   SQLite и миграциите (internal/store/migrations)
 internal/account гости, вход с код по имейл, сесии, имена
 internal/mail    пощата: опашка в базата, SMTP
-internal/play    играта: броят, мастилото и печатите, главите, серията, приятелите, дуелите, класацията
+internal/play    играта: броят, мастилото и печатите, главите, приятелите, дуелите, класацията
 internal/push    известията (Web Push)
 internal/card    картинката на споделен ден и на сайта (PNG)
 internal/backup  копията на базата в R2

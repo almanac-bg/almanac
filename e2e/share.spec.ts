@@ -21,7 +21,7 @@ async function standIn(page: Page, sheet: boolean): Promise<void> {
 
 // On a national day its date and name come after the issue (any test day may be one: 8 декември was).
 const shape =
-  /^АЛМАНАХ · Брой \d+(?: · \d{1,2} [а-я]+ · [^·\n]+)? · (\d+) точк[аи]( · серия \d+ дни)?\n([■◩□]{10})\nhttps?:\/\/\S+(\/d\/\d+-[a-z2-9]{8})$/;
+  /^АЛМАНАХ · Брой \d+(?: · \d{1,2} [а-я]+ · [^·\n]+)? · (\d+) точк[аи]\n([■◩□]{10})\nhttps?:\/\/\S+(\/d\/\d+-[a-z2-9]{8})$/;
 
 test("the day shared: its score and shape and a link, which brings another to the same ten", async ({
   page,
@@ -48,7 +48,7 @@ test("the day shared: its score and shape and a link, which brings another to th
   const text = await page.evaluate(() => (window as unknown as { sent: string[] }).sent[0] ?? "");
   const m = text.match(shape);
   expect(m, text).not.toBeNull();
-  const [, points = "", , squares = "", link = ""] = m ?? [];
+  const [, points = "", squares = "", link = ""] = m ?? [];
   const rights = [...squares].filter((c) => c === "■").length;
   // The day's result says the same score.
   await expect(page.locator(".score-n")).toHaveText(points);

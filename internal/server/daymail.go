@@ -16,18 +16,17 @@ import (
 // questions still wait, in the notification's words (reminder); after RemindIgnored of them left since the player last
 // played the day, none more until they play it again. It goes
 // only to an address the player proved (only the sign-in code sets one), and its link lands on Днес as from a mail
-// (?from=mail: a browser signed out is asked to sign in there first). Never on a day the streak's mail goes (streakmail.go): one mail
-// a day at most. Claimed in day_mails before it's queued in the outbox (which lets go of one to an address the mail
+// (?from=mail: a browser signed out is asked to sign in there first). Claimed in day_mails before it's queued in the outbox (which lets go of one to an address the mail
 // server refused: mail.Suppressed), so a restart never sends two.
 //
 // Asked for on Днес, under the day's result where notifications can't come (screens/today.ts), and in Настройки
 // → Известия, where it's switched off too; or by the signed link in every mail (mailOff). Off without a row
-// (mail_prefs), unlike the streak's mail: it's sent only to whoever asked.
+// (mail_prefs: mailprefs.go): it's sent only to whoever asked.
 
 const mailDay mailKind = "day"
 
 // dayMails sends the day's reminder by mail to those whose hour has come at `at`, and says how many. Remind calls it
-// every minute, after streakMails.
+// every minute.
 func (s *Server) dayMails(ctx context.Context, at time.Time) int {
 	if s.outbox == nil {
 		return 0
@@ -42,8 +41,7 @@ func (s *Server) dayMails(ctx context.Context, at time.Time) int {
 		AND NOT EXISTS (SELECT 1 FROM push_subs p WHERE p.user_id = u.id)
 		AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.user_id = u.id AND r.kind = 'day' AND r.day = ?1
 			AND r.finished_at IS NOT NULL)
-		AND NOT EXISTS (SELECT 1 FROM day_mails d WHERE d.user_id = u.id AND d.day = ?1)
-		AND NOT EXISTS (SELECT 1 FROM streak_mails d WHERE d.user_id = u.id AND d.day = ?1)`, today)
+		AND NOT EXISTS (SELECT 1 FROM day_mails d WHERE d.user_id = u.id AND d.day = ?1)`, today)
 	if err != nil {
 		slog.Error("day mails", "err", err)
 		return 0
@@ -126,7 +124,6 @@ func (s *Server) dayMail(ctx context.Context, today string, at time.Time, userID
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.Exec(`INSERT INTO day_mails (user_id, day, at) SELECT ?1, ?2, ?3
 			WHERE NOT EXISTS (SELECT 1 FROM runs WHERE user_id = ?1 AND kind = 'day' AND day = ?2 AND finished_at IS NOT NULL)
-			AND NOT EXISTS (SELECT 1 FROM streak_mails WHERE user_id = ?1 AND day = ?2)
 			ON CONFLICT DO NOTHING`, userID, today, at.UnixMilli())
 		if err != nil {
 			return err

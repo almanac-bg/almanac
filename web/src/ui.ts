@@ -1,14 +1,13 @@
-// The pieces several screens draw with: the verdict and the fact, the streak, numbers with what they count, and each
+// The pieces several screens draw with: the verdict and the fact, numbers with what they count, and each
 // chapter's colour. The stylesheet draws them; these only say what to draw.
 
 import { picture } from "./art/picture.ts";
 import { petal } from "./art/pictures.ts";
 import type { Credit, Score } from "./game/types.ts";
 import { errorText, passing } from "./lib/api.ts";
-import { hourInBulgaria } from "./lib/day.ts";
-import { append, type Child, h, listen, onCleanup, scope, signal } from "./lib/dom.ts";
+import { append, type Child, h, listen, scope } from "./lib/dom.ts";
 import { calm, type Scheme, scheme, setScheme } from "./lib/prefs.ts";
-import { count, formatNumber, formatValue, found, hyphenate, keepNumbers, keepShort, stakeWords } from "./lib/words.ts";
+import { count, formatNumber, formatValue, found, hyphenate, keepNumbers, keepShort } from "./lib/words.ts";
 import { glyphBox, rankName, rankNames, sealParts } from "./seal.ts";
 import { chapters, chaptersAndMix, starters, user } from "./state.ts";
 
@@ -333,18 +332,8 @@ export function standing(s: Standing, named = true): HTMLElement {
 export type ChapterRank = Standing;
 
 /** A player's head, one look on Профил and on a player's page: the avatar (`face`: on Профил a button with „Смени“
- * under it), the name, the @username, the streak as it is now under them (`streak`: its days, „Играе от 11 дни без
- * прекъсване“ on another's page, „Играеш от …“ on one's own, `own`; nothing while there's none, never an ended one's,
- * DECISIONS.md). `why`, Профил's only: what the week forgives, said when the pointer rests on the streak (a phone has
- * it where a day missed is forgiven). */
-export function profileHead(
-  face: Child,
-  name: Child,
-  tag: string | (() => string | undefined),
-  streak: () => number | undefined,
-  why?: () => string | undefined,
-  own = false,
-): HTMLElement {
+ * under it), the name and the @username. */
+export function profileHead(face: Child, name: Child, tag: string | (() => string | undefined)): HTMLElement {
   const at = (t: string | undefined) => (t ? h("span", { class: "me-tag" }, `@${t}`) : null);
   return h(
     "div",
@@ -355,21 +344,7 @@ export function profileHead(
       { class: "me-who" },
       h("h1", null, name),
       h("p", { class: "me-ids" }, typeof tag === "function" ? () => at(tag()) : at(tag)),
-      () => streakLine(streak(), why?.(), own),
     ),
-  );
-}
-
-/** The streak in a player's head, a quiet line under the @username: „Играеш от 58 дни без прекъсване“ (one's own) or
- * „Играе от …“ (another's), its number heavy. Nothing while there's none. */
-function streakLine(days: number | undefined, why: string | undefined, own: boolean): Child {
-  if (!days) return null;
-  return h(
-    "p",
-    { class: "me-line me-streak", title: why },
-    own ? "Играеш от " : "Играе от ",
-    h("b", { class: "num" }, formatNumber(days)),
-    days === 1 ? " ден без прекъсване" : " дни без прекъсване",
   );
 }
 
@@ -459,17 +434,6 @@ export function ladder(chapter: string, rank: number, size = 24): HTMLElement {
       );
     }),
   );
-}
-
-/** A streak at stake while the day's ten wait (play/runs.go: it runs to yesterday until they're played), in a line
- * (stakeWords), read again each minute, so a screen left open turns to the evening's line: on the day's card and under
- * a chapter's result. */
-export function stakeLine(days: number, spare: boolean): Child {
-  if (days < 1) return null;
-  const hour = signal(hourInBulgaria());
-  const every = setInterval(() => hour.set(hourInBulgaria()), 60_000);
-  onCleanup(() => clearInterval(every));
-  return h("p", { class: "day-stake" }, () => stakeWords(days, spare, hour()));
 }
 
 /** Duels between two players, the way it's said to one of them: „печелиш 2, губиш 1, 1 равенство“, by verbs, so whose

@@ -44,10 +44,10 @@ const (
 	keyLapsed  = "lapsed"
 	keyLegend  = "legend"
 	keyAdmin   = "admin"
-
-	// lapsing are those who might be the lapsed persona (cast).
-	lapsing = "lapsing"
 )
+
+// lapsedAway is how many days before today the lapsed persona has missed: away long enough to have stopped.
+const lapsedAway = 4
 
 var personaKinds = []string{keyGuest, keyDay2, keyRegular, keyLapsed, keyLegend, keyAdmin}
 
@@ -74,14 +74,11 @@ func (w *world) cast(n int) {
 		duels: 6, social: 0.6, profile: 1, named: true, hour: 20, pace: 4 * time.Second})
 	add(&player{kind: keyAdmin, persona: keyAdmin, joined: 0, until: -1, rate: 0.9, skill: 0.7, chapters: 0.8,
 		duels: 0.5, social: 0.5, profile: 0, named: true, hour: 9})
-	// Those who might be the lapsed one: streaks that end as late as they can before today (yesterday, or on a Tuesday
-	// or a Wednesday the Sunday before: history.go), by whichever days their weeks forgive; the first whose streak did
-	// is the persona.
-	for i := range 4 {
-		add(&player{kind: lapsing, joined: last - 12 - 4*i, until: -1, rate: 1, skill: 0.62, chapters: 0.4,
-			duels: 0.3, social: 0.5, profile: last - 10, named: true, hour: 21})
-	}
-	// A few who never miss a day: the long streaks.
+	// The lapsed one: played every day for a fortnight, then stopped, the last lapsedAway days missed.
+	add(&player{kind: keyLapsed, persona: keyLapsed, joined: last - 12 - lapsedAway, until: last - lapsedAway - 1,
+		rate: 1, skill: 0.62, chapters: 0.4, duels: 0.3, social: 0.5, profile: last - 10 - lapsedAway, named: true,
+		hour: 21})
+	// A few who never miss a day.
 	for i := range 4 {
 		add(&player{kind: "devoted", joined: i, until: -1, rate: 1, skill: 0.6 + 0.1*float64(i), chapters: 0.8,
 			duels: 1 + float64(i), social: 0.7, profile: i + 2, named: true})
@@ -284,5 +281,5 @@ func (w *world) active(i int) []*player {
 	})
 }
 
-// isPersona is whether a player is one of the personas, or might be (the lapsed one's candidates).
-func (p *player) isPersona() bool { return p.persona != "" || p.kind == lapsing }
+// isPersona is whether a player is one of the personas.
+func (p *player) isPersona() bool { return p.persona != "" }

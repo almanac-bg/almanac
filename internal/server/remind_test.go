@@ -110,14 +110,14 @@ func TestRemindersBackOff(t *testing.T) {
 	}
 }
 
-// The last word names the nearest step in the player's book, when play gives one, and never a streak that ended, nor
+// The last word names the nearest step in the player's book, when play gives one, and never a count of days played, nor
 // a question's text: the day's issue alone otherwise.
 func TestLastReminderNamesTheNearestStep(t *testing.T) {
 	s, g, _, _ := pushWorld(t)
 	_, id := g.guest()
 	day := time.Date(2030, 3, 1, 0, 0, 0, 0, bulgaria())
 	s.game.Now = func() time.Time { return day.AddDate(0, 0, 8) }
-	for i := range 6 { // a streak of six, ended
+	for i := range 6 { // six days, then away
 		g.finishedDay(id, day.AddDate(0, 0, -i), 9*time.Hour)
 	}
 	if m := s.lastReminder(t.Context(), id); m.Body != "Днешният брой те чака" {
@@ -127,8 +127,7 @@ func TestLastReminderNamesTheNearestStep(t *testing.T) {
 		return Step{Chapter: "История", Left: 1, Rank: "Тетрадка"}, userID == id, nil
 	}
 	m := s.lastReminder(t.Context(), id)
-	if m.Body != "Днешният брой те чака · История: още 1 с мастило до „Тетрадка“" || strings.Contains(m.Body, "6") ||
-		strings.Contains(m.Body, "Серия") {
+	if m.Body != "Днешният брой те чака · История: още 1 с мастило до „Тетрадка“" || strings.Contains(m.Body, "6") {
 		t.Fatalf("with a step: %q", m.Body)
 	}
 	_, other := g.guest()

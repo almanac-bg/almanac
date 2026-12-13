@@ -12,7 +12,6 @@ import {
   keepShort,
   leftWords,
   searchWords,
-  stakeWords,
   weekday,
   withWord,
 } from "./words.ts";
@@ -113,15 +112,6 @@ test("a word breaks by its syllables, as Bulgarian hyphenates", () => {
   assert.equal(breaks("Долф Лундгрен"), "Долф Лунд-грен");
   // The text reads the same without them.
   assert.equal(hyphenate("Независимостта").replaceAll("\u00ad", ""), "Независимостта");
-});
-
-test("a streak at stake says what the day's ten make of it, and from 18:00 that it ends at midnight", () => {
-  assert.equal(stakeWords(0, false, 20), ""); // nothing to lose
-  assert.equal(stakeWords(1, false, 9), "С днешния брой серията ти става\u00a02.");
-  assert.equal(stakeWords(5, false, 17), "С днешния брой серията ти става\u00a06.");
-  assert.equal(stakeWords(5, false, 18), "Без днешния брой серията прекъсва в полунощ.");
-  // The week would forgive the day: nothing ends at midnight.
-  assert.equal(stakeWords(5, true, 23), "С днешния брой серията ти става\u00a06.");
 });
 
 test("a number the Bulgarian way: a space between thousands from 10 000, a decimal comma, a minus sign, not a hyphen", () => {

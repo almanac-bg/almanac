@@ -39,15 +39,14 @@ test("a guest keeps their game with a code by email, and can sign out", async ({
   await expect(page.getByRole("status")).toHaveText(
     `Готово. Играта ти е запазена с имейла ${email}. Влизай с него на всяко устройство.`,
   );
-  // With an email and notifications on no device, mail: the day's reminder only if asked for, a streak's end on, and
-  // both the player's to switch.
-  await expect(page.getByRole("switch", { name: "Напомняне по имейл" })).toHaveAttribute("aria-checked", "false");
-  const mail = page.getByRole("switch", { name: "Писмо, когато серията ти прекъсне" });
-  await expect(mail).toHaveAttribute("aria-checked", "true");
+  // With an email and notifications on no device, mail: the day's reminder only if asked for, and the player's to
+  // switch.
+  const mail = page.getByRole("switch", { name: "Напомняне по имейл" });
+  await expect(mail).toHaveAttribute("aria-checked", "false");
   await mail.click();
-  await expect(mail).toHaveAttribute("aria-checked", "false");
+  await expect(mail).toHaveAttribute("aria-checked", "true");
   await page.reload();
-  await expect(mail).toHaveAttribute("aria-checked", "false");
+  await expect(mail).toHaveAttribute("aria-checked", "true");
   // Out of the profile everywhere else; still in here.
   await page.getByRole("button", { name: "Излез от другите устройства" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Профилът ти вече" })).toHaveText(

@@ -599,7 +599,7 @@ func (w *world) question(runID int64, n int) bank.Question {
 	return q
 }
 
-func TestBoardAndStreak(t *testing.T) {
+func TestBoard(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
 	ana, bo, vi := w.user(), w.user(), w.user()
@@ -619,81 +619,6 @@ func TestBoardAndStreak(t *testing.T) {
 	}
 	if b.Players != 3 || b.Place != 2 || b.Top[0].Points != 10*bank.MaxPoints || !b.Top[1].Me || b.Mine.Points != 7*bank.MaxPoints {
 		t.Fatalf("board %+v", b)
-	}
-	if n, _ := w.g.Streak(ctx, ana); n != 1 {
-		t.Fatalf("streak %d after one day", n)
-	}
-	w.wait(24 * time.Hour)
-	if n, _ := w.g.Streak(ctx, ana); n != 1 {
-		t.Fatalf("streak %d the next morning, before playing", n)
-	}
-	s, _ := w.g.StartDay(ctx, ana)
-	w.play(ana, s.ID, repeat(w.right, Length)...)
-	if n, _ := w.g.Streak(ctx, ana); n != 2 {
-		t.Fatalf("streak %d after two days", n)
-	}
-	w.wait(48 * time.Hour)
-	if n, _ := w.g.Streak(ctx, ana); n != 2 {
-		t.Fatalf("streak %d after missing a day, which the week forgives", n)
-	}
-	w.wait(24 * time.Hour)
-	if n, _ := w.g.Streak(ctx, ana); n != 2 {
-		t.Fatalf("streak %d after missing two days in a week, both forgiven", n)
-	}
-}
-
-// The streak forgives two days missed in a week, Monday to Sunday, by itself; a third that week ends it. Four days
-// missed in a row are forgiven only across a week's turn.
-func TestStreakForgives(t *testing.T) {
-	w := setup(t) // Thursday, 12 November
-	ctx := t.Context()
-	ana := w.user()
-	streak := func(what string, days int, forgiven []string, spare bool) StreakNow {
-		t.Helper()
-		s, err := w.g.StreakOf(ctx, ana)
-		if err != nil || s.Days != days || !slices.Equal(s.Forgiven, forgiven) || s.Spare != spare {
-			t.Fatalf("%s: %+v; want %d days, forgiven %v, spare %v (%v)", what, s, days, forgiven, spare, err)
-		}
-		return s
-	}
-	streak("before the first day", 0, []string{}, true)
-	w.playDay(ana)
-	w.wait(24 * time.Hour)
-	w.playDay(ana)
-	streak("Friday, the second day", 2, []string{}, true)
-	w.wait(48 * time.Hour) // Saturday missed: one of this week's two forgiven
-	s := streak("Sunday, before playing", 2, []string{"2026-11-14"}, true)
-	if s.Left != 1 {
-		t.Fatalf("Sunday, the week's forgiving: %+v", s)
-	}
-	if week := w.g.InWeek([]string{"2026-11-14"}); week != [7]bool{5: true} {
-		t.Fatalf("the day forgiven this week: %v", week)
-	}
-	w.playDay(ana)
-	streak("Sunday, the third day", 3, []string{"2026-11-14"}, true)
-	w.wait(24 * time.Hour) // Monday: a new week, with its own two to forgive
-	streak("Monday, before playing", 3, []string{"2026-11-14"}, true)
-	w.wait(48 * time.Hour) // Monday and Tuesday missed, both forgiven
-	s = streak("Wednesday, before playing", 3, []string{"2026-11-14", "2026-11-16", "2026-11-17"}, false)
-	if s.Ended != nil || s.Left != 0 {
-		t.Fatalf("still going: %+v", s)
-	}
-	w.wait(24 * time.Hour) // Wednesday missed too: the week's third, which ends it
-	s = streak("Thursday", 0, []string{}, false)
-	if s.Ended == nil || *s.Ended != (Ended{Days: 3, On: "2026-11-18"}) {
-		t.Fatalf("ended: %+v", s)
-	}
-	// A Saturday and Sunday, then the Monday and Tuesday after: each two their own week's.
-	bo := w.user()
-	w.daysPlayed(bo, 8, 7, 6, 1) // Wednesday to Friday, then yesterday (Wednesday): four days forgiven
-	if s, _ := w.g.StreakOf(ctx, bo); s.Days != 4 ||
-		!slices.Equal(s.Forgiven, []string{"2026-11-14", "2026-11-15", "2026-11-16", "2026-11-17"}) {
-		t.Fatalf("across a week's turn: %+v", s)
-	}
-	// The ended streak's days are never said: its day only.
-	if out, _ := json.Marshal(StreakNow{Ended: &Ended{Days: 3, On: "2026-11-18"}}); !strings.Contains(string(out),
-		`"ended":{"on":"2026-11-18"}`) {
-		t.Fatalf("an ended streak's number said: %s", out)
 	}
 }
 
@@ -818,12 +743,12 @@ func TestStats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Streak != 1 || len(s.Ink) == 0 {
+	if len(s.Ink) == 0 {
 		t.Fatalf("stats %+v", s)
 	}
 	// No lifetime totals (DECISIONS.md, „The direction“): nothing that counts them is said.
 	out, _ := json.Marshal(s)
-	for _, total := range []string{`"days"`, `"games"`, `"answers"`, `"right"`, `"facts"`, `"duels"`, `"won"`, `"mastery"`, `"recent"`} {
+	for _, total := range []string{`"days"`, `"games"`, `"answers"`, `"right"`, `"facts"`, `"duels"`, `"won"`, `"mastery"`, `"recent"`, `"streak"`} {
 		if strings.Contains(string(out), total) {
 			t.Errorf("the stats say %s: %s", total, out)
 		}

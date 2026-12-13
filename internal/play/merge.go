@@ -73,7 +73,6 @@ var mergeSteps = []mergeStep{
 		AND (day IS NULL OR day NOT IN (SELECT day FROM push_queue WHERE user_id = ?1 AND day IS NOT NULL))`},
 	{carries: []string{"mail_prefs.user_id"}, sql: `INSERT OR IGNORE INTO mail_prefs (user_id, kind, wanted)
 		SELECT ?1, kind, wanted FROM mail_prefs WHERE user_id = ?2`},
-	{carries: []string{"streak_mails.user_id"}, sql: `UPDATE OR IGNORE streak_mails SET user_id = ?1 WHERE user_id = ?2`},
 	{carries: []string{"day_mails.user_id"}, sql: `UPDATE OR IGNORE day_mails SET user_id = ?1 WHERE user_id = ?2`},
 	// The guest's avatar, where the account hasn't chosen one.
 	{carries: []string{"users.avatar"}, sql: `UPDATE users SET avatar = coalesce(users.avatar, g.avatar)
@@ -98,12 +97,6 @@ var mergeSteps = []mergeStep{
 	{carries: []string{"arena_matches.user_id"}, sql: `UPDATE arena_matches SET user_id = ?1 WHERE user_id = ?2`},
 	// The questions the guest reported, still theirs.
 	{carries: []string{"reports.user_id"}, sql: `UPDATE reports SET user_id = ?1 WHERE user_id = ?2`},
-	// What the guest has been told of their streak, so that it isn't told twice.
-	{carries: []string{"users.streak_told"},
-		sql: `UPDATE users SET streak_told = CASE WHEN substr(g.streak_told, instr(g.streak_told, ':') + 1)
-			> substr(users.streak_told, instr(users.streak_told, ':') + 1) THEN g.streak_told ELSE users.streak_told END
-		FROM (SELECT streak_told FROM users WHERE id = ?2) g
-		WHERE users.id = ?1`},
 	// The player came in when the earlier of the two did, and was last seen when the later was; and last looked at
 	// Приятели when the later of the two did (play.FriendsNews).
 	{carries: []string{"users.created_at", "users.seen_at", "users.friends_seen_at"},

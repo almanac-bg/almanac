@@ -230,7 +230,7 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   ]);
   expect(Math.abs((face?.y ?? 0) - (name?.y ?? 99))).toBeLessThanOrEqual(6);
 
-  // Bo hears of her yes in Приятели, once, over his friends; nothing over the day (Днес is the issue and the streak).
+  // Bo hears of her yes in Приятели, once, over his friends; nothing over the day (Днес is the issue).
   const yes = b.locator(".friends .accepted-notice");
   await expect(yes).toHaveText(`${ana} прие поканата ти за приятелство.`);
   await b.reload();
