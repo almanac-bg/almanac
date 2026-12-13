@@ -79,16 +79,15 @@ from it. Nothing goes into the bank unchecked, and every rule below holds for ev
   - `go run ./cmd/almanac bank lint [-rule giveaway,stale] [-summary] private` lists every problem by rule, with
     the question's id and what's wrong: what a content pass works through.
 
-## The aims (the owner's rules)
+## The aims
 
-- **Difficulty is the rubric's, not a quota.** Since 16 Nov 2026 there is no mix to aim for (it was 50/35/15): a
+- **Difficulty is the rubric's, not a quota.** There is no mix to aim for: a
   question is labelled for what Bulgarian players know (below), and batches are written by the day's runway.
 - **The kinds are choice (with pictures), true-or-not, number, order (four items, all dealt), match, split and
-  clues („Подсказки“).** Clues were off from 2026-11-23 and came back on 2026-12-11 with points (DECISIONS.md,
-  „Points“): a right answer is worth less at each clue that comes out (`bank.ClueWorth`), so a clue is worth waiting
+  clues („Подсказки“).** A right answer is worth less at each clue that comes out (`bank.ClueWorth`), so a clue is worth waiting
   for, and the day has one medium clue question. Every kind is dealt: there is no switch to turn one off.
 - **Points, not right or wrong:** a right answer is 100; an order, a match and a split pay each item or pair in place,
-  a number pays in steps by how close it is (DECISIONS.md, „Points“, has every kind's). „Вярно“ (ink, mastery) is still all in place, or a number
+  a number pays in steps by how close it is (`bank.Question.Score` has every kind's). „Вярно“ (ink, mastery) is still all in place, or a number
   within a fifth of its tolerance. So a puzzle with one hard item is fair now: it costs that item's share, not the
   question.
 - **Kinds: 50% choice, 15% true-or-not, 10% number, 7.5% order, 7.5% match, 5% split, 5% clues** of the kinds dealt,
@@ -96,7 +95,7 @@ from it. Nothing goes into the bank unchecked, and every rule below holds for ev
   to what the game draws (a day has six choices, a true-or-not, a number, clues and one puzzle; a chapter's game five
   choices, a true-or-not, an order, a match, a number, and a split or clues), so that no kind runs out
   long before the others. `bank check` shows each category's kinds against it.
-- **The bank grows by the day's runway** (the owner's rule since 15 Nov 2026, in place of "fully balanced, always"):
+- **The bank grows by the day's runway:**
   the day spends its places at its own pace — one easy choice with a picture, one medium choice with a picture (while
   any are left: past them a plain choice takes its place, so it never stops the days, but it's written for like any
   place), one hard number, two hard choices, one medium puzzle (an order, a match or a split, in turn: the three
@@ -118,7 +117,7 @@ from it. Nothing goes into the bank unchecked, and every rule below holds for ev
 - **The categories about the same size:** within 2% of the mean (`bank.SizeSlack`; `bank check` fails past it). No
   category outweighs another, so a batch adds about as many to every category, and never to one that is ahead while
   another is behind.
-- **Each chapter by its themes** (the owner, 2026-11-23): a chapter isn't mostly one thing, and its Bulgarian side
+- **Each chapter by its themes:** a chapter isn't mostly one thing, and its Bulgarian side
   isn't thin. The bank's `themes.json` lists each chapter's themes (Спорт: football, the other team sports, tennis,
   the winter sports…; История: four Bulgarian periods and five of the world's), each with a target share of the
   chapter, set by its breadth for a Bulgarian player, not by what the bank has. **Every question names its theme**
@@ -137,7 +136,7 @@ from it. Nothing goes into the bank unchecked, and every rule below holds for ev
   theirs in a sourcing pass (`/fix-questions`), in this order: the numbers and orders (their reveal shows every value
   as fact), the dated questions and those about Bulgaria, then the rest. `bank check` counts what's left, by kind.
 - Grow by adding: the balance report counts what it takes without dropping anything.
-- **Never retire to make room** (the owner's rule, 2026-11-15). A question is retired only for a fault of its own:
+- **Never retire to make room.** A question is retired only for a fault of its own:
   wrong, stale, weak, or a near-duplicate that gives another away. A batch that adds to some places (say, 250 easy
   choices with pictures) keeps the balance by writing for the other places, never by retiring good questions.
 
@@ -166,7 +165,7 @@ enough to be worth a look, not always.
 | `unit` | A number has its unit; with none it asks a year („През коя година…“) or names its count („Колко държави…“, an octane number, an index). „Каква е височината на…?“ or „Кога е основан…?“ with no unit is refused: the player can't tell what to type, and it is read as a quantity, so a year asked that way gets 3/10 of itself for a tolerance and any guess is right (so does a year asked with „колко“). „няколко“ isn't „колко“: a year's question that says it is still a year's |
 | `anchor` (hint) | An estimate counts what a well-read player can place, not an archive's count: a series' episodes, a hall's seats, a council's members, a dictionary's words, prize money, a fine |
 | `easy-year` | An easy number doesn't ask a year: right only within a fifth of its tolerance (±2 for 1990), so only a date everyone is taught or lived through (1878, 1944, 1989) is easy, and a waiver names it. The year a film came out or a singer died is medium at best, or a choice of years far apart. An error from `bank.EasyYearSince` (2026-11-24) |
-| `rounding` | A number's text doesn't say how to round („закръглено до сто метра“, „с точност до десети“): closeness scores whatever is typed (3 812 and 3 800 for Титикака alike), so the words only lengthen it and puzzle the player (the owner, 2026-12-12). A sure figure (Ком, 2 016 м) is asked plainly, its answer that figure; one the sources give differently or only ever approximate (Титикака: 3 810 or 3 812 м; a population, a depth) is asked with „около“ and a round answer, or pinned to its source („според преброяването от 2021 г.“), so the answer shown is true as asked. An error from `bank.RoundingSince` (2026-12-12) |
+| `rounding` | A number's text doesn't say how to round („закръглено до сто метра“, „с точност до десети“): closeness scores whatever is typed (3 812 and 3 800 for Титикака alike), so the words only lengthen it and puzzle the player. A sure figure (Ком, 2 016 м) is asked plainly, its answer that figure; one the sources give differently or only ever approximate (Титикака: 3 810 or 3 812 м; a population, a depth) is asked with „около“ and a round answer, or pinned to its source („според преброяването от 2021 г.“), so the answer shown is true as asked. An error from `bank.RoundingSince` (2026-12-12) |
 | `tolerance` | The tolerance follows the formula (below), within half again either way |
 | `offset-scale` † | On a scale with no zero of its own (°C, an angle or a latitude in °, points, a rating such as Elo) the tolerance is judged: under 1/5 of the answer, never the formula's 3/10 (Topalov's Elo of 2 816 with 840 is a gift); linear |
 | `own-number` † | A number question's text, and a name it quotes, shows no number (in figures or words) within the tolerance of its answer: „Стоте дни“ asked as 110 with 33 answers itself |
@@ -269,7 +268,7 @@ By type:
   then names what to find („Кое е знамето на Литва?“, at most 60 characters); the names show only with the answer.
   Each `alt` describes its picture without naming it („Три хоризонтални ивици: жълта, зелена, червена“), and the four
   look alike enough that the picture, not a giveaway, decides.
-- **`number`:** an **estimate** (the owner's rule, 16 Nov 2026): a year, or a quantity of more than 20 steps. A
+- **`number`:** an **estimate**: a year, or a quantity of more than 20 steps. A
   small count (4 evangelists, 7 times, the 15th of August) is a choice. `answer`, `unit` (empty only for a year, asked
   as „През коя година…“, and for a count the text names: „Колко държави…“; the `unit` rule), `step`
   (1 for whole numbers; 0.1 for one decimal), `scale` (`linear`, or `log` across orders of magnitude) and `tolerance`
@@ -378,7 +377,7 @@ By type:
 ## A question for a day
 
 A question with `on` is dealt on its date as „На този ден“ (its chapter and „На този ден“ over it), and its `day` line
-shows with the answer, over the fact: the player learns why the day. (The owner's decision B, 16 Nov 2026.)
+shows with the answer, over the fact: the player learns why the day.
 
 - **The `day` line** says what happened on that day and names the date, in one short sentence (at most 100
   characters, ending in a period): „На 16 декември 1982 г. умира Колин Чапман.“, „На 3 март 1878 г. е подписан

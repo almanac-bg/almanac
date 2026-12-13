@@ -49,7 +49,7 @@ import (
 // player who plays the chapters most would otherwise meet more and more of the days to come there, and lose their
 // ink in the issue for it; this way the other games walk the bank already walked, and leave the untouched to the days.
 //
-// Ahead is three months, not a year (the owner's call, 16 Nov 2026): long enough that the players who play most meet
+// Ahead is three months, not a year: long enough that the players who play most meet
 // no day as a rerun, and what the days hold out of every other game is a season's questions, not a year's 3,650; the
 // runway warns a season and two months before a place runs out, early enough to write for it.
 //
@@ -383,7 +383,7 @@ func barsOf(days map[string][]Pick, today string, b *bank.Bank) dayBars {
 }
 
 // NewHeld is how long a question new to the bank is kept out of every game but the day's, unless a day has dealt it
-// before (DECISIONS.md, „The direction“: freshness): its first meeting is the issue's, in ink, for everyone who plays
+// before (freshness): its first meeting is the issue's, in ink, for everyone who plays
 // the days, and a chapter's game or a duel never spends it first. NewHeldFrom is the first day it holds for: the bank
 // as it was the day before (nearly all of it written in the month before) plays as it did, or chapter games and duels
 // would have had nothing to deal for months.

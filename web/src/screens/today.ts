@@ -568,7 +568,7 @@ function contents(t: Today): Child {
 /** Whether the streak ends at midnight without today's issue, and it's the evening (stakeWords): no day left to forgive. */
 const endsTonight = (t: Today) => t.streak >= 1 && !(t.spare ?? true) && hourInBulgaria() >= stakeHour;
 
-/** The streak shows from its first day (owner, 2026-11-23: on a player's second day, the one that decides whether they
+/** The streak shows from its first day (on a player's second day, the one that decides whether they
  * stay, Днес had nothing to show they'd been here, „1 ден без прекъсване · С днешния брой серията ти става 2.“). */
 const streakFrom = 1;
 
@@ -699,7 +699,7 @@ function result(
   const askFirst = !away && guest && (handedIn.peek() || t.firstDay !== false);
   const ask = away || t.late ? null : remindAsk(t.day, stake, reload, askFirst);
   const first = away || askFirst;
-  // A friend's duel waiting: the result's action, once the first results are past (owner, 2026-11-23); none for
+  // A friend's duel waiting: the result's action, once the first results are past; none for
   // yesterday's issue finished late, whose way on is today's.
   const duel = () => (first || t.late ? null : (fresh().duel ?? null));
   // While the action is another (the ask, the way out, a duel), sharing stays a quiet link beside the tiles.
@@ -788,7 +788,7 @@ function result(
         // The first results' action (keeping the game, or the way out of an app's browser) right under it: what the
         // game wrote is what keeping it keeps, and on a phone it was under the ask, out of the first screen.
         first ? action : null,
-        // The streak with today's in it, lit: the day just played is what made it (owner, 2026-11-23: it grew out of
+        // The streak with today's in it, lit: the day just played is what made it (it grew out of
         // sight).
         t.late ? null : () => streakSection(fresh(), () => null, true),
         // 3. The action, once the first results are past.
@@ -1036,7 +1036,7 @@ function ofFriends(t: Today, sharer: (() => Child) | null): Child {
   );
 }
 
-/** The way to ask whoever shared the day, by its link (`link`), to be friends (play.AskSharer: DECISIONS.md, Friends):
+/** The way to ask whoever shared the day, by its link (`link`), to be friends (play.AskSharer):
  * a request, which they see in Приятели with the link's issue; who they are, the player learns only if they say yes,
  * as what comes back names nobody. Drawn again on each of the board's tabs, and with each result; that it was sent
  * (`asked`) is Днес's, so it stays sent over them. */
@@ -1317,7 +1317,7 @@ function streakNotice(t: Today): StreakSaid | null {
         : "";
   if (!key || !tellStreak(key)) return null;
   const begins = t.run?.done ? "Днес започна нова серия" : "Днес започва нова серия";
-  // An ended streak's number is never said (DECISIONS.md, „The direction“): only that a new one begins.
+  // An ended streak's number is never said: only that a new one begins.
   if (t.forgiven) {
     const missed = `${onDay(t.forgiven).replace(/^./, (c) => c.toUpperCase())} пропусна броя, но серията остава.`;
     return {

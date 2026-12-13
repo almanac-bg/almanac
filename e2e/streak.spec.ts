@@ -4,7 +4,7 @@ import { expect, test } from "./test.ts";
 test("a streak that ended is told as a new one beginning, once, never as the loss", async ({ page }) => {
   await page.goto("/");
   // Five days missed since: two weeks forgive four at most, so one of the last three ends it, whatever today's
-  // weekday. Its number is never said (DECISIONS.md, „The direction“).
+  // weekday. Its number is never said.
   await daysPlayed(page, 7, 6);
   await page.reload();
   await expect(page.locator(".streak-notice")).toHaveText("Днес започва нова серия.");
@@ -67,7 +67,7 @@ test("a week's streak on Днес, and the day played: no sheet over the result,
   test.setTimeout(120_000);
   await page.clock.install(); // the page's timers, run on at once instead of waited for
   await page.goto("/");
-  // Six days: the seventh makes it seven; nothing is noted (DECISIONS.md, „The direction“: no notes as rewards).
+  // Six days: the seventh makes it seven; nothing is noted: no notes as rewards.
   await daysPlayed(page, 6, 5, 4, 3, 2, 1);
   await page.reload();
   await expect(page.locator(".streak-chip.unlit")).toContainText("6дни без прекъсване");

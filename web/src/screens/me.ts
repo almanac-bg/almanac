@@ -4,7 +4,7 @@
 // most ink first, the book's whole ink beside „Печати“; and Настройки, last. One column, on a big screen too. A guest
 // is asked to keep their game, and the way in for a profile from elsewhere is apart from it (the sign-in page:
 // screens/signin.ts, signInPage). Nobody on this device yet: that page instead. No lifetime totals but
-// the book's ink (DECISIONS.md: ink, summed, earned only by the day's issue). No way to the page
+// the book's ink (ink, summed, earned only by the day's issue). No way to the page
 // as others see it (/players/<tag>, which opens this page for one's own tag): it is this one without what's one's own
 // (the avatar's pencil, Настройки, the week's forgiving on the streak).
 

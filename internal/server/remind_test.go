@@ -168,7 +168,7 @@ func TestRemindersOneDayPlayer(t *testing.T) {
 
 // A player who plays the day as soon as the reminder comes keeps their hour: the days they answered it aren't theirs to
 // draw it from (remindMinute). Drawn from them, the hour came down half an hour less a few minutes every few days, to
-// 08:00 for everyone who heeds it (the owner, 2026-12-10). Their own days still move it, and a day finished long after
+// 08:00 for everyone who heeds it. Their own days still move it, and a day finished long after
 // the reminder is one of them; so is a day the reminder by mail was answered on, as the push's.
 func TestRemindHourHoldsForAPlayerWhoHeedsIt(t *testing.T) {
 	s, g, fake, subscribe := pushWorld(t)

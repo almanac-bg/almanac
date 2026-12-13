@@ -40,7 +40,7 @@ test("Профил: one list of seals, never chosen, none on the avatar; only an
   await expect(page.locator(".me-seals .sect-note")).toHaveText("170 факта с\u00a0мастило");
   await expect(page.locator(".me-seals button, .ladder")).toHaveCount(0);
   await expect(page.locator(".screen")).not.toContainText(/избери|Носиш|Печатът на/);
-  // The avatar is a face, nothing on it (the owner, 2026-11-22): no seal, here or in the bar.
+  // The avatar is a face, nothing on it: no seal, here or in the bar.
   await expect(page.locator(".avatar .seal")).toHaveCount(0);
   // No day they started: the streak says how long they've kept at it.
   await expect(page.locator(".me-head")).not.toContainText(/\d{4}\u00a0г\./);

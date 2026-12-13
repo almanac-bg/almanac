@@ -288,7 +288,7 @@ func (g *Game) startChapter(ctx context.Context, userID int64, chapter string) (
 	return s, err
 }
 
-// The streak is the days a player has played the day's issue, one after another (DECISIONS.md, „The direction“). It
+// The streak is the days a player has played the day's issue, one after another. It
 // forgives up to Forgives missed days a week by itself, Monday to Sunday: nothing to earn or hold; a forgiven day adds
 // nothing. A day missed past the week's forgiving ends it, and a streak that ends isn't won back. Days missed one after
 // the other are forgiven across a week's turn too (a Saturday and Sunday, then the Monday and Tuesday after), so a
@@ -306,7 +306,7 @@ const (
 // yesterday while today isn't played yet; and a day still being played just after its midnight, within DayGrace, is
 // played yet neither), the days missed that it forgave, how many of this week's Forgives are left (Left; Spare: any),
 // and the last streak that ended, if one did (never how long it was, nor the longest: an ended streak's number is
-// never named, DECISIONS.md).
+// never named).
 type StreakNow struct {
 	Days     int      `json:"days"`
 	Forgiven []string `json:"forgiven"`

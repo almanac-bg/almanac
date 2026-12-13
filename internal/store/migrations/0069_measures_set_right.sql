@@ -15,7 +15,7 @@ WHERE first_version IS NOT NULL
 INSERT OR IGNORE INTO kv (key, value)
 SELECT 'reminders_from', date(min(at) / 1000, 'unixepoch', '+2 hours', '+1 day') FROM releases HAVING count(*) > 0;
 
--- The day's reminder by mail, which the player asked for, is never held out (the owner, 2026-11-18): the claims held
+-- The day's reminder by mail, which the player asked for, is never held out: the claims held
 -- so far go, so that today's mail still can.
 -- drops: day_mails.held
 DELETE FROM day_mails WHERE held;

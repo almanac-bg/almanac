@@ -74,7 +74,7 @@ func Limit(q bank.Question) time.Duration {
 const SlowReading = 12.0
 
 // limits are each kind's base and floor (Limit). The floors are set from the answer times the game keeps, so that
-// under 2% of people's answers run out of time (the Fable review, 20 Nov 2026; /admin shows the share by kind): a
+// under 2% of people's answers run out of time (/admin shows the share by kind): a
 // true-or-not 20 s, a choice (a choice of pictures among them) or a number 35 s, an order, a match or a split (four
 // taps or more after reading) 60 s. Clues come bank.ClueEvery apart, the last 20 s in, then a choice: 60 s. A quick
 // player loses nothing: nothing is paid for speed.
@@ -291,7 +291,7 @@ type State struct {
 	Void   int `json:"void,omitempty"`
 	At     int `json:"at"`
 	Rights int `json:"rights"`
-	// Points is the score: the points of the answers so far (DECISIONS.md, „Points“), out of bank.MaxPoints a question
+	// Points is the score: the points of the answers so far, out of bank.MaxPoints a question
 	// that counts.
 	Points int `json:"points"`
 	// Trail is how each answered question went, in order.
@@ -827,8 +827,8 @@ func (g *Game) reviewOpen(ctx context.Context, r *run) (bool, error) {
 
 // Review goes over a finished run, question by question (an unfinished one would give answers away). The day's issue
 // and a chapter's game on their own day only (ErrReviewOver after): such a game is gone over right after it, not
-// looked up again days later (the owner's call, 19 Nov 2026: past days' questions aren't kept to go back to). A duel's
-// own questions on any day (the owner's, 22 Nov 2026): its card stays in Приятели with its score, and the other side
+// looked up again days later (past days' questions aren't kept to go back to). A duel's
+// own questions on any day: its card stays in Приятели with its score, and the other side
 // plays it when they can, often on another day, so its questions are there to go over when its result comes.
 func (g *Game) Review(ctx context.Context, userID, runID int64) ([]Reviewed, error) {
 	r, err := scanRun(g.DB.Read.QueryRowContext(ctx, `SELECT `+runColumns+` FROM runs WHERE id = ? AND user_id = ?`, runID, userID))

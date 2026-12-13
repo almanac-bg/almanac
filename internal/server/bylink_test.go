@@ -36,8 +36,8 @@ func playedDay(g *game) *player {
 }
 
 // Whoever played the day by a shared link may ask its owner to be friends: a request, which the owner sees with the
-// link's issue, and which names nobody to its sender, not even in what it answers, until it's accepted (DECISIONS.md,
-// Friends). Asking again, or asking oneself, or a friend, is as if sent; a link brings its owner requests from
+// link's issue, and which names nobody to its sender, not even in what it answers, until it's accepted.
+// Asking again, or asking oneself, or a friend, is as if sent; a link brings its owner requests from
 // play.SharerAsks people at most, each counted once; a day not played yet is said so, and a link of a day gone by
 // asks nobody; and the address's limit on requests holds for these too.
 func TestAskingWhoSharedTheDay(t *testing.T) {

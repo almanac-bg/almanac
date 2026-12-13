@@ -273,7 +273,7 @@ func TestAssetsGoOutCompressed(t *testing.T) {
 	}
 }
 
-// The frame's avatar is the player's face alone (the owner, 2026-11-22): from the page's first draw (its boot) its
+// The frame's avatar is the player's face alone: from the page's first draw (its boot) its
 // animal, and no seal on it in the boot or in GET /api/me, whatever their ranks; never one to choose (no way to set it).
 func TestNoSealOnTheFrame(t *testing.T) {
 	g := start(t)

@@ -31,7 +31,7 @@ func (w *world) playDay(user int64) {
 	w.play(user, s.ID, repeat(w.right, Length)...)
 }
 
-// A streak after one that ended counts from its own start, and nothing says the ended one's number (DECISIONS.md);
+// A streak after one that ended counts from its own start, and nothing says the ended one's number;
 // a year in a row is a year.
 func TestStreakAfterOneEndedAndAYear(t *testing.T) {
 	w := setup(t)

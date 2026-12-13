@@ -1,4 +1,4 @@
--- The streak forgives one missed day a week by itself (the owner's call, 20 Nov 2026: DECISIONS.md „The redesign“);
+-- The streak forgives one missed day a week by itself;
 -- reserve days, earned and held, are gone. So that the change keeps every streak that was going and wins back none
 -- that had ended, each day missed in a streak before today is kept as the reserve days judged it (play/runs.go,
 -- streak_missed): kept (a reserve day spent) or not (the streak ended there). The walk below is the old one

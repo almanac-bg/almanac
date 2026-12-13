@@ -94,7 +94,7 @@ type arenaRound struct {
 	hard    []bank.Difficulty
 }
 
-// The rounds start easy and grow harder, and the final is a medium question (the owner, 8 Dec 2026: the Арена is for
+// The rounds start easy and grow harder, and the final is a medium question (the Арена is for
 // fun, and a „лесен“ one many can't answer was no fun): the first round three of the easiest and an easy one, the
 // second two easy and a medium, the third two medium and a hard.
 var arenaRounds = []arenaRound{
@@ -390,7 +390,7 @@ const (
 	arenaClockKnown = 0.85
 	// arenaMid and arenaWide are the seats' abilities: their middle and how far they spread (one standard deviation),
 	// fitted (TestArenaSeatsAsHard) so that a person who knows as much as the average player comes through the first
-	// round, to the final and to a win as often as against the seats before them (the owner's easing, 8 Dec 2026), at
+	// round, to the final and to a win as often as against the seats before them, at
 	// a quick, a usual or a slow pace, and the seats differ as much as those did.
 	arenaMid  = -0.45
 	arenaWide = 0.6
@@ -510,7 +510,7 @@ func arenaWrongPick(wrong []float64, options, right int, r *rand.Rand) int {
 
 // plans are the simulated seats' plans for the question now: every seat still in but the people's. They take no
 // joker: „Двойно“ taken by them made the first round harder for everyone who didn't take theirs at once (a model of
-// it, 8 Dec 2026), against the owner's easing.
+// it, 8 Dec 2026).
 func (m *arenaMatch) plans(q arenaQ, options, right int, r *rand.Rand) []arenaPlan {
 	var out []arenaPlan
 	for _, i := range m.alive() {

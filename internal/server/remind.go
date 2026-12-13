@@ -257,7 +257,7 @@ func (s *Server) dayReminder(ctx context.Context, today string, userID int64) (l
 }
 
 // lastReminder says the reminders stop, and that the day's issue waits, with the nearest step in the player's book
-// (stepWords): never a question's text, nor the number of a streak that ended (DECISIONS.md, the direction).
+// (stepWords): never a question's text, nor the number of a streak that ended.
 func (s *Server) lastReminder(ctx context.Context, userID int64) push.Message {
 	return push.Message{Title: "Спираме напомнянията, докато не играеш пак", Body: s.stepWords(ctx, userID), URL: "/", Kind: "stop"}
 }

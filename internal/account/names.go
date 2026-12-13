@@ -50,7 +50,7 @@ const (
 
 // Rename gives a player a new name, a new tag, or both (nil: that one as it is): all of it, or nothing if any of it is
 // refused (a name or tag taken, a name rude), so that no answer of no leaves half saved. A name only if no other
-// player has it (NameKey: the owner, 9 Dec 2026), a tag only if it's free. It gives the name and tag as kept ("": not
+// player has it (NameKey), a tag only if it's free. It gives the name and tag as kept ("": not
 // given).
 func (a *Accounts) Rename(ctx context.Context, userID int64, name, tag *string) (string, string, error) {
 	if name == nil && tag == nil {

@@ -235,7 +235,7 @@
     filter 0.25s;
 }
 
-/* answered, right or wrong, the face is lit: a wrong answer never pales it (the owner, 8 Dec) */
+/* answered, right or wrong, the face is lit: a wrong answer never pales it */
 .crowd-f.lit .face,
 .crowd-f.ok .face,
 .crowd-f.no .face {

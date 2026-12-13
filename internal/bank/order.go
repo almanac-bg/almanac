@@ -150,8 +150,7 @@ func (q *Order) right() []int {
 	return order
 }
 
-// Deal shows the items in an order the seed decides (as a choice's options are dealt), all four (the owner,
-// 2026-11-23: three of them were dealt from 21 Nov), but never in their right order already: „Готово“ untouched is
+// Deal shows the items in an order the seed decides (as a choice's options are dealt), all four, but never in their right order already: „Готово“ untouched is
 // never right. An order is right or not („близо“ is the number's alone): one arrangement of 24. A seed whose deal is in
 // order takes the next that isn't, still from the seed alone, so the day's deal is the same for everyone.
 //

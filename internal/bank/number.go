@@ -29,7 +29,7 @@ type Number struct {
 // RightFrom is how close a number must be to count as a right answer: within a fifth of the tolerance.
 const RightFrom = 0.8
 
-// A number is worth points in three steps, not by its closeness itself (DECISIONS.md, „Points“): the number itself
+// A number is worth points in three steps, not by its closeness itself: the number itself
 // (Exact) is 100, a right answer short of it (from RightFrom: „много близо“) 50, any other within the tolerance
 // („близо“) 25. A day then adds up in whole steps of points, never 653.
 const (
@@ -111,7 +111,7 @@ func (q *Number) Closeness(guess float64) float64 {
 	return math.Max(0, 1-off)
 }
 
-// A number question is an estimate (the owner's rule, 16 Nov 2026): a year, or a quantity of more than EstimateFrom
+// A number question is an estimate: a year, or a quantity of more than EstimateFrom
 // steps (6,5 million on a step of 0,1 is 65 of them). A small count (4 evangelists, 7 times) is a choice in disguise:
 // it is known or not, never estimated. A phone number or a place in a row isn't a quantity at all.
 const EstimateFrom = 20
@@ -190,7 +190,7 @@ func ruleAnchor(q Question) []string {
 	return nil
 }
 
-// The tolerance follows one formula at every difficulty (the owner's rule, 16 Nov 2026): a well-read guess is half
+// The tolerance follows one formula at every difficulty: a well-read guess is half
 // the tolerance off („близо“, 25 points; within a fifth of it is right, 50). Closeness falls from 1 to 0 over the
 // tolerance, and the tolerance is twice how far off a well-read guess is:
 //

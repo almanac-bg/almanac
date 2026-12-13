@@ -1,4 +1,4 @@
--- rebuild: rooms are gone (the owner's call, 20 Nov 2026: DECISIONS.md). The games played in rooms stay the players'
+-- rebuild: rooms are gone. The games played in rooms stay the players'
 -- games, each a game of its own: a game of its one topic, or of „Микс“ (every topic at once) when it had several, as
 -- second chances' and the games of every topic became (0078). Runs lose what only a room's game had: the id it was
 -- kept once by (room_game, with its index) and how many played it (players); and take no room's kind any more. A

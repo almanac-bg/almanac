@@ -2559,8 +2559,7 @@ body[data-heat="win"]::before {
   flex: none;
 }
 
-/* out and watching: the screen's edges glow red and breathe slowly, so the player knows at a glance that they only watch (the owner,
-   8 Dec; under the line it was too much). It comes and goes by a fade; only its glow breathes, never its place */
+/* out and watching: the screen's edges glow red and breathe slowly, so the player knows at a glance that they only watch (under the line it was too much). It comes and goes by a fade; only its glow breathes, never its place */
 .edge {
   position: fixed;
   inset: 0;

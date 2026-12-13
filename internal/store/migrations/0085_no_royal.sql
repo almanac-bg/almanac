@@ -1,4 +1,4 @@
--- rebuild: Роял is gone (the owner's call, 20 Nov 2026: DECISIONS.md, „The redesign“). The games played in it stay
+-- rebuild: Роял is gone. The games played in it stay
 -- their players' games, as games of „Микс“ (every topic at once), as rooms' became (0081): their answers stay, and
 -- with them the facts a player collected, the questions they have seen (no game deals them again first), and what
 -- the answers tell of each question. A run a cut left open (those cut answered on to the end, off the standings) ends

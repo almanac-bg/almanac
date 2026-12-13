@@ -61,7 +61,7 @@ func TestDraw(t *testing.T) {
 	}
 }
 
-// Right, близо and wrong part without colour (DECISIONS.md: never by colour alone), in grey, for every chapter: right
+// Right, близо and wrong part without colour (never by colour alone), in grey, for every chapter: right
 // is filled to its edges on both sides; близо on its left side only, inside a whole edge; wrong on neither, inside a
 // dashed edge, its glyph faded; and one that counts for nobody is dashed and empty.
 func TestTilesPartInGrey(t *testing.T) {

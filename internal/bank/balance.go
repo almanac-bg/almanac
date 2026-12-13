@@ -5,17 +5,16 @@ import (
 	"slices"
 )
 
-// The bank's balance. Since 16 Nov 2026 there is no aim for the difficulties (the owner's call: batches are written
-// by the day's runway, which spends hard places about three times faster than easy ones, so no fixed mix could
-// follow it). What stays: every category about the same size (within SizeSlack of the mean: no category outweighs
+// The bank's balance. There is no aim for the difficulties: batches are written by the day's
+// runway, which spends hard places about three times faster than easy ones, so no fixed mix could
+// follow it. What stays: every category about the same size (within SizeSlack of the mean: no category outweighs
 // another), and each category's kinds near TypeMix, so that the chapter games have every kind.
 
 // Difficulties in order, easy first.
 var Difficulties = []Difficulty{Easy, Medium, Hard}
 
-// typeAim is the share of each kind of question the bank aims for, in every category, with every kind dealt (the
-// owner's call, 2026-11-13; splits and clues since 2026-11-14), close to what the game draws: a run of ten has five
-// choices, one of each other kind, and a split or clues. So that no kind runs out long before the others.
+// typeAim is the share of each kind of question the bank aims for, in every category, with every kind dealt, close to what the
+// game draws: a run of ten has five choices, one of each other kind, and a split or clues. So that no kind runs out long before the others.
 var typeAim = map[string]float64{"choice": 0.50, "truefalse": 0.15, "number": 0.10, "order": 0.075, "match": 0.075, "split": 0.05, "clues": 0.05}
 
 // TypeMix is typeAim scaled to add up to 1.

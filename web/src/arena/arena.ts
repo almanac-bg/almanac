@@ -12,7 +12,7 @@
 // happens: the room filling, each question with the faces lighting as they answer, the answer, the standing moving,
 // the cut, the final, the result. Music: one piece on the arena's pages, another while the room fills, nothing under a
 // question (sound.ts). A player's face is one of avatar.ts's, theirs alone; the jokers' icons and the boards' cup are
-// art.ts's. Built from the owner's approved mockup (макет 46, 8 December 2026), its look and its flow unchanged.
+// art.ts's.
 
 import { reportErrors } from "../lib/errors.ts";
 import { icons, trophy } from "./art.ts";
@@ -74,7 +74,7 @@ const shuffle = <T>(xs: T[]): T[] => {
   return a;
 };
 const fmt = (n: number) => (Math.abs(n) >= 10000 ? n.toLocaleString("bg") : String(n));
-/** A place on its own, as a rank is said: „1-ви“, „2-ри“, „212-и“, „100-тен“ (the owner's call: „212-о“ alone reads oddly). */
+/** A place on its own, as a rank is said: „1-ви“, „2-ри“, „212-и“, „100-тен“ („212-о“ alone reads oddly). */
 const ordinal = (n: number) => {
   const t = n % 100;
   const e =
@@ -111,7 +111,7 @@ const app = document.getElementById("app") as HTMLElement;
 const wide = matchMedia("(min-width: 960px)");
 let leaving = 0; // bumps when a game is left: its flow stops at its next step
 
-/** Out and watching the game go on: the screen's edges glow red (the owner, 8 Dec), so it is plain at a glance that one only watches. */
+/** Out and watching the game go on: the screen's edges glow red, so it is plain at a glance that one only watches. */
 const edge = h("div", { class: "edge", "aria-hidden": "true" });
 document.body.append(edge);
 const watching = (on: boolean) => document.body.classList.toggle("watching", on);
@@ -420,7 +420,7 @@ function ring(tk: number) {
   });
   const who: (string | null)[] = Array(SEATS).fill(null);
   const n = h("b", null, "0");
-  // the line is as wide as its count: it centres itself again as the ring fills (the owner's call, 7 Dec)
+  // the line is as wide as its count: it centres itself again as the ring fills
   const caption = h(
     "p",
     { class: "next" },
@@ -501,8 +501,7 @@ function ring(tk: number) {
       const i = pick(free());
       if (name && i !== undefined) put(i, name);
       if (count() < SEATS) continue;
-      // full: „20 от 20“ while the twenty leave the ring (no word that it starts: the owner, 8 Dec, „ясно е, че
-      // тръгва“); then, in one change, the next room with its first few
+      // full: „20 от 20“ while the twenty leave the ring (no word that it starts); then, in one change, the next room with its first few
       caption.classList.add("go");
       await sleep(1600);
       if (going()) return;
@@ -1547,7 +1546,7 @@ function topBar(g: Game, place = true): void {
   const y = you(g);
   watching(y.out > 0);
   const title = h("b", null, g.duel.length ? "Финал" : `Рунд ${g.round + 1}`);
-  // out: the live dot and „Гледаш“ where the question's marks were (the owner, v46): the bar is there in every phase
+  // out: the live dot and „Гледаш“ where the question's marks were: the bar is there in every phase
   if (y.out)
     l.replaceChildren(
       title,
@@ -2094,7 +2093,7 @@ async function cut(g: Game, live: () => boolean): Promise<void> {
   else boardHead(g, `Край на рунд ${g.round + 1}`, `Остават ${round.keep}`, "", `Отпаднаха ${going.length}`);
   // in one motion: the ones under the line fold away while the ones who stay grow into the room they leave. Each is
   // clipped to its own height as it folds and has faded by a third of the way, so the names and faces of the ones going
-  // are never pressed over each other into one band (an even fold the owner liked: a fade first, then the fold, was not)
+  // are never pressed over each other into one band (an even fold, never a fade and then a fold)
   const folds = going.map((p) => g.rows.get(p.id)).filter((r): r is HTMLElement => !!r);
   const line = g.board.querySelector(".cut-row");
   // each folds its gap away with it, so nothing is left to vanish at once when they go
@@ -2225,7 +2224,7 @@ function duelHead(g: Game): HTMLElement {
     "div",
     { class: "mduel" },
     side(a),
-    // the score alone: the dots under each face count to the three (the owner: „до 3“ under it was too much)
+    // the score alone: the dots under each face count to the three („до 3“ under it was too much)
     h("div", { class: "mduel-mid" }, h("b", { class: "mduel-score" }, `${a.pts} : ${b.pts}`)),
     side(b),
   );
@@ -2325,7 +2324,7 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
             sent = arena.answer(g.id, n.n, i, Math.round(y.at * 1000) / 1000, g.doubleOn).catch(() => undefined);
           },
         },
-        // А to Г everywhere (the owner, v43); a keyboard still answers with 1 to 4 as well as with the letters
+        // А to Г everywhere; a keyboard still answers with 1 to 4 as well as with the letters
         tf ? null : h("i", { class: "key" }, "АБВГ"[i]),
         h("span", { class: "opt-t" }, o),
         h("i", { class: "share", "aria-hidden": "true" }),
@@ -2348,7 +2347,7 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
           g.doubleOn = true;
           jDouble.classList.add("on");
           jDouble.setAttribute("disabled", "");
-          jHalf.setAttribute("disabled", ""); // one joker a question (the owner, 8 Dec)
+          jHalf.setAttribute("disabled", ""); // one joker a question
           sfx.double();
         },
       },
@@ -2393,7 +2392,7 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
     );
     jokers.append(jDouble, jHalf);
   }
-  // out: no word under the question (the owner, v46): the top bar says „Гледаш“, in the rounds and the final alike
+  // out: no word under the question: the top bar says „Гледаш“, in the rounds and the final alike
   foot.append(jokers);
   const which = round && g.k + 1 === round.q ? "Последен въпрос" : `Въпрос ${g.k + 1} от ${round?.q ?? 0}`;
   const time = h("div", { class: "timebar", style: `--s:${seconds / pace}s` }, h("i"));

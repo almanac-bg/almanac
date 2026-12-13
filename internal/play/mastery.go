@@ -9,7 +9,7 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// Mastery is how well a player knows a chapter: the game's own, never shown (DECISIONS.md, „The direction“: a player
+// Mastery is how well a player knows a chapter: the game's own, never shown (a player
 // sees their ink and their ranks). It shapes their chapter games (chapterSlots: aimRight of them right) and their
 // duels. It's worked out from every answer they've given, each weighed by how hard its question is, so that harder
 // questions drawn as a player gets better don't hold them back, and a lucky guess counts for little.

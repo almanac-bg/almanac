@@ -1,4 +1,4 @@
--- One measure of progress (the owner's call, 20 Nov 2026: DECISIONS.md „The redesign“): the Алманах and the streak.
+-- One measure of progress: the Алманах and the streak.
 -- XP and levels, the day's goals, achievements, titles and the wardrobe's unlocks (frames, patterns, emblem avatars)
 -- are gone, with what was kept of telling them (the level seen, the unlocks told, the systems met, the peak the
 -- division news was told by). The milestones that stay are notes in the player's book (play/progress.go), each once:

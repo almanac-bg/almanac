@@ -2299,8 +2299,7 @@ func arenaModelMatch(median float64, r *rand.Rand) arenaMatch {
 	return m
 }
 
-// The simulated seats are as hard to come through as they were before they knew questions as people do (the owner's
-// easing, 8 Dec 2026): a model of an average person, at a quick, a usual and a slow pace, comes through the first round,
+// The simulated seats are as hard to come through as they were before they knew questions as people do: a model of an average person, at a quick, a usual and a slow pace, comes through the first round,
 // to the final and to a win as often as against the seats before (their own model's numbers on this model of a match,
 // measured then), and the seats differ as much as those did.
 func TestArenaSeatsAsHard(t *testing.T) {

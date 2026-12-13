@@ -19,7 +19,7 @@ import (
 // (boardCache), and each viewer's own game is set into it exactly, whenever it finished: a player who has just
 // played sees their result and place at once; only the others' come in a moment later.
 //
-// A day's board ranks by points (DECISIONS.md, „Points“): each answer's, a right one 100, a close one some; time never
+// A day's board ranks by points: each answer's, a right one 100, a close one some; time never
 // counts. Games of equal points share a place (1, 2, 2, 4: placed), shown in an order that isn't speed: the viewer
 // first among their equals, so that their own row is never behind one it ties with, then by the game (resultOrder).
 // A duel is decided the same way, and is a draw where the board shares a place (duels.go).

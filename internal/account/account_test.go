@@ -588,7 +588,7 @@ func TestNames(t *testing.T) {
 	if name, _, err := a.Rename(ctx, one.ID, new("  Иван   Петров "), nil); err != nil || name != "Иван Петров" {
 		t.Fatalf("%q %v", name, err)
 	}
-	// A name is one player's (the owner, 9 Dec 2026): another's, in any case, spacing or look-alike letters, is taken;
+	// A name is one player's: another's, in any case, spacing or look-alike letters, is taken;
 	// one's own again, as it likes
 	for _, same := range []string{"Иван Петров", "иван петров", "Иван-Петров", "ИванПетров", "Ивaн Пeтрoв"} {
 		if _, _, err := a.Rename(ctx, two.ID, new(same), nil); !errors.Is(err, ErrNameTaken) && !errors.Is(err, ErrNameScripts) {

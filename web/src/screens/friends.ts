@@ -1,6 +1,5 @@
-// Приятели, one of the three places, one page with no tabs (owner, 2026-11-22: both in sight at once): requests, the
-// duels open, the friends and the way to add one, the duels finished, in the order DESIGN.md („Places“) and
-// DECISIONS.md (duels, friends) give. Each duel is its card (screens/duelcards.ts); one named in the address
+// Приятели, one of the three places, one page with no tabs (both in sight at once): requests, the
+// duels open, the friends and the way to add one, the duels finished, in the order DESIGN.md („Places“) gives. Each duel is its card (screens/duelcards.ts); one named in the address
 // (`?duel=<id>`: just played, or an old link to it: screens/duel.ts) is first in its group. The day's board is on
 // Днес's result (today.ts, dayBoard).
 
@@ -451,7 +450,7 @@ function addFriend(reload: () => Promise<void>): Child {
 
 /** A friend: their name (with their @username only where another friend has the same name: `same`); under it the
  * duels between the two in words, the one count kept between two players („Дуели помежду ви: печелиш 3, губиш 1“;
- * „Още нямате дуели“ before the first: owner, 2026-11-22, the words the new duel picker had; how they did today is
+ * „Още нямате дуели“ before the first: the words the new duel picker had; how they did today is
  * the day's board's); while three duels the player sent wait for them (`full`), a line that says so, and „Дуел“ off
  * until they play one; and „Дуел“, a button, at its end (while changing the list, „Премахни“ instead). */
 function row(f: Friend, remove: () => void, challenge: () => void, editing: () => boolean, same = false): Child {

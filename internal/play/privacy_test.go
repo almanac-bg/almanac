@@ -13,7 +13,7 @@ func ranked(ranks []ChapterRank) bool {
 	return slices.ContainsFunc(ranks, func(r ChapterRank) bool { return r.Level > 0 })
 }
 
-// A profile, anyone's to see, shows the ranks by chapter (DECISIONS.md, „The direction“), and the streak
+// A profile, anyone's to see, shows the ranks by chapter, and the streak
 // only as it is now (TestProfileShowsTheStreakNow): no lifetime totals and nothing of mastery. The ranks are kept as a
 // day's issue finishes, so a game under way never shows; nor does the day they started.
 func TestProfileShowsRanks(t *testing.T) {
@@ -48,7 +48,7 @@ func TestProfileShowsRanks(t *testing.T) {
 
 // A profile shows the streak as it is now, to anyone (signed in or not, and its owner): its days and nothing more.
 // Never an ended one's number, nor the longest, nor what the week has forgiven (the player's own); nothing while
-// there's none (DECISIONS.md: an ended streak's number is never named).
+// there's none (an ended streak's number is never named).
 func TestProfileShowsTheStreakNow(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()

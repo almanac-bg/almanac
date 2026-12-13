@@ -10,7 +10,7 @@ test("a chapter's game never tells how well the chapter is known, and the avatar
   await openGame(page, "/play/history");
   await playRun(page);
   // How well the chapter is known is the game's own (play/mastery.go): never told. Nothing about XP, levels or
-  // achievements: the game has none (DECISIONS.md, „The direction“).
+  // achievements: the game has none.
   await expect(page.locator(".summary")).toBeVisible();
   await expect(page.locator(".summary")).not.toContainText(/XP|[Нн]иво \d|[Пп]остижени|оценка|Познавач|Новак/);
 

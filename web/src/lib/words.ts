@@ -229,7 +229,7 @@ export function leftWords(until: number, now = Date.now()): string {
 }
 
 /** When a duel ended, as its card says it under the result: „днес“, „вчера“, else its date short („28 ноем.“), with
- * its year once it's another year's („28 ноем. 2026“). The day, never the hour: time never counts (DECISIONS.md),
+ * its year once it's another year's („28 ноем. 2026“). The day, never the hour: time never counts,
  * so nothing says how quickly the other side answered. Days are Bulgaria's. */
 export function endedWords(at: number, now = Date.now()): string {
   const day = dayInBulgaria(new Date(at));

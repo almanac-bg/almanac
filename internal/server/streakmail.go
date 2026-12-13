@@ -23,7 +23,7 @@ import (
 
 // The mail when a streak ends: the one word the game sends a player it can't reach otherwise — one with an email (one
 // they proved: only the sign-in code sets it) and notifications on no device (an iPhone in Safari, say) — when a streak
-// of StreakMailFrom days or more has ended. It never names the streak's number (DECISIONS.md, the direction: an ended
+// of StreakMailFrom days or more has ended. It never names the streak's number (an ended
 // streak's number is never named): „Днешният брой те чака“, and its link lands on Днес as from a mail. It
 // goes the day after the day missed that ended it, at the player's own hour (RemindMinute), never in the night
 // (quietFrom: pushes.go), unless they've played by then. At most one in StreakMailEvery days, claimed in streak_mails before it's queued in the outbox, so a restart

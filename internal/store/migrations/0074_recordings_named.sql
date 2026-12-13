@@ -1,4 +1,4 @@
--- A duel against a recording names its player as anyone is named (play/recordings.go, the owner's call of 2026-11-19):
+-- A duel against a recording names its player as anyone is named (play/recordings.go):
 -- the duels played before, kept by the animal its player started as (0061), take that player's name again. A recording
 -- whose player has gone keeps none (play.Forget), as before.
 UPDATE runs SET opponent = (

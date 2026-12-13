@@ -167,7 +167,7 @@ func defaultBankDir() string {
 
 // bankCheck checks everything the server checks before it plays a bank (bank.Load: a bank it fails, it says „the
 // server would not play“ of, and deploy.sh holds a release for), the bank's rules (bank.Lint: the server never runs
-// them, so this is their one gate, and almanac-bank's), the owner's rule that the categories are about the same size
+// them, so this is their one gate, and almanac-bank's), the rule that the categories are about the same size
 // (bank.SizeSlack), and that every national day (bank.NationalDays) has a question about Bulgaria a day can still deal
 // for „На този ден“; -sample lets the small public sample pass the last two. With -live (the bank this one replaces:
 // almanac-bank passes the checkout the game plays), a national day with none fails only if the live bank has one for

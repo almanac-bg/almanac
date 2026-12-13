@@ -1473,7 +1473,7 @@ func TestProfilesOverHTTP(t *testing.T) {
 		t.Fatalf("a tag that can't be: %d", status)
 	}
 
-	// A profile shows no achievements, no title, no level: they're gone (DECISIONS.md, „The direction“).
+	// A profile shows no achievements, no title, no level: they're gone.
 	for _, gone := range []string{"achievements", "of", "title", "level", "mastery", "games", "answers", "days"} {
 		if v, ok := p[gone]; ok {
 			t.Errorf("Ana's profile has %s: %v", gone, v)

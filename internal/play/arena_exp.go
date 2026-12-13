@@ -15,7 +15,7 @@ import (
 
 // A player's опит (experience) in the Арена, their face and their numbers (arena_players), and the boards.
 //
-// Опит is a rating, as chess has (the owner, 8 Dec 2026: a number that only grew with the matches played said how
+// Опит is a rating, as chess has (a number that only grew with the matches played said how
 // much one played, not how well). A match is nineteen meetings, one with each other seat: won against each seat the
 // player placed above, lost against each that placed above them (one still in when the player went out is above).
 // Each meeting is expected to go to the higher опит by arenaExpect (arenaScale more: ten times in eleven), and moves

@@ -8,7 +8,7 @@ import (
 
 // The nearest step in a player's book, as the reminders' last word names it (remind.go, lastReminder): the chapter
 // nearest its next rank, how much ink it still takes, and the rank („Днешният брой те чака · История: още 1 до
-// Тетрадка“). The ranks are play's (ink per chapter, DECISIONS.md, the direction): Server.nearestStep asks play for the
+// Тетрадка“). The ranks are play's (ink per chapter): Server.nearestStep asks play for the
 // step, and until it's set, or when a player has none, the word is the day's issue alone. Never a question's text.
 
 // Step is a player's nearest step in their book.

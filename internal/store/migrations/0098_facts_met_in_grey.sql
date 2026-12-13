@@ -1,4 +1,4 @@
--- No pencil as a promise (the Fable review, 20 Nov 2026: DECISIONS.md „The direction“): every fact a player meets is
+-- No pencil as a promise: every fact a player meets is
 -- in their book, in ink if they got it right in the day's issue at their first meeting with it, else in grey, as met
 -- (any answer, right or not, or let run out, anywhere else; a miss in the issue). The books are written again from the
 -- answers by that rule (play.factsRule, for every player at once).

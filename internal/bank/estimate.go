@@ -227,8 +227,8 @@ const RoundingSince = "2026-12-12"
 var rounding = regexp.MustCompile(`(?i)закръглен|с точност до`)
 
 // ruleRounding: a number's text doesn't say how to round. The pad takes any number and its closeness scores it (3 812
-// and 3 800 for Титикака alike), so the words only lengthen the question and leave a player wondering what is asked
-// (the owner, 12 Dec 2026). A value with one sure figure is asked plainly, its answer that figure; one the sources give
+// and 3 800 for Титикака alike), so the words only lengthen the question and leave a player wondering what is asked.
+// A value with one sure figure is asked plainly, its answer that figure; one the sources give
 // differently, or that is only ever approximate (Титикака: 3 810 or 3 812 м), is asked with „около“, its answer round,
 // or pinned to its source („според преброяването от 2021 г.“), so that the answer shown is true as asked.
 func ruleRounding(q Question) []string {

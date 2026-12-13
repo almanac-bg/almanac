@@ -13,7 +13,7 @@ import (
 	"github.com/almanac-bg/almanac/internal/store"
 )
 
-// Sharing the day's result (DECISIONS.md, „The direction“): the score and its shape, never the answers, with a way
+// Sharing the day's result: the score and its shape, never the answers, with a way
 // into the game. A player's finished day gets a link of its own the first time they share it (Share): /d/<issue>-
 // <code>, the code eight random letters and digits (shares), so that nobody finds another's by counting, and nothing
 // in it says whose it is. Whose it is stays with the run, and goes with it: a player who deletes their profile takes
@@ -38,7 +38,7 @@ type Share struct {
 	// '1' right, '2' close („близо“: some points, not right; half a tile), '0' wrong or not answered, '3' a question
 	// that counts for nobody (Mark.Void), which has no place in the score.
 	Shape string `json:"shape"`
-	// Points is the day's score (DECISIONS.md, „Points“).
+	// Points is the day's score.
 	Points int `json:"points"`
 }
 
@@ -180,7 +180,7 @@ var ErrSharerAsked = errors.New("the link has asked its owner enough")
 var ErrPlayShared = errors.New("the day shared isn't played yet")
 
 // AskSharer asks the owner of a shared day (its link: issue and code) to be friends, for a player who played that day
-// by it (DECISIONS.md, Friends): a friend request, which the one asked sees with the link's issue, and which names
+// by it: a friend request, which the one asked sees with the link's issue, and which names
 // nobody to its sender (Requests, relation) unless they say yes. Only while the link's day is today's, or yesterday's
 // within DayGrace (one finished in the grace after midnight): a link opened after its day opens today's issue,
 // another ten. A link that isn't, or of another day, is ErrNoRun; one whose day the sender hasn't finished,

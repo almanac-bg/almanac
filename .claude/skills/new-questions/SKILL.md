@@ -94,7 +94,7 @@ and the lock removed. A lock left behind holds the next batch up for a day.
    or the server step fails, say so; the batch is safe in the commit. `almanac-bank` and a deploy of the game share one
    lock: if a deploy is under way it says so and waits for it, by itself. Let it wait; never reload the bank another
    way (a reload during a deploy's health watch sent a healthy release back, 23 Nov 2026).
-10. **Look after the bank, in the same run.** One command is all the owner keeps the bank with (the owner, 4 Dec 2026),
+10. **Look after the bank, in the same run.** One command is all the owner keeps the bank with,
    so a batch also does what keeps the questions already live good, by `/fix-questions`' SKILL.md (read it; its
    scripts, models and steps, with `<work>` = `<batch>/fix`):
    - **The players' reports:** its „The upkeep“, all three steps (the reports resolved on the server at the end). If
