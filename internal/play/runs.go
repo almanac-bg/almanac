@@ -161,8 +161,8 @@ func (g *Game) Unfinished(ctx context.Context, userID int64) (*State, error) {
 }
 
 // SettleLeft settles the day's runs left with a question showing whose time has run out, by their own clocks
-// (settles, settle): the same rule and the same stamps as any look at them, so that what a day's run counts for (the
-// streak, the day's board, the friends' boards) never waits on when, or whether, it's looked at. A question whose time
+// (settles, settle): the same rule and the same stamps as any look at them, so that what a day's run counts for (its
+// ink, the day's board, the friends' boards) never waits on when, or whether, it's looked at. A question whose time
 // ran out in its run's time is kept unanswered as it ran out, and, the run's last, finishes the run for its own day.
 // Of one player (userID): every run of theirs, first thing wherever their past days are read (Днес). Of every player
 // (0): the minute's sweep, beside SettleDue, so a day just closed counts as it closes, however long the server was
@@ -288,165 +288,8 @@ func (g *Game) startChapter(ctx context.Context, userID int64, chapter string) (
 	return s, err
 }
 
-// The streak is the days a player has played the day's issue, one after another (DECISIONS.md, „The direction“). It
-// forgives up to Forgives missed days a week by itself, Monday to Sunday: nothing to earn or hold; a forgiven day adds
-// nothing. A day missed past the week's forgiving ends it, and a streak that ends isn't won back. Days missed one after
-// the other are forgiven across a week's turn too (a Saturday and Sunday, then the Monday and Tuesday after), so a
-// streak ends at most MostForgiven+1 days after the last day played.
-
-const (
-	// Forgives is how many missed days a week the streak forgives.
-	Forgives = 2
-	// MostForgiven is how many days missed in a row a streak can be forgiven: a week's last two and the next's first
-	// two.
-	MostForgiven = 2 * Forgives
-)
-
-// StreakNow is a player's streak: the days they've played the day's issue one after another (up to today, or
-// yesterday while today isn't played yet; and a day still being played just after its midnight, within DayGrace, is
-// played yet neither), the days missed that it forgave, how many of this week's Forgives are left (Left; Spare: any),
-// and the last streak that ended, if one did (never how long it was, nor the longest: an ended streak's number is
-// never named, DECISIONS.md).
-type StreakNow struct {
-	Days     int      `json:"days"`
-	Forgiven []string `json:"forgiven"`
-	Left     int      `json:"left"`
-	Spare    bool     `json:"spare"`
-	Ended    *Ended   `json:"ended,omitempty"`
-}
-
-// Ended is a streak that ended: the day that ended it (the week's forgiving spent). How many days it had is never
-// said to anyone (Days: the game's own).
-type Ended struct {
-	Days int    `json:"-"`
-	On   string `json:"on"`
-}
-
-// StreakOf is a player's streak, from every day they've played: each day played adds to it, a day missed is forgiven
-// while its week has forgiving left, and ends the streak if it hasn't.
-func (g *Game) StreakOf(ctx context.Context, userID int64) (StreakNow, error) {
-	h, err := g.streakDays(ctx, userID)
-	if err != nil || h.first == "" {
-		return StreakNow{Forgiven: []string{}, Left: Forgives, Spare: true}, err
-	}
-	return walkStreak(h, g.Today(), nil), nil
-}
-
-// streakHistory is what a streak is made of: the days a player finished the day's questions on (first: the first of
-// them, "" for none), and yesterday, if its run is still being played (open: within DayGrace of its midnight, it may
-// count yet).
-type streakHistory struct {
-	played map[string]bool
-	first  string
-	open   string
-}
-
-// streakDays are a player's days as the streak counts them (streakHistory), over the last ten years.
-func (g *Game) streakDays(ctx context.Context, userID int64) (streakHistory, error) {
-	h := streakHistory{played: map[string]bool{}}
-	rows, err := g.DB.Read.QueryContext(ctx, `SELECT day FROM runs WHERE user_id = ?1 AND kind = 'day'
-			AND finished_at IS NOT NULL AND day >= ?2`,
-		userID, g.Now().In(Bulgaria).AddDate(-10, 0, 0).Format(time.DateOnly))
-	if err != nil {
-		return h, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var day string
-		if err := rows.Scan(&day); err != nil {
-			return h, err
-		}
-		h.played[day] = true
-		if h.first == "" || day < h.first {
-			h.first = day
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return h, err
-	}
-	// Yesterday's run, unfinished but not over (dayOver: its DayGrace, or a question shown before it ended still in
-	// its time): the day isn't missed yet, as it counts if it's finished now.
-	now := g.Now()
-	r := run{kind: "day", day: DayShift(now.In(Bulgaria).Format(time.DateOnly), -1)}
-	err = g.DB.Read.QueryRowContext(ctx, `SELECT shown_at FROM runs WHERE user_id = ? AND kind = 'day' AND day = ?
-		AND finished_at IS NULL`, userID, r.day).Scan(&r.shownAt)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		return h, nil
-	case err != nil:
-		return h, err
-	}
-	if !r.dayOver(now) {
-		h.open = r.day
-	}
-	return h, nil
-}
-
-// walkStreak goes over a player's days from the first played to today, as StreakOf tells them. saw, if set, hears of
-// each day missed that the streak forgave (forgiven), and of each day that ended a streak (ended: the days it had).
-// The Forgives are the calendar week's, whichever streak used them: a streak begun after one ended that week has what
-// the ended one left.
-func walkStreak(h streakHistory, today string, saw func(day string, forgiven bool, ended int)) StreakNow {
-	s := StreakNow{Forgiven: []string{}}
-	d, _ := time.Parse(time.DateOnly, h.first)
-	var week time.Time // the Monday of the week counted
-	used := 0          // the days that week has forgiven
-	for day := h.first; day <= today; day = d.Format(time.DateOnly) {
-		if m := monday(d); !m.Equal(week) {
-			week, used = m, 0
-		}
-		switch {
-		case h.played[day]:
-			s.Days++
-		case day == today || day == h.open || s.Days == 0: // not played yet (it may be still), or no streak to keep
-		default:
-			if used < Forgives {
-				used++
-				s.Forgiven = append(s.Forgiven, day)
-				if saw != nil {
-					saw(day, true, 0)
-				}
-				break
-			}
-			s.Ended = &Ended{Days: s.Days, On: day}
-			if saw != nil {
-				saw(day, false, s.Days)
-			}
-			s.Days, s.Forgiven = 0, s.Forgiven[:0]
-		}
-		d = d.AddDate(0, 0, 1)
-	}
-	s.Left = max(0, Forgives-used)
-	s.Spare = s.Left > 0
-	return s
-}
-
 // dayBounds are the day's start and end, in milliseconds.
 func dayBounds(day string) (int64, int64) {
 	t, _ := time.ParseInLocation(time.DateOnly, day, Bulgaria)
 	return t.UnixMilli(), t.AddDate(0, 0, 1).UnixMilli()
-}
-
-// monday is the Monday of a day's week.
-func monday(d time.Time) time.Time { return d.AddDate(0, 0, -((int(d.Weekday()) + 6) % 7)) }
-
-// Streak is how many days a player has played the day's issue one after another, up to Forgives a week forgiven
-// (StreakOf).
-func (g *Game) Streak(ctx context.Context, userID int64) (int, error) {
-	s, err := g.StreakOf(ctx, userID)
-	return s.Days, err
-}
-
-// InWeek is which of these days (YYYY-MM-DD) are in this week, Monday first: the days the streak forgave this week.
-func (g *Game) InWeek(days []string) [7]bool {
-	var week [7]bool
-	today, _ := time.Parse(time.DateOnly, g.Today())
-	monday := today.AddDate(0, 0, -((int(today.Weekday()) + 6) % 7))
-	for _, day := range days {
-		d, _ := time.Parse(time.DateOnly, day)
-		if i := int(d.Sub(monday) / (24 * time.Hour)); i >= 0 && i < len(week) {
-			week[i] = true
-		}
-	}
-	return week
 }

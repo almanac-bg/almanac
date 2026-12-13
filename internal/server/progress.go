@@ -29,26 +29,6 @@ func (s *Server) news(w http.ResponseWriter, r *http.Request) error {
 	return ok(w, n)
 }
 
-// streakTold keeps a streak notice Днес has told as told (play.TellStreak), so that it isn't told again on another
-// device.
-func (s *Server) streakTold(w http.ResponseWriter, r *http.Request) error {
-	u, err := s.mustUser(r)
-	if err != nil {
-		return err
-	}
-	var in struct {
-		Key string `json:"key"`
-	}
-	if err := readJSON(r, &in); err != nil {
-		return err
-	}
-	fresh, err := s.game.TellStreak(r.Context(), u.ID, in.Key)
-	if err != nil {
-		return err
-	}
-	return ok(w, map[string]any{"fresh": fresh})
-}
-
 // setLook changes the player's avatar (play.SetAvatar).
 func (s *Server) setLook(w http.ResponseWriter, r *http.Request) error {
 	u, err := s.mustUser(r)

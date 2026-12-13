@@ -52,12 +52,6 @@ export function listWords(list: string[]): string {
   return list.length > 1 ? `${list.slice(0, -1).join(", ")} и ${list.at(-1)}` : (list[0] ?? "");
 }
 
-/** On a day of the week, as Bulgarian says it: „в събота“, „във вторник“ (`day` YYYY-MM-DD). */
-export function onDay(day: string): string {
-  const name = new Intl.DateTimeFormat("bg", { weekday: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
-  return `${/^[вф]/i.test(name) ? "във" : "в"} ${name}`;
-}
-
 /** A day's weekday (`day` YYYY-MM-DD), with a capital: „Вторник“. */
 export function weekday(day: string): string {
   const name = new Intl.DateTimeFormat("bg", { weekday: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
@@ -199,19 +193,6 @@ export function found(text: string, words: string[]): [number, number][] {
     else out.push(s);
   }
   return out;
-}
-
-/** The hour (in Bulgaria) from which a streak at stake says it ends at midnight. */
-export const stakeHour = 18;
-
-/** A streak at stake while the day's ten wait (`days`: in a row to yesterday; `spare`: whether this week would still
- * forgive the day missed; `hour`: in Bulgaria): what the ten make of it; from the evening, if the week has forgiven
- * its day already, that it ends at midnight. "" while there's no streak to lose. */
-export function stakeWords(days: number, spare: boolean, hour: number): string {
-  if (days < 1) return "";
-  return hour >= stakeHour && !spare
-    ? "Без днешния брой серията прекъсва в полунощ."
-    : `С днешния брой серията ти става\u00a0${days + 1}.`;
 }
 
 /** How long an open duel has left, in words: its hours rounded up (a duel just sent has „още 7 дни“, not six and some

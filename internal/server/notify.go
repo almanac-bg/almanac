@@ -198,14 +198,6 @@ func (s *Server) setPushPref(w http.ResponseWriter, r *http.Request) error {
 	return ok(w, map[string]any{"prefs": prefs})
 }
 
-// days is a number of days in words: „1 ден“, „12 дни“.
-func days(n int) string {
-	if n == 1 {
-		return "1 ден"
-	}
-	return fmt.Sprintf("%d дни", n)
-}
-
 // problemsSubject is the subject of the mail about new problems: „1 нов проблем“, „3 нови проблема“.
 func problemsSubject(n int) string {
 	if n == 1 {

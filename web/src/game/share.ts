@@ -1,5 +1,5 @@
 // Sharing the day's result (server/share.go, play/share.go): its issue, the score and its tiles, never an answer, and
-// the link that brings whoever opens it to the same ten: „АЛМАНАХ · Брой 42 · 740 точки · серия 23 дни“, the tiles as squares (■ right,
+// the link that brings whoever opens it to the same ten: „АЛМАНАХ · Брой 42 · 740 точки“, the tiles as squares (■ right,
 // ◩ близо, □ not), the link. The link is made as the day is first shared (the server's), and kept for the page's life,
 // so a second tap shares at once; where there's no sheet, the text is copied. The card is the server's, the picture
 // the link's preview shows (internal/card, /card/<issue>-<shape>-<points>.png), fetched as the sheet opens; it goes on its own,
@@ -15,12 +15,11 @@ import type { Mark } from "./types.ts";
  * without one), or neither possible: the text, for the player to copy by hand. */
 export type Shared = "shared" | "copied" | "cancelled" | { text: string };
 
-/** A finished day as it's shared: its issue, its points, the streak with it, and how each question went; on a
+/** A finished day as it's shared: its issue, its points, and how each question went; on a
  * national day its date and name („3 март · Освобождението“: bank.NationalName). */
 export interface SharedDay {
   issue: number;
   points: number;
-  streak: number;
   marks: Mark[];
   national?: string;
 }
@@ -33,15 +32,14 @@ export function squares(marks: Mark[]): string {
     .join("");
 }
 
-/** The text a day is shared with: „АЛМАНАХ · Брой 42 · 740 точки · серия 23 дни“ (the game's name first, so that the
- * text says what it is where no preview shows; the streak from three days; on a national day its date and name after
+/** The text a day is shared with: „АЛМАНАХ · Брой 42 · 740 точки“ (the game's name first, so that the
+ * text says what it is where no preview shows; on a national day its date and name after
  * the issue, „АЛМАНАХ · Брой 112 · 3 март · Освобождението · 740 точки“), its squares, and the link (`url`) whole, its scheme
  * too: a messenger links „https://almanac.bg/d/…“, and not every one links it without. Unsigned: nothing in it says
  * whose it is. */
 export function shareWords(d: SharedDay, url: string): string {
   const national = d.national ? ` · ${d.national}` : "";
-  const streak = d.streak >= 3 ? ` · серия ${d.streak} дни` : "";
-  return `АЛМАНАХ · Брой ${d.issue}${national} · ${pointsWords(d.points)}${streak}\n${squares(d.marks)}\n${url}`;
+  return `АЛМАНАХ · Брой ${d.issue}${national} · ${pointsWords(d.points)}\n${squares(d.marks)}\n${url}`;
 }
 
 const links = new Map<number, Promise<string>>();

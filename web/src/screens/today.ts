@@ -1,13 +1,13 @@
 // Днес, the first of the three places: the day's issue. Its dateline („Брой 9“ · „Петък, 20 ноември“), the date set
 // large, „Десет въпроса за днес.“ and „Започни“ (left half-way, where the player stopped and „Продължи“; come by a
 // shared day's link, the score shared over the same ten). A new visitor has the cover alone; a player has beside it
-// the streak and this week, a friend's duel waiting, and the way to their book. Once the day is played, the issue is its
+// a friend's duel waiting, and the way to their book. Once the day is played, the issue is its
 // result (as it lands, and on every later visit): the score and its shape, how it went among everyone, sharing it
 // (game/share.ts, in a sheet with its card and its text), what its right answers wrote in the book (its ink, by
-// chapter, and a rank risen: game/news.ts), the streak with today's in it, the reminder's ask,
+// chapter, and a rank risen: game/news.ts), the reminder's ask,
 // and the day's board, among friends and of all България (dayBoard). A wrong game is
 // never celebrated. A chapter is played from its page in the Алманах, duels from Приятели (a friend's yes is its line);
-// a friend's duel waiting is on Днес too, under the streak, and the result's action once the day is played. Once, under the streak: what came of the days just missed. Once, over the day:
+// a friend's duel waiting is on Днес too, under the cover's action, and the result's action once the day is played. Once, over the day:
 // what came of a step just taken (a profile signed in to, a game brought here). In an app's own browser the result's action
 // is the way out to the phone's browser with the game (keep.ts, exitWay), and the cover has a line for a game kept
 // there; a game brought here by it (its token in the address's fragment: takeHand) lands on the result, whose action
@@ -22,9 +22,9 @@ import { land, opensReview, perfectHead, pointsNoun, reviewSheet } from "../game
 import { getReady, leftLine, playRun, shownHere, starting } from "../game/run.ts";
 import { cardFile, cardPath, type SharedDay, shareCard, shareDay, shareText } from "../game/share.ts";
 import type { Board, Mark, Reviewed, Score, State } from "../game/types.ts";
-import { api, errorText, keepAnswer, lastOf, serverNow, setIfNew } from "../lib/api.ts";
+import { api, errorText, keepAnswer, lastOf, serverNow } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
-import { dayInBulgaria, hourInBulgaria } from "../lib/day.ts";
+import { dayInBulgaria } from "../lib/day.ts";
 import { type Child, h, lifetime, onCleanup, type Signal, signal, slot, when } from "../lib/dom.ts";
 import { handToken } from "../lib/embedded.ts";
 import { reportProblem } from "../lib/errors.ts";
@@ -32,7 +32,7 @@ import { type RemindAsks, remindAnswered, remindAsks } from "../lib/keep.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { pushable, pushOn, turnOn } from "../lib/push.ts";
 import { go, goBack, hold, release, title } from "../lib/router.ts";
-import { count, dateWords, issueOf, onDay, pointsWords, stakeHour, weekday, withWord } from "../lib/words.ts";
+import { dateWords, issueOf, pointsWords, weekday, withWord } from "../lib/words.ts";
 import { cover, notice, player, playing, user } from "../state.ts";
 import {
   avatar,
@@ -45,7 +45,6 @@ import {
   scoreRow,
   segmented,
   sheet,
-  stakeLine,
   textWords,
   tiles,
 } from "../ui.ts";
@@ -61,7 +60,6 @@ import {
   mailAsk,
   takeHand,
 } from "./keep.ts";
-import { loadStats, type Stats } from "./stats.ts";
 
 export interface Today {
   day: string;
@@ -72,13 +70,6 @@ export interface Today {
   /** On a national day, its name (bank.NationalName: „Освобождението“): the cover says it under the date, and the
    * share after the issue. */
   national?: string;
-  streak: number;
-  /** Whether this week would still forgive a day missed (play/runs.go: two a week). */
-  spare?: boolean;
-  /** A day just missed that the week forgave (the last 3 days). */
-  forgiven?: string;
-  /** A streak that just ended (the last 3 days): the day missed that ended it. How many days it had is never said. */
-  ended?: { on: string };
   /** Whether today is the player's first day (no game finished before it): the same all day, whatever they play. */
   firstDay?: boolean;
   run: State | null;
@@ -90,14 +81,11 @@ export interface Today {
   /** A game that ended without its result on screen (the day's last question let run out, a game left at its end):
    * its news, told here once (play/told.go). */
   untold?: number;
-  /** Back after days away, the streak ended since (play.BackFrom): the last day played (no streak's number), said
-   * once. */
-  back?: { last: string };
   /** Yesterday's issue left half-way before midnight, while it can still be finished (play.Unfinished, DayGrace): its
    * day, issue, chapters and run, and until when (ms). Днес offers it first. */
   yesterday?: { day: string; issue: number; national?: string; chapters: string[] | null; run: State; until: number };
   /** A friend's duel waiting for the player (play.DuelsWaiting): the first sent, from whom, how many more. On the
-   * cover under the streak; once the day is played, the result's action. */
+   * cover under its action; once the day is played, the result's action. */
   duel?: { id: number; from: { name: string; look?: { avatar?: string } }; more: number };
   /** Днес drawn for yesterday's issue (lateView): until when it can be finished, and the way on to today's. */
   late?: { until: number; today: () => void };
@@ -160,7 +148,7 @@ export function today() {
   // A profile just deleted, or a game just brought here, is said once, over the day.
   let bye = notice.peek();
   notice.set("");
-  // The game's mails link here with ?from=mail (server/streakmail.go, daymail.go): their reader has a profile.
+  // The game's mail links here with ?from=mail (server/daymail.go): its reader has a profile.
   const fromMail = new URLSearchParams(location.search).get("from") === "mail";
   if (fromMail) history.replaceState(history.state, "", "/");
   // A game brought from an app's own browser: its token in the address's fragment (keep.ts, exitWay), taken out of
@@ -182,12 +170,7 @@ export function today() {
   let before: Today | null = null;
   // Днес drawn from the day the server gave (not only from what it showed last).
   let drawn = false;
-  let stats: Promise<Stats> | null = null;
-  const statsAsked = () => stats;
   const load = async () => {
-    // The player's numbers (the streak's week) asked for with the day, not after it.
-    stats = user.peek() ? loadStats() : null;
-    stats?.catch(() => {});
     // Not with something to say over it once (a notice: drawn twice, it would go with the first), nor a day gone by,
     // yesterday's offered, or a question with its time running (its seconds as they were).
     const was = inPage || drawn || bye || notice.peek() ? undefined : lastOf<Today>("/api/day");
@@ -228,7 +211,7 @@ export function today() {
     clearTimeout(lateEnds);
     const y = t.yesterday;
     if (!y) return null;
-    // On to today's: the day asked for again (its streak, its board and friends as they are now, after yesterday's).
+    // On to today's: the day asked for again (its board and friends as they are now, after yesterday's).
     const today = () => {
       scrollTo(0, 0);
       load();
@@ -374,26 +357,15 @@ export function today() {
     // Over the day, only what came of the player's own step; others' news is Приятели's (its dot, its lines).
     const notices = [
       said ? h("p", { class: "notice", role: "status" }, said) : null,
-      // Come from the streak's mail to a browser signed out: the way in comes first, open.
+      // Come from the game's mail to a browser signed out: the way in comes first, open.
       fromMail && !user.peek()?.email ? haveProfile(load) : null,
     ];
-    // What came of the days just missed, once: under the streak, before the day is played. The result has the streak
-    // lit, with today's, and nothing of the days missed, so there it's only kept as told. On an evening the streak ends at midnight without the day, the
-    // streak's line says that, and what came of the days missed waits, untold, for another visit.
-    const streakSaid = !run?.done && t.streak >= streakFrom && endsTonight(t) ? null : streakNotice(t);
     // Come by that day's shared link, the score shared stays on the result, beside the player's own (played just now,
     // or before the link was opened), for the page's life: nothing is kept of it.
     if (run?.done) return result(t, run, just, notices, load, shared?.day === t.day ? shared : null, sharerAsked);
-    // The player's numbers (Профил's): the streak's week, the facts in the book.
-    const stats = signal<Stats | null>(lastOf<Stats>("/api/me/stats") ?? null);
-    if (user.peek())
-      (statsAsked() ?? loadStats()).then(
-        (now) => setIfNew(stats, now),
-        () => {},
-      );
     const first = !user.peek();
     const marks = run?.trail ?? [];
-    // Днес's budget (DESIGN.md): the issue, its action, the streak; on a big screen the issue's contents under them.
+    // Днес's budget (DESIGN.md): the issue and its action; on a big screen the issue's contents under them.
     return h(
       "section",
       { class: first ? "screen today first spread" : "screen today spread" },
@@ -403,10 +375,6 @@ export function today() {
         "div",
         { class: "today-side page-2" },
         issueGo(start(t), marks.length, failed, first),
-        first ? null : streakSection(t, stats, false, streakSaid),
-        first || t.streak >= streakFrom || !streakSaid
-          ? null
-          : h("p", { class: "streak-notice", role: "status" }, streakSaid.long),
         first ? null : duelWaiting(t),
         first ? null : untold(t),
         // On a big screen the issue's contents, a new visitor's too (their right page had „Започни“ and two lines).
@@ -565,56 +533,6 @@ function contents(t: Today): Child {
   );
 }
 
-/** Whether the streak ends at midnight without today's issue, and it's the evening (stakeWords): no day left to forgive. */
-const endsTonight = (t: Today) => t.streak >= 1 && !(t.spare ?? true) && hourInBulgaria() >= stakeHour;
-
-/** The streak shows from its first day (owner, 2026-11-23: on a player's second day, the one that decides whether they
- * stay, Днес had nothing to show they'd been here, „1 ден без прекъсване · С днешния брой серията ти става 2.“). */
-const streakFrom = 1;
-
-/** The streak: its number and „дни без прекъсване“, and its one line under it: what came of the days just missed (`said`,
- * once), or a day the week forgave; while the day's ten wait (`done` false), it is at stake, unlit, and from the
- * evening, if it ends at midnight, that's said, before anything else. Played (`done`), lit, with today's in it, on the
- * result too. */
-function streakSection(t: Today, stats: () => Stats | null, done: boolean, said?: StreakSaid | null): Child {
-  return () => {
-    const days = t.streak;
-    if (days < streakFrom) return null;
-    const s = stats();
-    const forgiven = !done && endsTonight(t) ? 0 : (s?.forgiven?.filter(Boolean).length ?? 0);
-    return h(
-      "a",
-      {
-        class: done ? "streak-chip today-streak" : "streak-chip today-streak unlit",
-        href: "/me",
-      },
-      picture("flame", "streak-flame tone-flame"),
-      h("b", { class: "status-n" }, String(days)),
-      h(
-        "span",
-        { class: "status-text" },
-        h("span", { class: "status-label" }, days === 1 ? "ден без прекъсване" : "дни без прекъсване"),
-        said
-          ? h("span", { class: "streak-note", role: "status" }, said.short)
-          : forgiven
-            ? h(
-                "span",
-                { class: "streak-note" },
-                // A week forgives two at most (play.Forgives).
-                forgiven === 1
-                  ? "Тази седмица един пропуснат ден е простен."
-                  : "Тази седмица два пропуснати дни са простени.",
-              )
-            : // None on yesterday's issue (lateView): finishing it is what keeps the streak then, as its own line says
-              // („Довърши го до 00:15“), not today's issue.
-              done || t.late
-              ? null
-              : stakeLine(days, t.spare ?? true),
-      ),
-    );
-  };
-}
-
 /** How many a day's right answers are out of: all but those that count for nobody (Mark.void). */
 const outOf = (s: State) => s.total - (s.void ?? 0);
 
@@ -641,7 +559,7 @@ function result(
   const review = reviewOf(run.id);
   review.then(questions.set, () => {});
   // Just played, what goes under the score waits for what the game brings, each come or failed: the day as it stands
-  // (the streak with today's, which the share says; the board), what it wrote in the book (news) and its questions
+  // (its board), what it wrote in the book (news) and its questions
   // (the tenth's line, those missed). Then it's drawn whole, so nothing under the score is pushed down as it comes:
   // the one action stays where the thumb goes. On a later visit, the day is known, and it's drawn at once.
   const known = signal(!just);
@@ -683,16 +601,12 @@ function result(
           : () => api<{ friends: FriendDay[] }>("GET", `/api/runs/${run.id}/friends`).then((r) => r.friends),
     });
   const order = t.chapters ?? [];
-  // The streak with today's, the game's stake, and the reminder's ask. A guest in an app's own browser has the way out
+  // What the game risks and the reminder's ask. A guest in an app's own browser has the way out
   // for the action; a guest on the first day, or one whose game was just brought here, the ask to keep it and be
   // reminded (while it's there to ask), right under the score; everyone else, sharing the day, and the reminder's ask
   // under the result, in `.asks` (a guest's by mail keeps the game too), never a second action: at most three times,
   // once a day (remindAsk). None for yesterday's issue finished late: the way on to today's is in their place.
-  const streak = () => (just && fresh() === t ? 0 : fresh().streak);
-  const stake = keepStake(
-    () => (streak() >= 2 ? 2 : 1),
-    () => streak(),
-  );
+  const stake = keepStake(() => fresh().firstDay === false);
   const guest = !user.peek()?.email;
   const away = !!app && guest;
   // A first day: as the server says, or, for a visitor who had no game at all when Днес came, this one.
@@ -704,7 +618,7 @@ function result(
   const duel = () => (first || t.late ? null : (fresh().duel ?? null));
   // While the action is another (the ask, the way out, a duel), sharing stays a quiet link beside the tiles.
   const shareQuiet = () =>
-    away || duel() || (askFirst && (ask?.deciding() || ask?.showing())) ? shareLink(run, t, streak, known) : null;
+    away || duel() || (askFirst && (ask?.deciding() || ask?.showing())) ? shareLink(run, t, known) : null;
   // 1. The score, the cover's heavy numeral on the sheet of the issue's first chapter.
   const score = h(
     "h1",
@@ -760,13 +674,13 @@ function result(
     away
       ? exitWay(stake)
       : askFirst
-        ? () => (ask?.deciding() ? null : ask?.showing() ? ask.view : shareButton(run, t, streak, known))
+        ? () => (ask?.deciding() ? null : ask?.showing() ? ask.view : shareButton(run, t, known))
         : null,
     first
       ? null
       : () => {
           const d = duel();
-          return d ? duelGo(d) : shareButton(run, t, streak, known);
+          return d ? duelGo(d) : shareButton(run, t, known);
         },
   );
   // The left page is the player's own day: the score, what it wrote in the book, the action; the right page
@@ -788,9 +702,6 @@ function result(
         // The first results' action (keeping the game, or the way out of an app's browser) right under it: what the
         // game wrote is what keeping it keeps, and on a phone it was under the ask, out of the first screen.
         first ? action : null,
-        // The streak with today's in it, lit: the day just played is what made it (owner, 2026-11-23: it grew out of
-        // sight).
-        t.late ? null : () => streakSection(fresh(), () => null, true),
         // 3. The action, once the first results are past.
         first ? null : action,
         // The day's questions, the player's own day's: on its page, never under the board (a phone had it after
@@ -811,7 +722,7 @@ function result(
   return page;
 }
 
-/** A friend's duel waiting, on the cover under the streak: who sent it, how many more wait, and „Играй“, the first
+/** A friend's duel waiting, on the cover under its action: who sent it, how many more wait, and „Играй“, the first
  * sent (Приятели's stack has them all). Never the cover's action: that's the day's ten. */
 function duelWaiting(t: Today): Child {
   const d = t.duel;
@@ -1145,26 +1056,25 @@ function spreadChart(b: Board, run: State): Child {
 }
 
 /** „Сподели резултата“: the sheet with the day's card and its text (game/share.ts), „Сподели“ (the device's share
- * sheet, where there is one), „Копирай текста“ and the card on its own. Held until the streak with today's is
- * `known` (the text says it). */
+ * sheet, where there is one), „Копирай текста“ and the card on its own. Held until the day is `known`. */
 /** Sharing as a quiet link beside the tiles, where the result's action is another (the first results): the same sheet
  * as „Сподели“. */
-function shareLink(run: State, t: Today, streak: () => number, known: () => boolean): Child {
+function shareLink(run: State, t: Today, known: () => boolean): Child {
   return h(
     "button",
     {
       class: "link tap result-share-link",
       type: "button",
       disabled: () => !known(),
-      onclick: () => shareSheet(run, t, streak()),
+      onclick: () => shareSheet(run, t),
     },
     h("span", { class: "i i-share", "aria-hidden": "true" }),
     "Сподели резултата",
   );
 }
 
-function shareButton(run: State, t: Today, streak: () => number, known: () => boolean): Child {
-  const open = () => shareSheet(run, t, streak());
+function shareButton(run: State, t: Today, known: () => boolean): Child {
+  const open = () => shareSheet(run, t);
   return h(
     "button",
     { class: "btn primary result-share-go", type: "button", disabled: () => !known(), onclick: open },
@@ -1176,10 +1086,10 @@ function shareButton(run: State, t: Today, streak: () => number, known: () => bo
 /** The share sheet over the result (a <dialog>, from the foot on a phone, centred on a big screen): the card that goes
  * with it (the server's, as a link's preview shows it: game/share.ts, cardFile), the text, and the ways to send it. Esc, „Затвори“ or a tap beside it puts it
  * away. */
-function shareSheet(run: State, t: Today, streak: number): void {
+function shareSheet(run: State, t: Today): void {
   const issue = t.issue ?? issueOf(t.day);
   const national = t.national ? `${dateWords(t.day)} · ${t.national}` : undefined;
-  const day: SharedDay = { issue, points: run.points, streak, marks: run.trail, national };
+  const day: SharedDay = { issue, points: run.points, marks: run.trail, national };
   const text = signal("");
   const said = signal("");
   const card = signal<File | null>(null);
@@ -1291,49 +1201,6 @@ function untold(t: Today, run?: number): Child {
   if (!id || (run !== undefined && id !== run)) return null;
   t.untold = undefined;
   return news(id, { late: { title: run ? "" : "От последната ти игра" } });
-}
-
-/** The streak notices told on this page: the server keeps them as told (play.TellStreak), and each is said once. */
-const toldHere = new Set<string>();
-
-/** Keeps a streak notice as told, on the server, so that no other device (or private window) tells it again. */
-function tellStreak(key: string): boolean {
-  if (toldHere.has(key)) return false;
-  toldHere.add(key);
-  api("POST", "/api/me/streak-told", { key }).catch(() => toldHere.delete(key));
-  return true;
-}
-
-/** What came of the days just missed — the week forgave one, or it had forgiven all it does and the streak ended — or,
- * back after days away, a welcome, never with a streak's number: said once, over the day (the server sends it until
- * it's told). */
-function streakNotice(t: Today): StreakSaid | null {
-  const key = t.forgiven
-    ? `forgiven:${t.forgiven}`
-    : t.ended
-      ? `ended:${t.ended.on}`
-      : t.back
-        ? `back:${t.back.last}`
-        : "";
-  if (!key || !tellStreak(key)) return null;
-  const begins = t.run?.done ? "Днес започна нова серия" : "Днес започва нова серия";
-  // An ended streak's number is never said (DECISIONS.md, „The direction“): only that a new one begins.
-  if (t.forgiven) {
-    const missed = `${onDay(t.forgiven).replace(/^./, (c) => c.toUpperCase())} пропусна броя, но серията остава.`;
-    return {
-      short: missed,
-      long: `${missed} До два пропуснати дни на седмица ти се прощават. Серия: ${count(t.streak, "ден", "дни")}.`,
-    };
-  }
-  // An ended streak leads with what begins, never with the loss (its being new says the old one ended).
-  const text = t.ended ? `${begins}.` : `Радваме се, че се върна. ${begins}.`;
-  return { short: text, long: text };
-}
-
-/** A streak notice in its two lengths: in the streak's one line, and on its own where the streak doesn't show yet. */
-interface StreakSaid {
-  short: string;
-  long: string;
 }
 
 /** A moment's time of day in Bulgaria: „00:15“. */

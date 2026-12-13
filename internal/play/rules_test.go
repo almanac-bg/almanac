@@ -82,13 +82,13 @@ func TestRunEndedByTheClock(t *testing.T) {
 		}
 	}
 
-	// Ana's day ends on the clock, and counts for her streak.
+	// Ana's day ends on the clock, and counts for its day.
 	day, err := w.g.StartDay(ctx, ana)
 	if err != nil {
 		t.Fatal(err)
 	}
 	lastRunsOut(ana, day.ID, w.right)
-	if s, _ := w.g.StreakOf(ctx, ana); s.Days != 1 {
+	if w.daysFinished(ana) != 1 {
 		t.Fatal("a day ended by the clock earned nothing")
 	}
 

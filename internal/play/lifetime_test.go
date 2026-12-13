@@ -7,7 +7,7 @@ import (
 )
 
 // A run of the day's questions ends with its day, DayGrace after: one started and left (no question shown), or left
-// half-way, can't be played on the next day, its answers known by then, to keep a streak or move a past board
+// half-way, can't be played on the next day, its answers known by then, to move a past board
 // (review 2026-11-18, A4). It stays as it was, counting for nothing. One begun before midnight is finished after it,
 // and a question shown before the grace ends keeps its time.
 func TestDayRunEndsWithItsDay(t *testing.T) {
@@ -70,8 +70,9 @@ func TestDayRunEndsWithItsDay(t *testing.T) {
 			t.Fatalf("answer %d after midnight: %v", n, err)
 		}
 	}
-	if s, err := w.g.Streak(ctx, cy); err != nil || s != 1 {
-		t.Fatalf("the day finished after midnight: streak %d %v", s, err)
+	if n := w.count(`SELECT count(*) FROM runs WHERE user_id = ? AND kind = 'day' AND day = '2026-11-13'
+		AND finished_at IS NOT NULL`, cy); n != 1 {
+		t.Fatalf("the day finished after midnight: %d finished", n)
 	}
 
 	// A question shown just before the grace ends is answered in its time; the next isn't shown.

@@ -8,11 +8,7 @@ import { expect, type Page, test } from "./test.ts";
 
 /** Днес as the server would draw it just after midnight, with a day's run (today's, begun, standing in for
  * yesterday's) still to be finished until `until` (ms): asked for again, as Днес does after its first draw. */
-async function yesterdayWaits(
-  page: Page,
-  until: number,
-  change: (t: Record<string, unknown>) => void = () => {},
-): Promise<void> {
+async function yesterdayWaits(page: Page, until: number): Promise<void> {
   await page.goto("/");
   await page.evaluate(async () => {
     await fetch("/api/guest", { method: "POST", body: "{}" });
@@ -27,27 +23,17 @@ async function yesterdayWaits(
     day.setUTCDate(day.getUTCDate() - 1);
     t.yesterday = { day: day.toISOString().slice(0, 10), issue: t.issue - 1, chapters: t.chapters, run: t.run, until };
     t.run = null;
-    change(t);
     await route.fulfill({ response: res, json: t });
   });
   await page.locator("nav.places-foot").getByRole("link", { name: "Днес" }).click();
 }
 
-test("yesterday's issue at 00:05, with no day left to forgive: the cover promises nothing of today's issue", async ({
-  page,
-}) => {
-  // Five past midnight in Bulgaria (the stake line's hour), whatever the machine's clock: the page's timers run on.
+test("yesterday's issue at 00:05: its own line says until when", async ({ page }) => {
+  // Five past midnight in Bulgaria, whatever the machine's clock: the page's timers run on.
   await page.clock.setFixedTime(new Date("2027-01-15T00:05:00+02:00"));
-  await yesterdayWaits(page, Date.now() + 10 * 60_000, (t) => {
-    t.streak = 12;
-    t.spare = false;
-  });
+  await yesterdayWaits(page, Date.now() + 10 * 60_000);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Десет въпроса от вчера");
-  await expect(page.locator(".today-streak .status-n")).toHaveText("12");
-  // Only yesterday's, finished in its time, keeps the streak: its own line says until when, and nothing says that
-  // today's makes it 13.
   await expect(page.locator(".issue-meta")).toHaveText(/^Вчерашният брой\. Довърши го до \d\d:\d\d\.$/);
-  await expect(page.locator(".day-stake")).toHaveCount(0);
 });
 
 test("Днес drawn before midnight and begun after it: the new day's issue, drawn again and said, never the old one's name", async ({

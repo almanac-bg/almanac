@@ -7,11 +7,9 @@ import (
 )
 
 // A profile is a player as anyone may see them, found by their tag: how they look, their ranks by
-// chapter (rank.go: kept as each day's issue finishes, never as they play) (DECISIONS.md, „The direction“), and their
-// streak as it is now (runs.go: its days, nothing more): never an ended one's, nor the longest (an ended streak's
-// number is never named), nor what their week has forgiven (theirs). No lifetime totals, and nothing of how well they
-// know a chapter (mastery is the game's own). What only they see stays theirs: their games one by one, their Алманах,
-// their email, their friends, and when they started (the streak says how long they've kept at it).
+// chapter (rank.go: kept as each day's issue finishes, never as they play) (DECISIONS.md, „The direction“). No count of
+// days played, no lifetime totals, and nothing of how well they know a chapter (mastery is the game's own). What only
+// they see stays theirs: their games one by one, their Алманах, their email, their friends, and when they started.
 // The privacy page says what it shows; the server limits how many anyone looks at (server.profileOf).
 
 // Profile is a player as another sees them, and how the viewer stands with them.
@@ -23,8 +21,6 @@ type Profile struct {
 	Look
 	// Ranks are their ranks in the bank's chapters.
 	Ranks []ChapterRank `json:"ranks"`
-	// Streak is their streak's days as it is now (StreakNow.Days): none while there's none.
-	Streak int `json:"streak,omitempty"`
 	// Friend is how the viewer stands with them: "yes" (friends), "asked" (the viewer asked them), "asks" (they
 	// asked the viewer), or "" (none of these, or no viewer). Request is the request's id, while one waits.
 	Friend  string `json:"friend,omitempty"`
@@ -60,9 +56,6 @@ func (g *Game) ProfileOf(ctx context.Context, tag string, viewer int64) (Profile
 	}
 	p.Me, p.Look = id == viewer, g.lookOf(id, avatar)
 	if p.Ranks, err = g.RanksOf(ctx, id); err != nil {
-		return p, err
-	}
-	if p.Streak, err = g.Streak(ctx, id); err != nil {
 		return p, err
 	}
 	if viewer == 0 || p.Me {

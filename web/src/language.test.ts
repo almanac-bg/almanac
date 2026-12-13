@@ -56,12 +56,13 @@ test("everything a player may read is in Bulgarian letters and words, not loanwo
 
 /**
  * One thing, one name (DECISIONS.md, the closed list of nouns): the names a thing was once called beside its own, each
- * with the one to use. The day's ten are „броят“; the streak counts the days played, which needn't be in a row.
+ * with the one to use. The day's ten are „броят“.
  */
 const retired: [RegExp, string][] = [
   [/въпроси(те)? на деня|днешните въпроси/iu, "„днешният брой“ or „броят на деня“"],
-  [/изиграни дни|дни поред/iu, "„дни без прекъсване“ (the streak forgives missed days: not „поред“, not a total)"],
   [/игр[аи] на глават?а|игри на главите/iu, "„игра по тема“ (a game outside the day is a chapter's)"],
+  // The streak is gone (DECISIONS.md, „No streak“): nothing counts the days a player comes back.
+  [/без прекъсване|дни поред|серията ти|нова серия/iu, "nothing: there is no streak (DECISIONS.md, „No streak“)"],
 ];
 
 test("a thing is called by its one name", () => {

@@ -281,7 +281,7 @@ function sounds(): Child {
     h("h2", null, "Звук"),
     // That it holds for this device is said once, over Изглед, the first of the three.
     quietWhenSilent() ? h("p", { class: "muted" }, "Когато телефонът е в безшумен режим, звуци няма.") : null,
-    switchRow("Звуци", "Часовникът, отговорите, серията.", soundOn, setSound),
+    switchRow("Звуци", "Часовникът, отговорите, резултатът.", soundOn, setSound),
     switchRow("Тиктакане", "Последните секунди на въпроса.", tickOn, setTick),
   );
 }
@@ -298,7 +298,7 @@ function looks(): Child {
 }
 
 /** Mail for whom no notification reaches, on any device (a player with an email, proved by its code): the day's
- * reminder (server/daymail.go) and the mail when a streak ends (server/streakmail.go), a switch each. A guest where
+ * reminder (server/daymail.go), a switch. A guest where
  * notifications can't come here (`ask`) is offered the reminder by mail, which keeps their game with the email too
  * (mailAsk), which says what came of it above the switches once it's on. */
 function byMail(ask: () => boolean) {
@@ -326,7 +326,7 @@ function byMail(ask: () => boolean) {
     user()?.email;
     untracked(load);
   });
-  const set = (kind: "streak" | "day") => async (on: boolean) => {
+  const set = (kind: "day") => async (on: boolean) => {
     const was = prefs.peek();
     if (!was) return;
     error.set("");
@@ -352,12 +352,6 @@ function byMail(ask: () => boolean) {
               "Веднъж на ден, около часа, в който играеш, ако броят още те чака.",
               () => prefs()?.day ?? false,
               set("day"),
-            ),
-            switchRow(
-              "Писмо, когато серията ти прекъсне",
-              "Ако прекъсне серия от 5 или повече дни. Най-много едно писмо на 30 дни.",
-              () => prefs()?.streak ?? false,
-              set("streak"),
             ),
             () => error() && h("p", { class: "bad", role: "alert" }, error()),
           ]

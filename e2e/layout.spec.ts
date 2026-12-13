@@ -485,7 +485,7 @@ for (const size of sizes)
         await settled(page);
         const today = await byDayAndNight(page, async () => {
           const out = await sideways(page);
-          // The budget (DESIGN.md, Днес): the issue, then its action, then (for a player) the streak; nothing else.
+          // The budget (DESIGN.md, Днес): the issue, then its action; nothing else.
           const parts = await page.locator("section.today > *").evaluateAll((all) =>
             all
               .filter((el) => (el as HTMLElement).offsetParent !== null || el.childElementCount)
@@ -631,7 +631,7 @@ for (const size of sizes)
 
       test("a kept player's places: nothing sideways, no name cut, nothing over another", async ({ page, browser }) => {
         test.setTimeout(150_000);
-        // A seal in every chapter, facts in the book, a streak, a friend of a long name with a duel played and one
+        // A seal in every chapter, facts in the book, days played, a friend of a long name with a duel played and one
         // asked, the keys to /admin.
         if (big) await textAt(page, text);
         const kept = await keptPlayer(page, browser);
@@ -671,15 +671,6 @@ for (const size of sizes)
             await settled(page);
             expect.soft(await byDayAndNight(page, () => placeFlaws(page)), `${path}${at}`).toEqual([]);
             if (path === "/") {
-              // The streak's words inside its card.
-              const out = await page
-                .locator(".streak-chip")
-                .evaluate((chip) =>
-                  [...chip.querySelectorAll("*")].some(
-                    (e) => e.getBoundingClientRect().right > chip.getBoundingClientRect().right + 1,
-                  ),
-                );
-              expect.soft(out, `the streak's words past its card${at}`).toBe(false);
               // „Започни“ (or „Продължи“) on the first screen, over the places' bar, at every text size.
               const go = await page.evaluate(() => {
                 const bar = document.querySelector(".places-foot")?.getBoundingClientRect();

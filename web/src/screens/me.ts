@@ -1,12 +1,12 @@
 // Профил: who you are in the game, in its budget's order (DESIGN.md, Places): your avatar (a tap on it, its pencil on
-// it, opens the animals on a sheet: screens/avatar.ts), your name and tag, and the streak as it is now under them, as
-// another's page has it; your seals, one list, a row a chapter with its rank, its progress to the next and its ink, the
+// it, opens the animals on a sheet: screens/avatar.ts), your name and tag, as
+// another's page has them; your seals, one list, a row a chapter with its rank, its progress to the next and its ink, the
 // most ink first, the book's whole ink beside „Печати“; and Настройки, last. One column, on a big screen too. A guest
 // is asked to keep their game, and the way in for a profile from elsewhere is apart from it (the sign-in page:
 // screens/signin.ts, signInPage). Nobody on this device yet: that page instead. No lifetime totals but
 // the book's ink (DECISIONS.md: ink, summed, earned only by the day's issue). No way to the page
 // as others see it (/players/<tag>, which opens this page for one's own tag): it is this one without what's one's own
-// (the avatar's pencil, Настройки, the week's forgiving on the streak).
+// (the avatar's pencil, Настройки).
 
 import { api, lastOf, setIfNew } from "../lib/api.ts";
 import { type Child, h, signal, when } from "../lib/dom.ts";
@@ -63,7 +63,7 @@ export function me() {
             "div",
             { class: "me-intro" },
             said ? h("p", { class: "muted", role: "status" }, said) : null,
-            head(data, pickAvatar),
+            head(pickAvatar),
             () => (failed() && !data() ? failure(failed(), () => go("/me", true)) : null),
             // A guest keeps their game with an email, or signs in to a profile they have elsewhere: one line of ways
             // (not loose ones before anything else). Either way in, Профил again, as the profile has it.
@@ -94,10 +94,9 @@ export function me() {
   );
 }
 
-/** Who you are: your avatar, and a pencil on it (a tap on the avatar opens the animals: `pick`); your name and tag,
- * the streak as it is now under them (said to you: „Играеш от …“). The same head as another's page (ui.ts,
- * profileHead), but for what the week forgives: yours, on the streak for a pointer resting on it. */
-function head(data: () => Stats | null, pick: () => void): Child {
+/** Who you are: your avatar, and a pencil on it (a tap on the avatar opens the animals: `pick`); your name and tag.
+ * The same head as another's page (ui.ts, profileHead). */
+function head(pick: () => void): Child {
   return profileHead(
     // The avatar is the button: a pencil on its corner says so (on a big screen as the pointer comes over it, with the
     // tooltip; on a phone always), never a word beside it.
@@ -109,18 +108,7 @@ function head(data: () => Stats | null, pick: () => void): Child {
     ),
     () => nameWords(user()?.name ?? "Профил"),
     () => user()?.tag,
-    () => data()?.streak,
-    () => forgives(data()),
-    true,
   );
-}
-
-/** What the week forgives, while a streak runs: two days missed, or that it has forgiven all it can. */
-function forgives(s: Stats | null): string | undefined {
-  if (!s?.streak) return undefined;
-  return s.spare
-    ? "До два пропуснати дни в седмицата не прекъсват серията."
-    : "Тази седмица простените дни са използвани: следващият пропуснат ден прекъсва серията.";
 }
 
 /** The seals, as another's page has them (ui.ts, sealsSection): a row a chapter with a rank, its ink as the book has it
