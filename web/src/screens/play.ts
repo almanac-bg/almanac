@@ -11,7 +11,6 @@ import { api, errorText } from "../lib/api.ts";
 import { type Child, h, lifetime, signal, slot } from "../lib/dom.ts";
 import { backOut, byTap, entry, hold, mark, title } from "../lib/router.ts";
 import { chapters, player, user } from "../state.ts";
-import { stakeLine } from "../ui.ts";
 import { missing } from "./missing.ts";
 
 export function chapter([id = ""]: string[]) {
@@ -19,10 +18,10 @@ export function chapter([id = ""]: string[]) {
   // A chapter the game doesn't have (an old link, a chapter renamed): said so, with the way to the day's ten.
   if (name === undefined) return missing();
   title(name);
-  // While the day's ten wait, a chapter's result points to them (the habit comes first), with the streak at stake.
+  // While the day's ten wait, a chapter's result points to them (the habit comes first).
   // Asked as the screen opens and as each game starts (a new player is a player only then), so it's in long before
   // the game ends.
-  const day = signal<DayWaits | null>(null);
+  const day = signal(false);
   const ask = () =>
     dayWaits().then(
       (d) => day.set(d),
@@ -63,29 +62,23 @@ export function chapter([id = ""]: string[]) {
   });
 }
 
-/** A chapter game's result's ways on. While the day's ten wait, the way to them is the one action (the habit comes
- * first), the streak at stake under it, and „Още десет въпроса“ a quiet link beside the way back; once the day is
+/** A chapter game's result's ways on. While the day's ten wait (`waits`), the way to them is the one action (the habit
+ * comes first), and „Още десет въпроса“ a quiet link beside the way back; once the day is
  * played, „Още десет въпроса“ is the action, and the way back is to the chapter. */
-function nextOf(d: DayWaits | null, again: () => void, chapter: string): { main: Child; also: Child[] } {
+function nextOf(waits: boolean, again: () => void, chapter: string): { main: Child; also: Child[] } {
   const book = h("a", { class: "link tap", href: `/almanac/${chapter}` }, "Към темата");
-  if (!d) return { main: h("button", { class: "btn primary big", onclick: again }, "Още десет въпроса"), also: [book] };
+  if (!waits)
+    return { main: h("button", { class: "btn primary big", onclick: again }, "Още десет въпроса"), also: [book] };
   return {
-    main: [h("a", { class: "btn primary big", href: "/" }, "Към днешния брой"), stakeLine(d.streak, d.spare)],
+    main: h("a", { class: "btn primary big", href: "/" }, "Към днешния брой"),
     also: [h("button", { class: "link tap", onclick: again }, "Още десет въпроса"), book],
   };
 }
 
-/** The day's ten, while they wait for the player: the streak (to yesterday) and whether the week would forgive a day
- * missed. */
-interface DayWaits {
-  streak: number;
-  spare: boolean;
-}
-
-/** Whether the day's ten still wait for the player (null once played), from Днес's state. */
-async function dayWaits(): Promise<DayWaits | null> {
-  const t = await api<{ streak: number; spare?: boolean; run: State | null }>("GET", "/api/day");
-  return t.run?.done ? null : { streak: t.streak, spare: t.spare ?? true };
+/** Whether the day's ten still wait for the player (false once played), from Днес's state. */
+async function dayWaits(): Promise<boolean> {
+  const t = await api<{ run: State | null }>("GET", "/api/day");
+  return !t.run?.done;
 }
 
 /** A run of the player's own, as its screen plays it: what it's called and is (`name`, `lead`), how a new one starts

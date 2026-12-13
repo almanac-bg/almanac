@@ -5,7 +5,7 @@
 // now: players arrive (account.Accounts.Guest, named and given an email by some), play the day's ten and chapters
 // (play.Game: Show, Start, Answer), and duels with their friends (sent, played back, some let lapse: DuelFriend,
 // PlayDuel); they ask each other to be friends, accept, say no, choose their
-// avatar. Whatever follows from that, the game works out itself: scores, streaks, duels' results and records, the
+// avatar. Whatever follows from that, the game works out itself: scores, duels' results and records, the
 // facts in each player's Алманах.
 // Only what no game function
 // writes is written directly: when a player came and was last seen, their email, their mail and notification
@@ -15,8 +15,7 @@
 // Players play at once, not one after another: each visit begins at its own time (rewind), the clock put back if the
 // visits before it ran past it, so that a day's games stay in its day. One game is one player's, on one clock.
 //
-// The players are drawn to look like a game's: a few who play every day (streaks of 50 and more), many who come now
-// and then (streaks of one to five), some who tried it once and left, some who were regular and stopped; strong and
+// The players are drawn to look like a game's: a few who play every day, many who come now and then, some who tried it once and left, some who were regular and stopped; strong and
 // weak; with Bulgarian names, Latin ones, long ones, names with digits, and the drawn names of those who never chose
 // one. Among them are the personas (Personas): players a reviewer signs in as (by their session's cookie), each one
 // of the kinds a screen should be looked at for, checked to be what they say once the history is played.

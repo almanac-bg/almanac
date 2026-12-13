@@ -134,7 +134,7 @@ const worthWord = (word: string, kind: Verdict, points?: number) =>
 /** What the game's feel (feel.ts) needs of the app, as it is now. */
 export const hands = () => ({ calm: calm.peek(), play, format: (n: number) => String(n) });
 
-/** Each game's result moment, while it plays: what waits for it to land (the streak rolling on). */
+/** Each game's result moment, while it plays: what waits for it to land. */
 const moments = new Map<number, Promise<void>>();
 
 /** When a game's result has landed: at once if it had no moment. */

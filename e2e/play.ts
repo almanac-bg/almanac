@@ -192,7 +192,7 @@ export async function playedBefore(page: Page, days: number): Promise<void> {
 
 /** Makes the player (a guest, made now if there's none) one who finished the day's ten on each of these days, counted
  * back from today in Bulgaria (1: yesterday), straight in the test server's database: games of nothing, for the
- * streak only. Counted by the calendar, never as 24 hours a day: late in the evening, a month back crosses the end of
+ * days played only. Counted by the calendar, never as 24 hours a day: late in the evening, a month back crosses the end of
  * summer time, and two days of 24 hours would land on one. */
 export async function daysPlayed(page: Page, ...back: number[]): Promise<void> {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(Date.now());

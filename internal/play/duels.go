@@ -994,7 +994,8 @@ func (g *Game) recordsOf(ctx context.Context, userID int64) (map[int64]Record, e
 	return out, rows.Err()
 }
 
-// Waiting is the duels friends have sent a player and they haven't played yet, as Днес shows them: the first challenged, from whom, and how many more wait. On the cover, under the streak; once the day
+// Waiting is the duels friends have sent a player and they haven't played yet, as Днес shows them: the
+// first challenged, from whom, and how many more wait. On the cover, under the issue; once the day
 // is played, the result's action.
 type Waiting struct {
 	// ID is the first of them to play: the earliest sent (the first to lapse), as Приятели stacks them.

@@ -159,6 +159,5 @@ test("the result's action comes all the same when what the day wrote can't", asy
   await startDay(page);
   await playRun(page);
   await expect(page.locator(".result-share").getByRole("button", { name: "Сподели" })).toBeEnabled();
-  await expect(page.locator(".today-streak")).toBeVisible();
   await expect(page.locator(".day-news")).toHaveCount(0);
 });

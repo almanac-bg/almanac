@@ -73,7 +73,7 @@ test("a duel with a friend: played first and sent, played back when they can, it
   await expect(a).toHaveURL(new RegExp(`/friends\\?duel=${sentId}$`));
   await expect(a.locator(".duel-card.landed")).toHaveClass(/s-theirs/);
 
-  // Bo: a dot on Приятели (nothing over the day: Днес is the issue and the streak), the duel his to play there, a tap
+  // Bo: a dot on Приятели (nothing over the day: Днес is the issue), the duel his to play there, a tap
   // away. Opened, Приятели has no dot: it's news since the last look, not what waits; the duel stays his to play.
   const bDot = b.locator("nav.places-foot a[href='/friends']");
   await b.goto("/");
@@ -250,7 +250,7 @@ test("every duel to play is in one stack, the first challenged on top, played fr
   await expect(a.locator(".duel-pile")).toHaveCount(0);
   await send(c, "Цвети", 0);
 
-  // Днес says so too, under the streak: the first sent, from whom, how many more; never the cover's action.
+  // Днес says so too, under the cover's action: the first sent, from whom, how many more; never the cover's action.
   await b.goto("/");
   const onDay = b.locator(".duel-waiting");
   await expect(onDay).toContainText(`${ana} ти изпрати дуел. Още 3 те чакат.`);

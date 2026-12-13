@@ -23,8 +23,7 @@ import (
 //
 // It stops when it doesn't help: after RemindIgnored reminders left without play since the player last played the day
 // (whatever the weekday: a player who played one day stops as soon as any other), the next is one last word that the
-// reminders stop (naming the nearest step in their book, never a question's text, nor a streak that ended:
-// lastReminder), then nothing until they play the day again, when the reminders start again by themselves. A reminder
+// reminders stop (naming the nearest step in their book, never a question's text: lastReminder), then nothing until they play the day again, when the reminders start again by themselves. A reminder
 // that reached none of their devices (a service down, the game's keys wrong) doesn't count. Word from friends goes as
 // before.
 
@@ -39,7 +38,7 @@ const (
 	RemindEarliest, RemindLatest = 8 * 60, 21*60 + 30
 	// RemindIgnored is how many reminders in a row a player may leave without playing the day before they stop.
 	RemindIgnored = 3
-	// RemindHeeded is how soon after the game's word of the day (a reminder, by push or mail, or the streak's mail) a
+	// RemindHeeded is how soon after the game's word of the day (a reminder, by push or mail) a
 	// day finished counts as played because of it: such a day says when the game asked, not when the player plays, so
 	// their hour isn't drawn from it (remindMinute).
 	RemindHeeded = time.Hour
@@ -71,8 +70,8 @@ type reminders struct {
 // never is a minute no day reaches: a player not to be reminded today.
 const never = 24 * 60
 
-// Remind reminds, every minute, those whose hour has come (remind), and mails those whose streak ended and whom no
-// notification reaches (streakMails), and those who asked for the day's reminder by mail (dayMails).
+// Remind reminds, every minute, those whose hour has come (remind), and mails those who asked for the day's reminder by
+// mail (dayMails).
 func (s *Server) Remind(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
@@ -83,8 +82,7 @@ func (s *Server) Remind(ctx context.Context) {
 		case <-t.C:
 			now := time.Now()
 			s.remind(ctx, now)
-			s.streakMails(ctx, now) // for those no notification reaches (streakmail.go)
-			s.dayMails(ctx, now)    // after it: one mail a day at most (daymail.go)
+			s.dayMails(ctx, now) // for those no notification reaches (daymail.go)
 		}
 	}
 }
@@ -208,7 +206,7 @@ func (s *Server) remind(ctx context.Context, at time.Time) int {
 
 // remindMinute is a player's minute of the day to be reminded at today (RemindMinute), from their last days played of
 // their own accord: a day finished within RemindHeeded of the game's word that day (the reminder that reached a device,
-// the reminder by mail, the streak's mail) isn't one. Drawn from those too, the hour crept: a player who answers the
+// the reminder by mail) isn't one. Drawn from those too, the hour crept: a player who answers the
 // reminder at once finishes the day a few minutes after it, half an hour less is the next day's hour, and day by day it
 // came down to RemindEarliest, every player who heeds it reminded at 08:00. Without them it stays where the player's own
 // days put it, and moves only as those do. A player with no such days yet has RemindDefault.
@@ -218,8 +216,6 @@ func (s *Server) remindMinute(ctx context.Context, today string, userID int64) i
 		AND NOT EXISTS (SELECT 1 FROM push_reminded w WHERE w.user_id = ?1 AND w.day = r.day AND w.delivered > 0
 			AND r.finished_at BETWEEN w.at AND w.at + ?3)
 		AND NOT EXISTS (SELECT 1 FROM day_mails w WHERE w.user_id = ?1 AND w.day = r.day
-			AND r.finished_at BETWEEN w.at AND w.at + ?3)
-		AND NOT EXISTS (SELECT 1 FROM streak_mails w WHERE w.user_id = ?1 AND w.day = r.day
 			AND r.finished_at BETWEEN w.at AND w.at + ?3)
 		ORDER BY r.day DESC LIMIT ?4`, userID, today, RemindHeeded.Milliseconds(), RemindFrom)
 	if err != nil {
@@ -257,16 +253,15 @@ func (s *Server) dayReminder(ctx context.Context, today string, userID int64) (l
 }
 
 // lastReminder says the reminders stop, and that the day's issue waits, with the nearest step in the player's book
-// (stepWords): never a question's text, nor the number of a streak that ended.
+// (stepWords): never a question's text.
 func (s *Server) lastReminder(ctx context.Context, userID int64) push.Message {
 	return push.Message{Title: "Спираме напомнянията, докато не играеш пак", Body: s.stepWords(ctx, userID), URL: "/", Kind: "stop"}
 }
 
 // reminder is the day's word to a player who hasn't played the day's questions: the best of their friends who have
-// played, and their streak; or, while none of their friends has, just the streak.
+// played; or, while none of their friends has, the day's ten.
 func (s *Server) reminder(ctx context.Context, today string, userID int64) push.Message {
 	m := push.Message{Title: "Днешният брой те чака", URL: "/"}
-	streak, _ := s.game.Streak(ctx, userID)
 	board, _ := s.game.FriendsBoard(ctx, today, userID)
 	var best *play.Score
 	for i := range board {
@@ -276,12 +271,8 @@ func (s *Server) reminder(ctx context.Context, today string, userID int64) push.
 		}
 	}
 	switch {
-	case best != nil && streak > 0:
-		m.Body = fmt.Sprintf("%s събра %s днес. Серията ти е %s.", best.Name, play.PointsWords(best.Points), days(streak))
 	case best != nil:
 		m.Body = fmt.Sprintf("%s събра %s днес. А ти?", best.Name, play.PointsWords(best.Points))
-	case streak > 0:
-		m.Body = fmt.Sprintf("Серията ти е %s. Десет въпроса, до полунощ.", days(streak))
 	default:
 		m.Body = "Десет въпроса, един опит. До полунощ."
 	}

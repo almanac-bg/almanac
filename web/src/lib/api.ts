@@ -64,7 +64,7 @@ export function setIfNew<T>(s: { peek(): T; set(v: T): void }, v: T): void {
 }
 
 /** Calls that only mark something as seen or told (a game's news, read once): they change nothing a page shows. */
-const marksOnly = /\/(seen|told|streak-told|news)$/;
+const marksOnly = /\/(seen|told|news)$/;
 
 export async function api<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
   if (method !== "GET" && !marksOnly.test(path)) forget();

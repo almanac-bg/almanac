@@ -19,9 +19,9 @@ you change it.
   the book. The folded corner belongs to the issue's cover and the Алманах's chapter cards, nothing else.
 - **One obvious action per screen:** `.btn.primary`, a full-width bar of ink, raised a little („Започни“, „Напред“,
   „Сподели“). Everything else is an outlined `.btn` or a `.link`.
-- **Numerals are the heroes:** the date, the score, the question's number, a chapter's ink, the streak, in Sofia Sans
+- **Numerals are the heroes:** the date, the score, the question's number, a chapter's ink, in Sofia Sans
   Extra Condensed, heavy.
-- **Only what the game counts:** the score is points (100 a right answer, part of 100 for a puzzle, a clue or a number partly right); ink per chapter, its seal; the streak.
+- **Only what the game counts:** the score is points (100 a right answer, part of 100 for a puzzle, a clue or a number partly right); ink per chapter, its seal.
   Nothing else adds up. A wrong game is never celebrated; a best rank rising and ten of ten are the big moments.
 - **The seal is the only ornament.** It is never the logo (the rosette's four petals).
 - **The mark has one version:** the rosette light on an ink tile, its upper left petal gold (the icons, the browser's tab, the bar by night); by day on the page its petals are ink. One gold, the game's. The icons are drawn by `internal/card/icon.go`, never by hand.
@@ -54,7 +54,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   says what came of it). Every way in by name points here: the bar's and the cover's „Вход“, Профил's „Имаш профил?
   Влез“, a player's page's „Влез“. A player signed in already who opens it lands on Профил; Профил with nobody on the
   device is this page. The forms that keep a guest's game with an email stay where they are asked.
-- **Днес** (`screens/today.ts`): the issue; its action; the streak.
+- **Днес** (`screens/today.ts`): the issue; its action. No streak, nor any count of days.
   - The issue (`.issue`): a stack of ten sheets (`.stack-leaf`) in the colours of its ten chapters, the top one the
     first question's, its corner turned on the second's (`leaf(…, { next })`). On it „Брой N“ on an ink pill, the
     weekday, the date set large with its month, „Десет въпроса за днес“, the ten glyphs (`.issue-toc`), and „Около
@@ -69,13 +69,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   - On a phone the cover is under half the screen (its date sized by the height), so that „Започни“ is whole by 500px
     on 320 × 568 and 540px on 375 × 600 (`layout.spec.ts`). With large text its display type stays near its usual size
     (the date by the height) and „Около три минути“ gives way (`.issue-time`), so the cover never fills the screen.
-  - The streak (`.streak-chip`): the flame (unlit while the day waits: its outline alone, hollow, in `--ink-3`), the
-    number (two digits wide, so the words stay put) and „дни без прекъсване“ (one: „ден“), from its first day (so
-    a player's second day shows the first: „1 ден без прекъсване · С днешния брой серията
-    ти става 2.“); under it one line: what came of the days just missed (told once), a day the week forgave, or while
-    the day waits what it makes of the streak (`stakeLine`). With no streak running, what came of the days just missed
-    is that line on its own, in the streak's place (`.streak-notice`).
-  - A friend's duel waiting (`.duel-waiting`), under the streak: the sender's avatar, „Иво ти
+  - A friend's duel waiting (`.duel-waiting`), under the issue: the sender's avatar, „Иво ти
     изпрати дуел.“ („Още 2 те чакат.“, a link to Приятели, while more do) and „Играй“ at its end, an outlined button to
     the first sent (`/duel/<id>`): never the cover's action, which is the day's ten.
   - On a big screen, under them, „В броя“: the ten chapters in their order, as a book's table of contents on the
@@ -86,7 +80,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
     link can, „Имаш игра в браузъра? Отвори я там: ··· → Отвори в Safari“, no button (`coverExit`).
   - Nothing over the issue but what came of the player's own step (a profile signed in to, a game brought here).
     Others' news is Приятели's (its dot for a request, a duel or a duel's result since the last look, its line for a
-    friend's yes), but for a friend's duel waiting, under the streak.
+    friend's yes), but for a friend's duel waiting, under the issue.
 - **The day's result** (Днес once the day is played). On a big screen the player's own day (1–5) is the left page and
   the day's board (6) the right one, the room to itself:
   1. The score on a sheet of the issue's first chapter: „Брой 9 · 20 ноември“, the score as the hero numeral „740“
@@ -112,8 +106,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
      single question picked out of the ten (the day's ten are all a tap away, in their dialog), and no one chapter's
      bar beside the day's whole ink: next to it, either reads as the day's ink.
   4. The action, past the first results: „Сподели“; while a friend's duel waits, that duel (whose it is on a line over it, „Иво ти изпрати дуел.“
-     as the cover says it, then „Играй дуела“: a long name in the button broke it in two; the first sent), sharing then the quiet link beside the tiles. Over it, the streak as the cover has
-     it, lit, with today's in it („30 дни без прекъсване“).
+     as the cover says it, then „Играй дуела“: a long name in the button broke it in two; the first sent), sharing then the quiet link beside the tiles.
   5. Nothing of tomorrow (no „Утре“ card: the result is the day's). Past the first results, a guest's ask to keep the
      game and the reminder's ask while reminders are off, a player with a profile's too (a plain button, never a second
      action; three times at most, once a day), in a card of their own with no heading, none when neither is asked.
@@ -185,7 +178,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   chapter's colour under the full ink, never split by a soft hyphen. What ink and grey are is said at the book's head only, never again over a chapter's facts (each entry's chip says which it is).
   Its game's result: on the chapter's sheet its chip, the score and its tiles; under it, with no number (grey is never
   counted), „Фактите от играта са в твоя Алманах, в сиво.“ While the day's issue waits, „Към днешния брой“ is the
-  action, the streak's stake under it; once it's played, „Още десет въпроса“ the action. The other ways on are quiet
+  action; once it's played, „Още десет въпроса“ the action. The other ways on are quiet
   links in a line: „Още десет въпроса“, „Прегледай въпросите“, „Към темата“. On a big screen the result is a spread, as the day's: the sheet on the left page, the
   action, the ways on and that line on the right. „Прегледай въпросите“, the sheet and each tile open the questions'
   dialog, as the day's do. Its start
@@ -245,11 +238,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   the two.
 - **Профил:** one column, on a big screen too: the avatar with a pencil on its top corner (a phone: always; a big screen: as the pointer
   comes over it, with the tooltip „Смени аватара“), the
-  name, the @username and under it the streak as it is now, a quiet line, its number heavy, no flame („Играеш от 58
-  дни без прекъсване“, „Играе от …“ on another's page; never an ended one's, nothing while none runs; no card of its
-  own). No day they started: the streak says how long they've kept at it. What the week
-  forgives is no line of the page: the streak's `title`, for a pointer resting on it (that it's used up, only while a
-  streak runs); a phone is told it where it matters, when a day missed is forgiven. A guest's ways in one quiet line
+  name and the @username, nothing of how long or how often they've played (no streak, no day they started). A guest's ways in one quiet line
   under it („Играта ти е само на това устройство. Запази я с имейл · Имаш профил? Влез“: the first opens its form in
   the line's place, the second is the sign-in page); „Печати“, and beside it at the right the book's whole ink, the
   rows' summed („47 факта с мастило“, „1 факт с мастило“; nothing at none: ink only, so no second score), one list on
@@ -263,9 +252,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   animals and nothing else (an avatar is a face: never a seal, on it or as it), are a choice made rarely,
   so never on the page: a sheet (`screens/avatar.ts`) opened by the avatar (one button, its pencil on it), the one
   worn ringed; a tap wears one and, once it's kept, puts the sheet away. Another player's page (`/players/<tag>`) is
-  laid out the same, one column (`profileHead`, `sealsSection`): the same head without a way to change it, their streak under the @username as Профил has it, said of them („Играе
-  от 58 дни без прекъсване“; only as it is now: never the
-  longest nor an ended one's, nothing while none runs, and not what the week forgives: that's theirs), right under
+  laid out the same, one column (`profileHead`, `sealsSection`): the same head without a way to change it, right under
   the head a card of how you stand: its kicker („Приятели“, „Покана за приятелство“, „Не сте приятели“); as
   friends the duels between you as heavy numerals with their words under them („3 / твои победи“, „0 / твои загуби“, and
   „равенства“ only where there are any; „Още нямате дуели.“ before any) and „Дуел“ its one primary button, the row's
@@ -332,23 +319,23 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
   Sofia Sans draws the Bulgarian letter forms (д, л, т): keep them.
 - **Scale** (phone / big screen; display type grows at half the rate the text does, Large text):
 
-  | Role                                 | Size                         | Weight                 |
-  | ------------------------------------ | ---------------------------- | ---------------------- |
-  | The date on the cover                | 64–152px by height / 240px   | numeral 900, line 0.82 |
-  | The score                            | 128px (34vw at most) / 192px | numeral 900            |
-  | A big figure (streak, ink, tomorrow) | 48–52px                      | numeral 900            |
-  | The question's number in a run       | 32px                         | numeral 900            |
-  | `h1`                                 | 32 / 44px                    | 900, −0.01em           |
-  | The question                         | 26 / 38px (18px under 620px) | 900                    |
-  | `h2`, a section's heading            | 22px, 20px                   | 900                    |
-  | An answer                            | 18px                         | 800                    |
-  | Body (a fact)                        | 17px, line 1.45              | 500                    |
-  | A note: a sentence under a thing     | 14px, line 1.4 (`--t-note`)  | 600                    |
-  | A label: a short meta line           | 14px, line 1.3 (`--t-label`) | 700, `--ink-3`         |
-  | A compact card's fine print          | 13px, line 1.3 (`--t-fine`)  | 600                    |
-  | A kicker (`.kicker`)                 | 12px                         | 800, capitals, 0.12em  |
-  | „ти“ beside the player's own         | 12px                         | 800, capitals, 0.08em  |
-  | The name in the bar                  | 15 / 17px                    | 900, capitals, 0.2em   |
+  | Role                             | Size                         | Weight                 |
+  | -------------------------------- | ---------------------------- | ---------------------- |
+  | The date on the cover            | 64–152px by height / 240px   | numeral 900, line 0.82 |
+  | The score                        | 128px (34vw at most) / 192px | numeral 900            |
+  | A big figure (ink, tomorrow)     | 48–52px                      | numeral 900            |
+  | The question's number in a run   | 32px                         | numeral 900            |
+  | `h1`                             | 32 / 44px                    | 900, −0.01em           |
+  | The question                     | 26 / 38px (18px under 620px) | 900                    |
+  | `h2`, a section's heading        | 22px, 20px                   | 900                    |
+  | An answer                        | 18px                         | 800                    |
+  | Body (a fact)                    | 17px, line 1.45              | 500                    |
+  | A note: a sentence under a thing | 14px, line 1.4 (`--t-note`)  | 600                    |
+  | A label: a short meta line       | 14px, line 1.3 (`--t-label`) | 700, `--ink-3`         |
+  | A compact card's fine print      | 13px, line 1.3 (`--t-fine`)  | 600                    |
+  | A kicker (`.kicker`)             | 12px                         | 800, capitals, 0.12em  |
+  | „ти“ beside the player's own     | 12px                         | 800, capitals, 0.08em  |
+  | The name in the bar              | 15 / 17px                    | 900, capitals, 0.2em   |
 - **Case:** sentence case everywhere; capitals only through `.kicker`, „ти“ and the wordmark.
 - **Under the body's size, a role, never a look of its own:** a note, a label or fine print (the tokens above); a
   control's words (a tab, a chip, „Назад“) 15px 800; a number's unit beside its figure („от 10“) and a picture's tag
@@ -570,7 +557,7 @@ short beep for the clock's last seconds. One sound per moment, only game moments
 ## Pictures
 
 Drawn by hand as paths (`art/pictures.ts`), placed with `picture(id)`, loaded as a file of their own: fifteen animals
-(everyone's avatars), a picture per chapter (its glyph), the book, the duels, Рила for България, the flame. One style:
+(everyone's avatars), a picture per chapter (its glyph), the book, the duels, Рила for България. One style:
 flat shapes with depth, lit from the top left, no outlines, painted from one tone in its inks (`k0`–`k5`, `kw`, `ks`,
 `kh`, `kt`). Art never changes the rules. A new picture is checked at its smallest (24px) in both themes.
 
@@ -607,7 +594,7 @@ Look at all of them together after changing one: 200, 64, 40 and 32px, by day an
 
 ## The share
 
-- **The text:** „АЛМАНАХ · Брой 42 · 740 точки · серия 23 дни“, the name first (seen without its preview, it says what it is; the streak from three days; on a national day its date and name after
+- **The text:** „АЛМАНАХ · Брой 42 · 740 точки“, the name first (seen without its preview, it says what it is; on a national day its date and name after
   the issue, „АЛМАНАХ · Брой 112 · 3 март · Освобождението · 740 точки“), the squares ■ right, ◩ близо (U+25E9, the upper left half, as the tiles), □ not, and the
   link whole, „https://almanac.bg/d/…“, so that every messenger links it (`game/share.ts`). Unsigned.
 - **The card** (`internal/card`, `/card/<issue>-<shape>-<points>.png`), drawn once, by the server, one look in every theme: the
@@ -615,7 +602,7 @@ Look at all of them together after changing one: 200, 64, 40 and 32px, by day an
   ноември“ small (on a national day „3 март · Освобождението“ after it), the score big as the result's hero („740
   точки“: a thumbnail says it at a glance), „Десет въпроса на ден, едни и същи за цяла България.“ under it (the card
   alone, with no title, says what it is), the ten tiles two rows of five (filled with the glyph on a white tile, the
-  upper left half, dashed and hollow: they part in grey too), and almanac.bg. No streak, no name, no answer. In the
+  upper left half, dashed and hollow: they part in grey too), and almanac.bg. No name, no answer. In the
   same look the site's own picture (`/og.png`): the mark and the name,
   „Десет въпроса на ден, едни и същи за цяла България.“, a day's ten tiles and almanac.bg.
 - **The sheet** („Сподели резултата“): the card, the text, „Сподели“ (the text with its link, through the device's
@@ -628,7 +615,7 @@ Look at all of them together after changing one: 200, 64, 40 and 32px, by day an
 - **Standard Bulgarian,** to one player with „ти“, short plain sentences, gender-neutral („ако броят още те чака“).
   Bulgarian words, not Russian ones, and not loanwords where a Bulgarian word is in common use (`language.test.ts`).
 - **Buttons are verbs:** „Започни“, „Продължи“, „Напред“, „Сподели“, „Играй 10 въпроса“.
-- **The nouns are a closed list:** Брой, точки, близо, серия, тема, Алманах (глави, факти, мастило), печат, игра
+- **The nouns are a closed list:** Брой, точки, близо, тема, Алманах (глави, факти, мастило), печат, игра
   по тема, приятели, класация, дуел, споделяне, профил, напомняне. What questions are about is a „тема“; „глава“ only
   in the Алманах itself („Глава 1“ over a chapter's name), never out of the book (`language.test.ts`). A rank's six names are the
   seal's states; „звание“ is not a word the game uses.
@@ -636,7 +623,7 @@ Look at all of them together after changing one: 200, 64, 40 and 32px, by day an
   „Носиш печата на тема „Наука““. Standing alone it's bare: „Печат: История“, „Печатът на История“
   (`language.test.ts`).
 - **Copy promises nothing the game doesn't do:** ink is „вярно отговорени“ in the issue, never „знаеш“; a counter at
-  zero is hidden; an ended streak's number is never named.
+  zero is hidden.
 - **„със“ before с and з** („със Стефан Баторий“, „със 7“), „с“ before the rest; before a name, a number or anything
   that comes in, through `withWord()` (the server's `withWord` in words.go): `language.test.ts`.
 - **Numbers the Bulgarian way** (`formatNumber()`): a space between thousands from 10 000; a decimal comma; „38 %“

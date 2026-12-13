@@ -8,9 +8,9 @@ import (
 	"slices"
 )
 
-// Progress is ink and the streak: the player's Алманах, a chapter for each of the
-// bank's with the facts written in it in ink and grey (almanac.go, ink.go) and its rank from its ink (rank.go), and the
-// streak, the habit (runs.go). Nothing else adds up across games: no XP, no points (a game's score is its right
+// Progress is ink: the player's Алманах, a chapter for each of the bank's with the
+// facts written in it in ink and grey (almanac.go, ink.go) and its rank from its ink (rank.go). There is no streak.
+// Nothing else adds up across games: no XP, no points (a game's score is its right
 // answers: board.go), no achievements, no lifetime totals; a duel's is its record between two people (duels.go). How
 // well a player knows each chapter (mastery.go) is the game's own, to shape their games, never shown.
 //

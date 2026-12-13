@@ -968,10 +968,6 @@
       outline: 2px solid var(--ink);
       outline-offset: 2px;
     }
-
-    a.streak-chip:hover {
-      box-shadow: inset 0 0 0 2px var(--line-2);
-    }
   }
 
   .btn:active:not(:disabled) {
@@ -4533,7 +4529,7 @@
 
   /* ---- Pictures (art/pictures.ts): painted from one ramp of the tone they sit in, with the night ink and white ---- */
 
-  /* By day, on paper, the light inks and the tinted disc would wash out (a flask, the streak's flame), so they take
+  /* By day, on paper, the light inks and the tinted disc would wash out (a flask), so they take
      more of the tone than by night. */
   .pic {
     --ink: #140f26;
@@ -4853,7 +4849,7 @@
     --size: 72px;
   }
 
-  /* ---- Профил: the avatar, the name, the tag and the streak now; the seals; Настройки (the avatars on a
+  /* ---- Профил: the avatar, the name and the tag; the seals; Настройки (the avatars on a
      sheet: screens/avatar.ts). A player's page is laid out the same (.screen.me): the head, how you stand with them,
      the seals ---- */
 
@@ -4962,19 +4958,6 @@
 
   .me-ids {
     margin: 0;
-  }
-
-  /* The head's quiet line under the tag: the streak as it is now (Профил and a player's page alike, its number
-     heavy). */
-  .me-line {
-    color: var(--ink-3);
-    font: var(--t-note);
-  }
-
-  .me-streak .num {
-    color: var(--ink-2);
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
   }
 
   /* How you stand with a player, on their page under the head, on a card: its kicker („Приятели“, or the request), as
@@ -5790,8 +5773,7 @@
     gap: var(--space-2);
   }
 
-  .notice,
-  .streak-notice {
+  .notice {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -5802,11 +5784,6 @@
     background: var(--surface);
     color: var(--ink-2);
     font: var(--t-note);
-  }
-
-  .streak-notice a {
-    color: var(--ink);
-    font-weight: 900;
   }
 
   /* The issue: a stack of ten sheets in its chapters' colours, the top one turned at its corner on the next. */
@@ -5947,7 +5924,7 @@
     color: #16132b;
   }
 
-  /* Beside the issue (under it on a phone): its action, the streak, and on a big screen the issue's contents. */
+  /* Beside the issue (under it on a phone): its action, and on a big screen the issue's contents. */
   .today-side {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -6004,64 +5981,7 @@
     font: 800 0.8125rem / 1.2 var(--font-sans);
   }
 
-  /* The streak: the flame, the number, „дни без прекъсване“ and a quiet line under them; unlit while the day's ten wait. */
-  .streak-chip {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: var(--space-4);
-    border-radius: var(--r-3);
-    background: var(--surface);
-    color: var(--ink);
-    text-decoration: none;
-  }
-
-  .streak-flame {
-    --tone: var(--t-sports);
-    width: 44px;
-    height: 44px;
-  }
-
-  /* Unlit, while the day's ten wait: the flame's outline alone, hollow, in a quiet ink (its art greyed read as faded,
-     broken); the day played lights it. Its silhouette is the art's second path (art/pictures.ts, flame). */
-  .streak-chip.unlit .streak-flame path {
-    display: none;
-  }
-
-  .streak-chip.unlit .streak-flame path:nth-child(2) {
-    display: inline;
-    fill: none;
-    stroke: var(--ink-3);
-    stroke-width: 2.5;
-    stroke-linejoin: round;
-  }
-
-  /* As wide as two digits whatever the number, so its words start in one place from day to day. */
-  .status-n {
-    flex: none;
-    min-width: 0.95em;
-    font: 900 3.25rem / 0.82 var(--font-numeral);
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-  }
-
-  .status-text {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .status-label {
-    font: 900 1.0625rem / 1.1 var(--font-sans);
-  }
-
-  .streak-note,
-  .streak-chip .day-stake {
-    color: var(--ink-3);
-    font: var(--t-note);
-  }
-
-  /* A friend's duel waiting, under the streak: the sender's face, the line, „Играй“ at its end (never the cover's
+  /* A friend's duel waiting, under the cover's action: the sender's face, the line, „Играй“ at its end (never the cover's
      action: an outlined button). */
   .duel-waiting {
     display: flex;
@@ -6781,7 +6701,7 @@
   }
 
   @media (min-width: 56.25rem) {
-    /* Днес: the issue on the left page, its action, the streak and its contents on the right. */
+    /* Днес: the issue on the left page, its action and its contents on the right. */
     .today.spread > .issue {
       grid-column: 1 / span 7;
     }
@@ -7732,7 +7652,7 @@
     }
   }
 
-  /* A laptop and up: the page takes the width. Днес in two columns (the day and the chapters; beside them the streak
+  /* A laptop and up: the page takes the width. Днес in two columns (the day and the chapters; beside them its action
      and the ways to play with others); Профил and a player's page one column of 40rem (.screen.me); every other page a
      centred column of 48rem, so no line of text runs too long. */
   @media (min-width: 64rem) {
@@ -8342,15 +8262,6 @@
   /* A friend's day: their score and the duels between you, one under the other. */
   .tight .friend > .friend-day {
     flex-direction: column;
-  }
-
-  /* The streak: the flame and the number on a line, its words under them, whole. */
-  .tight .streak-chip {
-    flex-wrap: wrap;
-  }
-
-  .tight .streak-chip .status-text {
-    flex: 1 1 100%;
   }
 
   /* A duel's card: the two under each other, how it stands between them, each a row (the avatar, the name beside

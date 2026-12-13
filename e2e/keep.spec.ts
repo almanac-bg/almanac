@@ -17,7 +17,7 @@ test("from the second day, where no notification comes, the reminder by mail ask
   await startDay(page);
   await playRun(page);
   const asks = page.locator(".asks");
-  await expect(asks).toContainText("Серията ти от 2 дни е само на това устройство.");
+  await expect(asks).toContainText("Играта ти е само на това устройство.");
   await expect(asks).toContainText("Да ти пишем, ако броят още те чака?");
   await expect(asks).not.toContainText("Всеки ден излизат");
   // One ask for the email, not two.
@@ -367,7 +367,7 @@ test("Профил names Настройки in words, and says nothing of a name
   );
 });
 
-test("come from the streak's mail, signed out: the way in comes first", async ({ page }) => {
+test("come from the game's mail, signed out: the way in comes first", async ({ page }) => {
   await page.goto("/?from=mail");
   await expect(page.getByRole("heading", { name: "Влез в профила си" })).toBeVisible();
   await expect(page.getByLabel("Имейл")).toBeVisible();

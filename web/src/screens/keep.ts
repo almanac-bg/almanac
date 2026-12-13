@@ -6,7 +6,7 @@
 // action is then the ask to keep it and be reminded (handedIn). Where no notification can come, the day's reminder
 // by mail asks for the email instead (mailAsk), and keeps the game with it. On Профил, from the first game
 // (keepGame), beside the way to the sign-in page for a profile from elsewhere; and that way in open on Днес for one
-// come from the streak's mail to a browser signed out (haveProfile). Whichever way the
+// come from the game's mail to a browser signed out (haveProfile). Whichever way the
 // code is put in, what came of it is said (lib/keep.ts, keptWords); in Meta's and TikTok's browsers no email or code
 // is asked for at all (signIn).
 
@@ -27,18 +27,17 @@ export const app = embedded;
 export const daily = "Всеки ден излизат нови десет.";
 
 /** What keeping the game is for, under the email's field. */
-const keepNote = "Ще ти пратим код, за да потвърдиш имейла. Така серията и Алманахът ти са с теб на всяко устройство.";
+const keepNote = "Ще ти пратим код, за да потвърдиш имейла. Така Алманахът ти е с теб на всяко устройство.";
 
-/** What a guest's game risks, while they're to be asked to keep it (`days`: the days played as far as they count, 1
- * or 2; `streak` with today's): the game in this app's browser only, or on this device. Null once it's kept. */
-export function keepStake(days: () => number, streak: () => number): () => string | null {
+/** What a guest's game risks, while they're to be asked to keep it (`later`: past their first day): the game in this
+ * app's browser only, or on this device. Null once it's kept. */
+export function keepStake(later: () => boolean): () => string | null {
   return () => {
     const u = user();
-    if (!u || !askToKeep({ email: u.email, days: days(), embedded: !!app })) return null;
+    if (!u || !askToKeep({ email: u.email, days: later() ? 2 : 1, embedded: !!app })) return null;
     if (app)
       return `Играта ти е само тук, ${app.app ? `${/^[ВвФфVvFf]/.test(app.app) ? "във" : "в"} ${app.app}` : "в това приложение"}.`;
-    const n = streak();
-    return n >= 2 ? `Серията ти от ${n}\u00a0дни е само на това устройство.` : "Играта ти е само на това устройство.";
+    return "Играта ти е само на това устройство.";
   };
 }
 
@@ -75,10 +74,9 @@ export function keepLine(stake: () => string | null, quiet: () => boolean, signe
   ];
 }
 
-/** The mail a player with an email gets (server/streakmail.go, mailPrefs): the day's reminder, the mail when a streak
- * ends, and whether mail goes to them at all (`can`: an email, and no notification reaching them). */
+/** The mail a player with an email gets (server/daymail.go, mailPrefs): the day's reminder, and whether mail goes to
+ * them at all (`can`: an email, and no notification reaching them). */
 export interface MailPrefs {
-  streak: boolean;
   day: boolean;
   can: boolean;
 }
@@ -221,7 +219,7 @@ export function keepGame(signedIn: () => void): Child {
         );
 }
 
-/** The way in for a player who has a profile already, come from the streak's mail to a browser signed out (Днес):
+/** The way in for a player who has a profile already, come from the game's mail to a browser signed out (Днес):
  * the form open, on a card of its own. Signed in, `signedIn` draws the screen again, as the profile has it, and the
  * screen says what came of it (notice). None where no email is asked for: the way in is the phone's browser. */
 export function haveProfile(signedIn: () => void): Child {

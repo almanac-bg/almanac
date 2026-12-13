@@ -154,7 +154,7 @@ func (g *Game) written(ctx context.Context, userID int64, fn func(q bank.Questio
 // writtenIn is written, read by db (a transaction that has just written the book again, or the database) by bank b;
 // with a time (asOf), only what was written by games that can't be played on then: finished, or left (an issue past
 // its day: dayOver), not a game still being played, which writes as it goes. An issue left unfinished counts once its
-// day is over, as its answers stay (it counts for nothing else: the streak, the board).
+// day is over, as its answers stay (it counts for nothing else: not on the board).
 func writtenIn(ctx context.Context, db querier, b *bank.Bank, userID int64, asOf time.Time,
 	fn func(q bank.Question, w written)) error {
 	rows, err := db.QueryContext(ctx, `SELECT f.question_id, f.ink, f.at, coalesce(r.kind, ''),

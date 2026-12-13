@@ -5,9 +5,8 @@ test("the day: ten questions, the result, the review, and one try only", async (
   test.setTimeout(120_000);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Десет въпроса за днес" })).toBeVisible();
-  // A new visitor's cover is the day alone: no places, no streak, no chapters.
+  // A new visitor's cover is the day alone: no places, no chapters.
   await expect(page.locator(".places-foot")).toBeHidden();
-  await expect(page.locator(".streak-chip")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /История/ })).toHaveCount(0);
   await startDay(page);
   await playRun(page);
@@ -383,7 +382,7 @@ test.describe("on a computer", () => {
     }
     expect(keyed).toBe(keys.length);
     await expect(page.locator(".summary")).toBeVisible({ timeout: 10_000 });
-    // A player's Днес is a spread: the issue, and beside it its action, the streak and its contents.
+    // A player's Днес is a spread: the issue, and beside it its action and its contents.
     await page.goto("/");
     const day = await page.locator(".issue").boundingBox();
     const side = await page.locator(".today-side").boundingBox();

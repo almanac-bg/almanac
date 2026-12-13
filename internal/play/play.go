@@ -219,8 +219,8 @@ const dayLate = DayGrace + LongestLimit + LateGrace
 
 // dayOver is whether a run of the day's questions can't be played on any more: its day ended DayGrace ago, and no
 // question shown before then is still in its time. It stays as it was left: unfinished, it counts for nothing (the
-// streak, the day's board), and nothing more of it shows. So a day can't be kept open (a run
-// started and left) and played days later, its answers known by then, to keep a streak or move a past board.
+// day's board), and nothing more of it shows. So a day can't be kept open (a run
+// started and left) and played days later, its answers known by then, to move a past board.
 func (r *run) dayOver(now time.Time) bool {
 	if r.kind != "day" || r.finished {
 		return false

@@ -15,7 +15,7 @@ import (
 )
 
 // today is the day screen's state: the day and its issue (play.Issue), on a national day its name (bank.NationalName),
-// the viewer's streak and run (if any), whether they've finished a game yet, how many have played the day (and how
+// the viewer's run (if any), whether they've finished a game yet, how many have played the day (and how
 // well on average), and their friends' day.
 func (s *Server) today(w http.ResponseWriter, r *http.Request) error {
 	u, err := s.user(r)
@@ -33,7 +33,7 @@ func (s *Server) today(w http.ResponseWriter, r *http.Request) error {
 // in its boot (pages.go).
 func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, error) {
 	day := s.game.Today()
-	out := map[string]any{"day": day, "issue": play.Issue(day), "streak": 0, "run": nil}
+	out := map[string]any{"day": day, "issue": play.Issue(day), "run": nil}
 	chapters, err := s.game.IssueChapters(ctx, day)
 	if err != nil {
 		return nil, err
@@ -48,41 +48,11 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 		viewer = u.ID
 		// The player's runs settled by their own clocks before anything of their days is read (the minute's sweep
 		// does it as each day closes; this is for a look sooner): a day whose tenth ran out with nobody there counts
-		// for the streak and its notices on the first look, as on the next.
+		// for its day on the first look, as on the next.
 		if err := s.game.SettleLeft(ctx, u.ID); err != nil {
 			return nil, err
 		}
 		s.game.AfterWait(ctx, u.ID) // a game just finished: what it brought (its notes) is in
-		streak, err := s.game.StreakOf(ctx, u.ID)
-		if err != nil {
-			return nil, err
-		}
-		out["streak"], out["spare"] = streak.Days, streak.Spare
-		// What came of the days just missed, told on Днес once (play.TellStreak: the client says when it has): the
-		// week forgave one; or it had forgiven what it does already and the streak ended, and a new one begins.
-		recent := s.game.Now().In(play.Bulgaria).AddDate(0, 0, -3).Format(time.DateOnly)
-		told, err := s.game.StreakTold(ctx, u.ID)
-		if err != nil {
-			return nil, err
-		}
-		if n := len(streak.Forgiven); n > 0 && streak.Forgiven[n-1] >= recent && told != "forgiven:"+streak.Forgiven[n-1] {
-			out["forgiven"] = streak.Forgiven[n-1]
-		}
-		if e := streak.Ended; e != nil && e.On >= recent && e.Days >= 2 {
-			if told != "ended:"+e.On {
-				out["ended"] = e
-			}
-		} else if e != nil && out["forgiven"] == nil && streak.Days <= 1 {
-			// Back after days away, the streak ended since the last day played (and not just now: that's told as its
-			// end, above): welcomed back, once, never with a streak's number (an ended one is never named).
-			last, err := s.game.LastDay(ctx, u.ID)
-			if err != nil {
-				return nil, err
-			}
-			if e.On > last && s.game.Away(last) && told != "back:"+last {
-				out["back"] = map[string]any{"last": last}
-			}
-		}
 		// Whether today is their first day (no game finished before it): its result says less of where they stand.
 		if out["firstDay"], err = s.game.FirstDay(ctx, u.ID, day); err != nil {
 			return nil, err
@@ -150,7 +120,7 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 			}
 			out["befriended"] = has
 		}
-		// A friend's duel waiting for the player: on the cover under the streak, and the result's action once the day
+		// A friend's duel waiting for the player: on the cover under the issue, and the result's action once the day
 		// is played.
 		waiting, err := s.game.DuelsWaiting(ctx, u.ID)
 		if err != nil {

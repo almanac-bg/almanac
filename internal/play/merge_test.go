@@ -75,10 +75,8 @@ func TestMergeCarriesTheRest(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, q := range []string{
-		`UPDATE users SET avatar = 'lynx', streak_told = 'forgiven:2026-11-12',
-			created_at = 5, seen_at = 900, friends_seen_at = 700 WHERE id = ?2`,
-		`UPDATE users SET streak_told = 'ended:2026-11-01', created_at = 10,
-			seen_at = 100, friends_seen_at = 50 WHERE id = ?1`,
+		`UPDATE users SET avatar = 'lynx', created_at = 5, seen_at = 900, friends_seen_at = 700 WHERE id = ?2`,
+		`UPDATE users SET created_at = 10, seen_at = 100, friends_seen_at = 50 WHERE id = ?1`,
 		`INSERT INTO reports (question_id, user_id, text, at) VALUES ('his-001', ?2, 'Грешен отговор', 1)`,
 		`INSERT INTO push_reminded (user_id, day, at) VALUES (?2, '2026-11-11', 1), (?1, '2026-11-11', 2), (?2, '2026-11-10', 3)`,
 		`INSERT INTO push_queue (user_id, kind, message, day, next_at, until) VALUES
@@ -96,20 +94,20 @@ func TestMergeCarriesTheRest(t *testing.T) {
 	}
 
 	var reports, reminded, queued int
-	var avatar, streak string
+	var avatar string
 	var created, seen, looked int
 	if err := w.db.Read.QueryRow(`SELECT
 		(SELECT count(*) FROM reports WHERE user_id = ?1), (SELECT count(*) FROM push_reminded WHERE user_id = ?1),
 		(SELECT count(*) FROM push_queue WHERE user_id = ?1),
-		avatar, streak_told, created_at, seen_at, friends_seen_at FROM users WHERE id = ?1`, owner).
-		Scan(&reports, &reminded, &queued, &avatar, &streak, &created, &seen, &looked); err != nil {
+		avatar, created_at, seen_at, friends_seen_at FROM users WHERE id = ?1`, owner).
+		Scan(&reports, &reminded, &queued, &avatar, &created, &seen, &looked); err != nil {
 		t.Fatal(err)
 	}
 	if reports != 1 || reminded != 2 || queued != 2 {
 		t.Fatalf("%d reports, reminded on %d days, %d pushes on the way", reports, reminded, queued)
 	}
-	if avatar != "lynx" || streak != "forgiven:2026-11-12" {
-		t.Fatalf("look and told: %s, %q", avatar, streak)
+	if avatar != "lynx" {
+		t.Fatalf("look: %s", avatar)
 	}
 	if created != 5 || seen != 900 || looked != 700 {
 		t.Fatalf("came at %d, seen %d, looked at Приятели %d", created, seen, looked)
@@ -312,7 +310,7 @@ func (w *world) since(user int64, d time.Duration) {
 	}
 }
 
-// A guest's day brought to an account that was there already is the account's day like any other: its streak, its
+// A guest's day brought to an account that was there already is the account's day like any other: its days, its
 // place on the day's board, and its friends see it there (audit 2026-11-24, C-25: it was a shadow, hidden from them).
 // The account has the day: no other guest's comes after it, nor a game of its own.
 func TestMergeBringsAGuestsDay(t *testing.T) {
@@ -342,8 +340,8 @@ func TestMergeBringsAGuestsDay(t *testing.T) {
 	if b, err := w.g.BoardOf(ctx, day, owner); err != nil || b.Place != 1 || b.Mine == nil {
 		t.Fatalf("the board as the account sees it: %+v %v", b, err)
 	}
-	if s, err := w.g.Streak(ctx, owner); err != nil || s != 1 {
-		t.Fatalf("the account's streak: %d %v", s, err)
+	if n := w.daysFinished(owner); n != 1 {
+		t.Fatalf("the account's days: %d", n)
 	}
 	scouted, _ := w.g.DayRuns(ctx, scout)
 	w.fold(scout, owner)
@@ -360,8 +358,7 @@ func TestMergeBringsAGuestsDay(t *testing.T) {
 }
 
 // A day the account began and left, that the guest played through, is the guest's game: the finished one is the day's,
-// as everywhere else (audit 2026-11-24, A25b-1). Kept the other way, the merge deleted a day the person played, and
-// with it their streak.
+// as everywhere else (audit 2026-11-24, A25b-1). Kept the other way, the merge deleted a day the person played.
 func TestMergeKeepsTheFinishedDay(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
@@ -395,8 +392,8 @@ func TestMergeKeepsTheFinishedDay(t *testing.T) {
 		owner, twoBack); n != 1 {
 		t.Fatalf("the day two back: %d finished games", n)
 	}
-	if s, err := w.g.Streak(ctx, owner); err != nil || s != 5 {
-		t.Fatalf("the account's streak: %d %v", s, err)
+	if n := w.daysFinished(owner); n != 5 {
+		t.Fatalf("the account's days: %d", n)
 	}
 }
 

@@ -541,10 +541,10 @@ func TestPlayingOverHTTP(t *testing.T) {
 		t.Fatalf("review: %d %v", status, out)
 	}
 	_, today := p.call("GET", "/api/day", nil)
-	if today["run"].(map[string]any)["done"] != true || today["streak"] != float64(1) || today["firstDay"] != true {
+	if today["run"].(map[string]any)["done"] != true || today["streak"] != nil || today["firstDay"] != true {
 		t.Fatalf("today: %v", today)
 	}
-	// Nothing adds up but the book and the streak: Днес has no level.
+	// Nothing adds up but the book: Днес has no level, and no streak.
 	if lv, ok := today["level"]; ok {
 		t.Fatalf("today's level: %v", lv)
 	}
@@ -1094,7 +1094,7 @@ func TestPushKinds(t *testing.T) {
 	}
 }
 
-// The evening's reminder names the best friend who has played the day's questions, with the player's streak.
+// The evening's reminder names the best friend who has played the day's questions; never a count of days played.
 func TestReminderNamesAFriend(t *testing.T) {
 	s, g, _, _ := pushWorld(t)
 	ctx := t.Context()
@@ -1109,15 +1109,15 @@ func TestReminderNamesAFriend(t *testing.T) {
 	if m := s.reminder(ctx, today, boID); m.Body != "Десет въпроса, един опит. До полунощ." || m.URL != "/" {
 		t.Fatalf("without friends: %+v", m)
 	}
-	// Bo played yesterday: a streak of a day.
+	// Bo played yesterday: nothing of it said.
 	_, run := bo.call("POST", "/api/day", map[string]any{})
 	playRun(bo, run)
 	yesterday := s.game.Now().In(play.Bulgaria).AddDate(0, 0, -1).Format(time.DateOnly)
 	if _, err := g.db.Write.Exec(`UPDATE runs SET day = ? WHERE user_id = ?`, yesterday, boID); err != nil {
 		t.Fatal(err)
 	}
-	if m := s.reminder(ctx, today, boID); m.Body != "Серията ти е 1 ден. Десет въпроса, до полунощ." {
-		t.Fatalf("with a streak: %+v", m)
+	if m := s.reminder(ctx, today, boID); m.Body != "Десет въпроса, един опит. До полунощ." {
+		t.Fatalf("played yesterday: %+v", m)
 	}
 	// Ana, Bo's friend, plays today: Bo hears how she did.
 	befriend(ana, bo)
@@ -1130,10 +1130,10 @@ func TestReminderNamesAFriend(t *testing.T) {
 			points = int(r["points"].(float64))
 		}
 	}
-	if want := fmt.Sprintf("%s събра %s днес. Серията ти е 1 ден.", anaName, play.PointsWords(points)); s.reminder(ctx, today, boID).Body != want {
+	if want := fmt.Sprintf("%s събра %s днес. А ти?", anaName, play.PointsWords(points)); s.reminder(ctx, today, boID).Body != want {
 		t.Fatalf("with a friend: %q, want %q", s.reminder(ctx, today, boID).Body, want)
 	}
-	// Cy isn't Ana's friend, and has no streak.
+	// Cy isn't Ana's friend.
 	if m := s.reminder(ctx, today, cyID); m.Body != "Десет въпроса, един опит. До полунощ." {
 		t.Fatalf("someone else's friend: %+v", m)
 	}
@@ -1724,4 +1724,11 @@ func TestRenameIsWhole(t *testing.T) {
 	if status, out := p.call("PATCH", "/api/me", map[string]string{"tag": "@"}); status != 400 {
 		t.Fatalf("no tag at all: %d %v", status, out)
 	}
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
 }

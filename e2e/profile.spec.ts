@@ -42,7 +42,7 @@ test("Профил: one list of seals, never chosen, none on the avatar; only an
   await expect(page.locator(".screen")).not.toContainText(/избери|Носиш|Печатът на/);
   // The avatar is a face, nothing on it: no seal, here or in the bar.
   await expect(page.locator(".avatar .seal")).toHaveCount(0);
-  // No day they started: the streak says how long they've kept at it.
+  // No day they started, and nothing of how long they've played.
   await expect(page.locator(".me-head")).not.toContainText(/\d{4}\u00a0г\./);
   expect((await page.request.patch("/api/me/seal", { data: { chapter: "music" } })).ok()).toBe(false);
   // An avatar is a face: the fifteen animals, and no chapter's art, whatever its rank, here or by the API. A choice
@@ -106,13 +106,12 @@ test("a player's profile: asked to be friends from it, and friends there", async
   await b.goto(`/players/${ana.tag}`);
   await expect(b.getByRole("heading", { level: 1, name: ana.name })).toBeVisible();
   await expect(b.locator(".me-tag")).toHaveText(`@${ana.tag}`);
-  // No day she started: the streak alone says how long she's kept at it (and here she has none).
-  await expect(b.locator(".me-line")).toHaveCount(0);
+  // Under her @username, nothing: no day she started, no count of days.
+  await expect(b.locator(".me-who > *")).toHaveCount(2);
   // Her avatar is hers to change, not his: no way to it here.
   await expect(b.getByRole("button", { name: "Смени аватара" })).toHaveCount(0);
-  // A chapter's game writes no rank and no streak: nothing yet, and no lifetime totals nor how well she knows a chapter.
+  // A chapter's game writes no rank: nothing yet, and no lifetime totals nor how well she knows a chapter.
   await expect(b.getByText("Още няма печат.")).toBeVisible();
-  await expect(b.locator(".me-streak")).toHaveCount(0);
   await expect(b.locator(".me-head")).not.toContainText("Ниво");
   await expect(b.locator(".screen")).not.toContainText(/изиграна игра|верни отговори|Колко знае/);
 
@@ -139,8 +138,7 @@ test("a player's profile: asked to be friends from it, and friends there", async
   await expect(a.locator(".player-actions")).toContainText("Още нямате дуели.");
 
   // Friends now, on his side too, with a duel a tap away (its name first, a drawn one: duels.spec); the page laid out
-  // as Профил is: the head, her streak as it is now by her tag (as Профил has it, without the week's forgiving:
-  // hers), how they stand, the seals.
+  // as Профил is: the head, how they stand, the seals.
   await daysPlayed(a, 3, 2, 1);
   await b.reload();
   await expect(b.locator(".player-actions .kicker")).toHaveText("Приятели");
@@ -149,11 +147,9 @@ test("a player's profile: asked to be friends from it, and friends there", async
     "player-actions",
     "sect",
   ]);
-  // Her streak, under her @username, said of her; no flame.
-  await expect(b.locator(".me-head .me-line.me-streak")).toHaveText("Играе от 3 дни без прекъсване");
-  await expect(b.locator(".me-head .me-streak .picture, .me-head .me-streak svg")).toHaveCount(0);
-  await expect(b.locator(".me-streak")).not.toHaveAttribute("title");
-  await expect(b.locator(".screen")).not.toContainText(/простен|пропуснат/);
+  // Days played say nothing under her @username: no count of days, in a row or not.
+  await expect(b.locator(".me-who > *")).toHaveCount(2);
+  await expect(b.locator(".screen")).not.toContainText(/Играе от|без прекъсване|серия|простен|пропуснат/);
   await expect(b.getByRole("button", { name: /^Дуел (с|със) / })).toBeVisible();
   // The duels between them so far, as numerals with their words under them: wins and losses, draws only where any.
   for (const [rec, want] of [
@@ -171,7 +167,7 @@ test("a player's profile: asked to be friends from it, and friends there", async
 
   // Профил has no way to the page as others see it: her own, opened by its tag, is Профил.
   await a.goto("/me");
-  await expect(a.locator(".me-head .me-streak")).toHaveText("Играеш от 3 дни без прекъсване");
+  await expect(a.locator(".me-head")).not.toContainText(/Играеш от|без прекъсване/);
   await expect(a.getByText(/Как (те|ме) виждат другите/)).toHaveCount(0);
   await a.goto(`/players/${ana.tag}`);
   await expect(a).toHaveURL(/\/me$/);

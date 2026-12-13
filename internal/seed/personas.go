@@ -1,6 +1,7 @@
 package seed
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"time"
@@ -98,20 +99,6 @@ func (w *world) personas() ([]Persona, error) {
 	}
 	out = append(out, Persona{Key: keyGuest, ID: u.ID, Name: u.Name, Tag: u.Tag, Token: token,
 		About: "a new guest: nothing played, as a browser that's never been here"})
-	// The lapsed one: whichever of its candidates' streaks ended lately, as Днес tells it.
-	var lapsed *player
-	for _, p := range w.players {
-		if p.kind == lapsing && p.id != 0 && lapsed == nil {
-			if e, err := w.latelyEnded(p); err != nil {
-				return nil, err
-			} else if e != nil {
-				lapsed, p.persona = p, keyLapsed
-			}
-		}
-	}
-	if lapsed == nil {
-		return nil, fmt.Errorf("seed: no player's streak ended lately")
-	}
 	for _, key := range personaKinds[1:] {
 		var p *player
 		for _, o := range w.players {
@@ -141,25 +128,9 @@ func (w *world) personas() ([]Persona, error) {
 	return out, nil
 }
 
-// latelyEnded is a player's streak that ended lately, as Днес tells it (two days or more, on one of the last three:
-// server/game.go), nil for none: yesterday, or on a Tuesday or a Wednesday the Sunday before (history.go), as a
-// week's first two days missed are forgiven and no streak ends on them.
-func (w *world) latelyEnded(p *player) (*play.Ended, error) {
-	s, err := w.g.StreakOf(w.ctx, p.id)
-	if err != nil || s.Days != 0 || s.Ended == nil || s.Ended.Days < 2 ||
-		s.Ended.On < play.DayShift(w.g.Today(), -3) {
-		return nil, err
-	}
-	return s.Ended, nil
-}
-
 // about says what a persona is now, from what the game says of them, and checks it's what they're for.
 func (w *world) about(p *player) (string, error) {
 	ctx := w.ctx
-	streak, err := w.g.StreakOf(ctx, p.id)
-	if err != nil {
-		return "", err
-	}
 	duels, err := w.g.DuelsOf(ctx, p.id)
 	if err != nil {
 		return "", err
@@ -190,8 +161,13 @@ func (w *world) about(p *player) (string, error) {
 	if err := w.one(&days, `SELECT count(*) FROM active_days WHERE user_id = ?`, p.id); err != nil {
 		return "", err
 	}
-	facts := fmt.Sprintf("%d days played, streak %d (spare %v), %s, %d friends (%d asking), "+
-		"duels: %d to play, %d waiting, %d played", days, streak.Days, streak.Spare, rank,
+	var last sql.NullString
+	if err := w.one(&last, `SELECT max(day) FROM runs WHERE user_id = ? AND kind = 'day' AND finished_at IS NOT NULL`,
+		p.id); err != nil {
+		return "", err
+	}
+	facts := fmt.Sprintf("%d days played, the last %s, %s, %d friends (%d asking), "+
+		"duels: %d to play, %d waiting, %d played", days, last.String, rank,
 		len(friends), len(asking), len(duels.Yours), len(duels.Theirs), len(duels.Played))
 	fail := func(why string) (string, error) {
 		return "", fmt.Errorf("seed: the %s persona %s: %s", p.persona, why, facts)
@@ -209,13 +185,12 @@ func (w *world) about(p *player) (string, error) {
 		}
 		return "a month's regular with friends, one asking, a friend's duel to play and one waiting; " + facts, nil
 	case keyLapsed:
-		e, err := w.latelyEnded(p)
-		if err != nil || e == nil {
-			return fail("has no streak that ended lately")
+		if days < 2 || last.String != play.DayShift(w.g.Today(), -lapsedAway-1) {
+			return fail(fmt.Sprintf("didn't play a while and stop %d days ago", lapsedAway+1))
 		}
-		return fmt.Sprintf("a streak of %d that broke on %s, the day missed, told on Днес; %s", e.Days, e.On, facts), nil
+		return fmt.Sprintf("played every day for a while, then stopped: the last %d days missed; %s", lapsedAway, facts), nil
 	case keyLegend:
-		return "the strongest player, a streak from the first day; " + facts, nil
+		return "the strongest player, every day from the first; " + facts, nil
 	case keyAdmin:
 		return "an admin (/admin), who plays most days; " + facts, nil
 	}

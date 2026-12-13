@@ -1,4 +1,4 @@
-// Pictures: the game's illustrations — the avatars, the chapters and the streak's flame — drawn by hand as paths on a
+// Pictures: the game's illustrations — the avatars and the chapters — drawn by hand as paths on a
 // 64 × 64 grid, in one style, so that they belong together (web/DESIGN.md, Pictures).
 //
 // The style: flat shapes with depth, no outlines, lit from the top left. Every picture is painted from one ramp of
@@ -401,30 +401,6 @@ const avatars: Record<string, Layer[]> = {
   ],
 };
 
-// ---- Marks: pictures of what isn't a player or a chapter: the streak's flame.
-
-const marks: Record<string, Layer[]> = {
-  flame: [
-    lift(
-      "M32 6C34 15 46 21 46 37C46 47 40 54 32 54C24 54 18 47 18 38C18 31 21 26 25 22C25.5 27 27.5 30 30.5 31C29 24 29 14 32 6Z",
-    ),
-    [
-      "k4",
-      "M32 6C34 15 46 21 46 37C46 47 40 54 32 54C24 54 18 47 18 38C18 31 21 26 25 22C25.5 27 27.5 30 30.5 31C29 24 29 14 32 6Z",
-    ],
-    ["ks", "M32 6C34 15 46 21 46 37C46 47 40 54 32 54C38 50 41.5 44 40.5 36C39.5 26 33 18 32 6Z"],
-    [
-      "k5",
-      "M32 22C33.5 29 41 32 41 41C41 47 37 51 32 51C27 51 23 47 23 42C23 37 25.5 34 28 32C28.5 36 30 37.5 32 38C31 33 30.5 27 32 22Z",
-    ],
-    [
-      "kw",
-      "M32 36C33 40 36.5 41.5 36.5 45.5C36.5 48.5 34.5 50.5 32 50.5C29.5 50.5 27.5 48.5 27.5 45.5C27.5 42.5 30.5 40.5 32 36Z",
-    ],
-    ["k5", C(15, 21, 1.6) + C(49.5, 15, 1.3) + C(51, 27, 1)],
-  ],
-};
-
 // ---- Chapters: one picture each, on a soft disc of the chapter's tone, over the card (not on a tile of the tone), so
 // the tone itself (k3) is the picture's main colour.
 
@@ -649,9 +625,8 @@ const chapters: Record<string, Layer[]> = {
 const draw = (layers: Layer[]) =>
   layers.map(([ink, d, attrs]) => `<path class="${ink}" d="${d}"${attrs ? ` ${attrs}` : ""}/>`).join("");
 
-/** Every picture's paths, by its id: an avatar's shape ("fox"), "chapter-<id>" or the streak's "flame". */
+/** Every picture's paths, by its id: an avatar's shape ("fox") or "chapter-<id>". */
 export const pictures: Record<string, string> = {
   ...Object.fromEntries(Object.entries(avatars).map(([id, l]) => [id, draw(l)])),
   ...Object.fromEntries(Object.entries(chapters).map(([id, l]) => [`chapter-${id}`, draw(l)])),
-  ...Object.fromEntries(Object.entries(marks).map(([id, l]) => [id, draw(l)])),
 };
