@@ -1,4 +1,4 @@
--- rebuild: a duel is played on one's own time (the owner's call, 20 Nov 2026: DECISIONS.md, „The redesign“), with a
+-- rebuild: a duel is played on one's own time, with a
 -- friend (who plays the same ten when they can) or against a real recorded game, and there's no rating. So a duel says
 -- which of the two it is (kind: person, recording), and when its first side was played and the other told (sent_at:
 -- the friend's time runs from it); an outcome is a or b won, a draw (against a recording: the player a, the recording

@@ -6,7 +6,7 @@ import (
 
 // Stats is how a player stands, as Профил shows them their own: their avatar, each chapter's ink (rank.go: Профил's seals). No
 // lifetime totals, and no list of past games: a
-// game isn't gone over after its day (DECISIONS.md, „The direction“ and „Removed to keep the game simple“).
+// game isn't gone over after its day.
 type Stats struct {
 	Avatar string `json:"avatar"` // a shape (Look)
 	// Ink is each chapter's ink as the book has it now, the number its Алманах card shows (InkOf: an issue still being

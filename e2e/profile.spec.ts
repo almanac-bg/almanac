@@ -40,7 +40,7 @@ test("Профил: one list of seals, never chosen, none on the avatar; only an
   await expect(page.locator(".me-seals .sect-note")).toHaveText("170 факта с\u00a0мастило");
   await expect(page.locator(".me-seals button, .ladder")).toHaveCount(0);
   await expect(page.locator(".screen")).not.toContainText(/избери|Носиш|Печатът на/);
-  // The avatar is a face, nothing on it (the owner, 2026-11-22): no seal, here or in the bar.
+  // The avatar is a face, nothing on it: no seal, here or in the bar.
   await expect(page.locator(".avatar .seal")).toHaveCount(0);
   // No day they started, and nothing of how long they've played.
   await expect(page.locator(".me-head")).not.toContainText(/\d{4}\u00a0г\./);
@@ -147,7 +147,7 @@ test("a player's profile: asked to be friends from it, and friends there", async
     "player-actions",
     "sect",
   ]);
-  // Days played say nothing under her @username: no count of days, in a row or not (the owner, 2026-12-13).
+  // Days played say nothing under her @username: no count of days, in a row or not.
   await expect(b.locator(".me-who > *")).toHaveCount(2);
   await expect(b.locator(".screen")).not.toContainText(/Играе от|без прекъсване|серия|простен|пропуснат/);
   await expect(b.getByRole("button", { name: /^Дуел (с|със) / })).toBeVisible();

@@ -766,7 +766,7 @@ function question(
         res.reveal.credits?.length ? h("p", { class: "credit" }, creditsWords(res.reveal.credits)) : null,
         upNext(
           lasts,
-          // A duel has no result page: its end is on its card in Приятели (DECISIONS.md).
+          // A duel has no result page: its end is on its card in Приятели.
           res.state.done
             ? versus
               ? "Към дуела след малко…"

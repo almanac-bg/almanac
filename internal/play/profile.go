@@ -7,7 +7,7 @@ import (
 )
 
 // A profile is a player as anyone may see them, found by their tag: how they look, their ranks by
-// chapter (rank.go: kept as each day's issue finishes, never as they play) (DECISIONS.md, „The direction“). No count of
+// chapter (rank.go: kept as each day's issue finishes, never as they play). No count of
 // days played, no lifetime totals, and nothing of how well they know a chapter (mastery is the game's own). What only
 // they see stays theirs: their games one by one, their Алманах, their email, their friends, and when they started.
 // The privacy page says what it shows; the server limits how many anyone looks at (server.profileOf).

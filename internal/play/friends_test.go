@@ -11,7 +11,7 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// The dot on Приятели is news since the player last looked there (owner, 2026-11-21): a friend request, a duel sent
+// The dot on Приятели is news since the player last looked there: a friend request, a duel sent
 // to them, a result of one of their duels, each arriving after the look; and it's off after a look, whatever still
 // waits there. Each case on its own, in a world of its own.
 func TestFriendsNews(t *testing.T) {

@@ -45,7 +45,7 @@ export function chapter([id = ""]: string[]) {
         // What was played, where the day's result has its date: every result laid out the same. (The day's state is
         // in long before a game ends: as it was then, never drawing the result again.)
         // The chapter's sheet: its chip, the score and its tiles; under it where the game wrote, with no number (grey
-        // is never counted: DECISIONS.md).
+        // is never counted).
         summary(
           s,
           null,

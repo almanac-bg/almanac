@@ -61,7 +61,7 @@ func TestDayLeftOnItsTenthCountsAtTheFirstLook(t *testing.T) {
 		if day["yesterday"] != nil {
 			t.Fatalf("Днес on Wednesday, look %d: yesterday %v", i+1, day["yesterday"])
 		}
-		for _, key := range []string{"streak", "spare", "forgiven", "ended", "back"} { // no streak (owner, 2026-12-13)
+		for _, key := range []string{"streak", "spare", "forgiven", "ended", "back"} { // no streak
 			if _, has := day[key]; has {
 				t.Fatalf("Днес on Wednesday says %s: %v", key, day)
 			}

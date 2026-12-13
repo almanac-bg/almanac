@@ -1,4 +1,4 @@
--- Points (the owner's call, 2026-12-11: DECISIONS.md, „Points“): every answer is worth 0 to 100 points (a hundred
+-- Points: every answer is worth 0 to 100 points (a hundred
 -- times its score, answers.score), a right one 100 whatever its kind, and a game's score is its points. A board ranks
 -- by them, equal points sharing a place, and a duel goes to the more points, equal ones a draw: the hard number's
 -- closeness, which broke a tie between the same right answers, is in the points now, and no longer kept apart

@@ -33,7 +33,7 @@ const (
 // ones, „Подсказки“, a picture (while the bank has medium ones: whileAny) and the day's one puzzle (an order, a match
 // or a split: dayPuzzle) among the medium ones, and a number among the hard ones; the rest plain choices. One puzzle
 // a day, so the day stays mostly questions to know; clues every day since points made waiting for one worth something
-// (DECISIONS.md, „Points“). Where each sits in its band is drawn with the day (inBands), the same for everyone who plays it, so that the
+// Where each sits in its band is drawn with the day (inBands), the same for everyone who plays it, so that the
 // days don't all have one shape. A slot whose type a chapter lacks takes the nearest it has instead (choose).
 var daySlots = []slot{
 	{bank.Easy, "choice", noPicture, ""},

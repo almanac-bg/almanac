@@ -1,4 +1,4 @@
--- Ink and pencil (the owner's call, 2026-11-20: DECISIONS.md „The direction“; play/ink.go): every right answer writes
+-- Ink and pencil (play/ink.go): every right answer writes
 -- its question's fact in the player's book once. In ink: right in the day's issue, the first time the player met the
 -- question (any answer, any game); else in pencil. A game at a script's speed (runs.shadow = 1) writes neither, nor
 -- does a question that counts for nobody in its day. The books so far are written from the answers by the same rule

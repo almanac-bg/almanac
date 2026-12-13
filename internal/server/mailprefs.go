@@ -22,7 +22,7 @@ import (
 // mailKind is a kind of mail a player may turn on or off (mail_prefs).
 type mailKind string
 
-// mailStreakGone is the mail the game sent when a streak ended, until the streak went (the owner, 2026-12-13): a link
+// mailStreakGone is the mail the game sent when a streak ended, until the streak went: a link
 // to stop it, in a mail sent before, still works, and says there's nothing left to stop.
 const mailStreakGone mailKind = "streak"
 

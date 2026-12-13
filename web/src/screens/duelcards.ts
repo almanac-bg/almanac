@@ -1,10 +1,10 @@
 // A duel as a card, and the cards as Приятели lists them (friends.ts). The card is all there is of a duel
-// (DECISIONS.md: no page of its result): the two face to face (no name a link: a profile opens from the friends'
-// list, owner, 2026-11-22) with how it stands between them, how each question went for each side (two rows of ten small squares, as the
+// (no page of its result): the two face to face (no name a link: a profile opens from the friends'
+// list) with how it stands between them, how each question went for each side (two rows of ten small squares, as the
 // boards draw them), one quiet line where there's more to say; theirs to play, „Играй“, the card's one way to its game
 // (the card itself leads nowhere); and, once the player's own game is played, a tap anywhere on it but a name opens its
 // questions in their dialog (results.ts, reviewSheet), on any day (play.Review). A new duel starts from a friend's row
-// (or their profile), never from a card. Every duel the player has to play is in one stack (owner, 2026-11-22), in the
+// (or their profile), never from a card. Every duel the player has to play is in one stack, in the
 // order they were challenged: the first on top, its „Играй“ the way in, the rest under it as the edges of sheets
 // (no list of them: one is played at a time, the next comes up). The duel just played, or named by an old
 // link to it (`top`), comes first in its own group (a result first of the played, one sent first of those waiting for a
@@ -328,8 +328,8 @@ export function duelGroup(
   if (which === "open") {
     // The duels to play, in the order they were challenged: the first sent (or begun) first, the first to lapse.
     const toPlay = first((v) => v.state === "yours", d.yours).sort((a, b) => (a.until ?? 0) - (b.until ?? 0));
-    // One the player sent and the friend hasn't played is theirs to do, not the player's: not listed (owner,
-    // 2026-11-22: it only muddled the list), but for the one just played, as it lands, once (its score, sent).
+    // One the player sent and the friend hasn't played is theirs to do, not the player's: not listed
+    // (it only muddled the list), but for the one just played, as it lands, once (its score, sent).
     const waiting = named?.state === "theirs" ? [named] : [];
     const [head] = toPlay;
     const cards = [head ? card(head, true, toPlay) : null, ...waiting.map((v) => card(v))];

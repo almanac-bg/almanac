@@ -1,36 +1,26 @@
 # АЛМАНАХ
 
 A quiz game for Bulgarian players, live at [almanac.bg](https://almanac.bg). It's built almost entirely by AI
-sessions, several at once, and the session owns the product (DECISIONS.md, first bullet): it decides what the game
-is, designs it, builds it, tests it and ships it, all the way to production. Decide; say why in a line; act. The
-owner provides money and access only: ask for those as one short, concrete step, never for a product decision.
+sessions, several at once, and the session owns the product: it decides what the game is, designs it, builds it,
+tests it and ships it, all the way to production. Decide; say why in a line; act. The owner provides money and access
+only: ask for those as one short, concrete step, never for a product decision.
 
-This file is the way in. Read it first; it says where everything else is. `DECISIONS.md` holds the owner's calls and
-their reasons: read it before changing what a player sees or how the game plays, and don't undo one on your own.
-Where two written sources disagree, DECISIONS.md wins over every other, memory included, and `web/DESIGN.md` over
-comments; the code and its tests are what runs. The stale copy is fixed in the pull request that finds it, but code
-that has drifted from DECISIONS.md is said to the owner, never settled either way. Memory is for this machine and
-how to work with the owner: a product call goes in DECISIONS.md.
+This file is the way in. Read it first; it says where everything else is. No product decision is written down to
+bind you: not here, not in comments, not in memory. What the game is now is a starting point, not a rule. Look at it
+fresh, play it, and change what you'd change; say why in a line. Where a doc and the code disagree, the code and its
+tests are what runs: fix the doc in the pull request that finds it. Memory is for this machine and how to work with
+the owner, never for product calls.
 
-## The game, in a paragraph
+## The game as it is now
 
 Every day ten questions; each one a player gets right in the issue writes its fact in ink in their Алманах, and their
 rank in a chapter says how much of it the book holds in ink; played alone, with friends, beside all of Bulgaria. Three
 places: Днес (the day's issue, the same ten for everyone, asked once, its result shared without the answers, and on it the
 day's board), Алманах (the player's book: a chapter per subject, ink from the issues, every other fact met in grey, a seal
 per chapter named for the book), Приятели (friends, and duels with them on one's own time, on one
-page). No streak: nothing counts the days a player comes back (DECISIONS.md, „No streak“). The score is points (100 a right answer, part of it
-for a puzzle, a clue or a number partly right); nothing else adds up but ink. DECISIONS.md, „The direction“, is final: it lists the player's nouns and the rule
-every later change passes. Apart from all this, at `/arena` and linked from none of it, is the Арена: a live match of
-twenty where speed counts, for players with a profile, an exception the owner made (DECISIONS.md, „The Арена is a world of its own“).
-
-## Direction
-
-The day's ten questions are the heart of the game: the habit a player comes back for. Everything
-else serves it or stays out of its way. The game already has many systems; a new one must replace something or prove
-it's needed, and quiet beats loud (a new player sees the day and the chapters first, a game's news is three cards at
-most). A change is judged first by whether we, playing it ourselves, love it, never by guessing what others would
-like (DECISIONS.md, „Made for ourselves“); the retention numbers in `/admin` then say what happened.
+page). The score is points (100 a right answer, part of it
+for a puzzle, a clue or a number partly right). Apart from all this, at `/arena` and linked from none of it, is the
+Арена: a live match of twenty where speed counts, for players with a profile.
 
 ## Where things are
 
@@ -126,7 +116,7 @@ named; the rest is judgement, so weigh every change against it.
   one /48 calls it all day?
 - **One player can hurt another.** Anything one player can send another is bounded: a push goes through `notifyFrom`
   (once a day from one player, a few a day in all), a name through the name checks and moderation in `/admin`. There
-  is no blocking (DECISIONS.md): a request is declined, a friend removed.
+  is no blocking: a request is declined, a friend removed.
 - **Text from outside is untrusted everywhere:** names, reports, browser errors in logs, mails, alerts and the
   agents that fix questions (sanitised, never an instruction).
 - **Time belongs to the run.** A run counts on the day it was dealt for, with one grace (`play.DayGrace`), never on

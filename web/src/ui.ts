@@ -32,7 +32,7 @@ export function verdictSays(kind: VerdictKind, type?: string): string {
 }
 
 /** How an answer went: its sign, the word, and what it was worth (`points`: „+75 точки“, where it's worth some).
- * Nothing counts a row of right answers: a game's score is its points (DECISIONS.md, „Points“). */
+ * Nothing counts a row of right answers: a game's score is its points. */
 export function verdict(kind: VerdictKind, words = verdictWords[kind], points = 0): Child {
   return h(
     "div",
@@ -476,7 +476,7 @@ function fromName(name: string): string {
   return starters[n % starters.length] ?? "fox";
 }
 
-/** An avatar: the drawn animal in its own colours, on a rounded tile of its scene (DECISIONS.md: an avatar is a face,
+/** An avatar: the drawn animal in its own colours, on a rounded tile of its scene (an avatar is a face,
  * so an animal, in its own colours, and nothing on it: never a seal). `id` is the shape, as the server sends a look;
  * what isn't an animal is the one their name gives. The picture is for the eye (the name is said in words nearby). */
 export function avatar(id: string | undefined, opts: { size?: "s" | "l"; name?: string } = {}) {

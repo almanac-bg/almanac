@@ -100,7 +100,7 @@ func TestDayMail(t *testing.T) {
 
 // The day's mail is asked for only with an email; off by default; stopped by its link with a tap, no sign-in needed (and
 // a mail program's own button posts to it); a link not signed by the server does nothing, and a link from the streak's
-// mail, sent before the streak went (the owner, 2026-12-13), says there's nothing to stop.
+// mail, sent before the streak went, says there's nothing to stop.
 func TestDayMailPrefs(t *testing.T) {
 	g := start(t)
 	s := g.srv

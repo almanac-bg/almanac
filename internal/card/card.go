@@ -1,10 +1,10 @@
 // Package card draws the pictures a link to the game shows where it's sent (Viber, Messenger, WhatsApp: its Open Graph
-// image, 1200 × 630), in the game's look, „a bright almanac“ (DECISIONS.md), always by day, whatever the theme of
+// image, 1200 × 630), in the game's look, „a bright almanac“, always by day, whatever the theme of
 // whoever opens it:
 //
 //   - a shared day's card (Draw), the picture a shared day's link shows and the browser shares as the day is shared
 //     (web/src/game/share.ts, cardFile): the mark and the name, „Брой 9 · 20 ноември“ small (on a national day its
-//     name after it: „3 март · Освобождението“), the score big („6 от 9“: DECISIONS.md, sharing is the score and its
+//     name after it: „3 март · Освобождението“), the score big („6 от 9“: sharing is the score and its
 //     tiles), the game in a line (Line) for whoever sees the card alone (a picture shared on its own, a preview
 //     without its title, a thumbnail), almanac.bg, and the ten tiles two rows of five, each its chapter's colour with
 //     its glyph, filled right (the glyph on a white tile), the upper left half filled близо (◩), dashed and hollow

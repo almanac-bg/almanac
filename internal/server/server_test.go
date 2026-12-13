@@ -544,7 +544,7 @@ func TestPlayingOverHTTP(t *testing.T) {
 	if today["run"].(map[string]any)["done"] != true || today["streak"] != nil || today["firstDay"] != true {
 		t.Fatalf("today: %v", today)
 	}
-	// Nothing adds up but the book: Днес has no level, and no streak (the owner, 2026-12-13).
+	// Nothing adds up but the book: Днес has no level, and no streak.
 	if lv, ok := today["level"]; ok {
 		t.Fatalf("today's level: %v", lv)
 	}
@@ -1473,7 +1473,7 @@ func TestProfilesOverHTTP(t *testing.T) {
 		t.Fatalf("a tag that can't be: %d", status)
 	}
 
-	// A profile shows no achievements, no title, no level: they're gone (DECISIONS.md, „The direction“).
+	// A profile shows no achievements, no title, no level: they're gone.
 	for _, gone := range []string{"achievements", "of", "title", "level", "mastery", "games", "answers", "days"} {
 		if v, ok := p[gone]; ok {
 			t.Errorf("Ana's profile has %s: %v", gone, v)

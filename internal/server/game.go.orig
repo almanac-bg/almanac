@@ -1,0 +1,297 @@
+package server
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/almanac-bg/almanac/internal/account"
+	"github.com/almanac-bg/almanac/internal/bank"
+	"github.com/almanac-bg/almanac/internal/play"
+)
+
+// today is the day screen's state: the day and its issue (play.Issue), on a national day its name (bank.NationalName),
+// the viewer's run (if any), whether they've finished a game yet, how many have played the day (and how
+// well on average), and their friends' day.
+func (s *Server) today(w http.ResponseWriter, r *http.Request) error {
+	u, err := s.user(r)
+	if err != nil {
+		return err
+	}
+	out, err := s.todayOf(r.Context(), u)
+	if err != nil {
+		return err
+	}
+	return ok(w, out)
+}
+
+// todayOf is the day screen's state for u (nil: a visitor), as GET /api/day sends it and the page of Днес has it
+// in its boot (pages.go).
+func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, error) {
+	day := s.game.Today()
+	out := map[string]any{"day": day, "issue": play.Issue(day), "run": nil}
+	chapters, err := s.game.IssueChapters(ctx, day)
+	if err != nil {
+		return nil, err
+	}
+	out["chapters"] = chapters
+	if name := bank.NationalName(day); name != "" {
+		out["national"] = name
+	}
+	var viewer int64
+	done := false // the viewer has finished the day's ten
+	if u != nil {
+		viewer = u.ID
+		// The player's runs settled by their own clocks before anything of their days is read (the minute's sweep
+		// does it as each day closes; this is for a look sooner): a day whose tenth ran out with nobody there counts
+		// for its day on the first look, as on the next.
+		if err := s.game.SettleLeft(ctx, u.ID); err != nil {
+			return nil, err
+		}
+		s.game.AfterWait(ctx, u.ID) // a game just finished: what it brought (its notes) is in
+		// Whether today is their first day (no game finished before it): its result says less of where they stand.
+		if out["firstDay"], err = s.game.FirstDay(ctx, u.ID, day); err != nil {
+			return nil, err
+		}
+		// A game that ended without its result on screen: its news is told on Днес, once (play/told.go).
+		if untold, err := s.game.Untold(ctx, u.ID); err != nil {
+			return nil, err
+		} else if untold != 0 {
+			out["untold"] = untold
+		}
+		// Yesterday's issue left half-way just before midnight, while it can still be finished (play.DayGrace): Днес
+		// offers it first, with its own day, issue and chapters.
+		if open, err := s.game.Unfinished(ctx, u.ID); err != nil {
+			return nil, err
+		} else if open != nil {
+			chapters, err := s.game.IssueChapters(ctx, open.Day)
+			if err != nil {
+				return nil, err
+			}
+			midnight, _ := time.ParseInLocation(time.DateOnly, day, play.Bulgaria)
+			y := map[string]any{"day": open.Day, "issue": play.Issue(open.Day), "chapters": chapters, "run": open,
+				"until": midnight.Add(play.DayGrace).UnixMilli()}
+			if name := bank.NationalName(open.Day); name != "" {
+				y["national"] = name
+			}
+			out["yesterday"] = y
+		}
+		var runID int64
+		err = s.db.Read.QueryRowContext(ctx, `SELECT id FROM runs WHERE user_id = ? AND kind = 'day' AND day = ?`, u.ID, day).Scan(&runID)
+		switch {
+		case err == nil:
+			st, err := s.game.State(ctx, u.ID, runID)
+			if err != nil {
+				return nil, err
+			}
+			out["run"] = st
+			done = st.Done
+		case !errors.Is(err, sql.ErrNoRows): // a failure to read is no "not started"
+			return nil, err
+		}
+	}
+	board, err := s.game.BoardOf(ctx, day, viewer)
+	if err != nil {
+		return nil, err
+	}
+	// The day's board names its players only to one who has played the day: never to a visitor, nor on a new
+	// player's cover, nor where a shared day's link lands (share.go), where a score shared beside the names would say
+	// whose it is. How many played, and how well on average, is anyone's.
+	if !done {
+		board.Top, board.Mine, board.Place = []play.Score{}, nil, 0
+	}
+	out["board"] = board
+	if u != nil {
+		friends, err := s.game.FriendsBoard(ctx, day, u.ID)
+		if err != nil {
+			return nil, err
+		}
+		out["friends"] = friends
+		// No friend has played yet: whether there's any, for the boards to ask a player with none to add one.
+		if friends == nil {
+			var has bool
+			if err := s.db.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM friends WHERE user_id = ?)`, u.ID).
+				Scan(&has); err != nil {
+				return nil, err
+			}
+			out["befriended"] = has
+		}
+		// A friend's duel waiting for the player: on the cover under the issue, and the result's action once the day
+		// is played (DECISIONS.md, owner 2026-11-23).
+		waiting, err := s.game.DuelsWaiting(ctx, u.ID)
+		if err != nil {
+			return nil, err
+		}
+		if waiting != nil {
+			out["duel"] = waiting
+		}
+	}
+	return out, nil
+}
+
+func (s *Server) startDay(w http.ResponseWriter, r *http.Request) error {
+	u, err := s.mustUser(r)
+	if err != nil {
+		return err
+	}
+	ctx := r.Context()
+	if s.playedHere(r, s.game.Today()) {
+		// This browser started today's issue already, as someone else: a run begun now writes grey (handoff.go).
+		ctx = play.SecondPlay(ctx, u.ID)
+	}
+	st, err := s.game.StartDay(ctx, u.ID)
+	if err != nil {
+		return err
+	}
+	s.markPlayed(w, st.Day)
+	return ok(w, st)
+}
+
+func (s *Server) startChapter(w http.ResponseWriter, r *http.Request) error {
+	u, err := s.mustUser(r)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Chapter string `json:"chapter"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	if !s.limits.allow("chapter:"+strconv.FormatInt(u.ID, 10), 120, time.Hour) {
+		return errTooMany
+	}
+	st, err := s.game.StartChapter(r.Context(), u.ID, in.Chapter)
+	if err != nil {
+		return err
+	}
+	return ok(w, st)
+}
+
+// runOf is the player and the run a request names.
+func (s *Server) runOf(r *http.Request) (int64, int64, error) {
+	u, err := s.mustUser(r)
+	if err != nil {
+		return 0, 0, err
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return 0, 0, errNotFound
+	}
+	return u.ID, id, nil
+}
+
+func (s *Server) runState(w http.ResponseWriter, r *http.Request) error {
+	user, id, err := s.runOf(r)
+	if err != nil {
+		return err
+	}
+	st, err := s.game.State(r.Context(), user, id)
+	if err != nil {
+		return err
+	}
+	return ok(w, st)
+}
+
+func (s *Server) show(w http.ResponseWriter, r *http.Request) error {
+	user, id, err := s.runOf(r)
+	if err != nil {
+		return err
+	}
+	st, err := s.game.Show(r.Context(), user, id)
+	if err != nil {
+		return err
+	}
+	return ok(w, st)
+}
+
+// start starts a question's time once its pictures are in on the player's screen (play.Start).
+func (s *Server) start(w http.ResponseWriter, r *http.Request) error {
+	user, id, err := s.runOf(r)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		N int `json:"n"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	st, err := s.game.Start(r.Context(), user, id, in.N)
+	if err != nil {
+		return err
+	}
+	return ok(w, st)
+}
+
+func (s *Server) answer(w http.ResponseWriter, r *http.Request) error {
+	user, id, err := s.runOf(r)
+	if err != nil {
+		return err
+	}
+	// InTime: the screen timed the answer within the question's limit, so it's taken if it comes within
+	// play.LateGrace (play/late.go).
+	var in struct {
+		N      int             `json:"n"`
+		Answer json.RawMessage `json:"answer"`
+		InTime bool            `json:"inTime"`
+		// Via is the shared day's link the page playing it was opened at („13-k4f2m7qa“), if any: a new player's first
+		// game, ended, is counted as one who came by a link (play.ByLink), and nothing else is kept of it.
+		Via string `json:"via"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	ctx := r.Context()
+	if m := linkOf.FindStringSubmatch(in.Via); m != nil {
+		issue, _ := strconv.Atoi(m[1])
+		ctx = play.ByLink(ctx, issue, m[2])
+	}
+	res, err := s.game.AnswerTimed(ctx, user, id, in.N, in.Answer, in.InTime)
+	if err != nil {
+		return err
+	}
+	return ok(w, res)
+}
+
+func (s *Server) review(w http.ResponseWriter, r *http.Request) error {
+	user, id, err := s.runOf(r)
+	if err != nil {
+		return err
+	}
+	items, err := s.game.Review(r.Context(), user, id)
+	if err != nil {
+		return err
+	}
+	return ok(w, map[string]any{"questions": items})
+}
+
+// reviewFriends is how the player's friends did with each of the day's questions, for its questions gone over
+// (play.FriendsOn): asked as the dialog opens, so a friend who played since is there.
+func (s *Server) reviewFriends(w http.ResponseWriter, r *http.Request) error {
+	user, id, err := s.runOf(r)
+	if err != nil {
+		return err
+	}
+	friends, err := s.game.FriendsOn(r.Context(), user, id)
+	if err != nil {
+		return err
+	}
+	return ok(w, map[string]any{"friends": friends})
+}
+
+func (s *Server) stats(w http.ResponseWriter, r *http.Request) error {
+	u, err := s.mustUser(r)
+	if err != nil {
+		return err
+	}
+	st, err := s.game.StatsOf(r.Context(), u.ID)
+	if err != nil {
+		return err
+	}
+	return ok(w, st)
+}

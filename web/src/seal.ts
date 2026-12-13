@@ -16,7 +16,7 @@
 // This file only draws (the paths, as strings, on a 48 × 48 grid); ui.ts (seal) puts the chapter's glyph in its
 // middle, and app.css colours it (.seal: --tv, the chapter's vivid; the inks from the tokens).
 
-/** The six ranks a chapter's ink reaches, in order (DECISIONS.md, the direction). */
+/** The six ranks a chapter's ink reaches, in order. */
 export const rankNames = ["Бележка", "Страница", "Тетрадка", "Книга", "Том", "Летопис"];
 
 /** A rank's name: 1–6 by the list, then „Летопис · 2“ and on for each further hundred. */

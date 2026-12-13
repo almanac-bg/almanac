@@ -9,7 +9,7 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// Ink and grey (DECISIONS.md, „The direction“, as the Fable review amended it): every question a player meets puts its
+// Ink and grey: every question a player meets puts its
 // fact in their Алманах once, and how says where. A right answer in the day's issue, the first time the player meets
 // that question, writes it in ink („мастило“, the one word for it): the one mark of the day's ten, the same that
 // counts in its score. Every other fact met is in the book in grey, as met: a miss in the issue, any answer (right or

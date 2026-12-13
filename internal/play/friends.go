@@ -32,7 +32,7 @@ var (
 const MaxRequests = 50
 
 // MaxWaiting is how many friend requests may wait for one player's answer, or one address's: far more than the people
-// anyone knows, and a bound on what strangers can pile on someone, who has no way to block them (DECISIONS.md).
+// anyone knows, and a bound on what strangers can pile on someone, who has no way to block them.
 const MaxWaiting = 100
 
 // waitingFull says whether a request to a player (to; 0: not known) or an address (email) would go past MaxWaiting:
@@ -427,8 +427,7 @@ func (g *Game) Friend(ctx context.Context, userID, friendID int64) (string, erro
 	return name, err
 }
 
-// Friend is a friend as the player's list shows them: who they are, and the duels between the two (owner, 2026-11-22:
-// not their day, which is the day's board's).
+// Friend is a friend as the player's list shows them: who they are, and the duels between the two (not their day, which is the day's board's).
 type Friend struct {
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`

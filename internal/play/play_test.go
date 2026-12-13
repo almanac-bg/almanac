@@ -746,7 +746,7 @@ func TestStats(t *testing.T) {
 	if len(s.Ink) == 0 {
 		t.Fatalf("stats %+v", s)
 	}
-	// No lifetime totals (DECISIONS.md, „The direction“): nothing that counts them is said.
+	// No lifetime totals: nothing that counts them is said.
 	out, _ := json.Marshal(s)
 	for _, total := range []string{`"days"`, `"games"`, `"answers"`, `"right"`, `"facts"`, `"duels"`, `"won"`, `"mastery"`, `"recent"`, `"streak"`} {
 		if strings.Contains(string(out), total) {

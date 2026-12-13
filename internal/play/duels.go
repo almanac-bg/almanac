@@ -15,11 +15,10 @@ import (
 // Duels are two players on the same ten questions, each played on one's own time, as any game is (play.go: the run's
 // own clock, a question at a time); more right answers wins, and between the same, what breaks a tie on the day's
 // board (tiebreak: how close the hard number came); even in both, it's a draw, as the board would share their place
-// (duelScore): time never counts (DECISIONS.md, „The direction“). Nothing moves but the record between two people:
-// there's no rating (owner, 2026-11-20, DECISIONS.md „The direction“).
+// (duelScore): time never counts. Nothing moves but the record between two people:
+// there's no rating.
 //
-// A duel is with a friend (DuelFriend), challenged directly: from their row in Приятели or their profile (owner,
-// 2026-11-22: the duel against a recording of another's game is gone, and „Нов дуел“ with it). The player plays ten
+// A duel is with a friend (DuelFriend), challenged directly: from their row in Приятели or their profile (the duel against a recording of another's game is gone, and „Нов дуел“ with it). The player plays ten
 // questions drawn for the two of them (drawFor: „Микс“, at their pair's level, questions neither has seen first). Once
 // their side is played, the duel is sent: the friend is told (DuelNews: a push through the server's notifyFrom, and a
 // dot and a row in Приятели) and has DuelFor to play the same ten, as the first player was shown them (their versions:
@@ -28,7 +27,7 @@ import (
 // new duel the other way round. A player may have DuelsToOne duels open with one friend at once, and start DuelsADay
 // a day.
 //
-// A duel has no page of its own but the one it's played on (owner, 2026-11-22): everything about it is on its card
+// A duel has no page of its own but the one it's played on: everything about it is on its card
 // in Приятели (DuelsOf): the two, the score, how each question went for each side, and, on the day the
 // player's own game ended, its questions gone over (Review).
 //
@@ -41,8 +40,7 @@ import (
 // side left half-way counts as it stood then, and nobody is told it was played.
 
 const (
-	// DuelFor is how long a friend has to play a duel sent to them, a week from when it was sent (DECISIONS.md, „The
-	// direction“), and how long the first side has to play theirs, from its start.
+	// DuelFor is how long a friend has to play a duel sent to them, a week from when it was sent, and how long the first side has to play theirs, from its start.
 	DuelFor = 7 * 24 * time.Hour
 	// DuelsToOne is how many duels a player may have open with one friend they sent them to (sent or being played,
 	// not played back yet): a friend isn't buried under a pile, and the pair's record isn't one player's alone.
@@ -107,7 +105,7 @@ type DuelSide struct {
 	ID   int64  `json:"-"`
 	Name string `json:"name"`
 	Tag  string `json:"tag,omitempty"`
-	// Points is the side's score (DECISIONS.md, „Points“): more wins the duel, the same is a draw.
+	// Points is the side's score: more wins the duel, the same is a draw.
 	Points int  `json:"points"`
 	Done   bool `json:"done"`
 	// Started is whether the side's game has begun: a question shown (its time running, or run out), or answered (a
@@ -402,7 +400,7 @@ func (g *Game) settleDuel(ctx context.Context, duelID int64, cut bool) error {
 			settled = true // not played to its end yet: nothing to settle
 			return nil
 		}
-		// More points wins; the same is a draw (DECISIONS.md, „Points“).
+		// More points wins; the same is a draw.
 		score := 0.5
 		switch {
 		case a.points > b.points:
@@ -996,8 +994,8 @@ func (g *Game) recordsOf(ctx context.Context, userID int64) (map[int64]Record, e
 	return out, rows.Err()
 }
 
-// Waiting is the duels friends have sent a player and they haven't played yet, as Днес shows them (owner,
-// 2026-11-23): the first challenged, from whom, and how many more wait. On the cover, under the issue; once the day
+// Waiting is the duels friends have sent a player and they haven't played yet, as Днес shows them: the
+// first challenged, from whom, and how many more wait. On the cover, under the issue; once the day
 // is played, the result's action.
 type Waiting struct {
 	// ID is the first of them to play: the earliest sent (the first to lapse), as Приятели stacks them.

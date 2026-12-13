@@ -613,7 +613,7 @@ function result(
   const askFirst = !away && guest && (handedIn.peek() || t.firstDay !== false);
   const ask = away || t.late ? null : remindAsk(t.day, stake, reload, askFirst);
   const first = away || askFirst;
-  // A friend's duel waiting: the result's action, once the first results are past (owner, 2026-11-23); none for
+  // A friend's duel waiting: the result's action, once the first results are past; none for
   // yesterday's issue finished late, whose way on is today's.
   const duel = () => (first || t.late ? null : (fresh().duel ?? null));
   // While the action is another (the ask, the way out, a duel), sharing stays a quiet link beside the tiles.
@@ -947,7 +947,7 @@ function ofFriends(t: Today, sharer: (() => Child) | null): Child {
   );
 }
 
-/** The way to ask whoever shared the day, by its link (`link`), to be friends (play.AskSharer: DECISIONS.md, Friends):
+/** The way to ask whoever shared the day, by its link (`link`), to be friends (play.AskSharer):
  * a request, which they see in Приятели with the link's issue; who they are, the player learns only if they say yes,
  * as what comes back names nobody. Drawn again on each of the board's tabs, and with each result; that it was sent
  * (`asked`) is Днес's, so it stays sent over them. */

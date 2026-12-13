@@ -13,7 +13,7 @@ func ranked(ranks []ChapterRank) bool {
 	return slices.ContainsFunc(ranks, func(r ChapterRank) bool { return r.Level > 0 })
 }
 
-// A profile, anyone's to see, shows the ranks by chapter (DECISIONS.md, „The direction“): no count of days played,
+// A profile, anyone's to see, shows the ranks by chapter: no count of days played,
 // no lifetime totals and nothing of mastery. The ranks are kept as a
 // day's issue finishes, so a game under way never shows; nor does the day they started.
 func TestProfileShowsRanks(t *testing.T) {

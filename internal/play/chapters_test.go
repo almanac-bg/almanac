@@ -6,7 +6,7 @@ import (
 )
 
 // A game is of one of the bank's chapters, a chapter's: „Микс“ (every chapter at once) and „България“ are no longer
-// ways to play (owner, 2026-11-22), though a duel still draws from every chapter.
+// ways to play, though a duel still draws from every chapter.
 func TestOnlyChaptersPlay(t *testing.T) {
 	w := setup(t)
 	u := w.user()

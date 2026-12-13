@@ -197,7 +197,7 @@ func yearBank(t *testing.T) (b *bank.Bank, dated map[string]string) {
 	return bank.Of(categories, questions), dated
 }
 
-// An answer almost right is „близо“ and worth its part (DECISIONS.md, „Points“), and never right: a number half its
+// An answer almost right is „близо“ and worth its part, and never right: a number half its
 // tolerance off 25 points, a match with a pair left out 75, a split with an item left where it is 75, an order with
 // two swapped 50; a choice and a true-or-not missed are wrong and worth nothing. Games are played until each kind has
 // been met so.

@@ -1,5 +1,4 @@
--- A friend request to whoever shared the day (the owner's call, 24 Nov 2026: DECISIONS.md, Friends and Sharing;
--- play/share.go, AskSharer): a stranger who played the day by a shared link asks its owner, without learning who it
+-- A friend request to whoever shared the day (play/share.go, AskSharer): a stranger who played the day by a shared link asks its owner, without learning who it
 -- is. A request made so says the issue whose link it came by (shown to the one asked: „по връзката ти от Брой 13“;
 -- to its sender it names nobody), and a link counts the requests made by it, so that one posted in a crowd brings its
 -- owner a few, not hundreds.

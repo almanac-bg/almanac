@@ -1,4 +1,4 @@
--- The weekly leagues are gone (the owner's call, 20 Nov 2026: DECISIONS.md), and with them what only they made: the
+-- The weekly leagues are gone, and with them what only they made: the
 -- weeks, their groups and places, the league a player was in, the XP the places paid (it leaves each player's total
 -- with the places), the achievements of the leagues („Нагоре“, „Първо място в групата“, „На върха“) with their XP,
 -- the champion's title of Рила and the frames of its peaks (whoever wore one wears none), what was told of them, and

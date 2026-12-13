@@ -488,7 +488,7 @@ func TestBalance(t *testing.T) {
 	}
 }
 
-// „Подсказки“ are dealt, a right answer worth less with each clue it waited for (DECISIONS.md, „Points“).
+// „Подсказки“ are dealt, a right answer worth less with each clue it waited for.
 func TestCluesPayByTheClue(t *testing.T) {
 	b := loadSample(t)
 	if len(b.Live("", "clues")) == 0 {

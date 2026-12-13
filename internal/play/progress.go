@@ -8,9 +8,9 @@ import (
 	"slices"
 )
 
-// Progress is ink (DECISIONS.md, „The direction“): the player's Алманах, a chapter for each of the bank's with the
-// facts written in it in ink and grey (almanac.go, ink.go) and its rank from its ink (rank.go). There is no streak (the
-// owner, 2026-12-13). Nothing else adds up across games: no XP, no points (a game's score is its right
+// Progress is ink: the player's Алманах, a chapter for each of the bank's with the
+// facts written in it in ink and grey (almanac.go, ink.go) and its rank from its ink (rank.go). There is no streak.
+// Nothing else adds up across games: no XP, no points (a game's score is its right
 // answers: board.go), no achievements, no lifetime totals; a duel's is its record between two people (duels.go). How
 // well a player knows each chapter (mastery.go) is the game's own, to shape their games, never shown.
 //
@@ -18,7 +18,7 @@ import (
 // chapter nearest its next. A bad game brings no praise: what it's told is what's true of it.
 //
 // Every animal is every player's from the first day (Shapes), and nothing else is an avatar: a chapter's seal is never
-// one, and never on one (the owner, 2026-11-22: a face, nothing over it).
+// one, and never on one (a face, nothing over it).
 
 // ErrNoAvatar is an avatar there's no such thing as.
 var ErrNoAvatar = errors.New("no such avatar")
@@ -58,8 +58,7 @@ func (g *Game) LookOf(ctx context.Context, userID int64) (Look, error) {
 	return g.lookOf(userID, read), err
 }
 
-// SetAvatar changes a player's avatar: an animal of Shapes ("fox"). An avatar is a face, so an animal only
-// (DECISIONS.md).
+// SetAvatar changes a player's avatar: an animal of Shapes ("fox"). An avatar is a face, so an animal only.
 func (g *Game) SetAvatar(ctx context.Context, userID int64, shape string) error {
 	if !slices.Contains(Shapes, shape) {
 		return ErrNoAvatar
@@ -88,7 +87,7 @@ func (g *Game) Played(ctx context.Context, userID int64) (bool, error) {
 
 // News is what a game brought, told once: the facts it wrote in the Алманах in ink (Ink, a count, and Chapters, the
 // same by chapter: ink.go), and, of a day's issue, how many of its right answers were to questions met before
-// (MetBefore: in grey already, „1 вече срещан“; grey itself is never counted, DECISIONS.md); the ranks risen since the
+// (MetBefore: in grey already, „1 вече срещан“; grey itself is never counted); the ranks risen since the
 // player was last told (Rose, as one: rank.go).
 type News struct {
 	Ink       int          `json:"ink,omitempty"`

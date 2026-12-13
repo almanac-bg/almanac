@@ -1,4 +1,4 @@
--- The app for phones is gone (the owner's call, 20 Nov 2026: DECISIONS.md): the game is the website only. The phones'
+-- The app for phones is gone: the game is the website only. The phones'
 -- tokens for Apple's and Google's push services go with it. A player who first came in through the app came from
 -- somewhere else as far as anyone can tell now (other), a game played in it was played on a phone, and the counts of
 -- the app's visits and guests go.

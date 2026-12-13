@@ -10,7 +10,7 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// The seal (DECISIONS.md, „The direction“, as the Fable review amended it): a player's seal in a chapter says how much
+// The seal: a player's seal in a chapter says how much
 // of it their book holds in ink (ink.go). Its states are named for the book, not the person: Бележка at 1, Страница
 // at 5, Тетрадка at 15, Книга at 40, Том at 100, Летопис at 250, then „Летопис · 2“ at 350 and another for each
 // further 100 (RankAt). A seal's word (its rank's name) is the Алманах's, Профил's and a rank-up's.
@@ -23,7 +23,7 @@ import (
 //
 // A rank risen is told once, with the game's news (NewsOf: Rose), several at once as one; Бележка, the first, never.
 // A seal's reward is the seal itself: it unlocks nothing (an avatar is an animal: progress.go, SetAvatar), and it is
-// never on the avatar (the owner, 2026-11-22): a player's seals are shown on their profile and in their Алманах.
+// never on the avatar: a player's seals are shown on their profile and in their Алманах.
 
 // Rank is a step of the ladder: its name, and the ink it starts at.
 type Rank struct {

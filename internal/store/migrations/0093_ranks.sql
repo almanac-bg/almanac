@@ -1,4 +1,4 @@
--- Ranks per chapter from ink (the owner's call, 2026-11-20: DECISIONS.md „The direction“; play/rank.go): kept as a
+-- Ranks per chapter from ink (play/rank.go): kept as a
 -- day's issue finishes, never falling, each with the quarters toward the next and the ink it was counted from; a rank
 -- risen waits to be told (told: the level last told). The players with ink already are counted as the server starts
 -- (ranks_due: the rank needs the bank, to know which facts count, and how a guess fares by kind), quietly. The chapter

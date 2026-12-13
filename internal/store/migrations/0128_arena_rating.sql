@@ -1,4 +1,4 @@
--- rebuild: the Арена's опит becomes a rating (play/arena_exp.go, the owner, 8 Dec 2026). A match is nineteen meetings,
+-- rebuild: the Арена's опит becomes a rating (play/arena_exp.go). A match is nineteen meetings,
 -- one with each other seat, and moves опит by how they went against how they were expected to go; it no longer falls
 -- with time away. Everyone starts again at 1500: the опит shown (exp, whole, for the boards) and the rating it is
 -- shown from (rating, as counted, never rounded, so that small moves add up honestly). The line starts again with it,

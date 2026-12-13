@@ -55,14 +55,14 @@ test("everything a player may read is in Bulgarian letters and words, not loanwo
 });
 
 /**
- * One thing, one name (DECISIONS.md, the closed list of nouns): the names a thing was once called beside its own, each
+ * One thing, one name (a closed list of nouns): the names a thing was once called beside its own, each
  * with the one to use. The day's ten are „броят“.
  */
 const retired: [RegExp, string][] = [
   [/въпроси(те)? на деня|днешните въпроси/iu, "„днешният брой“ or „броят на деня“"],
   [/игр[аи] на глават?а|игри на главите/iu, "„игра по тема“ (a game outside the day is a chapter's)"],
-  // The streak is gone (DECISIONS.md, „No streak“): nothing counts the days a player comes back.
-  [/без прекъсване|дни поред|серията ти|нова серия/iu, "nothing: there is no streak (DECISIONS.md, „No streak“)"],
+  // There is no streak: nothing counts the days a player comes back.
+  [/без прекъсване|дни поред|серията ти|нова серия/iu, "nothing: there is no streak"],
 ];
 
 test("a thing is called by its one name", () => {
@@ -84,7 +84,7 @@ test("a thing is called by its one name", () => {
 
 /**
  * What questions are about is a „тема“; „глава“ is the book's word for one, said only in the Алманах itself („Глава 1“
- * over a chapter's name, „Главите“): DECISIONS.md. Out of the book „глава“ read oddly („силен в глава Технологии“).
+ * over a chapter's name, „Главите“). Out of the book „глава“ read oddly („силен в глава Технологии“).
  */
 test("„глава“ is said only in the Алманах", () => {
   const book = "web/src/screens/almanac.ts";

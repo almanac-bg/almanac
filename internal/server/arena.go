@@ -38,7 +38,7 @@ const (
 )
 
 // arenaUser is the player of an Арена call: one with a profile (signed in by email). A guest, who may play the day's
-// issue, isn't one of the Арена's (the owner, 8 Dec 2026): the page sends them to sign in.
+// issue, isn't one of the Арена's: the page sends them to sign in.
 func (s *Server) arenaUser(r *http.Request) (*account.User, error) {
 	u, err := s.mustUser(r)
 	if err == nil && u.Guest() {

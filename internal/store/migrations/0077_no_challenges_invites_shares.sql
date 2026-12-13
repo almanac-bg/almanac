@@ -1,4 +1,4 @@
--- rebuild: challenges, invite links and sharing are gone (the owner's call, 19 Nov 2026: DECISIONS.md). A duel is a
+-- rebuild: challenges, invite links and sharing are gone. A duel is a
 -- live one only, against a person or a recording: the challenges' duels go with the challenges, and duels lose their
 -- kind (live, always), their challenge, the outcome only a challenge had (declined) and the reason only a challenge
 -- moved no rating (known). The games played in challenges stay the players' games. The players' invite codes go, and

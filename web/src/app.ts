@@ -24,7 +24,7 @@ import { sharedDay, today } from "./screens/today.ts";
 import { cover, friendsNews, look, playing, user, watchNews } from "./state.ts";
 import { avatar, rosette } from "./ui.ts";
 
-/** The three places (DECISIONS.md, „The direction“): where each goes, its name, and which paths are part of it. A game
+/** The three places: where each goes, its name, and which paths are part of it. A game
  * of the day is played on Днес, and its board is on its result; a chapter's from its chapter in the Алманах; a duel
  * is the friends'. */
 const places: [href: string, label: string, icon: string, here: (p: string) => boolean][] = [

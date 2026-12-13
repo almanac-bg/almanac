@@ -426,8 +426,7 @@ func TestIssueLeftUnfinishedCountsOnceItsDayIsOver(t *testing.T) {
 	}
 }
 
-// A chapter's game writes its facts in grey, and its news counts none of them: grey is never counted (DECISIONS.md,
-// „The direction“), and only the issue writes ink.
+// A chapter's game writes its facts in grey, and its news counts none of them: grey is never counted, and only the issue writes ink.
 func TestChapterGameNewsCountsNoGrey(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()

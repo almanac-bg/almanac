@@ -1,4 +1,4 @@
--- rebuild: Втори шанс is gone (the owner's call, 20 Nov 2026: DECISIONS.md), and a game of every topic at once is
+-- rebuild: Втори шанс is gone, and a game of every topic at once is
 -- „Микс“, a topic of its own (play.MixTopic). Runs take no second chance's kind any more: a game played in one stays
 -- the player's, as a game of „Микс“ (its questions were of every topic), and so do the games of every topic kept so
 -- far without a topic (a first challenge's, a past issue's: 0076, 0077). SQLite changes a CHECK only by rebuilding the

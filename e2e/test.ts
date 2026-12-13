@@ -7,7 +7,7 @@
 // stage's light), and WebKit, a dozen of them deep after friends.spec, drew a frame a second and let a page's first
 // load wait out the test (CI, December 2026). And no page plays a sound aloud: Chromium and Firefox are muted by their
 // launch (playwright.config.ts), but WebKit has no such switch, and its runs played the game's tones and the Арена's
-// music through the speakers of the Mac running them (the owner heard them over a film, 2026-12-10). Every context's
+// music through the speakers of the Mac running them. Every context's
 // output goes through a gain of nought: the audio still runs and every tone still starts (what layout.spec counts).
 import { test as base, expect } from "@playwright/test";
 

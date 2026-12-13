@@ -68,7 +68,7 @@ func TestAbility(t *testing.T) {
 }
 
 // The mastery a player's games shape themselves by: one who knows a chapter draws harder games of it than one who
-// doesn't; nothing of it is shown (DECISIONS.md, „The direction“).
+// doesn't; nothing of it is shown.
 func TestMasteryShapesGames(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()

@@ -1,11 +1,11 @@
 # Design
 
-АЛМАНАХ looks like **a bright almanac** (DECISIONS.md, „How it looks and speaks“): a game, bright and alive. Every day
+АЛМАНАХ looks like **a bright almanac**: a game, bright and alive. Every day
 is an issue („Брой 31“), a stack of ten coloured sheets, one per chapter; what a player has got right in the issue is
-written in ink in their Алманах. This file holds the rules. The values live in `web/src/app.css` (the tokens at its
+written in ink in their Алманах. This file describes how it looks now. The values live in `web/src/app.css` (the tokens at its
 top; the admin pages in `admin.css`), the pieces several screens share in
-`web/src/ui.ts`, and the seal in `web/src/seal.ts`. Follow all of them when you add or change a screen. A change to
-this file passes the rule for later (DECISIONS.md).
+`web/src/ui.ts`, and the seal in `web/src/seal.ts`. Keep a new screen consistent with them, and change this file with the look when
+you change it.
 
 ## Principles
 
@@ -21,7 +21,7 @@ this file passes the rule for later (DECISIONS.md).
   „Сподели“). Everything else is an outlined `.btn` or a `.link`.
 - **Numerals are the heroes:** the date, the score, the question's number, a chapter's ink, in Sofia Sans
   Extra Condensed, heavy.
-- **Only what the game counts:** the score is points (100 a right answer, part of 100 for a puzzle, a clue or a number partly right: DECISIONS.md, „Points“); ink per chapter, its seal.
+- **Only what the game counts:** the score is points (100 a right answer, part of 100 for a puzzle, a clue or a number partly right); ink per chapter, its seal.
   Nothing else adds up. A wrong game is never celebrated; a best rank rising and ten of ten are the big moments.
 - **The seal is the only ornament.** It is never the logo (the rosette's four petals).
 - **The mark has one version:** the rosette light on an ink tile, its upper left petal gold (the icons, the browser's tab, the bar by night); by day on the page its petals are ink. One gold, the game's. The icons are drawn by `internal/card/icon.go`, never by hand.
@@ -54,7 +54,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   says what came of it). Every way in by name points here: the bar's and the cover's „Вход“, Профил's „Имаш профил?
   Влез“, a player's page's „Влез“. A player signed in already who opens it lands on Профил; Профил with nobody on the
   device is this page. The forms that keep a guest's game with an email stay where they are asked.
-- **Днес** (`screens/today.ts`): the issue; its action. No streak, nor any count of days (DECISIONS.md, „No streak“).
+- **Днес** (`screens/today.ts`): the issue; its action. No streak, nor any count of days.
   - The issue (`.issue`): a stack of ten sheets (`.stack-leaf`) in the colours of its ten chapters, the top one the
     first question's, its corner turned on the second's (`leaf(…, { next })`). On it „Брой N“ on an ink pill, the
     weekday, the date set large with its month, „Десет въпроса за днес“, the ten glyphs (`.issue-toc`), and „Около
@@ -69,7 +69,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   - On a phone the cover is under half the screen (its date sized by the height), so that „Започни“ is whole by 500px
     on 320 × 568 and 540px on 375 × 600 (`layout.spec.ts`). With large text its display type stays near its usual size
     (the date by the height) and „Около три минути“ gives way (`.issue-time`), so the cover never fills the screen.
-  - A friend's duel waiting (`.duel-waiting`, owner, 2026-11-23), under the issue: the sender's avatar, „Иво ти
+  - A friend's duel waiting (`.duel-waiting`), under the issue: the sender's avatar, „Иво ти
     изпрати дуел.“ („Още 2 те чакат.“, a link to Приятели, while more do) and „Играй“ at its end, an outlined button to
     the first sent (`/duel/<id>`): never the cover's action, which is the day's ten.
   - On a big screen, under them, „В броя“: the ten chapters in their order, as a book's table of contents on the
@@ -106,7 +106,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
      single question picked out of the ten (the day's ten are all a tap away, in their dialog), and no one chapter's
      bar beside the day's whole ink: next to it, either reads as the day's ink.
   4. The action, past the first results: „Сподели“; while a friend's duel waits, that duel (whose it is on a line over it, „Иво ти изпрати дуел.“
-     as the cover says it, then „Играй дуела“: a long name in the button broke it in two; the first sent), sharing then the quiet link beside the tiles (owner, 2026-11-23).
+     as the cover says it, then „Играй дуела“: a long name in the button broke it in two; the first sent), sharing then the quiet link beside the tiles.
   5. Nothing of tomorrow (no „Утре“ card: the result is the day's). Past the first results, a guest's ask to keep the
      game and the reminder's ask while reminders are off, a player with a profile's too (a plain button, never a second
      action; three times at most, once a day), in a card of their own with no heading, none when neither is asked.
@@ -119,8 +119,8 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
      приятели. Добави приятели и сравнявайте резултатите си всеки ден.“, „Добави приятели“ a link to Приятели; come by
      someone else's link to that day, „Още нямаш приятели.“ and in its place one `.btn.inline`, „Покани човека, който ти
      прати връзката“, a quiet line under it, „Ще види поканата в Приятели. Кой е, ще разбереш, ако я приеме.“, then
-     „Поканата е изпратена. Ако я приеме, ще се появи в приятелите ти.“: the request names nobody to its sender
-     (DECISIONS.md, Friends); else „Още никой от приятелите ти не е играл днес.“). All България: how it spread (eleven bars, 0 to 10, the player's in
+     „Поканата е изпратена. Ако я приеме, ще се появи в приятелите ти.“: the request names nobody to its sender;
+     else „Още никой от приятелите ти не е играл днес.“). All България: how it spread (eleven bars, 0 to 10, the player's in
      ink with „ти“ over it, the average a thin line with its label in a row over the bars, clear of „ти“; from ten
      players; the ticks no bigger than their columns hold, so „10“ never runs into „9“ with large text), the player's
      place („В България си на 20-о място от 53.“; with none right, on a first day or in the lower half only „Днес
@@ -173,8 +173,7 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   column on a big screen too, 44rem at most, the head at the left: a book reads top to bottom, the latest first
   exactly, and one column leaves no hole beside a tall entry (two across did; columns or masonry would read down then
   across, and reshuffle as a page comes in). Thirty a page, turned as the duels played are: „По-нови“ and „По-стари“
-  either side of „Страница 2 от 4“ (at large text that on a line of its own, the two under it), each off at its end, each page a link of its own (back is the page before;
-  owner, 2026-11-23). From ten facts, a search over them („Търси факт“); fewer are read at a
+  either side of „Страница 2 от 4“ (at large text that on a line of its own, the two under it), each off at its end, each page a link of its own (back is the page before). From ten facts, a search over them („Търси факт“); fewer are read at a
   glance. What a search found is marked in each entry (its question, headword and fact) in a soft tone of the
   chapter's colour under the full ink, never split by a soft hyphen. What ink and grey are is said at the book's head only, never again over a chapter's facts (each entry's chip says which it is).
   Its game's result: on the chapter's sheet its chip, the score and its tiles; under it, with no number (grey is never
@@ -185,20 +184,19 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   dialog, as the day's do. Its start
   (`/play/<chapter>`) is on the chapter's sheet, its glyph over its name; a duel's (`/duel/<id>`) on a card of that shape,
   the two players' avatars over its name.
-- **Приятели:** the people and the duels (the day's board is Днес's), on one page with no tabs (owner, 2026-11-22),
+- **Приятели:** the people and the duels (the day's board is Днес's), on one page with no tabs,
   one column on a big screen too; the page's „Приятели“ is a screen reader's only, each section headed in sight
   (`.sect-head`), a list's count in brackets after its name. Top to bottom: who asks to be friends (a row each,
   „Приеми“ and „Откажи“); „Чакащи дуели (3)“, the duels the player has to play, while there are any (a duel
   to play stays first on the page until it's played); one the player sent, the friend's to play, isn't listed
-  (owner, 2026-11-22: it only muddled the list), but for the one just played, as it lands, once; „Приятели (5)“, „Премахни приятел“ at the right, a friend's yes to a request one line over the friends,
+  (it would muddle the list), but for the one just played, as it lands, once; „Приятели (5)“, „Премахни приятел“ at the right, a friend's yes to a request one line over the friends,
   told once, then a row each friend: avatar, the name across the row, never cut, and under it the duels
   between the two in words, quiet, the record heavier („Дуели помежду ви: печелиш 3, губиш 1“, with „равенства“ if
-  any; „Още нямате дуели“ before the first): never the friend's day, which is the board's (owner, 2026-11-22);
+  any; „Още нямате дуели“ before the first): never the friend's day, which is the board's;
   „Дуел“ at the row's end, a button (`.btn.inline`, 44px high), the one way to start a duel here (the other is the
   friend's profile): there is no „Нов дуел“ and no picker. While three duels the player sent wait for the friend
   (play.DuelsToOne), „Дуел“ is off and a quiet line under the record says why („Три дуела чакат. Нов — щом изиграе
-  един от тях.“). With no friends yet, one paragraph says what a friend brings, for duels can't be found before one
-  (owner, 2026-11-22): „Още нямаш приятели тук. С приятел можете да играете дуели: едни и същи десет въпроса, всеки
+  един от тях.“). With no friends yet, one paragraph says what a friend brings, for duels can't be found before one: „Още нямаш приятели тук. С приятел можете да играете дуели: едни и същи десет въпроса, всеки
   ги играе, когато може. И всеки ден ще виждате как сте изиграли днешния брой. Добави приятел по потребителско име
   или имейл.“ A friend removed only after a sheet asks „Премахваш ли Иво от приятелите си?“, „Премахни“ in red and
   „Отказ“, then at once, the duels open between them ending as if their time were up; then adding, with the player's
@@ -206,14 +204,12 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   list is the last ten and says so); under the last, while there are more, „Всички завършени дуели (37)“ opens them
   all in a dialog (`.duels-all`, as the questions' sheet: its head stays as the cards scroll under it), ten at a
   time, the latest first, each a card as in the list, and under them „По-нови“ and „По-стари“ either side of
-  „Страница 2 от 4“, each off at its end (owner, 2026-11-22). All there is of a duel is in Приятели: there is no page of its result
-  (DECISIONS.md).
-  Every duel is a card (`.duel-card`, one a row on a big screen too, as on a phone; owner, 2026-11-22: the cards
-  read better than compact rows): the two face to face, no label over them (every duel is with a friend), the
+  „Страница 2 от 4“, each off at its end. All there is of a duel is in Приятели: there is no page of its result.
+  Every duel is a card (`.duel-card`, one a row on a big screen too, as on a phone): the two face to face, no label over them (every duel is with a friend), the
   player's avatar and „Ти“ on the left, the other's with their name on the right, the middle between them of one width
   on every card, so the faces stand in the same place card after card (on a big screen the two in the card's middle,
   30rem at most, each avatar beside its name); no name on a
-  duel's card, nor in its dialogs, is a link: a profile opens from the friends' list (owner, 2026-11-22); between them how
+  duel's card, nor in its dialogs, is a link: a profile opens from the friends' list; between them how
   it stands: „Твой ред“ or „Чакаш“ (quiet) over „още 6 дни“; a played one's score, a heavy numeral („8:6“), over its
   end as a chip, told apart at a glance by fill and line, never red or green („✓ Победа“ filled in ink, „Загуба“
   outlined and quiet, „Равенство“ outlined in ink); one that ran out „Изтече“ alone. Under the two, of a game played to
@@ -223,17 +219,16 @@ places it in columns, never with `order`: `contrast.test.ts` forbids it; `e2e/la
   своята игра.“ once its first question was shown, „Ти: 810 точки“ while waiting, why it ran out („Иво не го изигра
   навреме.“), an even duel „Равенство“ and nothing more (points
   alone decide it). A duel the player's to play has „Играй“ at its foot, a link to its
-  game and the card's one action (the card itself leads nowhere, owner, 2026-11-22), ringed in ink and filled, the
+  game and the card's one action (the card itself leads nowhere), ringed in ink and filled, the
   page's action. Once the player's own game in it is played (one waiting for the friend, one played), the card opens
   its questions' dialog, on any day: a button laid over the whole card (`.duel-card-open`),
   with nothing on it to say so; under a pointer, or reached by the keyboard, its line lights; a screen reader hears
   „Въпросите от дуела с Иво“. At large text (`.tight`) the two are under each other, each a row. No „Реванш“: a new
   duel starts from the friend's row. Nothing ringed but the duel to play, no time on any of it: time never counts.
-  Every duel the player has to play is in one stack, whoever sent it (owner, 2026-11-22), in the order they were
+  Every duel the player has to play is in one stack, whoever sent it, in the order they were
   challenged: the first on top, its card whole, the edges of one or two more under it, each a little narrower, as
-  sheets lie in a stack (`.duel-pile`), and no list of them: one is played at a time, and the next comes up (owner,
-  2026-11-25: „Виж всички“ and its dialog, removed on 23 Nov, stay removed; the first challenged plays first, fair to
-  whoever waited longest).
+  sheets lie in a stack (`.duel-pile`), and no list of them: one is played at a time, and the next comes up (the first
+  challenged plays first, fair to whoever waited longest).
   A duel named in the address (`?duel=<id>`: its game just ended, or an old link to its page) is first in its group,
   brought into sight, and its result lands there once (`feel.duel`: the marks fill pair by pair, the score counts
   up, the chip lands with the end's sound), never again. The record between two is the friend's row's, never a duel's. Friends are added in one field under „Добави приятел“, „име или
@@ -413,7 +408,7 @@ colour but `#fff` and `#16132b` on a chapter's colour (which are the same in bot
   outline in the deep colour; on a sheet (its own colour, often) a 2px ink rim (`.rimmed`), and a filled seal there a
   lighter disc of its colour, so Бележка, a thin open ring, shows the sheet through it and Страница doesn't. A
   player's seals are on their profile („Печати“) and in their Алманах, never beside their name nor on their avatar
-  (the owner, 2026-11-22: a face, nothing over it). The word is the Алманах's, Профил's and a rank-up's. A seal's
+  (a face, nothing over it). The word is the Алманах's, Профил's and a rank-up's. A seal's
   reward is the seal itself: it unlocks nothing.
 - **The ladder** (`ladder()`, `.ladder`): a chapter's six ranks in a row, each its seal and name; the one reached ringed
   in ink, its name heavy; those to come faded (with large text, two rows of three). On a rank-up. Six equal
@@ -544,7 +539,7 @@ to show it whole; nothing over the question.
 
 ## Motion
 
-- **At most 400ms an animation;** two big moments (DECISIONS.md): a best rank risen (the seal set large, `rankup`)
+- **At most 400ms an animation;** two big moments: a best rank risen (the seal set large, `rankup`)
   and ten of ten (the mark drawn petal by petal); on the rare day both come, both show, each told as it is. A right answer pops (360ms, to 1.04), a wrong one shakes once (320ms, 4px); an
   answer comes into place in one movement (240ms, `settle`); a pip lands (200ms).
 - **A result lands, once** (`feel.ts`): the tiles fill one by one with a pluck on the scale for each right one, and
@@ -620,7 +615,7 @@ Look at all of them together after changing one: 200, 64, 40 and 32px, by day an
 - **Standard Bulgarian,** to one player with „ти“, short plain sentences, gender-neutral („ако броят още те чака“).
   Bulgarian words, not Russian ones, and not loanwords where a Bulgarian word is in common use (`language.test.ts`).
 - **Buttons are verbs:** „Започни“, „Продължи“, „Напред“, „Сподели“, „Играй 10 въпроса“.
-- **The nouns are a closed list** (DECISIONS.md): Брой, точки, близо, тема, Алманах (глави, факти, мастило), печат, игра
+- **The nouns are a closed list:** Брой, точки, близо, тема, Алманах (глави, факти, мастило), печат, игра
   по тема, приятели, класация, дуел, споделяне, профил, напомняне. What questions are about is a „тема“; „глава“ only
   in the Алманах itself („Глава 1“ over a chapter's name), never out of the book (`language.test.ts`). A rank's six names are the
   seal's states; „звание“ is not a word the game uses.

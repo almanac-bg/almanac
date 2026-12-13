@@ -6,8 +6,7 @@ import { type Browser, expect, type Locator, type Page, test } from "@playwright
 import { bankQuestions, type Q } from "./bank.ts";
 
 let owned = 0;
-/** `name` as one player's alone: a number after it that no other player of the run has (a name is one player's:
- * DECISIONS.md, and every test, in every engine, plays on one server), the name cut to fit the 30 a name may have. */
+/** `name` as one player's alone: a number after it that no other player of the run has (a name is one player's, and every test, in every engine, plays on one server), the name cut to fit the 30 a name may have. */
 export function own(name: string): string {
   const n = ` ${test.info().workerIndex * 1000 + ++owned}`;
   return name.slice(0, 30 - n.length) + n;

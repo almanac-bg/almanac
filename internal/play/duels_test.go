@@ -437,7 +437,7 @@ func TestDuelTheOtherAsFarAsYouGo(t *testing.T) {
 	}
 }
 
-// A friend has a week to play a duel sent to them (DECISIONS.md, „The direction“): open for six days and a half, gone
+// A friend has a week to play a duel sent to them: open for six days and a half, gone
 // past seven.
 func TestDuelWaitsAWeek(t *testing.T) {
 	if DuelFor != 7*24*time.Hour {

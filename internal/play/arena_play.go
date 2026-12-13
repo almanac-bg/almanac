@@ -43,8 +43,7 @@ import (
 // after; the match goes on for the others. One out and done watching (finish) is told what's decided so far while
 // another person still plays; with nobody left in it, the rest is played out at once.
 
-// arenaNames are the names the server's players go by: abstract words, never a person's name (the owner, 9 Dec 2026:
-// ten made-up „Мария“ beside the people read as fakes), one word each, no numbers. No two seats of a match share one,
+// arenaNames are the names the server's players go by: abstract words, never a person's name (ten made-up „Мария“ beside the people read as fakes), one word each, no numbers. No two seats of a match share one,
 // and none goes by a name a player has (arenaFreeNames).
 var arenaNames = []string{
 	"Енигма", "Зенит", "Ефир", "Призма", "Вектор", "Парадокс", "Хоризонт", "Спирала", "Фрактал", "Мираж",
@@ -503,7 +502,7 @@ func arenaWait(people int, about bool) time.Duration {
 
 // free is the seat a person joining at `at` (ms after the room opened) takes: the first that no one has sat in yet
 // (a simulated one still to come); with none, the simulated seat that sat last, which makes room for them (the
-// server's players give way to people, the owner, 8 Dec); -1 when all twenty are people.
+// server's players give way to people); -1 when all twenty are people.
 func (m *arenaMatch) free(at int64) int {
 	if i := slices.IndexFunc(m.Seats, func(s arenaSeat) bool { return s.Match == 0 && s.Sat > at }); i >= 0 {
 		return i
@@ -702,7 +701,7 @@ func (g *Game) ArenaStart(ctx context.Context, userID int64, seated []string, fa
 		if r == nil {
 			// a new room: alone, it starts soon; with someone else on the front page, it waits for them, and those the
 			// front page showed sit no more than half of it at once, the rest over the wait: a room that waits fills as
-			// it does, never full from the first moment (the owner, 8 Dec)
+			// it does, never full from the first moment
 			var about bool
 			if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM arena_players p WHERE p.looked > ? AND p.user_id <> ?
 				AND NOT EXISTS (SELECT 1 FROM arena_matches m WHERE m.user_id = p.user_id AND m.ended IS NULL))`,

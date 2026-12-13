@@ -1,4 +1,4 @@
--- The streak forgives up to two missed days a week (the owner's call, 2026-11-20: DECISIONS.md „The direction“), held
+-- The streak forgives up to two missed days a week, held
 -- out at one for a tenth of the players who come in during its window (play/runs.go, StreakHoldout), with its own
 -- salt: from its first whole day (tomorrow, in Bulgaria: UTC+3 from April to October, UTC+2 the rest, as the other
 -- migrations tell Bulgaria's day) for eight weeks, the time a change has to beat its hold-out; its measure, said in

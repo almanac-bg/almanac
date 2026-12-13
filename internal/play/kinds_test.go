@@ -7,7 +7,7 @@ import (
 	"github.com/almanac-bg/almanac/internal/bank"
 )
 
-// „Подсказки“ are dealt (DECISIONS.md, „Points“): one in every day's issue, in the medium band, and in chapter games
+// „Подсказки“ are dealt: one in every day's issue, in the medium band, and in chapter games
 // and duels by turns with the split (sharedKinds).
 func TestCluesDealt(t *testing.T) {
 	w := setup(t)

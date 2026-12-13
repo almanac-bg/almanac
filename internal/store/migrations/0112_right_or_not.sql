@@ -1,5 +1,5 @@
 -- What the direction audit (21 Nov 2026) found left over from points, races and tones, gone:
---   - An order is right or not (DECISIONS.md, „The direction“: „близо“ is the number's alone): the orders answered so
+--   - An order is right or not („близо“ is the number's alone): the orders answered so
 --     far are worth 1 or 0, as they're graded now, so that none reads as close anywhere (a recording's marks, a
 --     day's tiles).
 --   - A run keeps no time of its own (runs.ms: time never counts), nor the duel it was played in (runs.opponent,

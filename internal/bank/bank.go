@@ -84,7 +84,7 @@ func (b *Bank) InCategory(category string) []Question {
 	return out
 }
 
-// Playable is whether a question may be dealt: not retired. Every kind is dealt (DECISIONS.md, „Points“).
+// Playable is whether a question may be dealt: not retired. Every kind is dealt.
 func Playable(q Question) bool { return !q.Extra().Retired }
 
 // Live lists the questions that may be dealt (Playable), of the category and type asked ("" for any).

@@ -1,4 +1,4 @@
--- No points (the owner's call, 2026-11-20: DECISIONS.md „The direction“): a game's score is its right answers, and a
+-- No points: a game's score is its right answers, and a
 -- close answer counts as not right. Between the same right answers a board, and a duel, go by how close the hard number
 -- came (runs.closeness: its score, in thousandths), then by the hardest right answer (runs.hardest: a bit for each right
 -- answer by its place, the tenth's the highest), then by time (play/board.go, tiebreak). The games played so far get
