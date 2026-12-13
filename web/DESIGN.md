@@ -510,7 +510,7 @@ to show it whole; nothing over the question.
   at its end; match, two columns from their tops, the left lettered А–Г and a right one joined taking its left one's
   letter (never colour), each letter on its cell's edge where the line joins it (with few words to a line, one column
   over the other, the letters beside the words, no lines); split, a card sent left or right, each group's arrow beside
-  its name; clues, each with what a right answer is worth by it (100, 60, 30), all three in their place from the start, each as tall as it will be (one to come shows its worth and „след 10 с“ there,
+  its name; clues, each with what a right answer is worth by it (`bank.ClueWorth`), all three in their place from the start, each as tall as it will be (one to come shows its worth and „след 10 с“ there,
   quiet), coming out in it as their time does, so nothing moves; number, typed on the game's own pad (keys
   44px at the least; with large text what's typed stays in sight under the head), answered as what was said, the
   answer (not again where it was spot on), and both on a scale with its key (the answer a filled square; „ти,

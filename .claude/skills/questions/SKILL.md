@@ -85,15 +85,16 @@ from it. Nothing goes into the bank unchecked, and every rule below holds for ev
   question is labelled for what Bulgarian players know (below), and batches are written by the day's runway.
 - **The kinds are choice (with pictures), true-or-not, number, order (four items, all dealt), match, split and
   clues („Подсказки“).** Clues were off from 2026-11-23 and came back on 2026-12-11 with points (DECISIONS.md,
-  „Points“): a right answer is 100 at the first clue, 60 at the second, 30 at the third, so a clue is worth waiting
+  „Points“): a right answer is worth less at each clue that comes out (`bank.ClueWorth`), so a clue is worth waiting
   for, and the day has one medium clue question. Every kind is dealt: there is no switch to turn one off.
 - **Points, not right or wrong:** a right answer is 100; an order, a match and a split pay each item or pair in place,
-  a number pays by its closeness over the whole tolerance. „Вярно“ (ink, mastery) is still all in place, or a number
+  a number pays in steps by how close it is (DECISIONS.md, „Points“, has every kind's). „Вярно“ (ink, mastery) is still all in place, or a number
   within a fifth of its tolerance. So a puzzle with one hard item is fair now: it costs that item's share, not the
   question.
 - **Kinds: 50% choice, 15% true-or-not, 10% number, 7.5% order, 7.5% match, 5% split, 5% clues** of the kinds dealt,
   scaled to add up to all (`bank.TypeMix`: about 47.6 / 14.3 / 9.5 / 7.1 / 7.1 / 4.8 / 4.8%), in every category, close
-  to what the game draws (a run of ten has four or five choices and one of each other kind), so that no kind runs out
+  to what the game draws (a day has six choices, a true-or-not, a number, clues and one puzzle; a chapter's game five
+  choices, a true-or-not, an order, a match, a number, and a split or clues), so that no kind runs out
   long before the others. `bank check` shows each category's kinds against it.
 - **The bank grows by the day's runway** (the owner's rule since 15 Nov 2026, in place of "fully balanced, always"):
   the day spends its places at its own pace — one easy choice with a picture, one medium choice with a picture (while
@@ -291,8 +292,8 @@ By type:
 - **`truefalse`:** the text is a statement ending with a period, and `answer` is `true` or `false`. Write about as
   many false ones as true, each false by one clear fact, not by a trick of wording. **A false statement's fact starts
   with what is true** („Монако граничи с Италия.“ — „Монако граничи по суша само с Франция…“), then the rest.
-- **`clues`:** „Подсказки“ (off 2026-11-23, on again since 2026-12-11; 100, 60 or 30 points by the clue the
-  answer came at, the clues ten seconds apart). The text asks what to name („Кой е този човек?“, „Коя е тази държава?“), three `clues`
+- **`clues`:** „Подсказки“ (off 2026-11-23, on again since 2026-12-11; points by the clue the answer came at,
+  `bank.ClueWorth`, the clues ten seconds apart). The text asks what to name („Кой е този човек?“, „Коя е тази държава?“), three `clues`
   (each at most 110 characters, a sentence ending with a period), `answer` and three `wrong` like a choice. The clues
   go from the hardest to the easiest: the first one only an expert knows, the second narrows it to a well-read
   person, the third gives it to almost anyone who knows the subject at all. Every clue is true of the answer only, and
