@@ -25,7 +25,7 @@ import type {
   View,
 } from "./types.ts";
 
-/** Runs a step of an answer's showing `ms` after its first (DESIGN.md, Motion), or at once. */
+/** Runs a step of an answer's showing `ms` after its first, or at once. */
 export type Stage = (ms: number, step: () => void) => void;
 
 /** An answer shown all at once: in a review, in a game played with others, with less motion. */
@@ -201,7 +201,7 @@ export function answerWords(view: View, reveal: Reveal): string {
 }
 
 /** The least a question's picture is drawn at, however little room the screen has: still a picture to look at (a
- * short phone, twice the text, scrolls rather than shrink it to a stamp: DESIGN.md, Play). */
+ * short phone, twice the text, scrolls rather than shrink it to a stamp). */
 const pictureFloor = 120;
 
 /** The picture over a question. While it's asked (fit), it's kept low enough that the question, the picture and the
@@ -535,7 +535,7 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
             ),
       ]);
       // Everyone's guesses, gone over (a review's): they take their room at once, and show on their beat. In a game
-      // the scale is enough, and how everyone did is said under the verdict (DESIGN.md, Play).
+      // the scale is enough, and how everyone did is said under the verdict.
       const guesses = reveal.crowd?.guesses;
       if (!guesses || !display) return;
       const all = spread(guesses, answer, mine, view);

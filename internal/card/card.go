@@ -63,7 +63,7 @@ type Card struct {
 	Points int
 }
 
-// The day's colours (web/DESIGN.md).
+// The day's colours.
 var (
 	page = color.RGBA{0xf3, 0xf4, 0xfa, 0xff}
 	ink  = color.RGBA{0x16, 0x13, 0x2b, 0xff}

@@ -1,4 +1,4 @@
-// Профил: who you are in the game, in its budget's order (DESIGN.md, Places): your avatar (a tap on it, its pencil on
+// Профил: who you are in the game, in its budget's order: your avatar (a tap on it, its pencil on
 // it, opens the animals on a sheet: screens/avatar.ts), your name and tag, as
 // another's page has them; your seals, one list, a row a chapter with its rank, its progress to the next and its ink, the
 // most ink first, the book's whole ink beside „Печати“; and Настройки, last. One column, on a big screen too. A guest

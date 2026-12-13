@@ -1,4 +1,4 @@
-// The game speaks Bulgarian (CLAUDE.md): no letter Bulgarian doesn't have, none of the Russian words that have slipped
+// The game speaks Bulgarian: no letter Bulgarian doesn't have, none of the Russian words that have slipped
 // in before, and none of the loanwords a Bulgarian word says as well, in anything a player may see — the client, the
 // server's texts and mails, the sample bank.
 import assert from "node:assert/strict";
@@ -104,7 +104,7 @@ test("„глава“ is said only in the Алманах", () => {
 });
 
 /**
- * To one player, gender-neutral (web/DESIGN.md, Copy): never a past participle after „си“, which is a man's or a
+ * To one player, gender-neutral: never a past participle after „си“, which is a man's or a
  * woman's („си играл“, „си влязла“): „дните, в които броят на деня е изигран“, not „в които си играл броя на деня“.
  */
 test("no „си“ with a man's or a woman's participle", () => {
@@ -126,7 +126,7 @@ test("no „си“ with a man's or a woman's participle", () => {
 
 /**
  * A chapter's name is in quotes only right after the word „тема“ or „глава“ („тема „История““); standing alone it's
- * bare („Печат: История“, „Печатът на История“): web/DESIGN.md, Copy.
+ * bare („Печат: История“, „Печатът на История“).
  */
 test("a chapter's name is quoted after „тема“ or „глава“ and only there", () => {
   const name = String.raw`\$\{(?:chapterName|nameOf)\(`;
@@ -148,7 +148,7 @@ test("a chapter's name is quoted after „тема“ or „глава“ and on
 /**
  * „със“ before a word read starting with an с or a з („със Стефан Баторий“, „със звук“), „с“ before the rest: written
  * so in a fixed text, and through `withWord` (the client's lib/words.ts, the server's words.go) before a name, a number
- * or anything else that comes in (`${…}`, `{{…}}`, `%s`): DESIGN.md, Copy. A unit after a number („34,5 с срещу“)
+ * or anything else that comes in (`${…}`, `{{…}}`, `%s`). A unit after a number („34,5 с срещу“)
  * isn't the word.
  */
 test("„със“ before с and з, through withWord before what comes in", () => {

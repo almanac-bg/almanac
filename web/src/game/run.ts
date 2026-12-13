@@ -723,7 +723,7 @@ function question(
     problem.show(() => (p ? failure(p.err, p.retry ?? undefined, wayOut(p.err)) : null));
   });
 
-  // The answer shows in beats (DESIGN.md, Motion): the player's own answer judged, its sound and its pip; the right
+  // The answer shows in beats: the player's own answer judged, its sound and its pip; the right
   // one (if it wasn't theirs) and the verdict docked at the screen's foot;
   // how everyone else answered; the fact, and the way on. With less motion, all at once.
   const reveal = (res: Result, answer: Answer | null) => {
@@ -981,7 +981,7 @@ function shows(part: Child): void {
   if (part instanceof HTMLElement) part.classList.remove("unseen");
 }
 
-/** How the answer comes into place: the panel's and the page's one movement (DESIGN.md, Motion). */
+/** How the answer comes into place: the panel's and the page's one movement. */
 const settling = { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
 
 /** Brings the answer into place, its panel shown by `show`, in one movement. The panel comes under the answers (on a

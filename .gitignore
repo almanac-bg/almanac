@@ -20,3 +20,7 @@ node_modules/
 
 # A session's local scratch (mockups, notes): never in the public repo.
 /work/
+
+# What patch leaves beside a file it changed.
+*.orig
+*.rej

@@ -594,7 +594,7 @@ export function pictureCredit(c: Credit): Child {
   );
 }
 
-/** A player's name as a line holds it (DESIGN.md, Names): it breaks between its words first, each word held whole,
+/** A player's name as a line holds it: it breaks between its words first, each word held whole,
  * going to the next line whole where it fits there; only a word wider than its line breaks, at its syllables, with a
  * hyphen (a surname too), in either alphabet („Maximi-lian“). A word that follows the name (`after`: „ти“, an
  * @username) stays with its last syllable, never alone on a line (`.name-end`).

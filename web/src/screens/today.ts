@@ -365,7 +365,7 @@ export function today() {
     if (run?.done) return result(t, run, just, notices, load, shared?.day === t.day ? shared : null, sharerAsked);
     const first = !user.peek();
     const marks = run?.trail ?? [];
-    // Днес's budget (DESIGN.md): the issue and its action; on a big screen the issue's contents under them.
+    // Днес's budget: the issue and its action; on a big screen the issue's contents under them.
     return h(
       "section",
       { class: first ? "screen today first spread" : "screen today spread" },
@@ -536,7 +536,7 @@ function contents(t: Today): Child {
 /** How many a day's right answers are out of: all but those that count for nobody (Mark.void). */
 const outOf = (s: State) => s.total - (s.void ?? 0);
 
-/** The day played, as a page, in its budget's order (DESIGN.md, „The result“), the HTML's order too; the day's board
+/** The day played, as a page, in its budget's order, the HTML's order too; the day's board
  * last (dayBoard).
  *
  * Everything else (the questions and their facts) is in the questions' dialog (results.ts, reviewSheet), opened by
@@ -889,7 +889,7 @@ function tenthLine(questions: () => Reviewed[] | null): Child {
 /** Where the day's board looks: among the player and their friends, or at all of България. */
 type Among = "friends" | "all";
 
-/** The day's board, one card on the result (DESIGN.md, The result): „Класация“ and two tabs, Всички first, then
+/** The day's board, one card on the result: „Класация“ and two tabs, Всички first, then
  * Приятели. It opens among friends all the same, or on all България for a player with none yet (`among` keeps the
  * tab chosen while the result is open). Nothing until the day as it stands with the game played is here: before,
  * the board doesn't name its players to the player, nor show anyone's squares (play.FriendsBoard). */

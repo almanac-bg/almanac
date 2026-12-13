@@ -1,4 +1,4 @@
-// The look fits (DESIGN.md, Fit and Large text), held in one place: at a 320 × 568 phone, Safari's 375 × 600 and
+// The look fits, held in one place: at a 320 × 568 phone, Safari's 375 × 600 and
 // 390 × 664, and a 1366 × 900 laptop, at the usual text and at twice it (a phone's own setting), each screen looked at by day and by night:
 //
 // - Днес keeps its budget in the HTML's order and shows „Започни“ whole and high; the day's first question (its head
@@ -237,7 +237,7 @@ async function packed(page: Page): Promise<string[]> {
   });
 }
 
-/** On the smallest phone, where the page may scroll (DESIGN.md, Play): what answers a question starts in sight (its
+/** On the smallest phone, where the page may scroll: what answers a question starts in sight (its
  * first answer, row, cell or key whole on the first screen, under the head), and a picture over a question is still a
  * picture (120px tall at the least), at every size. */
 async function startsInSight(page: Page, scrolls: boolean): Promise<string[]> {
@@ -318,7 +318,7 @@ async function brokenWords(page: Page, selector: string): Promise<string[]> {
 
 /** The long words of players' names in `selector` broken anywhere but at a syllable, where a hyphen shows (a soft
  * hyphen: ui.ts, nameWords), in either alphabet („Maximilia / n“ once); or at figures, which no syllable saves (a name
- * ending in a year: DESIGN.md, Names). */
+ * ending in a year). */
 async function offSyllable(page: Page, selector: string): Promise<string[]> {
   return page.evaluate((selector) => {
     const out: string[] = [];
@@ -471,7 +471,7 @@ for (const size of sizes)
         ...(laptop ? { isMobile: false, hasTouch: false } : {}),
       });
       const big = text !== 100;
-      // The smallest phone: the page may scroll there (DESIGN.md, Play).
+      // The smallest phone: the page may scroll there.
       const small = size.width < 375;
 
       test("Днес, the day's first question and its result, and a new player's places", async ({ page }) => {
@@ -485,7 +485,7 @@ for (const size of sizes)
         await settled(page);
         const today = await byDayAndNight(page, async () => {
           const out = await sideways(page);
-          // The budget (DESIGN.md, Днес): the issue, then its action; nothing else.
+          // The budget: the issue, then its action; nothing else.
           const parts = await page.locator("section.today > *").evaluateAll((all) =>
             all
               .filter((el) => (el as HTMLElement).offsetParent !== null || el.childElementCount)
@@ -817,7 +817,7 @@ for (const size of sizes)
 /** Where the page landed for an answer with large text on a phone (the panel under the answers, „Напред“ stuck at
  * the screen's foot over what scrolls under it): the head's foot between two parts, never across one; the verdict
  * under the head; the fact's first line whole over „Напред“'s foot (its fade with it), or, where the verdict and what
- * it says leave no room for it, the fact whole under the foot, a scroll away (DESIGN.md, Play). */
+ * it says leave no room for it, the fact whole under the foot, a scroll away. */
 async function landed(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
@@ -850,7 +850,7 @@ async function landed(page: Page): Promise<string[]> {
  * nothing over the answers (the panel under them, never across a row: a docked panel cut them); the verdict in sight
  * over „Напред“; the page moved no further than to show the fact's first two lines over it, or on to the edge of
  * what the head would cut there; never a scrap of the sheet, the picture or a row left under the head's foot
- * (DESIGN.md, Play). */
+ *. */
 async function answerInPlace(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
@@ -1083,7 +1083,7 @@ test("Настройки' three-way switch: every choice on one line, on a 320px
 // as wide: never a phone's page stretched from edge to edge. (A laptop with the browser's text at twice its size is the
 // same case, its media queries counted in that text; a style on the page, as textAt sets it, doesn't move them.)
 // „Подсказки“: every clue has its place from the start, as tall as it will be, so the next coming out moves nothing:
-// not the clues over it, not the options under them (DESIGN.md, Play). The longest clues question, on a narrow phone
+// not the clues over it, not the options under them. The longest clues question, on a narrow phone
 // and on a laptop.
 for (const viewport of [
   { width: 320, height: 568 },

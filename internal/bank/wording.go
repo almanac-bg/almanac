@@ -51,7 +51,7 @@ func ruleEnding(q Question) []string {
 }
 
 // plural is a question that speaks to more than one player, or formally („Довършете“, „Подредете“): the game says
-// „ти“ to one player (web/DESIGN.md).
+// „ти“ to one player.
 var plural = regexp.MustCompile(`^(?:Довършете|Подредете|Свържете|Посочете|Изберете|Разделете|Отгатнете|Познайте|Кажете|Намерете|Определете)(?:[^\p{L}]|$)`)
 
 func ruleAddress(q Question) []string {
