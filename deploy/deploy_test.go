@@ -595,13 +595,13 @@ func TestBackCutOff(t *testing.T) {
 	}
 }
 
-// Going back below a migration by hand, as CLAUDE.md's steps (Production) do it, their commands run here: the mark
+// Going back below a migration by hand, as the README's steps („Връщане под миграция“) do it, their commands run here: the mark
 // holds the newer release back from CI, and every release that brings its migration unchanged; and with the older one
 // linked first, an older one that fails has nothing to go back to, so the newer one never starts on the copy. A step
 // that can't do its part does nothing: no mark without migrations to hold back, nothing moved without the copy.
 func TestBackBelowAMigrationByHand(t *testing.T) {
 	t.Parallel()
-	src, err := os.ReadFile("../CLAUDE.md")
+	src, err := os.ReadFile("../README.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -623,7 +623,7 @@ func TestBackBelowAMigrationByHand(t *testing.T) {
 			out, err := m.command(filepath.Join(m.root, "step.sh")).CombinedOutput()
 			return string(out), err
 		}
-		t.Fatalf("CLAUDE.md has no step with %s", has)
+		t.Fatalf("README.md has no step with %s", has)
 		return "", nil
 	}
 	step := func(t *testing.T, m *machine, has string) string {

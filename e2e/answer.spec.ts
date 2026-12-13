@@ -105,7 +105,7 @@ async function inSight(page: Page): Promise<void> {
 
 /** Where the fact ended, on a phone: its first line in sight in the panel, not under „Напред“ nor below the screen;
  * or, where the player's row and the right one leave it no room, those two right under the head: the page moved as far
- * as it may (DESIGN.md, The answer). On a phone on its side the answers' shares can do that: a pick's „ти“, share and ✕
+ * as it may. On a phone on its side the answers' shares can do that: a pick's „ти“, share and ✕
  * on the line under its name where they don't fit beside it, and „Без отговор“ under the answers (a wrong pick of two
  * lines alone leaves the room: its „ти“ and ✕ beside the last, below). */
 async function factInSight(page: Page): Promise<void> {

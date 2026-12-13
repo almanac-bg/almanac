@@ -33,7 +33,6 @@ internal/backup  копията на базата в R2
 internal/server  HTTP: API, страницата на приложението, файловете
 deploy           услугата и скриптовете на сървъра
 web/src          клиентът: lib/ (DOM, сигнали, рутер), game/ (въпросите, играта), screens/, ui.ts, fonts/
-web/DESIGN.md    дизайнът: правилата (стойностите са в web/src/app.css)
 e2e              играта в истински браузъри (Playwright)
 bank/sample      публична извадка от въпросите (истинските са частни)
 ```
@@ -72,7 +71,7 @@ go run ./cmd/almanac bank check -sample bank/sample   # извадката
   програмата само с подписа на издаването. Версия, която носи промени в базата (миграции), първо я копира (`before-vX.Y.Z.db`);
   ако новата версия не отговори до три минути или спре в следващите две, се връща предишната, с базата отпреди нея.
   Същата команда с по-стара версия връща назад; към версия с по-малко второ число — само на ръка, по стъпките в
-  `CLAUDE.md` („Production“), защото базата трябва да се върне отпреди миграцията. Версия, която вече работи, не се пипа,
+  „Връщане под миграция“ (долу), защото базата трябва да се върне отпреди миграцията. Версия, която вече работи, не се пипа,
   затова след всяко сливане GitHub иска последното издание и пускане, което не е минало, се опитва отново.
 - Промените в `deploy/` стигат до сървъра само на ръка, както ги слага `deploy/setup.sh`; дотогава GitHub отбелязва
   пускането като неуспешно.
@@ -216,6 +215,54 @@ Stack):
   `"mail":"failing"`, когато пощата не излиза: втори монитор на същия адрес, който вдига тревога, ако ги съдържа, хваща и
   тях.
 - **Копията**: `BACKUP_HEARTBEAT` се вика след всяко копие (на 15 минути); мониторът вдига тревога, ако не го чуе час.
+
+### Връщане под миграция
+
+Going back to an older minor (vOLD) from the version live now (vNEW) puts the database back as it was before the
+migration: by hand, as root, in this order and no other. A copy put in beside the database's `-wal` comes out corrupt
+while health says `ok`, and the newer program, started on the copy, migrates it again.
+
+0. It loses every game played since that release: fix forward instead, unless the migration destroyed data.
+1. Before stopping anything, the older program reads the live bank, or there is no going back below the bank (it
+   says „the server would not play this bank“: fix forward):
+
+   ```bash
+   setpriv --reuid=almanac --regid=almanac --clear-groups /usr/local/lib/almanac/almanac-vOLD bank check /srv/almanac-bank
+   ```
+2. Mark vNEW as deploy.sh marks a release that failed migrating: CI then deploys neither it nor any release that
+   brings its migrations unchanged (else the next merge puts it back, and it migrates the copy again). It prints the
+   mark: a line why, and a `migration <sha>  <name>` line for each migration vNEW has and vOLD hasn't; or, marking
+   nothing, why to stop. Stopping after it, before step 5 (a step fails, or you fix forward), take the mark away, or
+   with vNEW live nothing does, and CI refuses its migrations for good: `rm /var/lib/almanac-deploy/unhealthy-vNEW`.
+
+   ```bash
+   v() { setpriv --reuid=almanac --regid=almanac --clear-groups /usr/local/lib/almanac/almanac-$1 migrations; }
+   mark=/var/lib/almanac-deploy/unhealthy-vNEW
+   if ! v vOLD >/run/had || [ ! -s /run/had ]; then echo "stop: vOLD can't list its migrations"
+   elif ! v vNEW >/run/has; then echo "stop: vNEW lists no migrations"
+   elif ! grep -vxFf /run/had /run/has >/run/new; then echo "stop: no migration between: almanac-deploy vOLD"
+   else mkdir -p "${mark%/*}" && { echo "vNEW went back by hand at $(date -u '+%Y-%m-%d %H:%M UTC'): WHY"
+     sed 's/^/migration /' /run/new; } >"$mark" && cat "$mark"; fi; rm -f /run/had /run/has /run/new
+   ```
+3. `systemctl stop almanac.socket almanac`.
+4. The database aside with its log, the copy in its place (`before-vX.Y.Z.db` of the first release after vOLD that
+   brought a migration; the two latest are kept, older ones are in the backups), and vOLD linked: a failed step 5 then
+   has nothing to go back to (deploy.sh goes back to the version linked, and vNEW would migrate the copy again):
+
+   ```bash
+   cd /var/lib/almanac && ls before-vX.Y.Z.db && f=failed-by-hand-$(date -u +%Y%m%dT%H%M%SZ).db &&
+     mv almanac.db "$f" && { [ ! -e almanac.db-wal ] || mv almanac.db-wal "$f-wal"; } && rm -f almanac.db-shm &&
+     mv before-vX.Y.Z.db almanac.db && ln -sfn /usr/local/lib/almanac/almanac-vOLD /usr/local/bin/almanac
+   ```
+5. `almanac-deploy vOLD`: it starts the older program on the copy. Never start the socket or the service before it,
+   nor ever while vNEW is linked over the copy. If it fails before the restart („not taken“, „not deployed“), nothing
+   started: fix that, run it again. If vOLD started and isn't healthy („nothing to go back to“), `systemctl stop
+   almanac.socket almanac`; then fix it and `systemctl start almanac.socket almanac`, or go back up: step 4 the other
+   way (the copy aside with its `-wal`, `failed-by-hand-….db` and its `-wal` back as `almanac.db`), then
+   `almanac-deploy vNEW` (by hand it goes out marked, and its mark goes once it's healthy).
+6. The fix goes forward, in a new release: CI refuses every one that brings any marked migration unchanged
+   (`TestBackBelowAMigrationByHand`), so it changes each of them (from a vOLD several migrating releases back, the
+   mark has them all) or goes out by hand; the mark goes once a release that has run them all is live and healthy.
 
 ## Лиценз
 

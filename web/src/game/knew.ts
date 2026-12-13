@@ -1,6 +1,6 @@
 // How the player's friends did with each of the day's questions, in its questions gone over (results.ts, reviewSheet:
 // play.FriendsOn): the words, apart from how they're drawn. „Знаят“ is said as the game counts it, right answers only:
-// a „близо“ on the number isn't one, and the words say „позна“, never „знае“ (DESIGN.md, Copy).
+// a „близо“ on the number isn't one, and the words say „позна“, never „знае“.
 
 import { listWords } from "../lib/words.ts";
 

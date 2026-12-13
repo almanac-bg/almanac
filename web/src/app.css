@@ -1,7 +1,7 @@
 /* АЛМАНАХ: a bright almanac. A game, bright and alive: each chapter its
    colour, always with its glyph; the almanac's forms (the issue's coloured sheet and its turned corner, ink and grey
    in the book), never a paper texture; right and wrong carried by shape and fill, never by colour alone; one obvious
-   action per screen. The tokens are at the top; every colour below is one of them. The rules: web/DESIGN.md. */
+   action per screen. The tokens are at the top; every colour below is one of them. */
 
 /* ---- Fonts: our own files (the CSP allows no others, and players' browsers ask no one else for anything). Each
    face is two files (web/src/fonts/subset.sh, whose ranges these are, word for word): one with all a page of
@@ -146,7 +146,7 @@
     --radius-full: 999px;
     --font-sans: "Sofia Sans", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
     --font-numeral: "Sofia Sans Extra Condensed", "Arial Narrow", "Sofia Sans", sans-serif;
-    /* Text under the body's size has three looks, each a role (DESIGN.md, Type; type.test.ts holds them): a sentence
+    /* Text under the body's size has three looks, each a role: a sentence
        that says something under a thing, a short label, and the fine print of a compact card. */
     --t-note: 600 0.875rem / 1.4 var(--font-sans);
     --t-label: 700 0.875rem / 1.3 var(--font-sans);

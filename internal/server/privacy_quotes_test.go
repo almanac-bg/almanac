@@ -14,7 +14,7 @@ import (
 	"github.com/almanac-bg/almanac/internal/store"
 )
 
-// The privacy page is a promise (CLAUDE.md: privacy is what the page says), and it quotes numbers the code keeps:
+// The privacy page is a promise (privacy is what the page says), and it quotes numbers the code keeps:
 // each is pinned here to the value the page was written for, beside the words that say it (in words or in digits).
 // A constant changed fails this with the page's phrase to edit; the phrase edited, with the constant to check.
 func TestPrivacyQuotesTheCode(t *testing.T) {

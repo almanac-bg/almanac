@@ -296,7 +296,7 @@ function land(card: HTMLElement, d: DuelView): void {
 }
 
 /** One of the player's two groups of duels in Приятели (`which`: „Чакащи дуели“, „Завършени дуели“), under its
- * heading, or nothing while it's empty; what each holds and in what order is DESIGN.md's („Places“: Приятели). The
+ * heading, or nothing while it's empty. The
  * one named in the address (`top`: just played, or an old link to it) is first in its own, what its game brought
  * under it (`under`: game/news.ts), its result landing once, brought into sight once a visit (`sight`: one object for
  * the visit, marked done). */

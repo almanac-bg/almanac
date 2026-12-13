@@ -1,4 +1,4 @@
-// Алманах, one of the three places: the player's book (DESIGN.md, Places). Its head — whose book it is, what ink and
+// Алманах, one of the three places: the player's book. Its head — whose book it is, what ink and
 // grey mean — then its chapters, each a card in its colour with its seal as the badge and its ink („22 с мастило“),
 // in their numbers' order. A chapter (/almanac/<chapter>) is its head
 // on its sheet (the seal, its ink, the rank and the way to the next), „Игра по тема“, and its facts, ink and grey, the
@@ -362,7 +362,7 @@ export function chapter([id = ""]: string[]): Child {
       { class: "sect chapter-facts page-2" },
       h("div", { class: "sect-head" }, h("h2", null, "Фактите"), () => {
         const p = data();
-        // A count at zero is hidden (DESIGN.md, Copy); one fact has no order to name.
+        // A count at zero is hidden; one fact has no order to name.
         return p && (p.found > 0 || query().trim())
           ? h(
               "span",

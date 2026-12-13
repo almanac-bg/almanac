@@ -106,8 +106,7 @@ and the lock removed. A lock left behind holds the next batch up for a day.
 11. **Tell the owner,** in a few lines: how many went in, the runway before → after, how many the checks dropped and
    the worst they caught, what was fixed in older questions and how many players' reports, the sample's count, a
    handful of the new questions (question → answer), and the report's path.
-12. **Clean up:** remove the lock and `<batch>` (its record is in the bank's commit now), and anything else of yours
-    (CLAUDE.md, "Leave the machine as you found it").
+12. **Clean up:** remove the lock and `<batch>` (its record is in the bank's commit now), and anything else of yours.
 
 ## When it goes wrong
 
