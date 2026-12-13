@@ -181,6 +181,10 @@ test("the reminder by mail turned on from Настройки says the game is ke
     `Готово. Играта ти е запазена с имейла ${email}. Влизай с него на всяко устройство. Ще ти напомняме по имейл, ако броят още те чака.`,
   );
   await expect(mail.getByRole("switch", { name: "Напомняне по имейл" })).toHaveAttribute("aria-checked", "true");
+  // Switched off again: the switch says how it is, and the words that it's on go.
+  await mail.getByRole("switch", { name: "Напомняне по имейл" }).click();
+  await expect(mail.getByRole("switch", { name: "Напомняне по имейл" })).toHaveAttribute("aria-checked", "false");
+  await expect(mail.getByText("Ще ти напомняме по имейл")).toHaveCount(0);
 });
 
 const messengerOnAndroid =

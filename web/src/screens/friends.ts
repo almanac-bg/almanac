@@ -172,6 +172,7 @@ function page(): Child {
   const drop = (r: Request, at: "list" | "sent" = "list") =>
     act(async () => {
       await api("DELETE", `/api/friends/requests/${r.id}`);
+      if (at === "sent") adder.quiet();
       await load();
     }, at);
   // A duel with a friend: started (theirs to play once the player has), and played on its page.
@@ -315,7 +316,7 @@ function page(): Child {
         "section",
         { class: "sect friends-add" },
         h("div", { class: "sect-head" }, h("h2", null, "Добави приятел")),
-        adder,
+        adder.form,
       ),
       () => {
         const out = data()?.requests.out ?? [];
@@ -352,7 +353,7 @@ function page(): Child {
  * player's own tag, for a friend to add them by. A request by email is seen only by a player with that address, in
  * the game: no letter goes to it (privacy: one player can't have the game mail a stranger). So it says so, and offers
  * what does bring someone who doesn't play yet: today's issue and the player's username, shared (invite). */
-function addFriend(reload: () => Promise<void>): Child {
+function addFriend(reload: () => Promise<void>): { form: Child; quiet: () => void } {
   const to = signal("");
   const busy = signal(false);
   const note = signal<{ text: string; bad?: boolean; invite?: boolean } | null>(null);
@@ -366,7 +367,7 @@ function addFriend(reload: () => Promise<void>): Child {
     sent.set(r === "copied" ? "Копирано." : typeof r === "object" ? r.text : "");
   };
   let field: HTMLInputElement | undefined;
-  return h(
+  const form = h(
     "form",
     {
       class: "add-friend",
@@ -446,6 +447,12 @@ function addFriend(reload: () => Promise<void>): Child {
       ];
     },
   );
+  // What was said of the last request goes once one is taken back: „Поканата до … е изпратена“ would no longer hold.
+  const quiet = () => {
+    note.set(null);
+    sent.set("");
+  };
+  return { form, quiet };
 }
 
 /** A friend: their name (with their @username only where another friend has the same name: `same`); under it the

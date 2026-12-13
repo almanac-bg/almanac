@@ -81,11 +81,13 @@ export async function turnOn(): Promise<string | null> {
 
 const denied = "Известията са забранени в браузъра. Можеш да ги разрешиш от настройките на браузъра за този сайт.";
 
-export async function turnOff(): Promise<void> {
+/** Stops this browser's notifications: the server told to forget them (`tell`; not once it has with the session, as
+ * after signing out), and the browser's subscription let go. */
+export async function turnOff(tell = true): Promise<void> {
   const reg = await navigator.serviceWorker.getRegistration("/");
   const sub = await reg?.pushManager.getSubscription();
   if (!sub) return;
-  await api("DELETE", "/api/push", { endpoint: sub.endpoint }).catch(() => {});
+  if (tell) await api("DELETE", "/api/push", { endpoint: sub.endpoint }).catch(() => {});
   await sub.unsubscribe();
 }
 

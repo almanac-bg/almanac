@@ -169,6 +169,24 @@ test("a chapter, ten questions, a question reported, and ten more", async ({ pag
   await page.getByRole("button", { name: "Още десет въпроса" }).click();
   await expect(page.locator(".question-head")).toContainText("1 от 10");
 });
+test("ten more from a chapter's result, reloaded mid-game, go on with their question, not the last result", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  // Opened from its chapter (a page under the game), as a player does.
+  await page.goto("/almanac/history");
+  await page.getByRole("link", { name: "Играй 10 въпроса" }).click();
+  await playRun(page);
+  await page.getByRole("button", { name: "Още десет въпроса" }).click();
+  await expect(page.locator(".question-head")).toContainText("1 от 10");
+  await answer(page);
+  await moveOn(page);
+  await expect(page.locator(".question-head")).toContainText("2 от 10");
+  await page.reload();
+  await expect(page.locator(".question-head")).toContainText("2 от 10");
+  await expect(page.locator(".summary")).toHaveCount(0);
+});
+
 test("a chapter's count can be backed out of, or cut short", async ({ page }) => {
   await page.clock.install(); // the page's timers, run on at once instead of waited for
   await page.goto("/almanac/history");
