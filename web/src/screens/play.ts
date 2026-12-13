@@ -119,6 +119,8 @@ function run(r: Run): Child {
   // that page, or its entry marked, would be another page's.
   const life = lifetime();
   const start = async () => {
+    // The result the entry kept (release) is the last game's: a reload now comes back to the new one (tabRun).
+    if (entry().result) mark({ result: undefined });
     screen.show(starting);
     try {
       await player();

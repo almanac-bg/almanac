@@ -57,6 +57,28 @@ test("Профил: one list of seals, never chosen, none on the avatar; only an
     expect((await page.request.patch("/api/me/look", { data: { avatar: art } })).ok()).toBe(false);
 });
 
+test("Профил's seals are there when a tag changed in Настройки is saved on the way back to it", async ({
+  page,
+}, info) => {
+  const tag = `seals_${info.project.name.slice(0, 3)}${Date.now() % 100000}`;
+  await page.goto("/");
+  await ranked(page, 3);
+  await page.goto("/settings");
+  // The save as Настройки is left is done on the server, but its answer takes a moment: Профил opens with the old
+  // tag, which is no one's by then.
+  await page.route("**/api/me", async (r) => {
+    if (r.request().method() !== "PATCH") return r.continue();
+    const res = await r.fetch();
+    await new Promise((done) => setTimeout(done, 800));
+    await r.fulfill({ response: res });
+  });
+  await page.getByLabel("Потребителско име", { exact: true }).fill(tag);
+  await page.locator(".intro").getByRole("link", { name: "Профил" }).click();
+  await expect(page.locator(".me-tag")).toHaveText(`@${tag}`);
+  await expect(page.locator(".me-seals .seal-list .seal-row")).toHaveCount(10);
+  await expect(page.getByText("Още нямаш печат.")).toHaveCount(0);
+});
+
 test("Профил: the avatar is changed on a sheet, the one worn marked; a tap wears one, kept, and puts the sheet away", async ({
   page,
 }) => {

@@ -228,7 +228,7 @@ function account(): Child {
           h("strong", null, () => emailWords(user()?.email ?? "")),
           ".",
         ),
-        h("button", { class: "link tap", onclick: signOut }, "Излез"),
+        signOut(),
         signOutOthers(),
       ],
       () => [
@@ -330,6 +330,8 @@ function byMail(ask: () => boolean) {
     const was = prefs.peek();
     if (!was) return;
     error.set("");
+    // What the guest's ask said of turning it on is past once the switch is changed: the switch says how it is.
+    turning.set(false);
     now({ ...was, [kind]: on });
     try {
       now(await api<Prefs>("PATCH", "/api/mail/prefs", { kind, on }));
@@ -507,13 +509,32 @@ function deleteAccount(): Child {
       : h("button", { class: "link tap danger", onclick: () => asking.set(true) }, "Изтрий профила");
 }
 
-async function signOut() {
-  // This browser's notifications were the account's: they stop with it. The server forgets them with the session
-  // (account.SignOut); the browser lets go of its subscription here.
-  if (pushable()) await turnOff().catch(() => {});
-  await api("POST", "/api/auth/signout", {}).catch(() => {});
-  signedOut.set(true);
-  user.set(null);
+/** „Излез“, and under it why not, when the server didn't hear it (no line): the session it didn't end goes on, and a
+ * reload would find the player still in, so the page never says they're out. */
+function signOut(): Child {
+  const error = signal("");
+  const busy = signal(false);
+  const run = async () => {
+    busy.set(true);
+    error.set("");
+    try {
+      await api("POST", "/api/auth/signout", {});
+    } catch (err) {
+      error.set(errorText(err));
+      return;
+    } finally {
+      busy.set(false);
+    }
+    signedOut.set(true);
+    user.set(null);
+    // This browser's notifications were the account's: they stop with it. The server forgot them with the session
+    // (account.SignOut); the browser lets go of its subscription here.
+    if (pushable()) turnOff(false).catch(() => {});
+  };
+  return [
+    h("button", { class: "link tap", onclick: run, disabled: busy }, "Излез"),
+    () => error() && h("p", { class: "bad", role: "alert" }, error()),
+  ];
 }
 
 /** Signing out of the profile everywhere else (a phone lost, a computer left signed in): this device stays in. */

@@ -9,7 +9,7 @@
 // (the avatar's pencil, Настройки).
 
 import { api, lastOf, setIfNew } from "../lib/api.ts";
-import { type Child, h, signal, when } from "../lib/dom.ts";
+import { type Child, effect, h, signal, untracked, when } from "../lib/dom.ts";
 import { go, title } from "../lib/router.ts";
 import { look, notice, user } from "../state.ts";
 import { avatar, type ChapterRank, failure, nameWords, profileHead, sealsSection } from "../ui.ts";
@@ -34,12 +34,8 @@ export function me() {
       () => user(),
       () => {
         // Come back to, Профил as it was last shown, at once, and anew in place where it has changed (api.ts, lastOf).
-        const tag = user.peek()?.tag;
-        const theirs = tag ? `/api/players/${encodeURIComponent(tag)}` : "";
         const data = signal<Stats | null>(lastOf<Stats>("/api/me/stats") ?? null);
-        const ranks = signal<ChapterRank[] | null>(
-          theirs ? (lastOf<{ ranks?: ChapterRank[] }>(theirs)?.ranks ?? null) : null,
-        );
+        const ranks = signal<ChapterRank[] | null>(null);
         // Профил that couldn't load (no line): said, with the way to try again (the whole page, afresh).
         const failed = signal<unknown>(null);
         loadStats().then(
@@ -49,15 +45,24 @@ export function me() {
           },
         );
         // The ranks, as others see them on the player's page (not the book's: opening it is counted as opening the
-        // book).
-        if (theirs)
-          api<{ ranks?: ChapterRank[] }>("GET", theirs).then(
-            (p) => setIfNew(ranks, p.ranks ?? []),
-            () => {
-              if (!ranks.peek()) ranks.set([]);
-            },
-          );
-        else ranks.set([]);
+        // book). Asked again as the tag changes: one changed in Настройки is saved as it's left, and the new tag comes
+        // after this page has opened with the old one, which is no one's by then. Only the latest asking is heard, and
+        // one that fails (no line, the old tag) never says there are no seals.
+        let asked = 0;
+        effect(() => {
+          const tag = user()?.tag;
+          untracked(() => {
+            const n = ++asked;
+            if (!tag) return ranks.set([]);
+            const theirs = `/api/players/${encodeURIComponent(tag)}`;
+            const had = lastOf<{ ranks?: ChapterRank[] }>(theirs)?.ranks;
+            if (had) setIfNew(ranks, had);
+            api<{ ranks?: ChapterRank[] }>("GET", theirs).then(
+              (p) => n === asked && setIfNew(ranks, p.ranks ?? []),
+              () => {},
+            );
+          });
+        });
         return [
           h(
             "div",

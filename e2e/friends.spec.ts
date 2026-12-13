@@ -199,6 +199,9 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
     .getByRole("button", { name: "Отмени" })
     .click();
   await expect(b.locator(".waiting")).not.toContainText("not-a-player@example.com");
+  // What was said of the request goes with it: it no longer holds.
+  await expect(b.locator(".add-friend")).not.toContainText("Писмо не пращаме.");
+  await expect(b.locator(".add-friend").getByRole("button", { name: "Сподели" })).toHaveCount(0);
   // Adding and the requests sent each a section, headed as every section of the page is.
   await expect(b.locator(".sect-head h2")).toContainText(["Добави приятел", "Изпратени покани (1)"]);
   // Its name a link as every player's name is: one rule for all of them, never underlined only in part.

@@ -65,6 +65,32 @@ test("a guest keeps their game with a code by email, and can sign out", async ({
   await expect(page.getByText("Излезе от профила си.")).toHaveCount(0);
 });
 
+test("a sign-out the server didn't hear says so, and the player is still in", async ({ page }, info) => {
+  const email = `signout-${info.project.name}-${Date.now()}@example.com`;
+  await becomeGuest(page);
+  await page.goto("/settings");
+  await page.getByLabel("Имейл").fill(email);
+  await page.getByRole("button", { name: "Прати ми код" }).click();
+  await expect(page.getByText(`Пратихме код на ${email}`)).toBeVisible();
+  await page.getByLabel("Код").fill(mailedCode(email));
+  await page.getByRole("button", { name: "Потвърди" }).click();
+  await expect(page.getByText(`Влизаш с ${email}`)).toBeVisible();
+  // No line as „Излез“ is tapped: why not is said, and the page never says the player is out.
+  await page.route("**/api/auth/signout", (r) => r.abort());
+  await page.getByRole("button", { name: "Излез", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText(/^Няма връзка със сървъра\./);
+  await expect(page.getByText("Излезе от профила си.")).toHaveCount(0);
+  await expect(page.getByText(`Влизаш с ${email}`)).toBeVisible();
+  // The line back, the session the server kept is still the page's; „Излез“ again does sign out.
+  await page.unroute("**/api/auth/signout");
+  await page.reload();
+  await expect(page.getByText(`Влизаш с ${email}`)).toBeVisible();
+  await page.getByRole("button", { name: "Излез", exact: true }).click();
+  await expect(page.getByText("Излезе от профила си.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(`Влизаш с ${email}`)).toHaveCount(0);
+});
+
 test("a code tried too often is dead, and a new one goes at once", async ({ page }, info) => {
   const email = `tries-${info.project.name}-${Date.now()}@example.com`;
   await page.goto("/settings");
