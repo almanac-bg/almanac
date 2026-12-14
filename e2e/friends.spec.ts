@@ -211,14 +211,14 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   // Its name a link as every player's name is: one rule for all of them, never underlined only in part.
   expect(await linkedNames(b)).toEqual([]);
 
-  // Ana sees the dot on Приятели in the bar and the request there, and says yes.
+  // Ana sees a number on Приятели in the bar and the request there, and says yes.
   await a.goto("/");
   const bar = a.getByRole("navigation", { name: "Основна навигация" });
-  await expect(bar.getByRole("link", { name: /Приятели/ })).toHaveClass(/news/);
+  await expect(bar.getByRole("link", { name: "Приятели (едно те чака)" })).toBeVisible();
   await bar.getByRole("link", { name: /Приятели/ }).click();
   await expect(a).toHaveURL(/\/friends$/);
-  // Opened: the dot goes at once, though the request still waits for her answer.
-  await expect(bar.getByRole("link", { name: /Приятели/ })).not.toHaveClass(/news/);
+  // Opened: the number stays while the request waits for her answer (it counts what waits, not what's new).
+  await expect(bar.getByRole("link", { name: "Приятели (едно те чака)" })).toBeVisible();
   // Who asks, as every row of players has them: the avatar, the name (a way to their profile), and the ask under it.
   await expect(a.locator(".invitation a.who .avatar")).toHaveCount(1);
   await expect(a.locator(".invitation .invitation-line")).toHaveText("Иска да сте приятели.");

@@ -1,15 +1,17 @@
-// A duel as a card, and the cards as Приятели lists them (friends.ts). The card is all there is of a duel
-// (no page of its result): the two face to face (no name a link: a profile opens from the friends'
-// list) with how it stands between them, how each question went for each side (two rows of ten small squares, as the
-// boards draw them), one quiet line where there's more to say; theirs to play, „Играй“, the card's one way to its game
-// (the card itself leads nowhere); and, once the player's own game is played, a tap anywhere on it but a name opens its
-// questions in their dialog (results.ts, reviewSheet), on any day (play.Review). A new duel starts from a friend's row
-// (or their profile), never from a card. Every duel the player has to play is in one stack, in the
-// order they were challenged: the first on top, its „Играй“ the way in, the rest under it as the edges of sheets
-// (no list of them: one is played at a time, the next comes up). Those the player sent, waiting for a friend, are
-// listed each a card of its own („Изпратени дуели“). The duel just played, or named by an old
-// link to it (`top`), comes first in its own group (a result first of the played, one sent first of those waiting for a
-// friend), in sight, and its score counts up once as it lands (feel.ts: duel), never again.
+// The player's duels as Приятели lists them (friends.ts), in three groups. Those still open are rows, as the friends
+// are: the player is in every one of them, so a row says only who the other is and what's left. Those to play
+// („Чакащи дуели“), a row a friend: their avatar with how many of theirs wait on its shoulder (from two up, the pill
+// Приятели's place counts with), how long the first has, and „Играй“, which plays the first challenged (the first to
+// lapse); the first row's filled, the page's one action. Those the player sent („Изпратени дуели“), a row a duel: who
+// it waits for, the player's score and its ten small squares as a board's row has them, and how long the friend has.
+// Those played are cards, all there is of a duel (no page of its result): the two face to face (no name a link: a
+// profile opens from the friends' list) with its score and end between them, how each question went for each side (two
+// rows of ten small squares, as the boards draw them), one quiet line where there's more to say. Once the player's own
+// game in a duel is played, a tap anywhere on its row or card opens its questions in their dialog (results.ts,
+// reviewSheet), on any day (play.Review). A new duel starts from a friend's row (or their profile), never from here.
+// The duel just played, or named by an old link to it (`top`), comes first in its own group (a result first of the
+// played, one sent first of those waiting for a friend), in sight, and a result's score counts up once as it lands
+// (feel.ts: duel), never again.
 
 import * as feel from "../feel.ts";
 import { hands, reviewSheet } from "../game/results.ts";
@@ -18,7 +20,7 @@ import { api, errorText } from "../lib/api.ts";
 import { type Child, h, signal } from "../lib/dom.ts";
 import type { SoundName } from "../lib/sound.ts";
 import { endedWords, leftWords, pointsWords, withWord } from "../lib/words.ts";
-import { avatar, formatNumber, type Look, mini, nameWords, sheet } from "../ui.ts";
+import { avatar, formatNumber, type Look, mini, nameWords, pointsOf, sheet } from "../ui.ts";
 import type { DuelMark, Duels, DuelView, PlayedPage, Side } from "./duel.ts";
 
 /** How many questions a duel has. */
@@ -38,16 +40,13 @@ const bare = (s?: Side) => s?.look?.avatar?.split("/")[0];
 /** A duel that has a result. */
 const ended = (d: DuelView) => d.state === "won" || d.state === "lost" || d.state === "draw";
 
-/** What a duel's card says on one quiet line under its two sides; "" for nothing to say. An open one: that the
- * player's own game is begun and not finished, or their score while the other has the same ten to play. A played one:
- * why one that ran out has no score (and the player's own, if they played), and that a player is gone (their game
- * went with them). More points win, the same are a draw: nothing breaks a tie. The pair's record is said once, on the
- * friend (Приятели), not on each duel. */
+/** What a played duel's card says on one quiet line under its two sides; "" for nothing to say: why one that ran out
+ * has no score (and the player's own, if they played), and that a player is gone (their game went with them). More
+ * points win, the same are a draw: nothing breaks a tie. The pair's record is said once, on the friend (Приятели), not
+ * on each duel. */
 function noteLine(d: DuelView): string {
   const them = d.opponent;
   const mine = `Ти: ${pointsWords(d.you?.points ?? 0)}`;
-  if (d.state === "yours") return d.first ? "Довърши своята игра." : "";
-  if (d.state === "theirs") return mine;
   if (d.state === "expired") {
     if (d.lapsed === "they") return `${them?.name ?? "Приятелят ти"} не го изигра навреме. ${mine}.`;
     if (d.lapsed === "you") return "Не го изигра навреме.";
@@ -66,18 +65,13 @@ const cardSide = (name: string, look: Look, plainName: string): Child =>
     h("span", { class: "duel-card-name" }, nameWords(name)),
   );
 
-/** What stands between a card's two sides: an open duel's turn („Твой ред“, „Чакаш“) over how long is left; a played
- * one's score, a heavy numeral („8:6“: each side's a number of its own, for the landing to count up), over its end as
- * a chip, told apart at a glance: a win filled in ink with its ✓ (right is ink, filled), a loss outlined and quiet
- * (never red: a loss isn't punished), a draw outlined in ink; one that ran out, „Изтече“; under either, the day it
- * ended („вчера“, „28 ноем.“: endedWords), so an old result is told from a new one. */
+/** What stands between a played duel's two sides: its score, a heavy numeral („8:6“: each side's a number of its own,
+ * for the landing to count up), over its end as a chip, told apart at a glance: a win filled in ink with its ✓ (right
+ * is ink, filled), a loss outlined and quiet (never red: a loss isn't punished), a draw outlined in ink; one that ran
+ * out, „Изтече“; under either, the day it ended („вчера“, „28 ноем.“: endedWords), so an old result is told from a new
+ * one. */
 function cardMiddle(d: DuelView): Child {
-  if (d.state === "yours" || d.state === "theirs")
-    return [
-      h("strong", { class: "duel-card-state" }, d.state === "yours" ? "Твой ред" : "Чакаш"),
-      h("span", { class: "duel-card-left" }, leftWords(d.until ?? 0)),
-    ];
-  // When it ended, the day alone, quiet under its end as an open one's time left is under its turn.
+  // When it ended, the day alone, quiet under its end.
   const when = d.endedAt ? h("span", { class: "duel-card-when" }, endedWords(d.endedAt)) : null;
   if (d.state === "expired") return [h("strong", { class: "duel-card-state" }, "Изтече"), when];
   const score = (n: number) => h("span", { class: "duel-score", "data-n": n }, formatNumber(n));
@@ -96,8 +90,8 @@ function cardMiddle(d: DuelView): Child {
 
 /** The duel question by question: the player's row of marks over the other's, each ten small squares in ink as the
  * boards draw them (ui.ts, mini: right filled, близо half, wrong hollow), whose it is before it (the small avatar; in
- * words for a screen reader). A row only of a game played to its end: the player's own while the friend still has
- * theirs to play, or where the duel ran out; none of a player gone since. Time never counts, so no mark says how long
+ * words for a screen reader). A row only of a game played to its end (where the duel ran out, the player's own alone);
+ * none of a player gone since. Time never counts, so no mark says how long
  * an answer took or who was quicker. */
 function marksRows(d: DuelView): Child {
   const row = (s: Side | undefined, label: string) => {
@@ -141,30 +135,101 @@ function questions(d: DuelView): void {
   });
 }
 
-/** „Играй“, a link to a duel's game (`first`: the page's one action, filled; else outlined). */
-const playLink = (d: DuelView, first: boolean): Child =>
+/** A button laid over the whole of a duel's row or card, to its questions: nothing on it to say so but its light
+ * under a pointer. Only once the player's own game in it is played. */
+const openQuestions = (d: DuelView): Child =>
+  d.you?.done && d.runId
+    ? h(
+        "button",
+        { class: "duel-card-open", type: "button", "aria-haspopup": "dialog", onclick: () => questions(d) },
+        h("span", { class: "sr" }, `Въпросите от дуела ${withWord(d.opponent?.name ?? "")}`),
+      )
+    : null;
+
+/** Who an open duel's row is with: their avatar (a player gone since, a plain tile: shown), and, where `count` of
+ * theirs wait (from two up), the number on its shoulder, as the pill Приятели's place counts with. */
+const rowPic = (d: DuelView, count = 1): Child =>
   h(
-    "a",
-    {
-      class: `btn${first ? " primary" : ""} duel-card-go`,
-      href: `/duel/${d.id}`,
-      "aria-label": `Играй дуела ${withWord(d.opponent?.name ?? "")}`,
-    },
-    "Играй",
+    "span",
+    { class: "duel-row-pic" },
+    avatar(d.opponent?.look?.avatar, { name: d.opponent?.name ?? "" }),
+    count > 1 ? h("span", { class: "place-count duel-count", "aria-hidden": "true" }, formatNumber(count)) : null,
   );
 
-/** A duel as a card: the two face to face, the player on the left (no name a link), with how it stands
- * between them (cardMiddle), the duel question by question (marksRows), and what more there is to say on one quiet
- * line (noteLine). Theirs to play, „Играй“ at its foot, the card's one way to its game (`play`: the first, filled; the
- * card itself leads nowhere). Once the player's own game in it is played, a button laid over the whole card opens its
- * questions, nothing on it to say so but its light under a pointer. `stack`: the duels to play
- * (all of them, it the first), the edges of sheets under the card. `top`: the duel named in the address, shown in sight, its result landing as a moment, once. */
-function duelCard(d: DuelView, play = false, stack: DuelView[] = [], top = false): Child {
+/** The other's name, heavy as a friend's in the list; never a link (a profile opens from the friends' list). */
+const rowName = (d: DuelView): Child =>
+  h("div", { class: "friend-text" }, h("span", { class: "friend-name" }, nameWords(d.opponent?.name ?? "Съперник")));
+
+/** The duels one friend has sent the player, theirs to play, as a row (`d`: the first challenged, of `n`): who sent
+ * them with how many there are on the avatar's shoulder; under the name how long the first has (where there are more,
+ * how many, in words), or that the player's own game in it is begun and not finished; and „Играй“ at the row's end,
+ * to the first (`play`: the page's one action, filled; else outlined). `top`: the first is the duel named in the
+ * address, brought into sight once. */
+function openRow(d: DuelView, n: number, play: boolean, top: boolean): Child {
+  const name = d.opponent?.name ?? "";
+  const left = leftWords(d.until ?? 0);
+  // Each part whole on its line, the line broken between them where it's narrow.
+  const day = d.first
+    ? [h("span", null, "Довърши своята игра"), h("span", null, left)]
+    : n > 1
+      ? [h("b", null, `${formatNumber(n)} дуела`), h("span", null, `${left} за първия`)]
+      : h("span", null, left);
+  const row = h(
+    "li",
+    { class: `duel-row s-yours${top ? " landed" : ""}`, id: `duel-${d.id}` },
+    rowPic(d, n),
+    rowName(d),
+    h("span", { class: "friend-day" }, day),
+    h(
+      "a",
+      {
+        class: `btn inline${play ? " primary" : ""} friend-act duel-card-go`,
+        href: `/duel/${d.id}`,
+        "aria-label":
+          n > 1 ? `Играй първия от ${formatNumber(n)} дуела ${withWord(name)}` : `Играй дуела ${withWord(name)}`,
+      },
+      "Играй",
+    ),
+  ) as HTMLElement;
+  if (top) shownNamed(row, d);
+  return row;
+}
+
+/** A duel the player played and sent, waiting for the friend, as a row: who it waits for; under the name the
+ * player's score and the ten small squares of their game, as a board's row has them (a game ended short of its ten:
+ * what wasn't answered wasn't right); how long the friend has at the row's end; and a tap anywhere on it opens its
+ * questions. `top`: the duel named in the address (just sent), brought into sight once. */
+function sentRow(d: DuelView, top: boolean): Child {
+  const marks = d.you?.marks ?? [];
+  const ten: DuelMark[] = Array.from({ length: total }, (_, i) => marks[i] ?? { right: false });
+  const row = h(
+    "li",
+    { class: `duel-row s-theirs${top ? " landed" : ""}`, id: `duel-${d.id}` },
+    rowPic(d),
+    rowName(d),
+    h(
+      "span",
+      { class: "friend-day" },
+      h("span", { class: "rank-score" }, h("span", { class: "sr" }, "Ти: "), pointsOf(d.you?.points ?? 0)),
+      marks.length ? mini(ten) : null,
+    ),
+    h("span", { class: "duel-row-left" }, leftWords(d.until ?? 0)),
+    openQuestions(d),
+  ) as HTMLElement;
+  if (top) shownNamed(row, d);
+  return row;
+}
+
+/** A played duel as a card: the two face to face, the player on the left (no name a link), with how it ended between
+ * them (cardMiddle), the duel question by question (marksRows), and what more there is to say on one quiet line
+ * (noteLine). Once the player's own game in it is played, a button laid over the whole card opens its questions.
+ * `top`: the duel named in the address, shown in sight, its result landing as a moment, once. */
+function duelCard(d: DuelView, top = false): Child {
   const them = d.opponent;
   const note = noteLine(d);
   const card = h(
     "div",
-    { class: `duel-card s-${d.state}${play ? " turn" : ""}${top ? " landed" : ""}`, id: `duel-${d.id}` },
+    { class: `duel-card s-${d.state}${top ? " landed" : ""}`, id: `duel-${d.id}` },
     h(
       "span",
       { class: "duel-card-sides" },
@@ -174,18 +239,10 @@ function duelCard(d: DuelView, play = false, stack: DuelView[] = [], top = false
     ),
     marksRows(d),
     note ? h("span", { class: "duel-card-note" }, note) : null,
-    d.state === "yours" ? playLink(d, play) : null,
-    d.state !== "yours" && d.you?.done && d.runId
-      ? h(
-          "button",
-          { class: "duel-card-open", type: "button", "aria-haspopup": "dialog", onclick: () => questions(d) },
-          h("span", { class: "sr" }, `Въпросите от дуела ${withWord(them?.name ?? "")}`),
-        )
-      : null,
+    openQuestions(d),
   ) as HTMLElement;
   if (top) shownNamed(card, d);
-  const more = stack.length - 1;
-  return h("li", more > 0 ? { class: "duel-pile", "data-more": Math.min(more, 2) } : null, card);
+  return h("li", null, card);
 }
 
 /** Every duel the player has played, in a dialog over the page, a page of ten at a time (play.DuelsPlayed), the latest
@@ -314,33 +371,49 @@ export function duelGroup(
   const first = (state: (v: DuelView) => boolean, list: DuelView[]) =>
     named && state(named) ? [named, ...list.filter(rest).map(shown)] : list.filter(rest).map(shown);
   const news = (v: DuelView) => (v.id === named?.id && under ? h("li", { class: "duel-news" }, under) : null);
-  const card = (v: DuelView, play = false, stack: DuelView[] = []) => [
-    duelCard(v, play, stack, v.id === named?.id),
-    news(v),
-  ];
-  const group = (heading: string, cards: Child[], after: Child = null) =>
+  const card = (v: DuelView) => [duelCard(v, v.id === named?.id), news(v)];
+  // What the named duel's game brought, under the rows of the open (a row of a list has room only for itself).
+  const after = (list: DuelView[]) =>
+    under && list.some((v) => v.id === named?.id) ? h("div", { class: "duel-news" }, under) : null;
+  const group = (heading: string, items: Child[], after: Child = null, rows = false) =>
     h(
       "section",
       { class: `sect duels-${which}` },
       h("div", { class: "sect-head" }, h("h2", null, heading)),
-      h("ul", { class: "duel-cards" }, cards),
+      h("ul", { class: rows ? "rows duel-rows" : "duel-cards" }, items),
       after,
     );
   if (which === "open") {
-    // The duels to play, in the order they were challenged: the first sent (or begun) first, the first to lapse.
+    // The duels to play, a row a friend, in the order they were challenged: the first sent (or begun) first, the first
+    // to lapse; a friend's row where their first is, „Играй“ to it. One the player began is a row of its own (its
+    // game to finish, not a new one). The one named in the address heads its friend's row, the row first.
     const toPlay = first((v) => v.state === "yours", d.yours).sort((a, b) => (a.until ?? 0) - (b.until ?? 0));
-    const [head] = toPlay;
-    return head ? group(`Чакащи дуели (${formatNumber(toPlay.length)})`, [card(head, true, toPlay)]) : null;
+    if (!toPlay.length) return null;
+    const rows = new Map<string, DuelView[]>();
+    for (const v of toPlay) {
+      const key = v.first || !v.opponent?.tag ? `#${v.id}` : v.opponent.tag;
+      rows.set(key, [...(rows.get(key) ?? []), v]);
+    }
+    const heads = [...rows.values()].map((l) => ({ d: l.find((v) => v.id === named?.id) ?? l[0], n: l.length }));
+    heads.sort((a, b) => Number(b.d?.id === named?.id) - Number(a.d?.id === named?.id));
+    return group(
+      `Чакащи дуели (${formatNumber(toPlay.length)})`,
+      heads.map(({ d, n }, i) => (d ? openRow(d, n, i === 0, d.id === named?.id) : null)),
+      after(toPlay),
+      true,
+    );
   }
   if (which === "sent") {
-    // The duels the player played and sent, the friend's to play: each its card (the player's score and row, how long
+    // The duels the player played and sent, the friend's to play: a row each (the player's score and squares, how long
     // the friend has), the first to lapse first, so a challenge played is in sight until it ends, not gone until the
-    // friend answers it. Not in the stack of those to play: nothing of the player's to do in them.
+    // friend answers it.
     const sent = first((v) => v.state === "theirs", d.theirs);
     return sent.length
       ? group(
           `Изпратени дуели (${formatNumber(sent.length)})`,
-          sent.map((v) => card(v)),
+          sent.map((v) => sentRow(v, v.id === named?.id)),
+          after(sent),
+          true,
         )
       : null;
   }

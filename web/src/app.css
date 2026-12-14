@@ -3793,44 +3793,81 @@
     justify-self: end;
   }
 
-  /* The duels to play, one stack: the first challenged on top, the edges of one or two more under it, each a little
-     narrower, as sheets lie in a stack. */
-  .duel-pile {
+  /* The duels still open (to play, sent), rows in a list as the friends are (.friend): the other's avatar, their name
+     across the row, under it how it stands, and at the row's end „Играй“ or how long the friend has. The player is
+     in every one of them: nobody's row says „Ти“. */
+  .duel-row {
     position: relative;
     isolation: isolate;
-    padding-bottom: 8px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "pic name act"
+      "pic day act";
+    align-content: center;
+    align-items: start;
+    gap: 2px var(--space-3);
+    min-height: 3.625rem;
+    padding: var(--space-2) 0;
   }
 
-  .duel-pile[data-more="2"] {
-    padding-bottom: 16px;
+  .duel-row > :is(.friend-act, .duel-row-left) {
+    grid-area: act;
+    align-self: center;
+    justify-self: end;
   }
 
-  .duel-pile::before,
-  .duel-pile[data-more="2"]::after {
+  .duel-row .mini {
+    align-self: center;
+  }
+
+  /* One sent: how long the friend has level with their name, the player's score and squares under it the whole
+     row's width, on one line on a phone. */
+  .duel-row.s-theirs {
+    grid-template-areas:
+      "pic name act"
+      "pic day day";
+  }
+
+  .duel-row.s-theirs > .duel-row-left {
+    align-self: baseline;
+  }
+
+  /* A row to play: how many and how long, each whole. */
+  .duel-row.s-yours > .friend-day > * {
+    white-space: nowrap;
+  }
+
+  .duel-row.s-yours > .friend-day > b {
+    color: var(--ink-2);
+    font-weight: 800;
+  }
+
+  /* How long the friend has to answer, quiet at the row's end. */
+  .duel-row-left {
+    color: var(--ink-3);
+    font: var(--t-fine);
+    white-space: nowrap;
+  }
+
+  /* The avatar, with how many duels of the friend's wait (from two up) on its shoulder: the pill Приятели's place
+     counts with, ringed in the list's white. */
+  .duel-row-pic {
+    position: relative;
+    grid-area: pic;
+  }
+
+  .duel-count {
     position: absolute;
-    z-index: -1;
-    inset: 0 var(--space-3) 0;
-    border-radius: var(--r-3);
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--line);
-    content: "";
+    top: -6px;
+    right: -8px;
+    box-shadow: 0 0 0 2px var(--surface);
   }
 
-  .duel-pile[data-more="2"]::before {
-    bottom: 8px;
-  }
-
-  .duel-pile[data-more="2"]::after {
-    inset-inline: calc(var(--space-3) * 2);
-    z-index: -2;
-    opacity: 0.7;
-  }
-
-  /* The duel waiting for the player first: ringed in ink, „Играй“ in it. */
-  .duel-card.turn {
-    gap: var(--space-3);
-    padding: var(--space-4);
-    box-shadow: inset 0 0 0 3px var(--ink);
+  /* A row's button to its questions, over the whole row and a little past it, its corners the list's inner ones. */
+  .duel-row > .duel-card-open {
+    inset: 0 -8px;
+    border-radius: var(--r-2);
   }
 
   /* The two sides of one width, whatever their names, and the middle of one width on every card („Твой ред“, „8:6“
@@ -3897,14 +3934,14 @@
     font: 900 1.0625rem / 1.2 var(--font-sans);
   }
 
-  /* Nothing for the player to do: said quietly. */
-  :is(.s-theirs, .s-expired) .duel-card-state {
+  /* Run out: said quietly. */
+  .s-expired .duel-card-state {
     color: var(--ink-3);
     font-weight: 800;
   }
 
-  /* An open duel's time left, a played one's day: quiet under what's above it. */
-  :is(.duel-card-left, .duel-card-when) {
+  /* A played duel's day: quiet under its end. */
+  .duel-card-when {
     color: var(--ink-3);
     font: var(--t-fine);
   }
@@ -8171,8 +8208,8 @@
   }
 
   /* A player's row: the avatar over nothing but itself, the name across the row, their day under it all (a board's
-     under its place too) and a friend's way to a duel beside it. */
-  .tight .friend {
+     under its place too) and a friend's way to a duel beside it; an open duel's as a friend's. */
+  .tight :is(.friend, .duel-row) {
     grid-template-areas:
       "pic name name"
       "day day act";
@@ -8191,7 +8228,7 @@
   }
 
   /* A friend's day: their score and the duels between you, one under the other. */
-  .tight .friend > .friend-day {
+  .tight :is(.friend, .duel-row) > .friend-day {
     flex-direction: column;
   }
 
