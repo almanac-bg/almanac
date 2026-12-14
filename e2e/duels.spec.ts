@@ -44,17 +44,16 @@ test("a duel with a friend: played first and sent, played back when they can, it
   await expect(a).toHaveURL(/\/duel\/\d+$/);
   await countIn(a);
   await playRun(a);
-  // Sent: she lands on Приятели, the duel's card first there, once, as it's sent: waiting for him, her score and her
-  // row of marks on it, the two face to face, „Чакаш“ and how long he has between them.
+  // Sent: she lands on Приятели, the duel's row first there, once, as it's sent: who it waits for, her score and her
+  // squares under his name, and how long he has; nothing of hers on it (she's in every one).
   await expect(a).toHaveURL(/\/friends\?duel=\d+$/);
-  const sent = a.locator(".duels-sent .duel-card.landed");
+  const sent = a.locator(".duels-sent .duel-row.landed");
   await expect(sent).toHaveClass(/s-theirs/);
-  await expect(sent.locator(".duel-card-row")).toHaveCount(1);
+  await expect(sent.locator(".friend-name")).not.toBeEmpty();
   await expect(sent.locator(".mini > i")).toHaveCount(10);
-  await expect(sent.locator(".duel-card-side")).toHaveCount(2);
-  await expect(sent.locator(".duel-card-mid")).toHaveText(/Чакаш\s*още 7\sдни/);
-  await expect(sent.locator(".duel-card-note")).toHaveText(/Ти: \d+\s(точки|точка)/);
-  // Nothing of hers to do there: no „Играй“, no name a link (a profile is the friends' list's); the card is her
+  await expect(sent.locator(".friend-day")).toHaveText(/^Ти: \d+\s(точки|точка)$/);
+  await expect(sent.locator(".duel-row-left")).toHaveText(/^още 7\sдни$/);
+  // Nothing of hers to do there: no „Играй“, no name a link (a profile is the friends' list's); the row is her
   // questions.
   await expect(sent.locator(".duel-card-go")).toHaveCount(0);
   await expect(sent.getByRole("link")).toHaveCount(0);
@@ -68,36 +67,39 @@ test("a duel with a friend: played first and sent, played back when they can, it
   await expect(a.locator(".sect.friends h2")).toHaveText("Приятели (1)");
   await expect(a.locator(".duels-open")).toHaveCount(0);
   await expect(a.locator(".duels-sent h2")).toHaveText("Изпратени дуели (1)");
-  await expect(a.locator(".duels-sent .duel-card")).toHaveAttribute("id", `duel-${sentId}`);
-  await expect(a.locator(".duels-sent .duel-card-mid")).toHaveText(/Чакаш\s*още 7\sдни/);
+  await expect(a.locator(".duels-sent .duel-row")).toHaveAttribute("id", `duel-${sentId}`);
+  await expect(a.locator(".duels-sent .duel-row-left")).toHaveText(/^още 7\sдни$/);
   await expect(a.locator(".duels-played")).toHaveCount(0);
   // Its old page comes to it, shown as it landed.
   await a.goto(`/duel/${sentId}`);
   await expect(a).toHaveURL(new RegExp(`/friends\\?duel=${sentId}$`));
-  await expect(a.locator(".duel-card.landed")).toHaveClass(/s-theirs/);
+  await expect(a.locator(".duel-row.landed")).toHaveClass(/s-theirs/);
 
-  // Bo: a dot on Приятели (nothing over the day: Днес is the issue), the duel his to play there, a tap
-  // away. Opened, Приятели has no dot: it's news since the last look, not what waits; the duel stays his to play.
+  // Bo: a number on Приятели (nothing over the day: Днес is the issue), the duel his to play there, a tap away.
+  // Opened, the number stays (it counts what waits, not what's new), and no dot with it.
   const bDot = b.locator("nav.places-foot a[href='/friends']");
   await b.goto("/");
-  await expect(bDot).toHaveClass(/news/);
+  await expect(bDot.locator(".place-count")).toHaveText("1");
+  await expect(bDot).not.toHaveClass(/news/);
   await expect(b.locator(".notices")).toBeEmpty();
   await bDot.click();
   await expect(b).toHaveURL(/\/friends$/);
-  await expect(bDot).not.toHaveClass(/news/);
-  // A duel waits for him, first on the page: his turn in its card with „Играй“, his friends under it. Only „Играй“
-  // leads to the game (nothing laid over the card), the one link on it: no name is one. One duel: no stack.
-  const turn = b.locator(".duel-card.turn");
-  await expect(turn.locator(".duel-card-mid")).toHaveText(/Твой ред\s*още 7\sдни/);
+  await expect(bDot.locator(".place-count")).toHaveText("1");
+  // A duel waits for him, first on the page: Ana's row, how long he has and „Играй“ filled, his friends under it. Only
+  // „Играй“ leads to the game (nothing laid over the row), the one link on it: no name is one. One duel: no count.
+  const turn = b.locator(".duels-open .duel-row");
+  await expect(turn.locator(".friend-name")).toHaveText(ana);
+  await expect(turn.locator(".friend-day")).toHaveText(/^още 7\sдни$/);
+  await expect(turn.locator(".duel-count")).toHaveCount(0);
   await expect(turn.locator(".duel-card-open")).toHaveCount(0);
-  await expect(turn.locator(".duel-stack-open")).toHaveCount(0);
+  await expect(turn.locator(".duel-card-go")).toHaveClass(/\bprimary\b/);
   await expect(turn.getByRole("link", { name: /^Играй/ })).toHaveAttribute("href", /^\/duel\/\d+$/);
   await expect(turn.getByRole("link")).toHaveCount(1);
   await expect(b.locator(".friend")).toHaveCount(1);
   await lookedFor(b, () => b.goto("/"));
   await expect(bDot).not.toHaveClass(/news/);
   await b.goto("/friends");
-  await b.locator(".duel-card.turn .duel-card-go").click();
+  await b.locator(".duels-open .duel-card-go").click();
   await countIn(b);
   await playSecond(b, ana);
 
@@ -223,7 +225,7 @@ test("a duel opened from its link (a notification, a chat) ends on its card in �
   await expect(link.locator(".duel-card.landed")).toHaveClass(/s-(won|lost|draw)/);
 });
 
-test("every duel to play is in one stack, the first challenged on top, played from it; played back, first of the played", async ({
+test("the duels to play, a row a friend, how many on the avatar, the first challenged played from it; played back, first of the played", async ({
   browser,
 }) => {
   test.setTimeout(420_000);
@@ -250,12 +252,12 @@ test("every duel to play is in one stack, the first challenged on top, played fr
   await a.goto("/friends");
   await expect(a.locator(".duels-open")).toHaveCount(0);
   await expect(a.locator(".duels-sent h2")).toHaveText("Изпратени дуели (3)");
-  await expect(a.locator(".duels-sent .duel-card")).toHaveCount(3);
+  await expect(a.locator(".duels-sent .duel-row")).toHaveCount(3);
   await expect(a.locator(".friend .friend-full")).toHaveText(
     "Вече чакат три дуела. Можеш да започнеш нов, щом приключи някой от тях.",
   );
   await expect(a.locator(".friend").getByRole("button", { name: /^Дуел/ })).toBeDisabled();
-  await expect(a.locator(".duel-pile")).toHaveCount(0);
+  await expect(a.locator(".duel-count")).toHaveCount(0);
   await send(c, "Цвети", 0);
 
   // Днес names none of them: the number on Приятели counts all four, on every page, until he plays them.
@@ -264,30 +266,35 @@ test("every duel to play is in one stack, the first challenged on top, played fr
   await expect(b.getByRole("link", { name: /^Играй/ })).toHaveCount(0);
   await expect(b.getByRole("button", { name: "Започни" })).toHaveClass(/primary/);
 
-  // Bo: all four in one stack, whoever sent them, the first challenged on top with „Играй“, the edges of more under it.
+  // Bo: a row a friend, the four counted in the heading. Ana's first (her first challenge lapses first), her three as
+  // a number on her avatar's shoulder, its „Играй“ filled, to her first; Cy's under it, „Играй“ outlined.
   await b.goto("/friends");
-  const pile = b.locator(".duels-open .duel-pile");
-  await expect(pile).toHaveCount(1);
-  await expect(pile).toHaveAttribute("data-more", "2");
-  await expect(b.locator(".duels-open .duel-card")).toHaveCount(1);
-  await expect(pile.locator(".duel-card")).toHaveAttribute("id", `duel-${sentIds[0]}`);
+  const rows = b.locator(".duels-open .duel-row");
   await expect(b.locator(".duels-open h2")).toHaveText("Чакащи дуели (4)");
-  await expect(pile.locator(".duel-card")).toHaveClass(/\bturn\b/);
-  await expect(pile.locator(".duel-card-go")).toHaveText("Играй");
-  // No list of them: one is played at a time, the top one.
-  await expect(pile.getByRole("button", { name: /Виж всички/ })).toHaveCount(0);
-  await pile.getByRole("link", { name: /^Играй/ }).click();
+  await expect(rows).toHaveCount(2);
+  const anas = rows.first();
+  await expect(anas).toHaveAttribute("id", `duel-${sentIds[0]}`);
+  await expect(anas.locator(".friend-name")).toHaveText(ana);
+  await expect(anas.locator(".duel-count")).toHaveText("3");
+  await expect(anas.locator(".friend-day")).toContainText("3 дуела");
+  await expect(anas.locator(".duel-card-go")).toHaveClass(/\bprimary\b/);
+  await expect(anas.locator(".duel-card-go")).toHaveAccessibleName(/^Играй първия от 3 дуела (с|със) /);
+  await expect(rows.nth(1).locator(".friend-name")).toHaveText("Цвети");
+  await expect(rows.nth(1).locator(".duel-count")).toHaveCount(0);
+  await expect(rows.nth(1).locator(".duel-card-go")).not.toHaveClass(/\bprimary\b/);
+  await anas.getByRole("link", { name: /^Играй/ }).click();
   await expect(b).toHaveURL(new RegExp(`/duel/${sentIds[0]}$`));
   await countIn(b);
   await playSecond(b, ana);
 
-  // Its end: first of the played, at the page's foot, under the three still waiting (the stack) and the friends, and
-  // brought into sight.
+  // Its end: first of the played, at the page's foot, under the three still waiting and the friends, and brought into
+  // sight. Ana's row has her next, two now.
   await expect(b).toHaveURL(/\/friends\?duel=\d+$/, { timeout: 10_000 });
   const waiting = b.locator(".duels-open");
   const playedOnes = b.locator(".duels-played");
   await expect(waiting.getByRole("heading")).toHaveText("Чакащи дуели (3)");
-  await expect(waiting.locator(".duel-pile .duel-card")).toHaveAttribute("id", `duel-${sentIds[1]}`);
+  await expect(waiting.locator(".duel-row").first()).toHaveAttribute("id", `duel-${sentIds[1]}`);
+  await expect(waiting.locator(".duel-row").first().locator(".duel-count")).toHaveText("2");
   await expect(playedOnes.getByRole("heading")).toHaveText("Завършени дуели");
   const landed = playedOnes.locator(".duel-card").first();
   await expect(landed).toHaveAttribute("id", `duel-${sentIds[0]}`);
@@ -306,7 +313,7 @@ test("every duel to play is in one stack, the first challenged on top, played fr
   await expect(b.getByRole("link", { name: "Приятели (3 те чакат)" })).toBeVisible();
 });
 
-test("a duel left before its first question isn't „Твой ред“; one begun goes on with its own run from „Играй“", async ({
+test("a duel left before its first question isn't one to play; one begun goes on with its own run from „Играй“", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -331,7 +338,7 @@ test("a duel left before its first question isn't „Твой ред“; one beg
   await a.getByRole("button", { name: "Отказ" }).click();
   await expect(a).toHaveURL(/\/friends$/);
   await expect(a.locator(".friend")).toHaveCount(1);
-  await expect(a.locator(".duel-card")).toHaveCount(0);
+  await expect(a.locator(".duel-card, .duel-row")).toHaveCount(0);
 
   // Tapped again: the same duel. Its first question answered, then away.
   await a.locator(".friend").getByRole("button", { name: /^Дуел/ }).click();
@@ -342,9 +349,9 @@ test("a duel left before its first question isn't „Твой ред“; one beg
   await expect(a.locator(".verdict")).toBeVisible();
   await a.goto("/friends");
 
-  // „Твой ред“, and „Играй“ goes on with the duel's own run, where it was left.
-  await expect(a.locator(".duel-card.turn")).toContainText("Довърши своята игра");
-  await a.locator(".duel-card.turn .duel-card-go").click();
+  // Hers to play, and „Играй“ goes on with the duel's own run, where it was left.
+  await expect(a.locator(".duels-open .duel-row")).toContainText("Довърши своята игра");
+  await a.locator(".duels-open .duel-card-go").click();
   await expect(a).toHaveURL(duel);
   await a.getByRole("button", { name: "Продължи" }).click();
   await expect(a.locator(".question-head")).toContainText("2 от 10", { timeout: 10_000 });
