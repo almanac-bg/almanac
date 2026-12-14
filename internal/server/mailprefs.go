@@ -62,9 +62,9 @@ func (s *Server) mailOffURL(userID int64, kind mailKind) string {
 }
 
 var mailOffPage = template.Must(template.New("off").Parse(`{{if .Gone}}
-<p role="status">Тези писма вече не ги пращаме. Няма какво да спираш.</p>
+<p role="status">Тези писма вече не ги пращаме. Не е нужно да правиш нищо.</p>
 {{else if .Done}}
-<p role="status">Готово. Няма да ти пишем, когато броят на деня те чака.</p>
+<p role="status">Готово. Няма да ти пишем повече за броя на деня.</p>
 <p class="muted">Ако размислиш, включи писмата пак от <a href="/settings">Профил → Настройки → Известия</a>.</p>
 {{else if .Bad}}
 <p>Тази връзка не работи. Можеш да спреш писмата от <a href="/settings">Профил → Настройки → Известия</a>.</p>

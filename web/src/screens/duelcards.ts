@@ -48,11 +48,11 @@ function noteLine(d: DuelView): string {
   if (d.state === "yours") return d.first ? "Довърши своята игра." : "";
   if (d.state === "theirs") return mine;
   if (d.state === "expired") {
-    if (d.lapsed === "they") return `${them?.name ?? "Приятелят"} не го изигра навреме. ${mine}.`;
+    if (d.lapsed === "they") return `${them?.name ?? "Приятелят ти"} не го изигра навреме. ${mine}.`;
     if (d.lapsed === "you") return "Не го изигра навреме.";
     return "Без резултат.";
   }
-  if (them?.gone) return "Играчът вече го няма.";
+  if (them?.gone) return "Профилът на играча вече не съществува.";
   return "";
 }
 

@@ -170,7 +170,11 @@ function nameForm(): Child {
         oninput: typed(name.set),
       }),
       // Seen by everyone (the boards, a duel, a link's preview): no more than a player means to show.
-      h("small", { class: "muted", id: "name-how" }, "Виждат го всички в играта. Стига прякор или малкото ти име."),
+      h(
+        "small",
+        { class: "muted", id: "name-how" },
+        "Всички в играта виждат това име. Можеш да използваш прякор или малкото си име.",
+      ),
     ),
     h(
       "label",
@@ -199,7 +203,7 @@ function nameForm(): Child {
       h(
         "small",
         { class: "muted", id: "tag-how" },
-        "Никой друг няма същото. По него те намират приятелите и го виждат в профила ти. Латински букви, цифри, точка и долна черта.",
+        "Вижда се в профила ти и по него те намират приятелите ти. Избери име от 3 до 20 знака с латински букви, цифри, точки и долни черти. Започни с буква.",
       ),
     ),
     h("button", { class: "btn", disabled: busy }, "Запази"),
@@ -237,7 +241,7 @@ function account(): Child {
           // Where no email is asked for, none is offered: the line under it says why, and the way.
           noEmail
             ? "Засега играта ти е само на това устройство."
-            : "Засега играта ти е само на това устройство. Добави имейл и ще я имаш навсякъде, където влезеш с него. Вече имаш профил? Влез с имейла му и играта оттук ще се добави към него.",
+            : "Засега играта ти е само на това устройство. Добави имейл, за да играеш от всяко устройство. Ако вече имаш профил, влез с имейла си и ще добавим играта към него.",
         ),
         signIn({ form: "settings-keep", done: (said) => signedIn.set(said) }),
       ],
@@ -284,7 +288,9 @@ function sounds(): Child {
     "section",
     null,
     h("h2", null, "Звук на това устройство"),
-    quietWhenSilent() ? h("p", { class: "muted" }, "Когато телефонът е в безшумен режим, звуци няма.") : null,
+    quietWhenSilent()
+      ? h("p", { class: "muted" }, "В безшумен режим телефонът не възпроизвежда звуците на играта.")
+      : null,
     switchRow("Звуци", "За отговорите, резултата и часовника.", soundOn, setSound),
     switchRow(
       "Тиктакане",
@@ -375,7 +381,7 @@ function reminders(): Child {
         "p",
         { class: "muted" },
         needsHomeScreen()
-          ? "На iPhone и iPad известията идват, щом добавиш АЛМАНАХ към началния екран: Сподели → Добави към началния екран. После ги включи оттук."
+          ? "На iPhone и iPad първо добави АЛМАНАХ към началния екран от „Сподели“ → „Добави към началния екран“. После отвори играта оттам и включи известията."
           : "Този браузър не поддържа известия. Напомнянията идват на устройствата, на които са включени.",
       ),
       mail.row,
@@ -415,7 +421,7 @@ function reminders(): Child {
       mail.load(); // notifications on a device take the mail's place, and off give it back
     } catch (err) {
       reportProblem(`reminders: ${(err as Error).name}: ${(err as Error).message}`);
-      error.set("Не успяхме. Опитай пак.");
+      error.set("Не успяхме да променим настройките за известията. Опитай пак.");
     }
   };
   const kind = (k: PushKind, label: string, about: string) =>
@@ -445,7 +451,7 @@ function reminders(): Child {
         ? null
         : on()
           ? [
-              h("p", { class: "muted" }, "Включени на това устройство. Избери за какво:"),
+              h("p", { class: "muted" }, "Известията са включени на това устройство. Избери кои да получаваш."),
               () =>
                 // The section's own rows, spaced as Звук's switches are.
                 prefs()
@@ -459,7 +465,11 @@ function reminders(): Child {
               h("button", { class: "link", onclick: toggle }, "Спри известията"),
             ]
           : [
-              h("p", { class: "muted" }, "Днешният брой, приятели: ти избираш за какво."),
+              h(
+                "p",
+                { class: "muted" },
+                "Избери дали да получаваш напомняния за днешния брой и покани за приятелство и дуели.",
+              ),
               h("button", { class: "btn", onclick: toggle }, "Включи известията"),
             ],
     () => error() && h("p", { class: "bad", role: "alert" }, error()),
@@ -546,7 +556,7 @@ function signOutOthers(): Child {
     try {
       await api("POST", "/api/auth/signout-others", {});
       bad.set(false);
-      said.set("Готово. Профилът ти вече е отворен само на това устройство.");
+      said.set("Готово. Излезе от профила си на всички други устройства.");
       // Notifications turned on here before they were kept with this session ended with the others: told again,
       // they're kept (push.ts).
       if (pushable()) pushOn().catch(() => {});

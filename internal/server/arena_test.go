@@ -94,7 +94,7 @@ func TestArenaPage(t *testing.T) {
 		t.Fatal("the app's router claims /arena")
 	}
 	g.srv.client = fstest.MapFS{"manifest.json": {Data: []byte(`{"app.js": "assets/app-J.js", "app.css": "assets/app-C.css"}`)}}
-	if _, body := get("/arena"); !strings.Contains(body, "client isn't built") || strings.Contains(body, "app-J.js") {
+	if _, body := get("/arena"); !strings.Contains(body, "Арената още не е готова.") || strings.Contains(body, "app-J.js") {
 		t.Fatalf("without the Арена's entry:\n%s", body)
 	}
 	g = start(t)

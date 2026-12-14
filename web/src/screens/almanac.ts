@@ -18,6 +18,7 @@ import {
   failure,
   formatNumber,
   glyph,
+  inkRule,
   leaf,
   nameWords,
   pictureCredit,
@@ -126,10 +127,9 @@ function book(p: Page): Child {
       h(
         "p",
         { class: "deck" },
-        // At zero, said once here, not on each chapter.
-        Object.values(p.ink).some(Boolean)
-          ? "С мастило са фактите от верните ти отговори в броя на деня. Всички други, които срещнеш, са в сиво."
-          : "Всеки верен отговор в броя на деня вписва факт с мастило. Първият във всяка глава ти носи печат.",
+        inkRule,
+        " ",
+        Object.values(p.ink).some(Boolean) ? "Останалите факти са в сиво." : "Първият във всяка глава ти носи печат.",
       ),
     ),
     h(
@@ -365,8 +365,7 @@ export function chapter([id = ""]: string[]): Child {
       // The search, once the chapter has facts enough to look through (or comes searched).
       () => (finder && (total() >= searchFrom || query.peek().trim()) ? finder : null),
       (): Child => {
-        if (!user())
-          return h("p", { class: "entries-none" }, "Изиграй първите си въпроси и фактите им ще се записват тук.");
+        if (!user()) return h("p", { class: "entries-none" }, "Започни да играеш и тук ще видиш първите си факти.");
         const p = data();
         if (!p) return failed() ? failure(failed(), load, null) : h("p", { class: "muted" }, "…");
         if (!p.facts.length)
@@ -375,7 +374,7 @@ export function chapter([id = ""]: string[]): Child {
             { class: "entries-none" },
             query().trim()
               ? "Нищо не е намерено. Опитай с друга дума."
-              : "Тук още няма факти. Всеки въпрос от тази тема, който срещнеш, записва тук своя факт.",
+              : "Тук ще се записват фактите от въпросите по тази тема.",
           );
         // What ink and grey are is said once, at the book's head, not again over each chapter's facts (each entry
         // says which it is on its chip).
@@ -405,7 +404,7 @@ function stand(id: string, r: Rank | undefined, ink: number): Child {
       "div",
       { class: "chapter-words" },
       ink ? h("p", { class: "chapter-ink" }, h("b", { class: "num" }, formatNumber(ink)), " с мастило") : null,
-      ranked ? null : h("p", { class: "chapter-next" }, "Всеки верен отговор в броя на деня вписва факт с мастило."),
+      ranked ? null : h("p", { class: "chapter-next" }, inkRule),
     ),
     ranked ? standing(ranked) : null,
   );
@@ -465,7 +464,7 @@ function entry(f: Learned, find: string[]): Child {
           {
             class: "entry-zoom",
             type: "button",
-            "aria-label": "Виж снимката голяма",
+            "aria-label": "Увеличи снимката",
             onclick: () => showPicture(f, im),
           },
           h("img", {

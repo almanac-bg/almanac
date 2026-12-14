@@ -54,5 +54,9 @@ func (s *Server) stepWords(ctx context.Context, userID int64) string {
 	if !ok || st.Chapter == "" || st.Rank == "" || st.Left < 1 {
 		return issue
 	}
-	return fmt.Sprintf("%s · %s: още %d с мастило до „%s“", issue, st.Chapter, st.Left, st.Rank)
+	noun := "факта"
+	if st.Left == 1 {
+		noun = "факт"
+	}
+	return fmt.Sprintf("%s · %s: още %d %s с мастило до „%s“", issue, st.Chapter, st.Left, noun, st.Rank)
 }

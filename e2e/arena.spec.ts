@@ -83,7 +83,7 @@ test("a match: a question answered against the clock, its answer, and leaving it
   // leaving asks first, saying the cost; the second tap leaves
   const leave = page.getByRole("button", { name: "Напусни" });
   await leave.click();
-  await expect(leave).toContainText("Напусни?");
+  await expect(leave).toContainText("Напускаш ли?");
   await page.waitForTimeout(500);
   await leave.click();
   await expect(page.locator(".lobby .brand")).toBeVisible();

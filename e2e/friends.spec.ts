@@ -144,7 +144,7 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   // one first: a request is a player's.
   await b.goto("/friends");
   await b.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
-  await expect(b.getByText(/^Още нямаш приятели тук\. С приятел можете да играете дуели/)).toBeVisible();
+  await expect(b.getByText(/^Още нямаш приятели тук\. Покани приятел на дуел/)).toBeVisible();
   // The field's hint is whole at every width: the button goes under the field before the hint is cut.
   const field = b.getByLabel("Потребителско име или имейл на приятел");
   for (const width of [320, 390, 430, 1366]) {
@@ -171,7 +171,7 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await expect(b.getByLabel("Потребителско име или имейл на приятел")).toBeFocused();
   await b.getByLabel("Потребителско име или имейл на приятел").fill(`@${tag}`);
   await b.getByRole("button", { name: "Добави", exact: true }).click();
-  await expect(b.getByText("Първо изиграй една игра, после добавяй приятели.")).toBeVisible();
+  await expect(b.getByText("Завърши една игра, за да можеш да добавяш приятели.")).toBeVisible();
   await playedBefore(b, 1);
   await b.getByLabel("Потребителско име или имейл на приятел").fill("@nosuch_player_here");
   await b.getByRole("button", { name: "Добави", exact: true }).click();
@@ -300,7 +300,7 @@ test("a request turned down, a friend removed", async ({ browser }) => {
   await a.getByRole("dialog").getByRole("button", { name: "Премахни" }).click();
   await expect(a.locator(".friend")).toHaveCount(0);
   await b.reload();
-  await expect(b.getByText(/^Още нямаш приятели тук\. С приятел можете да играете дуели/)).toBeVisible();
+  await expect(b.getByText(/^Още нямаш приятели тук\. Покани приятел на дуел/)).toBeVisible();
 });
 
 test("a friend just accepted is on the day's board at once", async ({ browser }) => {

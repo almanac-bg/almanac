@@ -49,8 +49,8 @@ test("a guest keeps their game with a code by email, and can sign out", async ({
   await expect(mail).toHaveAttribute("aria-checked", "true");
   // Out of the profile everywhere else; still in here.
   await page.getByRole("button", { name: "Излез от другите устройства" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Профилът ти вече" })).toHaveText(
-    "Готово. Профилът ти вече е отворен само на това устройство.",
+  await expect(page.getByRole("status").filter({ hasText: "всички други устройства" })).toHaveText(
+    "Готово. Излезе от профила си на всички други устройства.",
   );
   await expect(page.getByText(`Влизаш с ${email}`)).toBeVisible();
   await page.getByRole("button", { name: "Излез", exact: true }).click();
@@ -255,7 +255,7 @@ test("an iPad's browser tab is told notifications come from the home screen", as
   const mac =
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
   for (const [touch, says] of [
-    [5, "На iPhone и iPad известията идват, щом добавиш АЛМАНАХ към началния екран"],
+    [5, "На iPhone и iPad първо добави АЛМАНАХ към началния екран"],
     [0, "Този браузър не поддържа известия."],
   ] as const) {
     const context = await browser.newContext({

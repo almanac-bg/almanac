@@ -566,7 +566,7 @@ function myMatches(): HTMLElement {
       ? h(
           "div",
           { class: "form" },
-          h("span", { class: "form-label" }, "Твоите места"),
+          h("span", { class: "form-label" }, "Твоите класирания"),
           [...last]
             .reverse()
             .map((p) => h("span", { class: p === 1 ? "form-dot win" : p === 2 ? "form-dot high" : "form-dot" }, p)),
@@ -1036,14 +1036,14 @@ function statsTab(): HTMLElement {
       best > me.exp
         ? h("p", { class: "note" }, "Най-много досега: ", h("b", null, `${fmt(best)} опит`))
         : me.exp > 0 && s.log.length > 1
-          ? h("p", { class: "note" }, "Опитът ти е най-високият досега.")
+          ? h("p", { class: "note" }, "Това е личният ти рекорд.")
           : s.log.length > 1
             ? null
-            : h("p", { class: "note" }, "След втория мач тук ще видиш как се движи опитът ти."),
+            : h("p", { class: "note" }, "След втория мач тук ще видиш как се променя опитът ти."),
       h(
         "p",
         { class: "note small" },
-        "Мачът е 19 срещи, с всеки от другите. Изпревариш ли някого, печелиш опит, изпревари ли те, губиш: повече срещу по-силните, по-малко срещу по-слабите. Започваш от 1500, а първите 12 мача опитът се мести двойно по-бързо.",
+        "Започваш с 1500 точки опит. След мача сравняваме класирането ти с това на всеки от 19-те ти съперници. Печелиш повече опит, когато изпревариш по-силен съперник, и губиш повече, когато те изпревари по-слаб. През първите 12 мача опитът ти може да се променя до два пъти по-бързо.",
       ),
     ),
     h(
@@ -1413,7 +1413,7 @@ function drawBoards(which: "bg" | "friends", b: Board): void {
               ".",
             )
           : null,
-        b.win && b.win < mine ? h("span", null, `Една победа те качва на ${ordinalPlace(b.win)} място.`) : null,
+        b.win && b.win < mine ? h("span", null, `С победа можеш да стигнеш до ${ordinalPlace(b.win)} място.`) : null,
       ),
     );
   }
@@ -1433,7 +1433,7 @@ function drawBoards(which: "bg" | "friends", b: Board): void {
             h("b", null, fmt(above.exp - me1.exp + 1)),
             ".",
           )
-        : h("span", null, h("b", null, "Начело на приятелите си."), " Пази мястото."),
+        : h("span", null, h("b", null, "Водиш сред приятелите си."), " Запази преднината си."),
     );
   }
   page(
@@ -1715,7 +1715,7 @@ async function startGame(seated: string[] = []): Promise<void> {
       "button",
       { class: "leave", onclick: () => leave(), "aria-label": "Напусни" },
       h("i", { class: "x-i" }),
-      h("span", null, "Напусни?"),
+      h("span", null, "Напускаш ли?"),
     ),
     h("span", { class: "mbar-l" }),
     h("span", { class: "mbar-r" }),
@@ -1755,7 +1755,7 @@ async function startGame(seated: string[] = []): Promise<void> {
       const place = leavePlace(g);
       const move = Math.round(leaveRating(g)) - me.exp;
       (b.querySelector("span") as HTMLElement).textContent =
-        `Напусни? ${ordinalPlace(place)} място${move ? ` · ${signed(move)}` : ""}`;
+        `Напускаш ли? ${ordinalPlace(place)} място${move ? ` · ${signed(move)}` : ""}`;
       b.classList.add("ask");
       askedAt = performance.now();
       clearTimeout(asking);
@@ -1921,7 +1921,7 @@ async function queue(g: Game, live: () => boolean, seated: string[] = []): Promi
       h(
         "p",
         null,
-        "След всеки рунд последните отпадат. Верен отговор: 100 т. и до 100 за бързина. При равни точки решава по-бързият верен отговор.",
+        "След всеки рунд последните отпадат. Верният отговор носи 100 т. и до 100 т. за бързина. При равни точки предимство има играчът с по-кратко общо време за верните отговори.",
       ),
     ),
     now,
@@ -2032,7 +2032,7 @@ async function roundStart(g: Game, live: () => boolean): Promise<void> {
   mood(g);
   topBar(g);
   flip(g, () => drawBoard(g, ps, false));
-  boardHead(g, `Рунд ${g.round + 1} от ${rounds.length}`, `Продължават ${round.keep}`, "", "Всички от нула");
+  boardHead(g, `Рунд ${g.round + 1} от ${rounds.length}`, `Продължават ${round.keep}`, "", "Всички започват от нула");
   g.stage.replaceChildren(
     h(
       "div",
@@ -2040,7 +2040,7 @@ async function roundStart(g: Game, live: () => boolean): Promise<void> {
       h("small", null, `Рунд ${g.round + 1} от ${rounds.length}`),
       h("strong", null, `${round.q} въпроса`),
       h("p", null, `${ps.length} влизат · продължават ${round.keep}`, round.keep === 2 ? " във финала" : ""),
-      h("p", { class: "rcard-sub" }, g.round ? "Всички от нула." : "Всички от нула. Успех!"),
+      h("p", { class: "rcard-sub" }, g.round ? "Всички започват от нула." : "Всички започват от нула. Успех!"),
       num,
     ),
   );
@@ -2388,7 +2388,7 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
       },
       icon("half", 18),
       h("span", null, "50 на 50"),
-      h("small", null, note(halfOk, !g.half, "не за Вярно/Невярно")),
+      h("small", null, note(halfOk, !g.half, "не за „Вярно или не“")),
     );
     jokers.append(jDouble, jHalf);
   }
@@ -2586,7 +2586,7 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
           g.streak >= 2 ? `серия ${g.streak}` : "",
         ]
       : [
-          was >= 2 ? `серията от ${was} спря` : "",
+          was >= 2 ? `край на серията от ${was}` : "",
           ok === 0 ? "никой не позна" : ok === 1 ? `само 1 от ${ps.length} позна` : `${ok} от ${ps.length} познаха`,
         ];
     setFoot(
@@ -2680,9 +2680,9 @@ async function rank(g: Game, live: () => boolean, ps: Player[], turn: Turn | nul
       "Под чертата",
       "bad",
       left === 0
-        ? "не стигна"
+        ? "отпадаш"
         : need > can
-          ? "вече не стига"
+          ? "вече не можеш да наваксаш"
           : need === 1
             ? "равни точки, но отговаряш по-бавно"
             : `трябват ти ${need} т.`,

@@ -98,7 +98,7 @@ func TestRemindersBackOff(t *testing.T) {
 		t.Fatalf("pushes %d, last %d", fake.count("/ana"), lasts)
 	}
 	if m := s.lastReminder(t.Context(), anaID); m.Body != "Днешният брой те чака" ||
-		m.Title != "Спираме напомнянията, докато не играеш пак" || m.Kind != "stop" {
+		m.Title != "Ще ти напомняме отново, щом завършиш брой" || m.Kind != "stop" {
 		t.Fatalf("the last: %+v", m)
 	}
 
@@ -127,8 +127,14 @@ func TestLastReminderNamesTheNearestStep(t *testing.T) {
 		return Step{Chapter: "История", Left: 1, Rank: "Тетрадка"}, userID == id, nil
 	}
 	m := s.lastReminder(t.Context(), id)
-	if m.Body != "Днешният брой те чака · История: още 1 с мастило до „Тетрадка“" || strings.Contains(m.Body, "6") {
+	if m.Body != "Днешният брой те чака · История: още 1 факт с мастило до „Тетрадка“" || strings.Contains(m.Body, "6") {
 		t.Fatalf("with a step: %q", m.Body)
+	}
+	s.nearestStep = func(_ context.Context, userID int64) (Step, bool, error) {
+		return Step{Chapter: "История", Left: 2, Rank: "Тетрадка"}, userID == id, nil
+	}
+	if m := s.lastReminder(t.Context(), id); m.Body != "Днешният брой те чака · История: още 2 факта с мастило до „Тетрадка“" {
+		t.Fatalf("with two facts left: %q", m.Body)
 	}
 	_, other := g.guest()
 	if m := s.lastReminder(t.Context(), other); m.Body != "Днешният брой те чака" {

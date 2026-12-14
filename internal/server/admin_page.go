@@ -55,19 +55,20 @@ func (s *Server) adminPage(w http.ResponseWriter, title string, body template.HT
 }
 
 var adminBody = template.Must(template.New("admin").Funcs(template.FuncMap{"n": sayInt}).Parse(`
-<p>{{n .Players}} {{if eq .Players 1}}играч{{else}}играча{{end}} ({{n .WithEmail}} с имейл). Днес броя на деня са изиграли докрай {{n .DayToday}}.{{if .DayScripted}}
-По-бързо, отколкото играе човек: {{n .DayScripted}} (другите не ги виждат).{{end}}
-В банката: {{n .Questions}} въпроса, {{n .Live}} в игра.</p>
+<p>{{n .Players}} {{if eq .Players 1}}играч{{else}}играчи{{end}} ({{n .WithEmail}} с имейл). Завършили днешния брой — {{n .DayToday}}.{{if .DayScripted}}
+Скрити резултати от игри, завършени по-бързо, отколкото е възможно за човек — {{n .DayScripted}}.{{end}}
+В банката има {{n .Questions}} {{if eq .Questions 1}}въпрос{{else}}въпроса{{end}}, от които {{n .Live}} в игра.</p>
 
 <section class="admin-section" id="days">
 <h2>По дни</h2>
-<p class="muted">Играч тук е човек: стигнал до въпрос (отговорил или не) с човешка скорост, без тези, които водят
-играта. Нови: играли за първи път този ден. Играли: стигнали до поне един въпрос в коя да е игра, не само в броя.
-След 1, 7 и 30 дни: колко от новите са играли пак точно тогава. Споделени: колко резултата от броя на този ден са
-споделени с връзка. Нови по връзка: колко от новите са започнали първата си игра, броя на деня, на страница, отворена
-от споделена връзка (при нея пазим само, че е по връзка, не по чия; влезе ли после в по-стар профил, не е нов и не се
-брои). Общо: всички дни заедно, защото един ден има твърде малко нови, за да се чете сам; там „След“ е от новите
-само на дните, от които вече са минали толкова дни.</p>
+<p class="muted">В „Играли“ броим всеки, стигнал до поне един въпрос в която и да е игра през деня, дори без да отговори.
+Изключваме екипа на играта и игрите с неестествено бързи отговори. „Нови“ са играчите, които играят за първи път през този ден.
+„След 1 ден“, „След 7 дни“ и „След 30 дни“ показват колко от тях са играли пак точно тогава.</p>
+<p class="muted">„Споделени“ показва за колко резултата от съответния брой е създадена връзка за споделяне.
+„Нови по връзка“ са играчите, започнали първата си игра от споделена връзка към броя на деня.
+Отчитаме само дали са дошли по връзка, без да пазим чия е тя. Ако после влязат в по-стар профил, отпадат от броя на новите.</p>
+<p class="muted">Редът „Общо“ обединява данните за всички показани дни. За всеки срок броим само новите играчи,
+за които този срок вече е изтекъл.</p>
 <div class="table-scroll"><table class="admin-table"><thead><tr><th>Ден</th><th class="num">Играли</th><th class="num">Нови</th><th class="num">Споделени</th><th class="num">Нови по връзка</th><th class="num">След 1 ден</th><th class="num">След 7 дни</th><th class="num">След 30 дни</th></tr></thead><tbody>
 {{with .Pooled}}<tr><td><strong>{{.Day}}</strong></td><td class="num">—</td><td class="num"><strong>{{n .New}}</strong></td><td class="num"><strong>{{n .Shared}}</strong></td><td class="num"><strong>{{n .ByLink}}</strong></td>{{range .Back}}<td class="num"><strong>{{.}}</strong></td>{{end}}</tr>{{end}}
 {{range .Days}}<tr><td>{{.Day}}</td><td class="num">{{n .Played}}</td><td class="num">{{n .New}}</td><td class="num">{{n .Shared}}</td><td class="num">{{n .ByLink}}</td>{{range .Back}}<td class="num">{{.}}</td>{{end}}</tr>{{end}}
@@ -87,9 +88,9 @@ var adminQuestionsBody = template.Must(template.New("admin-questions").Funcs(tem
 <h3>{{.Text}}</h3>
 <p>Отговор: <strong>{{.Answer}}</strong></p>
 <ul>{{range .Reports}}<li>{{.Line}}{{if .Player}} <form method="post"
-action="/admin/players/{{.Player}}/reports/resolve"><button class="link">Всички от този играч: прегледани</button></form>{{end}}</li>{{end}}</ul>
+action="/admin/players/{{.Player}}/reports/resolve"><button class="link">Отбележи всички доклади от този играч като прегледани</button></form>{{end}}</li>{{end}}</ul>
 {{if gt .More 0}}<p class="muted">И още {{.More}}.</p>{{end}}
-<form method="post" action="/admin/reports/{{.ID}}/resolve"><button class="link">Прегледано</button></form>
+<form method="post" action="/admin/reports/{{.ID}}/resolve"><button class="link">Отбележи като прегледано</button></form>
 </section>
 {{else}}<p class="muted">Няма нови.</p>{{end}}
 </div>
@@ -97,9 +98,9 @@ action="/admin/players/{{.Player}}/reports/resolve"><button class="link">Вси�
 
 <section class="admin-section" id="suspects">
 <h2>Под съмнение ({{n .SuspectsAll}})</h2>
-<p class="muted">Въпроси, при които отговорите на играчите говорят срещу верния отговор: грешен избор, който събира
-повече от верния; твърдение, за което повечето казват обратното; число, което повечето пишат далеч на една страна.
-Провери ги по източник.{{if gt .SuspectsAll (len .Suspects)}} Тук са {{len .Suspects}} с най-много отговори.{{end}}</p>
+<p class="muted">Свери посочения отговор с надежден източник. Тук попадат въпроси, при които
+играчите по-често избират един и същ грешен отговор, повечето оценяват твърдението по обратния начин или дават числа
+извън допустимите граници в една и съща посока.{{if gt .SuspectsAll (len .Suspects)}} Показани са {{len .Suspects}} с най-много отговори.{{end}}</p>
 <div class="table-scroll"><table class="admin-table"><thead><tr><th>Въпрос</th><th class="num">Отговори</th></tr></thead><tbody>
 {{range .Suspects}}<tr><td>{{.ID}} · {{.Text}}<br><span class="muted">{{.Answer}} · {{.Says}}</span></td><td class="num">{{n .Answers}}</td></tr>
 {{else}}<tr><td colspan="2" class="muted">Няма.</td></tr>{{end}}
@@ -109,7 +110,7 @@ action="/admin/players/{{.Player}}/reports/resolve"><button class="link">Вси�
 <div class="admin-pair">
 <section class="admin-section" id="hardest">
 <h2>Най-трудните</h2>
-<p class="muted">Въпроси с поне 10 отговора, по дела на верните.</p>
+<p class="muted">Въпроси с поне 10 отговора, подредени по дял на верните отговори.</p>
 <div class="table-scroll"><table class="admin-table"><thead><tr><th>Въпрос</th><th class="num">Отговори</th><th class="num">Верни</th></tr></thead><tbody>
 {{range .Hardest}}<tr><td>{{.ID}} · {{.Text}}<br><span class="muted">{{.Answer}}{{if .Lure}} · грешат най-често {{withWord .Lure}}{{end}}</span></td>
 <td class="num">{{n .Answers}}</td><td class="num">{{.Share}}&nbsp;%</td></tr>{{else}}<tr><td colspan="3" class="muted">Още няма достатъчно отговори.</td></tr>{{end}}
@@ -118,7 +119,7 @@ action="/admin/players/{{.Player}}/reports/resolve"><button class="link">Вси�
 
 <section class="admin-section" id="easiest">
 <h2>Най-лесните</h2>
-<p class="muted">Въпроси с поне 10 отговора, по дела на верните.</p>
+<p class="muted">Въпроси с поне 10 отговора, подредени по дял на верните отговори.</p>
 <div class="table-scroll"><table class="admin-table"><thead><tr><th>Въпрос</th><th class="num">Отговори</th><th class="num">Верни</th></tr></thead><tbody>
 {{range .Easiest}}<tr><td>{{.ID}} · {{.Text}}<br><span class="muted">{{.Answer}}</span></td><td class="num">{{n .Answers}}</td><td class="num">{{.Share}}&nbsp;%</td></tr>
 {{else}}<tr><td colspan="3" class="muted">Още няма достатъчно отговори.</td></tr>{{end}}
@@ -128,7 +129,7 @@ action="/admin/players/{{.Player}}/reports/resolve"><button class="link">Вси�
 
 {{if .TimedOut}}<section class="admin-section" id="clock">
 <h2>Изтекло време</h2>
-<p class="muted">Отговори, за които времето е изтекло, по вид въпрос, за 28 дни: трябва да са под 2 %.</p>
+<p class="muted">Дял на въпросите с изтекло време за отговор през последните 28 дни по вид въпрос. Целта е под 2 %.</p>
 <div class="table-scroll"><table class="admin-table"><tbody>
 {{range .TimedOut}}<tr><td>{{.Name}}</td><td class="num">{{.Share}}</td></tr>{{end}}
 </tbody></table></div>

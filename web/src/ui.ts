@@ -82,6 +82,9 @@ export function fact(text?: string, day?: string): Child {
   );
 }
 
+/** The first-encounter rule (play/ink.go), on the book, its chapters and the profile. */
+export const inkRule = "Верен отговор на нов за теб въпрос в броя на деня носи факт с мастило.";
+
 /** Where a right answer in the issue wrote its fact in ink (play.Result.Ink): its chapter. Only ink is said: every
  * other fact met is in the book in grey, and nothing says so as it's met. */
 export function filed(chapter: string): Child {

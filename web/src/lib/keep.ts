@@ -23,10 +23,10 @@ export function keptWords(before: Who | null | undefined, after: Who, daysLeft =
   if (before && !before.email && before.id === after.id)
     return `Готово. Играта ти е запазена с имейла ${after.email}. Влизай с него на всяко устройство.`;
   if (before && !before.email && daysLeft === 1)
-    return `Влезе като ${after.name}. Играта оттук е добавена към профила ти, без един брой: в него профилът вече има своя игра.`;
+    return `Влезе като ${after.name}. Добавихме играта ти към профила. За един брой запазихме играта, която вече беше в профила.`;
   if (before && !before.email && daysLeft > 1)
-    return `Влезе като ${after.name}. Играта оттук е добавена към профила ти, без ${daysLeft}\u00a0броя: в тях профилът вече има своя игра.`;
-  if (before && !before.email) return `Влезе като ${after.name}. Играта оттук е добавена към профила ти.`;
+    return `Влезе като ${after.name}. Добавихме играта ти към профила. За ${daysLeft}\u00a0броя запазихме игрите, които вече бяха в профила.`;
+  if (before && !before.email) return `Влезе като ${after.name}. Добавихме играта ти към профила.`;
   return `Влезе като ${after.name}.`;
 }
 

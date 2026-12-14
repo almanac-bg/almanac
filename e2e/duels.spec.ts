@@ -245,7 +245,9 @@ test("every duel to play is in one stack, the first challenged on top, played fr
   // Hers aren't listed: his to play. Three wait for him: no fourth until he plays one, and his row says so, „Дуел“ off.
   await a.goto("/friends");
   await expect(a.locator(".duels-open")).toHaveCount(0);
-  await expect(a.locator(".friend .friend-full")).toHaveText("Три дуела чакат. Нов — щом изиграе един от тях.");
+  await expect(a.locator(".friend .friend-full")).toHaveText(
+    "Вече чакат три дуела. Можеш да започнеш нов, щом приключи някой от тях.",
+  );
   await expect(a.locator(".friend").getByRole("button", { name: /^Дуел/ })).toBeDisabled();
   await expect(a.locator(".duel-pile")).toHaveCount(0);
   await send(c, "Цвети", 0);
@@ -253,7 +255,7 @@ test("every duel to play is in one stack, the first challenged on top, played fr
   // Днес says so too, under the cover's action: the first sent, from whom, how many more; never the cover's action.
   await b.goto("/");
   const onDay = b.locator(".duel-waiting");
-  await expect(onDay).toContainText(`${ana} ти изпрати дуел. Още 3 те чакат.`);
+  await expect(onDay).toContainText(`${ana} те покани на дуел. Още 3 те чакат.`);
   await expect(onDay.getByRole("link", { name: /^Играй/ })).toHaveAttribute("href", `/duel/${sentIds[0]}`);
   await expect(onDay.getByRole("link", { name: /^Играй/ })).not.toHaveClass(/primary/);
   await expect(b.getByRole("button", { name: "Започни" })).toHaveClass(/primary/);

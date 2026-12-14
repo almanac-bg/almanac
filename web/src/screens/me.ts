@@ -12,7 +12,7 @@ import { api, lastOf, setIfNew } from "../lib/api.ts";
 import { type Child, effect, h, signal, untracked, when } from "../lib/dom.ts";
 import { go, title } from "../lib/router.ts";
 import { look, notice, user } from "../state.ts";
-import { avatar, type ChapterRank, failure, nameWords, profileHead, sealsSection } from "../ui.ts";
+import { avatar, type ChapterRank, failure, inkRule, nameWords, profileHead, sealsSection } from "../ui.ts";
 import { pickAvatar } from "./avatar.ts";
 import { keepGame } from "./keep.ts";
 import { loadStats, type Stats } from "./stats.ts";
@@ -124,11 +124,7 @@ function seals(ranks: ChapterRank[] | null, s: Stats | null): Child {
     ranks.map((r) => ({ ...r, ink: s?.ink?.[r.chapter] ?? r.ink })),
     [
       h("p", { class: "seals-none" }, "Още нямаш печат."),
-      h(
-        "p",
-        { class: "small" },
-        "Печат за тема получаваш с първия ѝ факт с мастило — при верен отговор в броя на деня.",
-      ),
+      h("p", { class: "small" }, inkRule, " Първият такъв факт по всяка тема ти носи печат."),
     ],
   );
 }

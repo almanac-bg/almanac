@@ -79,7 +79,7 @@ export function signIn({
   form,
   primary = true,
   send: sendWords = "Прати ми код",
-  note = "Без пароли: всеки път ти пращаме код за вход.",
+  note = "За всеки вход ти пращаме нов код. Не ти трябва парола.",
   done,
   focus = false,
 }: SignInOptions): Child {
@@ -213,7 +213,7 @@ export function signIn({
             dead()
               ? null
               : [
-                  "Няма го? Виж в папката за спам или ",
+                  "Не получи код? Провери папката за спам или ",
                   h(
                     "button",
                     { type: "button", class: "link", onclick: send, disabled: () => busy() || wait() > 0 },

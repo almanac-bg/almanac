@@ -82,9 +82,9 @@ export function crowdLine(type: View["type"], c: Crowd | undefined, right: boole
     truefalse: `Вярно отговарят ${s}.`,
     clues: `Вярно отговарят ${s}.`,
     number: `Вярно отговарят ${s}.`, // near enough to count is right; „близо“ is only the close answer that isn't
-    order: `Изцяло вярно подреждат ${s}.`,
-    match: `Всички двойки свързват вярно ${s}.`,
-    split: `Всичко разпределят вярно ${s}.`,
+    order: `Подреждат всичко вярно ${s}.`,
+    match: `Свързват вярно всички двойки ${s}.`,
+    split: `Разпределят вярно всички карти ${s}.`,
   }[type];
   return h("p", { class: "crowd-says" }, says);
 }
@@ -875,9 +875,9 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
         "p",
         { class: "hint", id: how },
         mouse()
-          ? "Щракни ред, после новото му място, или го плъзни. Стрелките ↑ ↓ също го местят."
+          ? "Плъзни реда или щракни върху него и после върху новото му място. Можеш да използваш и ↑ ↓."
           : [
-              "Докосни ред, после новото му място, или го плъзни.",
+              "Плъзни реда или го докосни, а после докосни новото му място.",
               h("span", { class: "sr" }, " Стрелките нагоре и надолу също го местят."),
             ],
       );
@@ -1102,8 +1102,10 @@ function match(view: MatchView, submit: (a: Answer) => void, locked: Signal<bool
   const hint = h(
     "p",
     { class: "hint", hidden: display },
-    mouse() ? "Щракни нещо вляво, после двойката му вдясно." : "Докосни нещо вляво, после двойката му вдясно.",
-    spare ? " Едно вдясно остава без двойка." : null,
+    mouse()
+      ? "Щракни върху елемент вляво, после върху съответния вдясно."
+      : "Докосни елемент вляво, после съответния вдясно.",
+    spare ? " Един елемент вдясно остава без двойка." : null,
   );
   const result = h("ol", { class: "options match-result", hidden: true });
   const decoy = h("p", { class: "hint match-decoy", hidden: true });
@@ -1219,7 +1221,7 @@ function split(view: SplitView, submit: (a: Answer) => void, locked: Signal<bool
       h("span", { class: "split-label" }, wholeWords(view.groups[side] ?? "")),
       side === 1 ? h("span", { class: "split-arrow", "aria-hidden": "true" }, "→") : null,
     );
-  const undo = h("button", { class: "link split-back", type: "button", onclick: back }, "Върни последното");
+  const undo = h("button", { class: "link split-back", type: "button", onclick: back }, "Върни последната карта");
   // Lays the deck: the next thing on top, the one after it under it.
   const lay = () => {
     const at = sides.peek().length;
@@ -1291,7 +1293,7 @@ function split(view: SplitView, submit: (a: Answer) => void, locked: Signal<bool
     "p",
     { class: "hint" },
     mouse()
-      ? "Прати всяка карта наляво или надясно: плъзни я или натисни стрелките ← →."
+      ? "Плъзни картата наляво или надясно. Можеш да използваш и стрелките ← →."
       : ["Плъзни всяка карта наляво или надясно", h("span", { class: "sr" }, " или натисни групата ѝ отдолу"), "."],
   );
   // Looked at, not answered: the two groups and every thing to put in them, all at once.

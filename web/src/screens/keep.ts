@@ -24,7 +24,7 @@ export const app = embedded;
 
 /** What the first results' ask to be reminded says first (by mail, mailAsk; by notification, Днес's): a newcomer from a
  * link or a search doesn't know yet that the ten are new every day. */
-export const daily = "Всеки ден излизат нови десет.";
+export const daily = "Всеки ден излиза нов брой с десет въпроса.";
 
 /** What keeping the game is for, under the email's field. */
 const keepNote = "Ще ти пратим код, за да потвърдиш имейла. Така Алманахът ти е с теб на всяко устройство.";

@@ -39,7 +39,7 @@ func TestPrivacyQuotesTheCode(t *testing.T) {
 		got, want any
 		phrase    string
 	}{
-		{"account.SessionDays", account.SessionDays, 400, "играта не бъде отворена 400 дни"},
+		{"account.SessionDays", account.SessionDays, 400, "не отвориш играта с този профил 400 дни"},
 		{"account.EmailRequestDays", account.EmailRequestDays, 60, "чака до 60 дни"},
 		{"account.ReportDays", account.ReportDays, 30, "докато го прегледаме, и 30 дни след това"},
 		{"backup.DaysKept", backup.DaysKept, 30 * day, "резервните копия на базата данни до месец"},
