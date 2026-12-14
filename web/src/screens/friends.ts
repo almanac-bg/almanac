@@ -160,7 +160,7 @@ function page(): Child {
         "div",
         { class: "card sheet-panel stack" },
         h("h2", { id: "sheet-title" }, `Премахваш ли ${f.name} от приятелите си?`),
-        h("p", { class: "muted" }, "Незавършените дуели между вас свършват."),
+        h("p", { class: "muted" }, "Всички незавършени дуели между вас ще приключат."),
         h("button", { class: "btn danger big", type: "button", onclick: yes }, "Премахни"),
         h("button", { class: "link tap sheet-skip", type: "button", onclick: close }, "Отказ"),
       );
@@ -215,7 +215,9 @@ function page(): Child {
             h(
               "p",
               { class: "invitation-line" },
-              r.via ? `Иска да сте приятели. По връзката ти от Брой\u00a0${r.via}.` : "Иска да сте приятели.",
+              r.via
+                ? `Иска да сте приятели. Поканата идва от връзката ти към брой\u00a0${r.via}.`
+                : "Иска да сте приятели.",
             ),
           ),
           h(
@@ -266,7 +268,7 @@ function page(): Child {
                 h(
                   "p",
                   { class: "muted friends-none" },
-                  "С приятели можете да играете дуели и да сравнявате резултатите си от броя на деня.",
+                  "Можеш да предизвикваш приятели на дуел и да сравняваш резултатите си от броя на деня с техните.",
                 ),
                 h(
                   "p",
@@ -309,7 +311,7 @@ function page(): Child {
           : h(
               "p",
               { class: "muted friends-none" },
-              "Още нямаш приятели тук. С приятел можете да играете дуели с по десет въпроса. Всеки играе, когато може.",
+              "Още нямаш приятели тук. Покани приятел на дуел с десет въпроса. Всеки играе, когато може.",
             );
       },
       // Outside the parts drawn again on each look (every 15 s): drawn again, its field would lose the focus mid-word.
@@ -344,7 +346,7 @@ function page(): Child {
                     r.email
                       ? h("span", null, emailWords(r.email))
                       : r.via
-                        ? h("span", null, `Който ти прати връзката към Брой\u00a0${r.via}`)
+                        ? h("span", null, `Човекът, който ти прати връзката към брой\u00a0${r.via}`)
                         : h("a", { href: profileHref(r.tag ?? "") }, nameWords(r.name ?? "")),
                     h("button", { class: "link muted tap", type: "button", onclick: () => drop(r, "sent") }, "Отмени"),
                   ),
@@ -400,7 +402,7 @@ function addFriend(reload: () => Promise<void>): { form: Child; quiet: () => voi
               ? { text: `Вече сте приятели ${withWord(r.name ?? "")}.` }
               : byEmail
                 ? {
-                    text: "Ако има играч с този имейл, ще види поканата в играта. Писмо не пращаме. Ако още не играе, сподели днешния брой и потребителското си име.",
+                    text: "Ако приятелят ти има профил с този имейл, ще види поканата в играта. Писмо не пращаме. Ако още няма профил, изпрати му връзка към днешния брой и потребителското си име.",
                     invite: true,
                   }
                 : { text: `Поканата до ${r.name} е изпратена.` },
@@ -482,7 +484,9 @@ function row(f: Friend, remove: () => void, challenge: () => void, editing: () =
         { class: "friend-record" },
         played ? ["Дуели помежду ви: ", h("b", null, record(f.won, f.lost, f.drawn))] : "Още нямате дуели",
       ),
-      f.full ? h("span", { class: "friend-full" }, "Три дуела чакат. Нов — щом изиграе един от тях.") : null,
+      f.full
+        ? h("span", { class: "friend-full" }, "Вече чакат три дуела. Можеш да започнеш нов, щом приключи някой от тях.")
+        : null,
     ],
     null,
     () =>

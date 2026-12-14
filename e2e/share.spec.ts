@@ -74,7 +74,7 @@ test("the day shared: its score and shape and a link, which brings another to th
   await expect(board).toContainText("Още нямаш приятели.");
   await board.getByRole("button", { name: "Покани човека, който ти прати връзката" }).click();
   await expect(board.getByRole("status")).toHaveText(
-    "Поканата е изпратена. Ако я приеме, ще се появи в приятелите ти.",
+    "Поканата е изпратена. Ако човекът я приеме, ще го видиш в списъка си с приятели.",
   );
   // Signed in right after to a profile of their own from elsewhere, Днес drawn again as theirs: the request stays sent,
   // not offered again.
@@ -94,14 +94,16 @@ test("the day shared: its score and shape and a link, which brings another to th
   await expect(visitor.locator(".notice")).toContainText("Влезе като");
   await board.getByRole("tab", { name: "Приятели" }).click();
   await expect(board.getByRole("status")).toHaveText(
-    "Поканата е изпратена. Ако я приеме, ще се появи в приятелите ти.",
+    "Поканата е изпратена. Ако човекът я приеме, ще го видиш в списъка си с приятели.",
   );
   await expect(board.getByRole("button", { name: "Покани човека, който ти прати връзката" })).toHaveCount(0);
   await other.close();
   // The one who shared it sees the request, with the link's issue.
   const issue = link.match(/\/d\/(\d+)-/)?.[1] ?? "";
   await page.goto("/friends");
-  await expect(page.locator(".invitation")).toContainText(`Иска да сте приятели. По връзката ти от Брой ${issue}.`);
+  await expect(page.locator(".invitation")).toContainText(
+    `Иска да сте приятели. Поканата идва от връзката ти към брой ${issue}.`,
+  );
   // Opened by one who had played already: their result, with the score shared on it; their own link asks nobody.
   await page.goto(link);
   await page.locator(".day-board").getByRole("tab", { name: "Приятели" }).click();

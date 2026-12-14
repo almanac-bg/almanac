@@ -57,8 +57,8 @@ async function ask(without?: () => Promise<boolean>): Promise<boolean> {
   const here = location.pathname;
   return new Promise((done) =>
     nameSheet(u, {
-      heading: "Как да те виждат останалите?",
-      lead: "С това име ще те виждат в класацията и в дуелите. Можеш да го смениш и после.",
+      heading: "Какво име да виждат другите?",
+      lead: "Името ти се вижда в класацията и в дуелите. Можеш да го смениш по всяко време.",
       go: "Готово",
       next: () => done(true),
       away: () => done(location.pathname === here),

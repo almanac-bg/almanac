@@ -118,11 +118,11 @@ var shell = template.Must(template.New("shell").Parse(`<!doctype html>
 {{with .Site}}<script type="application/ld+json">{{.}}</script>
 {{end}}</head>
 <body>
-<div id="app">{{if not .Files.JS}}<p style="padding:2rem;font-family:system-ui">The client isn't built: go run ./cmd/build</p>{{end}}</div>
-<noscript>{{if .Topics}}<p>АЛМАНАХ е безплатна игра с въпроси на български. Всеки ден излизат нови десет въпроса, едни
-и същи за цяла България: по един от всяка от десетте теми ({{.Topics}}), от лесен към труден. Всеки верен отговор в броя
-на деня вписва факта си с мастило в твоя Алманах. Играеш без регистрация, сравняваш резултата си с приятелите си и
-ги предизвикваш на дуел.</p>
+<div id="app">{{if not .Files.JS}}<p style="padding:2rem;font-family:system-ui">Играта още не е готова. Изпълни <code>go run ./cmd/build</code>.</p>{{end}}</div>
+<noscript>{{if .Topics}}<p>АЛМАНАХ е безплатна игра с въпроси на български. Всеки ден излизат десет въпроса, едни
+и същи за цяла България. Има по един въпрос от всяка тема ({{.Topics}}), от най-лесния до най-трудния.
+Ако срещнеш въпрос за първи път в броя на деня и отговориш вярно, фактът се записва с мастило в твоя Алманах.
+Играеш без регистрация, сравняваш резултати с приятели и ги предизвикваш на дуел.</p>
 <p>За да играеш, включи JavaScript в браузъра си. <a href="/privacy">Какво пазим и защо</a></p>{{else}}<p>За да играеш АЛМАНАХ, включи JavaScript в браузъра си.</p>{{end}}</noscript>
 </body>
 </html>
@@ -136,12 +136,12 @@ const private = "private, no-cache"
 func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
-		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		http.Error(w, "Тази заявка не е разрешена.", http.StatusMethodNotAllowed)
 		return
 	}
 	// A page reads what the API does (the day, a player, a duel): within the same budget (mayCall).
 	if !s.mayCall(r) {
-		http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
+		http.Error(w, errTooMany.message, http.StatusTooManyRequests)
 		return
 	}
 	// A page of the app's with a slash after it (/almanac/) is that page (the client's router drops the slash, and the

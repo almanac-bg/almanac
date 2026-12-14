@@ -255,7 +255,7 @@ func (s *Server) dayReminder(ctx context.Context, today string, userID int64) (l
 // lastReminder says the reminders stop, and that the day's issue waits, with the nearest step in the player's book
 // (stepWords): never a question's text.
 func (s *Server) lastReminder(ctx context.Context, userID int64) push.Message {
-	return push.Message{Title: "Спираме напомнянията, докато не играеш пак", Body: s.stepWords(ctx, userID), URL: "/", Kind: "stop"}
+	return push.Message{Title: "Ще ти напомняме отново, щом завършиш брой", Body: s.stepWords(ctx, userID), URL: "/", Kind: "stop"}
 }
 
 // reminder is the day's word to a player who hasn't played the day's questions: the best of their friends who have

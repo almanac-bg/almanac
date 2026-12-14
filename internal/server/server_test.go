@@ -746,7 +746,7 @@ func TestSuspectsOnTheAdminPage(t *testing.T) {
 	_, suspects, _ := strings.Cut(body, "Под съмнение (1)")
 	suspects, _, _ = strings.Cut(suspects, "Най-трудните")
 	lure := template.HTMLEscapeString(strings.Trim(doubted.Wrong[1], "„“"))
-	if !strings.Contains(suspects, doubted.ID+" ·") || !strings.Contains(suspects, "75 % избират „"+lure+"“, а 25 % — отговора") ||
+	if !strings.Contains(suspects, doubted.ID+" ·") || !strings.Contains(suspects, "75 % избират „"+lure+"“, а 25 % — верния отговор") ||
 		strings.Contains(suspects, missed.ID+" ·") {
 		t.Fatalf("the suspects on the admin page: %q (of %d bytes)", suspects, len(body))
 	}
@@ -1592,7 +1592,7 @@ func TestAdminPlayers(t *testing.T) {
 		t.Fatal(err)
 	}
 	status, body := do(admin, "GET", "/admin?player=almanac_team")
-	if status != 200 || !strings.Contains(body, "Екипът на АЛМАНАХ") || !strings.Contains(body, "Смени името с изтеглено") ||
+	if status != 200 || !strings.Contains(body, "Екипът на АЛМАНАХ") || !strings.Contains(body, "Избери случайни имена") ||
 		!strings.Contains(body, "прилича на името на играта") {
 		t.Fatalf("the player on /admin: %d %s", status, body)
 	}

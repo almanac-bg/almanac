@@ -343,14 +343,14 @@ export function startScreen(
 
 /** Where a game left half-way stands, in a line: the question that comes next, or, while its time runs (shown on
  * another device or tab, or left: the clock is the server's), that it does and how long it has, counting down, so
- * that „Продължи“ comes as no surprise: „Времето на въпрос 8 тече: остават 5 с.“ */
+ * that „Продължи“ comes as no surprise: „Времето за въпрос 8 тече: остават 5 с.“ */
 export function leftLine(at: number, total: number, leftMs = 0): Child {
   if (leftMs <= 0) return `Следва въпрос ${at + 1} от ${total}.`;
   const left = countdown(leftMs);
   return () => {
     const s = left();
-    if (s <= 0) return `Времето на въпрос ${at + 1} изтече.`;
-    return `Времето на въпрос ${at + 1} тече: ${s === 1 ? "остава" : "остават"} ${s} с.`;
+    if (s <= 0) return `Времето за въпрос ${at + 1} изтече.`;
+    return `Времето за въпрос ${at + 1} тече: ${s === 1 ? "остава" : "остават"} ${s} с.`;
   };
 }
 

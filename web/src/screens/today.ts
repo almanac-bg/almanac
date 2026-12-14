@@ -494,12 +494,12 @@ function issueGo(start: () => void, at: number, error: string, first: boolean): 
       ? h(
           "div",
           { class: "issue-words" },
-          h("h2", null, "Нови десет всеки ден, едни и същи за цяла България."),
+          h("h2", null, "Всеки ден по десет въпроса, едни и същи за цяла България."),
           h(
             "p",
             { class: "deck" },
             // Said by „В броя“ under it on a big screen: there, only „Без регистрация.“
-            h("span", { class: "issue-words-ten" }, "По един въпрос от всяка от десетте теми, от лесен към труден. "),
+            h("span", { class: "issue-words-ten" }, "По един от всяка тема, от най-лесния до най-трудния. "),
             "Без регистрация.",
           ),
         )
@@ -515,7 +515,7 @@ function contents(t: Today): Child {
   return h(
     "section",
     { class: "sect contents-issue" },
-    h("div", { class: "sect-head" }, h("h2", null, "В броя"), h("span", { class: "sect-note" }, "от лесен към труден")),
+    h("div", { class: "sect-head" }, h("h2", null, "В броя"), h("span", { class: "sect-note" }, "от лесни към трудни")),
     h(
       "ol",
       { class: "contents-list" },
@@ -742,7 +742,7 @@ function duelWaiting(t: Today): Child {
       "p",
       { class: "duel-waiting-text" },
       h("b", null, nameWords(d.from.name)),
-      " ти изпрати дуел.",
+      " те покани на дуел.",
       d.more
         ? [" ", h("a", { href: "/friends" }, d.more === 1 ? "Още един те чака." : `Още ${d.more} те чакат.`)]
         : null,
@@ -756,7 +756,7 @@ function duelWaiting(t: Today): Child {
 }
 
 /** The result's action while a friend's duel waits: that duel. Whose it is on a line over it, as the cover's duel
- * row says it („Иво ти изпрати дуел.“), and the button „Играй дуела“ (a long name in it broke it over two lines);
+ * row says it („Иво те покани на дуел.“), and the button „Играй дуела“ (a long name in it broke it over two lines);
  * „Играй дуела с Иво“ aloud. */
 function duelGo(d: NonNullable<Today["duel"]>): Child {
   return [
@@ -764,7 +764,7 @@ function duelGo(d: NonNullable<Today["duel"]>): Child {
       "p",
       { class: "result-duel-from" },
       avatar(d.from.look?.avatar, { name: d.from.name }),
-      h("span", null, h("b", null, nameWords(d.from.name)), " ти изпрати дуел."),
+      h("span", null, h("b", null, nameWords(d.from.name)), " те покани на дуел."),
     ),
     h(
       "a",
@@ -933,7 +933,7 @@ function ofFriends(t: Today, sharer: (() => Child) | null): Child {
               { class: "board-empty" },
               "Още нямаш приятели. ",
               h("a", { href: "/friends" }, "Добави приятели"),
-              " и сравнявайте резултатите си всеки ден.",
+              " и сравнявай резултатите си с техните всеки ден.",
             )
           : h("li", { class: "board-empty" }, "Още никой от приятелите ти не е играл днес."),
     );
@@ -966,14 +966,18 @@ function askSharer(link: string, asked: Signal<boolean>): () => Child {
   };
   return () =>
     asked()
-      ? h("p", { role: "status" }, "Поканата е изпратена. Ако я приеме, ще се появи в приятелите ти.")
+      ? h("p", { role: "status" }, "Поканата е изпратена. Ако човекът я приеме, ще го видиш в списъка си с приятели.")
       : [
           h(
             "button",
             { class: "btn inline", type: "button", disabled: busy, onclick: ask },
             "Покани човека, който ти прати връзката",
           ),
-          h("p", { class: "board-ask-note" }, "Ще види поканата в Приятели. Кой е, ще разбереш, ако я приеме."),
+          h(
+            "p",
+            { class: "board-ask-note" },
+            "Поканата ще се появи в „Приятели“. Ще видиш името на човека, ако я приеме.",
+          ),
           error() ? h("p", { class: "bad", role: "alert" }, error()) : null,
         ];
 }
@@ -1175,7 +1179,7 @@ function onToToday(t: Today, today: () => void): Child {
       h(
         "p",
         { class: "tomorrow-words" },
-        h("b", null, `Брой ${issueOf(day)}, ${weekday(day).toLowerCase()},`),
+        h("b", null, `Брой ${issueOf(day)} за ${weekday(day).toLowerCase()}`),
         " вече излезе.",
       ),
     ),
@@ -1273,7 +1277,7 @@ function remindAsk(
       } else error.set(why);
     } catch (err) {
       reportProblem(`reminder ask: ${(err as Error).name}: ${(err as Error).message}`);
-      error.set("Не успяхме. Опитай пак.");
+      error.set("Не успяхме да включим напомнянията. Опитай пак.");
     }
   };
   const no = () => {

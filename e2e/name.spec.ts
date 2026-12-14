@@ -30,12 +30,12 @@ test("before a first duel sent to a friend: a slow save is waited for, a refused
   const page = await friends(browser);
   await slowName(page, 1500);
   await page.getByRole("button", { name: /^Дуел/ }).click();
-  const sheet = page.getByRole("dialog", { name: "Как да те виждат останалите?" });
+  const sheet = page.getByRole("dialog", { name: "Какво име да виждат другите?" });
   const field = sheet.getByRole("textbox", { name: "Име" });
   // Refused (a web address), however slow: said in the sheet, and the duel waits.
   await field.fill("ana.bg");
   await sheet.getByRole("button", { name: "Готово" }).click();
-  await expect(sheet.getByRole("alert")).toHaveText(/След точка в името трябва да има интервал/, { timeout: 5_000 });
+  await expect(sheet.getByRole("alert")).toHaveText(/Остави интервал след точката/, { timeout: 5_000 });
   await expect(page).toHaveURL(/\/friends$/);
   // A good one, as slow: the duel starts once it's saved, the name the player's.
   await field.fill("Ана Слаба");

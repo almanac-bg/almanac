@@ -79,7 +79,7 @@ func suspect(q bank.Question, c *bank.Crowd) (why, says string) {
 		if c.Picks[best] > c.Picks[0] && best-1 < len(wrong) {
 			option := strings.Trim(wrong[best-1], "„“")
 			return fmt.Sprintf("%s picked „%s“, %s the answer", pct(c.Picks[best]), option, pct(c.Picks[0])),
-				fmt.Sprintf("%s избират „%s“, а %s — отговора", share(c.Picks[best]), option, share(c.Picks[0]))
+				fmt.Sprintf("%s избират „%s“, а %s — верния отговор", share(c.Picks[best]), option, share(c.Picks[0]))
 		}
 	case *bank.TrueFalse:
 		if c.Right < SuspectTruth {
@@ -90,11 +90,11 @@ func suspect(q bank.Question, c *bank.Crowd) (why, says string) {
 		if g := c.Guesses; g != nil {
 			if g.Below >= SuspectOneSide {
 				return fmt.Sprintf("%s typed less than the tolerance allows (under %v)", pct(g.Below), g.Lo),
-					fmt.Sprintf("%s пишат число под допустимото отклонение (под %v)", share(g.Below), g.Lo)
+					fmt.Sprintf("%s посочват число под долната граница (%v)", share(g.Below), g.Lo)
 			}
 			if g.Above >= SuspectOneSide {
 				return fmt.Sprintf("%s typed more than the tolerance allows (over %v)", pct(g.Above), g.Hi),
-					fmt.Sprintf("%s пишат число над допустимото отклонение (над %v)", share(g.Above), g.Hi)
+					fmt.Sprintf("%s посочват число над горната граница (%v)", share(g.Above), g.Hi)
 			}
 		}
 	}

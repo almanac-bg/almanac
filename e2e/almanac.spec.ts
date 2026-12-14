@@ -278,7 +278,7 @@ test("an entry's picture opens large, whole and credited, its headword the title
   await knows(page, ["geo-901"]);
   await page.goto("/almanac/geography");
   const word = await readText(page.locator(".entry-word"));
-  const thumb = page.getByRole("button", { name: "Виж снимката голяма" });
+  const thumb = page.getByRole("button", { name: "Увеличи снимката" });
   const sheet = page.locator("dialog.picture-sheet");
   // Opened by the thumbnail: the largest file, drawn whole, wider than the thumbnail; the headword and the credit.
   await thumb.click();

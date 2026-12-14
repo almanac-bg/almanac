@@ -127,7 +127,7 @@ function notHere(signedIn: () => void): Child {
         { class: "intro" },
         h("p", { class: "kicker" }, "Дуел"),
         h("h1", null, "Не намираме този дуел"),
-        h("p", { class: "lead" }, "Или е в друг профил, или вече го няма."),
+        h("p", { class: "lead" }, "Може да е в друг профил или вече да не съществува."),
       ),
       h("a", { class: "btn primary big", href: "/friends" }, "Към Приятели"),
     );
@@ -142,7 +142,7 @@ function notHere(signedIn: () => void): Child {
       { class: "intro" },
       h("p", { class: "kicker" }, "Дуел"),
       h("h1", null, "Дуелът е в профила ти"),
-      h("p", { class: "lead" }, "Влез с имейла на профила си и го виж тук."),
+      h("p", { class: "lead" }, "Влез с имейла си, за да видиш дуела."),
     ),
     h("section", { class: "card" }, signIn({ form: "duel" })),
   );
@@ -184,8 +184,8 @@ export function duelOne(params: string[]) {
     };
     if (tap && !s?.at) return begin();
     const lead = d.first
-      ? `Десет въпроса. После ${d.opponent?.name ?? "приятелят ти"} ще изиграе същите.`
-      : `Същите десет въпроса, които изигра ${d.opponent?.name ?? "приятелят ти"}. След всеки отговор виждаш отговора на ${d.opponent?.name ?? "приятеля ти"}.`;
+      ? `Отговори на десет въпроса. После ${d.opponent?.name ?? "приятелят ти"} ще получи същите въпроси.`
+      : `Играете с едни и същи десет въпроса. След всеки твой отговор виждаш и този на ${d.opponent?.name ?? "приятеля ти"}.`;
     // On a card, the two face to face over its words, as a chapter's game has its glyph.
     const faces = h(
       "span",

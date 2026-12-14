@@ -152,7 +152,7 @@ function relation(p: Profile, reload: () => Promise<unknown>): Child {
     ];
   } else if (p.friend === "asked") {
     kicker = "Покана за приятелство";
-    body = line(`Чака отговор от ${p.name}.`);
+    body = line(`Чакаш отговор от ${p.name}.`);
     actions = button("Отмени поканата", "", async () => {
       await api("DELETE", `/api/friends/requests/${p.request}`);
       await reload();
@@ -161,14 +161,14 @@ function relation(p: Profile, reload: () => Promise<unknown>): Child {
     // Nobody yet on this device: a request is a player's, never a guest made for the asking (a guest with no game
     // finished is told so by the server).
     kicker = "Приятели";
-    body = line("За да добавяш приятели, първо изиграй една игра или влез с имейл.");
+    body = line("За да добавяш приятели, първо завърши една игра или влез с имейл.");
     actions = [
       h("a", { class: "btn primary", href: "/" }, "Към днешния брой"),
       h("a", { class: "btn", href: "/signin" }, "Влез"),
     ];
   } else {
     kicker = "Не сте приятели";
-    body = line("Приятелите виждат резултатите си всеки ден.");
+    body = line("Като приятели ще можете да сравнявате резултатите си всеки ден.");
     actions = button("Добави приятел", "primary", async () => {
       const r = await api<{ friends?: boolean; name?: string }>("POST", "/api/friends/requests", { to: p.tag });
       await reload();

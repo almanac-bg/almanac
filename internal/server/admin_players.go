@@ -133,7 +133,7 @@ func (s *Server) adminPlayerAct(w http.ResponseWriter, r *http.Request) {
 		_, _, err = s.accounts.ResetName(ctx, id)
 	case "suspend":
 		if admin { // nobody locks out whoever keeps the game, by a slip either
-			http.Error(w, "Профил на администратор не се спира.", http.StatusConflict)
+			http.Error(w, "Не можеш да спреш профил на администратор.", http.StatusConflict)
 			return
 		}
 		err = s.accounts.Suspend(ctx, id)
@@ -165,8 +165,9 @@ func adminPlayersHTML(p adminPlayers) template.HTML {
 
 var adminPlayersBody = template.Must(template.New("players").Parse(`
 <h2 id="players">Играчи</h2>
-<p class="muted">Име, което се представя за играта, за някого от нея или обижда: смени го с изтеглено (името и
-потребителското име). Играч, който злоупотребява: спри профила (излиза навсякъде и не може да влезе).</p>
+<p class="muted">Ако името е обидно или създава впечатление, че играчът е от екипа на играта, смени името и
+потребителското му име с произволно избрани. При злоупотреба спри профила. Това прекратява всички сесии на играча
+и той не може да влезе отново, докато профилът е спрян.</p>
 <form method="get" action="/admin#players" class="admin-find"><label class="field"><span>Потребителско име</span>
 <input name="player" value="{{.Query}}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
 <button class="btn inline">Намери</button></form>
@@ -176,13 +177,13 @@ var adminPlayersBody = template.Must(template.New("players").Parse(`
 <p>{{template "player" .}}</p>
 {{if .Reserved}}<p class="bad">Името или потребителското име прилича на името на играта.</p>{{end}}
 {{if .Rude}}<p class="bad">Името или потребителското име е грубо.</p>{{end}}
-{{if not .Drawn}}<form method="post" action="/admin/players/{{.ID}}/name"><button class="link">Смени името с изтеглено</button></form>{{end}}
+{{if not .Drawn}}<form method="post" action="/admin/players/{{.ID}}/name"><button class="link">Избери случайни имена</button></form>{{end}}
 {{if .Suspended}}<form method="post" action="/admin/players/{{.ID}}/unsuspend"><button class="link">Възстанови профила</button></form>
 {{else if not .Admin}}<form method="post" action="/admin/players/{{.ID}}/suspend"><button class="link">Спри профила</button></form>{{end}}
 </section>
 {{end}}
 {{if .Missing}}<p class="muted">Няма играч с такова потребителско име.</p>{{end}}
-<h3>Имена като на играта или груби ({{len .Reserved}})</h3>
+<h3>Подвеждащи или обидни имена ({{len .Reserved}})</h3>
 {{range .Reserved}}<p>{{template "player" .}} <a href="/admin?player={{.Tag}}#players">Отвори</a></p>
 {{else}}<p class="muted">Няма.</p>{{end}}
 <h3>Спрени профили ({{len .Suspended}})</h3>

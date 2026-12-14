@@ -32,7 +32,7 @@ export function chapter([id = ""]: string[]) {
     name,
     chapter: id,
     home: `/almanac/${id}`,
-    lead: "Десет въпроса от темата, от лесен към труден.",
+    lead: "Десет въпроса по темата, от най-лесния до най-трудния.",
     begin: async () => {
       const s = await api<State>("POST", "/api/chapter", { chapter: id });
       ask();
@@ -54,7 +54,10 @@ export function chapter([id = ""]: string[]) {
             also: [() => nextOf(day(), again, id).also],
             quiet: true,
           },
-          [h("p", { class: "news-met" }, "Фактите от играта са в твоя Алманах, в сиво."), just ? news(s.id) : null],
+          [
+            h("p", { class: "news-met" }, "Новите факти от тази игра се записват в сиво в твоя Алманах."),
+            just ? news(s.id) : null,
+          ],
           just,
           id,
         ),

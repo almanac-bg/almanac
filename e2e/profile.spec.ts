@@ -154,7 +154,7 @@ test("a player's profile: asked to be friends from it, and friends there", async
 
   // Nobody on his device yet: told to play a game first or sign in, and no guest is made for the asking.
   await expect(b.locator(".player-actions .kicker")).toHaveText("Приятели");
-  await expect(b.getByText("За да добавяш приятели, първо изиграй една игра или влез с имейл.")).toBeVisible();
+  await expect(b.getByText("За да добавяш приятели, първо завърши една игра или влез с имейл.")).toBeVisible();
   await expect(b.getByRole("button", { name: "Добави приятел" })).toHaveCount(0);
   expect(await b.evaluate(async () => (await (await fetch("/api/me")).json()).user)).toBeNull();
 
@@ -163,7 +163,7 @@ test("a player's profile: asked to be friends from it, and friends there", async
   await b.reload();
   await b.getByRole("button", { name: "Добави приятел" }).click();
   await expect(b.locator(".player-actions .kicker")).toHaveText("Покана за приятелство");
-  await expect(b.getByText(`Чака отговор от ${ana.name}.`)).toBeVisible();
+  await expect(b.getByText(`Чакаш отговор от ${ana.name}.`)).toBeVisible();
   const bo = await b.evaluate(
     async () => (await (await fetch("/api/me")).json()).user as { name: string; tag: string },
   );

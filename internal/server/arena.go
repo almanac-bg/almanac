@@ -327,7 +327,7 @@ var arenaShell = template.Must(template.New("arena").Parse(`<!doctype html>
 <script type="application/json" id="boot">{{.Boot}}</script>
 </head>
 <body>
-<div id="app">{{if not .Files.JS}}<p style="padding:2rem;font-family:system-ui">The Арена's client isn't built: go run ./cmd/build</p>{{end}}</div>
+<div id="app">{{if not .Files.JS}}<p style="padding:2rem;font-family:system-ui">Арената още не е готова. Изпълни <code>go run ./cmd/build</code>.</p>{{end}}</div>
 </body>
 </html>
 `))
@@ -347,7 +347,7 @@ func arenaFiles(m map[string]string) files {
 // the front page and the privacy notice are theirs).
 func (s *Server) arenaPage(w http.ResponseWriter, r *http.Request) {
 	if !s.mayCall(r) {
-		http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
+		http.Error(w, errTooMany.message, http.StatusTooManyRequests)
 		return
 	}
 	// only for a player with a profile: anyone else signs in first, and comes back here
@@ -370,7 +370,7 @@ func (s *Server) arenaPage(w http.ResponseWriter, r *http.Request) {
 	var out bytes.Buffer
 	if err := arenaShell.Execute(&out, map[string]any{
 		"Files": f, "Boot": template.JS(boot),
-		"Description": "Двадесет играчи, три рунда и финал за двама: въпроси с часовник, за опит и място в България.",
+		"Description": "Двадесет играчи, три рунда и финал за двама. Отговаряй бързо и вярно, за да трупаш опит и да се изкачваш в класацията на България.",
 	}); err != nil {
 		http.Error(w, "Нещо се обърка при нас. Опитай пак след малко.", http.StatusInternalServerError)
 		return

@@ -133,7 +133,7 @@ func (s *Server) duelNews(ctx context.Context, n play.DuelNews) {
 	if err := s.db.Read.QueryRowContext(ctx, `SELECT name FROM users WHERE id = ?`, n.From).Scan(&name); err != nil {
 		return
 	}
-	m := push.Message{Title: name + " те покани на дуел", Body: "Десет въпроса, същите като на " + name + ". Имаш седем дни.",
+	m := push.Message{Title: name + " те покани на дуел", Body: "Играете с едни и същи десет въпроса. Имаш седем дни.",
 		URL: "/duel/" + strconv.FormatInt(n.DuelID, 10)}
 	if n.Played {
 		m.Title, m.Body = name+" изигра дуела ви", "Виж как завърши."

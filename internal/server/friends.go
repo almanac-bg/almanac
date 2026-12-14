@@ -66,18 +66,18 @@ func (s *Server) friends(w http.ResponseWriter, r *http.Request) error {
 }
 
 // errPlayFirst is a friend request from a guest who has yet to finish a game.
-var errPlayFirst = &apiError{http.StatusForbidden, "play_first", "Първо изиграй една игра, после добавяй приятели."}
+var errPlayFirst = &apiError{http.StatusForbidden, "play_first", "Завърши една игра, за да можеш да добавяш приятели."}
 
 // errNoLink is a request by a shared link (askSharer) that isn't one, or is of a day that isn't today's (nor
 // yesterday's, in the grace after midnight).
 var errNoLink = &apiError{http.StatusNotFound, "no_link", "Тази връзка не води до днешния брой."}
 
 // errPlayShared is a request by a shared link of a day the player hasn't finished yet.
-var errPlayShared = &apiError{http.StatusForbidden, "play_shared", "Първо изиграй докрай броя, до който води връзката."}
+var errPlayShared = &apiError{http.StatusForbidden, "play_shared", "Първо завърши броя, към който води връзката."}
 
 // errLinkAsked is a request by a shared link that play.SharerAsks people have asked its owner by already.
 var errLinkAsked = &apiError{http.StatusConflict, "link_asked",
-	"По тази връзка вече поискаха приятелство твърде много хора. Поискай потребителското име на човека, който ти я прати."}
+	"По тази връзка вече са изпратени твърде много покани. Поискай потребителското име на човека, който ти я прати."}
 
 // linkOf is a shared day's link as the page sends it, its issue and code („13-k4f2m7qa“: share.go, sharePath).
 var linkOf = regexp.MustCompile(`^([0-9]{1,5})-([a-z2-9]{8})$`)
@@ -154,7 +154,7 @@ func (s *Server) askSharer(w http.ResponseWriter, r *http.Request, u *account.Us
 	}
 	if sent.New {
 		s.notifyFrom(context.WithoutCancel(r.Context()), u.ID, push.Message{Title: u.Name + " иска да сте приятели",
-			Body: fmt.Sprintf("По връзката ти от Брой %d. Приеми или откажи в Приятели.", issue), URL: "/friends"}, sent.To)
+			Body: fmt.Sprintf("Поканата идва от връзката ти към брой %d. Приеми или откажи поканата в „Приятели“.", issue), URL: "/friends"}, sent.To)
 	}
 	return ok(w, map[string]bool{"ok": true})
 }
@@ -166,7 +166,7 @@ func (s *Server) toldOfRequest(ctx context.Context, from *account.User, sent pla
 		return
 	}
 	s.notifyFrom(context.WithoutCancel(ctx), from.ID,
-		push.Message{Title: from.Name + " иска да сте приятели", Body: "Приеми или откажи в Приятели.", URL: "/friends"}, sent.To)
+		push.Message{Title: from.Name + " иска да сте приятели", Body: "Приеми или откажи поканата в „Приятели“.", URL: "/friends"}, sent.To)
 }
 
 // answerRequest takes a friend request: accept it (the one asked), or drop it (either of the two).

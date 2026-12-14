@@ -80,7 +80,7 @@ test("a guest who signs in to another profile from the reminder under the result
   // Днес drawn again as hers (bug hunt 2026-11-23: the guest's row stayed on the board till a reload), and what came
   // of it said once, over it: yesterday's issue, which both played, stays hers (play.DaysLeft), today's comes along.
   await expect(page.locator(".notice")).toHaveText(
-    `Влезе като ${ana}. Играта оттук е добавена към профила ти, без един брой: в него профилът вече има своя игра. Ще ти напомняме по имейл, ако броят още те чака.`,
+    `Влезе като ${ana}. Добавихме играта ти към профила. За един брой запазихме играта, която вече беше в профила. Ще ти напомняме по имейл, ако броят още те чака.`,
   );
   await expect(page.locator(".summary .score-n")).toBeVisible();
   await expect(page.locator("main")).not.toContainText(guest);
@@ -128,7 +128,7 @@ test("a first day asks for the reminder only, not yet to keep the game; „Не 
   await expect(primary).toHaveText("Прегледай въпросите");
   const ask = page.locator(".result-share.result-first");
   // A newcomer may not know yet that the ten are new every day: said first.
-  await expect(ask).toContainText("Всеки ден излизат нови десет. Да ти пишем, ако броят още те чака?");
+  await expect(ask).toContainText("Всеки ден излиза нов брой с десет въпроса. Да ти пишем, ако броят още те чака?");
   await expect(ask).not.toContainText("само на това устройство");
   // Sharing stays, a quiet link beside the tiles.
   await expect(page.locator(".score-leaf .result-share-link")).toBeVisible();
