@@ -258,12 +258,10 @@ test("every duel to play is in one stack, the first challenged on top, played fr
   await expect(a.locator(".duel-pile")).toHaveCount(0);
   await send(c, "Цвети", 0);
 
-  // Днес says so too, under the cover's action: the first sent, from whom, how many more; never the cover's action.
+  // Днес names none of them: the number on Приятели counts all four, on every page, until he plays them.
   await b.goto("/");
-  const onDay = b.locator(".duel-waiting");
-  await expect(onDay).toContainText(`${ana} те покани на дуел. Още 3 те чакат.`);
-  await expect(onDay.getByRole("link", { name: /^Играй/ })).toHaveAttribute("href", `/duel/${sentIds[0]}`);
-  await expect(onDay.getByRole("link", { name: /^Играй/ })).not.toHaveClass(/primary/);
+  await expect(b.getByRole("link", { name: "Приятели (4 те чакат)" })).toBeVisible();
+  await expect(b.getByRole("link", { name: /^Играй/ })).toHaveCount(0);
   await expect(b.getByRole("button", { name: "Започни" })).toHaveClass(/primary/);
 
   // Bo: all four in one stack, whoever sent them, the first challenged on top with „Играй“, the edges of more under it.
@@ -297,14 +295,15 @@ test("every duel to play is in one stack, the first challenged on top, played fr
   await expect(landed).toHaveClass(/s-(won|lost|draw)/);
   await expect(landed).toBeInViewport();
 
-  // His day played: the result's action is the next duel waiting, sharing a quiet link beside the tiles.
+  // Looked at, played: three still counted, and the number stays on Приятели itself.
+  await expect(b.getByRole("link", { name: "Приятели (3 те чакат)" })).toBeVisible();
+  // His day played: the result's action is sharing it, never a duel; the three still counted.
   await b.goto("/");
   await startDay(b);
   await playRun(b);
-  await expect(b.getByRole("link", { name: `Играй дуела с ${ana}` })).toHaveClass(/primary/);
-  await expect(b.getByRole("link", { name: `Играй дуела с ${ana}` })).toHaveAttribute("href", `/duel/${sentIds[1]}`);
-  await expect(b.locator(".result-share-link")).toBeVisible();
-  await expect(b.locator(".result-share-go")).toHaveCount(0);
+  await expect(b.locator(".result-share-go")).toBeVisible();
+  await expect(b.getByRole("link", { name: /^Играй дуела/ })).toHaveCount(0);
+  await expect(b.getByRole("link", { name: "Приятели (3 те чакат)" })).toBeVisible();
 });
 
 test("a duel left before its first question isn't „Твой ред“; one begun goes on with its own run from „Играй“", async ({

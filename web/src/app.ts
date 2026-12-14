@@ -21,7 +21,7 @@ import { playerProfile } from "./screens/player.ts";
 import { settings } from "./screens/settings.ts";
 import { signInPage } from "./screens/signin.ts";
 import { sharedDay, today } from "./screens/today.ts";
-import { cover, friendsNews, look, playing, user, watchNews } from "./state.ts";
+import { cover, friendsNews, friendsWaiting, look, playing, user, watchNews } from "./state.ts";
 import { avatar } from "./ui.ts";
 
 /** The three places: where each goes, its name, and which paths are part of it. A game
@@ -37,23 +37,35 @@ reportErrors();
 watchSize();
 keepFresh();
 
-/** The places as links (the bar's on a big screen, the foot's on a phone): the one here marked; a dot on Приятели
- * while something has come there since the player last looked (friendsNews). */
+/** The places as links (the bar's on a big screen, the foot's on a phone): the one here marked. On Приятели, a number
+ * while something there waits for the player (friendsWaiting: requests to answer, duels to play), whether or not
+ * they've looked; with nothing waiting, a dot while something has come there since they last looked (friendsNews). */
 const placeLinks = () =>
-  places.map(([href, label, icon, here]) =>
-    h(
+  places.map(([href, label, icon, here]) => {
+    const friends = href === "/friends";
+    const waiting = () => (friends && user() ? friendsWaiting() : 0);
+    const news = () => friends && !waiting() && friendsNews();
+    return h(
       "a",
       {
         href,
         "aria-current": () => (here(path()) ? "page" : null),
-        // News in Приятели since the player last looked: a dot on it.
-        class: () => (href === "/friends" && friendsNews() ? "news" : ""),
+        class: () => (news() ? "news" : ""),
       },
       h("span", { class: `i i-${icon}`, "aria-hidden": "true" }),
       label,
-      () => (href === "/friends" && friendsNews() ? h("span", { class: "sr" }, " (има ново)") : null),
-    ),
-  );
+      () => {
+        const n = waiting();
+        if (n) {
+          return [
+            h("span", { class: "place-count", "aria-hidden": "true" }, n > 99 ? "99+" : String(n)),
+            h("span", { class: "sr" }, n === 1 ? " (едно те чака)" : ` (${n} те чакат)`),
+          ];
+        }
+        return news() ? h("span", { class: "sr" }, " (има ново)") : null;
+      },
+    );
+  });
 
 const root = document.getElementById("app");
 if (root) draw(root);

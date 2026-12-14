@@ -11,7 +11,7 @@ import { api, errorText, lastOf, setIfNew } from "../lib/api.ts";
 import { type Child, h, lifetime, onCleanup, type Signal, signal, when } from "../lib/dom.ts";
 import { go, title } from "../lib/router.ts";
 import { withWord } from "../lib/words.ts";
-import { player, sawFriends, user } from "../state.ts";
+import { checkNews, player, sawFriends, user } from "../state.ts";
 import {
   emailWords,
   failure,
@@ -175,6 +175,7 @@ function page(wide: () => boolean): Child {
         close();
         act(async () => {
           await api("DELETE", `/api/friends/${f.id}`);
+          checkNews(); // their duels ended: the number on Приятели counts them no more
           await load();
         });
       };
@@ -190,11 +191,13 @@ function page(wide: () => boolean): Child {
   const accept = (r: Request) =>
     act(async () => {
       await api("POST", `/api/friends/requests/${r.id}/accept`, {});
+      checkNews(); // answered: the number on Приятели counts it no more
       await load();
     });
   const drop = (r: Request, at: "list" | "sent" = "list") =>
     act(async () => {
       await api("DELETE", `/api/friends/requests/${r.id}`);
+      if (at === "list") checkNews(); // said no to: counted no more
       if (at === "sent") adder.quiet();
       await load();
     }, at);

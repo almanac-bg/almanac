@@ -120,15 +120,6 @@ func (s *Server) todayOf(ctx context.Context, u *account.User) (map[string]any, 
 			}
 			out["befriended"] = has
 		}
-		// A friend's duel waiting for the player: on the cover under the issue, and the result's action once the day
-		// is played.
-		waiting, err := s.game.DuelsWaiting(ctx, u.ID)
-		if err != nil {
-			return nil, err
-		}
-		if waiting != nil {
-			out["duel"] = waiting
-		}
 	}
 	return out, nil
 }

@@ -195,20 +195,25 @@ func (s *Server) answerRequest(accept bool) func(http.ResponseWriter, *http.Requ
 }
 
 // friendsNews says whether something has come to Приятели since the player last looked there, on any device
-// (play.FriendsNews): the dot on Приятели. Light enough for a page to ask every half minute.
+// (play.FriendsNews): the dot on Приятели; and how many things there wait for the player (play.FriendsWaiting): the
+// number on it. Light enough for a page to ask every half minute.
 func (s *Server) friendsNews(w http.ResponseWriter, r *http.Request) error {
 	u, err := s.user(r)
 	if err != nil {
 		return err
 	}
 	if u == nil {
-		return ok(w, map[string]bool{"news": false})
+		return ok(w, map[string]any{"news": false, "waiting": 0})
 	}
 	news, err := s.game.FriendsNews(r.Context(), u.ID)
 	if err != nil {
 		return err
 	}
-	return ok(w, map[string]bool{"news": news})
+	waiting, err := s.game.FriendsWaiting(r.Context(), u.ID)
+	if err != nil {
+		return err
+	}
+	return ok(w, map[string]any{"news": news, "waiting": waiting})
 }
 
 // sawFriends keeps that the player has opened Приятели (play.SawFriends): its dot goes, on every device. A POST of its

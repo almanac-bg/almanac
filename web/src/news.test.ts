@@ -1,6 +1,7 @@
 // What has come to Приятели since the player last looked (the dot on it) is asked for while the page is in view and no
 // game is under way: every half minute, less often while nothing changes, and at once as the page comes back into view
-// or a game ends. On Приятели itself, news is seen as it comes.
+// or a game ends. On Приятели itself, news is seen as it comes. What waits there (its number) is the server's to say: a
+// look never clears it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { scope } from "./lib/dom.ts";
@@ -14,17 +15,17 @@ const page = {
 Object.assign(globalThis, { location: { pathname: "/" }, document: page });
 let asked: number = 0;
 const seen: string[] = [];
-let answer = { news: false };
+let answer: { news: boolean; waiting?: number } = { news: false };
 globalThis.fetch = async (url: string | URL | Request, init?: RequestInit) => {
   if (init?.method === "POST") {
     seen.push(String(url));
-    answer = { news: false };
+    answer = { ...answer, news: false };
     return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "Content-Type": "application/json" } });
   }
   asked++;
   return new Response(JSON.stringify(answer), { status: 200, headers: { "Content-Type": "application/json" } });
 };
-const { friendsNews, playingWhile, sawFriends, user, watchNews } = await import("./state.ts");
+const { friendsNews, friendsWaiting, playingWhile, sawFriends, user, watchNews } = await import("./state.ts");
 const { path } = await import("./lib/router.ts");
 
 const settle = () => new Promise((r) => setImmediate(r));
@@ -58,11 +59,22 @@ test("asks less often while nothing changes, never in a game or out of view, and
   assert.equal(asked, news + 1, "asked again half a minute after news");
   assert.equal(friendsNews(), true, "the dot went by itself");
 
-  // Приятели opened: the dot goes at once, and the server is told.
+  // Two wait there: their number, at the next look (a minute on, the news unchanged).
+  answer = { news: true, waiting: 2 };
+  await after(60_000);
+  assert.equal(friendsWaiting(), 2, "no number for what waits");
+
+  // Приятели opened: the dot goes at once, and the server is told; the number stays, till the server says otherwise.
   sawFriends();
   assert.equal(friendsNews(), false, "the dot stayed on Приятели");
+  assert.equal(friendsWaiting(), 2, "a look cleared the number");
   await settle();
   assert.deepEqual(seen, ["/api/friends/seen"]);
+  await after(30_000);
+  assert.equal(friendsWaiting(), 2, "the number went after a look");
+  answer = { news: false, waiting: 0 };
+  await after(60_000);
+  assert.equal(friendsWaiting(), 0, "the number stayed once nothing waits");
 
   // News while on Приятели: seen as it comes, no dot.
   path.set("/friends");

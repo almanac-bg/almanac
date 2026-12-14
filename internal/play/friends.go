@@ -329,6 +329,23 @@ func (g *Game) FriendsNews(ctx context.Context, userID int64) (bool, error) {
 	return news, err
 }
 
+// FriendsWaiting is how many things in Приятели wait for the player to act on them: the friend requests to them they
+// haven't answered (as Requests lists them), and the duels friends sent them that they haven't played to the end (begun
+// or not). The number on Приятели: unlike the dot (FriendsNews), a look doesn't clear it; only an answer, or a duel
+// played (or its time run out), does. One query on the indexes, light enough for a page to ask every half minute.
+func (g *Game) FriendsWaiting(ctx context.Context, userID int64) (int, error) {
+	var n int
+	err := g.DB.Read.QueryRowContext(ctx, `SELECT
+		(SELECT count(*) FROM friend_requests r WHERE (r.to_id = u.id OR r.to_email = u.email) AND NOT r.declined)
+		+ (SELECT count(*) FROM duels d LEFT JOIN runs r ON r.id = d.b_run
+			WHERE d.b_id = u.id AND d.sent_at IS NOT NULL AND d.ended_at IS NULL AND r.finished_at IS NULL)
+		FROM users u WHERE u.id = ?`, userID).Scan(&n)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return n, err
+}
+
 // SawFriends keeps that the player has looked at Приятели now: what came before is seen, on every device
 // (FriendsNews).
 func (g *Game) SawFriends(ctx context.Context, userID int64) error {
