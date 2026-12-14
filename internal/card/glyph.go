@@ -80,13 +80,19 @@ var (
 )
 
 // inks are a glyph's colours from its chapter's tone, as app.css's .pic sets them.
-func inks(tone color.RGBA) map[string]color.Color {
+func inks(tone color.RGBA, onInk bool) map[string]color.Color {
 	night := color.RGBA{0x14, 0x0f, 0x26, 0xff}
 	white := color.RGBA{0xff, 0xff, 0xff, 0xff}
+	// Misses sit directly on the dark card. Lift the dark end of the ramp so the record,
+	// the globe's stand and the amphora's handles don't disappear into it. Keep shadows dark.
+	base := night
+	if onInk {
+		base = mix(night, white, 0.56)
+	}
 	k := map[string]color.Color{
-		"k0": night,
-		"k1": mix(tone, night, 0.42),
-		"k2": mix(tone, night, 0.7),
+		"k0": base,
+		"k1": mix(tone, base, 0.42),
+		"k2": mix(tone, base, 0.7),
 		"k3": tone,
 		"k4": mix(tone, white, 0.72),
 		"k5": mix(tone, white, 0.32),
@@ -113,9 +119,9 @@ func alpha(c color.RGBA, a float64) color.RGBA {
 	return color.RGBA{m(c.R), m(c.G), m(c.B), m(0xff)}
 }
 
-// glyph paints a chapter's glyph size across at (x, y), at opacity a (the whole glyph at once, not each shape apart),
-// without its round ground (kt): on a tile, as the client has it (app.css, .tile-pic), the tile is its ground.
-func glyph(dst draw.Image, chapter string, tone color.RGBA, x, y, size, a float64) error {
+// glyph paints a chapter's glyph size across at (x, y), without its round ground (kt).
+// A miss on the card's ink is faded as a whole, not each shape apart.
+func glyph(dst draw.Image, chapter string, tone color.RGBA, x, y, size float64, onInk bool) error {
 	all, err := glyphs()
 	if err != nil {
 		return err
@@ -126,12 +132,16 @@ func glyph(dst draw.Image, chapter string, tone color.RGBA, x, y, size, a float6
 			drawn = append(drawn, l)
 		}
 	}
-	paint(dst, drawn, tone, x, y, size, a)
+	a := 1.0
+	if onInk {
+		a = 0.83
+	}
+	paint(dst, drawn, inks(tone, onInk), x, y, size, a)
 	return nil
 }
 
 // paint paints a glyph's layers size across at (x, y), at opacity a.
-func paint(dst draw.Image, layers []layer, tone color.RGBA, x, y, size, a float64) {
+func paint(dst draw.Image, layers []layer, ink map[string]color.Color, x, y, size, a float64) {
 	if layers == nil {
 		return
 	}
@@ -139,7 +149,6 @@ func paint(dst draw.Image, layers []layer, tone color.RGBA, x, y, size, a float6
 	own := image.NewRGBA(image.Rect(0, 0, r.Dx(), r.Dy()))
 	ox, oy, k := x-float64(r.Min.X), y-float64(r.Min.Y), size/64
 	place := func(p pt) (float32, float32) { return float32(ox + p.x*k), float32(oy + p.y*k) }
-	ink := inks(tone)
 	for _, l := range layers {
 		z := vector.NewRasterizer(r.Dx(), r.Dy())
 		if l.width == 0 {

@@ -118,6 +118,10 @@ func TestTilesPartInGrey(t *testing.T) {
 		if brightest < 50 {
 			t.Errorf("%s: a wrong one has no glyph", chapter)
 		}
+		// The dark vinyl beside the label used to be the same shade as the card.
+		if chapter == "music" && grey(2, 42, 54) < 95 {
+			t.Error("the record disappears into the background on a miss")
+		}
 	}
 }
 
@@ -185,7 +189,7 @@ func TestGlyphPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paint(img, line["line"], vivid["mix"], 0, 0, 64, 1)
+	paint(img, line["line"], inks(vivid["mix"], false), 0, 0, 64, 1)
 	for y := 28; y < 36; y++ {
 		_, _, _, a := img.At(32, y).RGBA()
 		if want := y == 31 || y == 32; (a > 0xf000) != want {

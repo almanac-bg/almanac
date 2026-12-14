@@ -29,7 +29,7 @@ func TestAvatars(t *testing.T) {
 	}
 	// Every starter's animal is drawn among the shapes, first, in order: a new player's default is one a player may
 	// choose.
-	if !slices.Equal(Shapes[:len(Starters)], Starters) || len(Shapes) != 18 {
+	if !slices.Equal(Shapes[:len(Starters)], Starters) || len(Shapes) != 21 {
 		t.Fatalf("shapes %v", Shapes)
 	}
 }

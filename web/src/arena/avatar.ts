@@ -72,7 +72,7 @@ type Mark = { draw: (c: string) => string; c: string };
 const circle = (x: number, y: number, r: number) => (c: string) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
 const ring = (x: number, y: number, r: number, w: number) => (c: string) =>
   `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
-/** The rosette's petal, as the mark draws it: its tip at the middle, turned by `a` degrees, `s` times the mark's. */
+/** The original rounded petal, kept on players' faces, turned by `a` degrees about the middle. */
 const petal =
   (a: number, s: number, dx = 0, dy = 0) =>
   (c: string) =>
@@ -297,12 +297,13 @@ const compositions: {
     ],
     mirror: false,
   },
-  // three balls on a diagonal
+  // Grade the sizes along the diagonal. Equal ends make a half turn with the colours swapped
+  // identical. Keep all four turns: changing the order would reassign existing players' faces.
   {
     make: (a, b, z) => [
-      { draw: circle(29, 71, 13), c: a },
-      { draw: circle(50, 50, 13), c: b },
-      { draw: circle(71, 29, 13), c: z },
+      { draw: circle(29, 71, 15), c: a },
+      { draw: circle(50, 50, 12), c: b },
+      { draw: circle(71, 29, 9), c: z },
     ],
     mirror: false,
   },
@@ -360,8 +361,7 @@ export function drawFace(s: Spec): { svg: string; d1: string; d2: string } {
   return { svg: `<svg viewBox="0 0 100 100" aria-hidden="true">${body}</svg>`, d1, d2 };
 }
 
-/** Each composition's turns and mirrors that look different from one another (checked by drawing every face: faces.mjs):
- * [degrees, mirrored]. */
+/** Each composition's turns and mirrors that look different from one another: [degrees, mirrored]. */
 const orients: [number, boolean][][] = compositions.map((c) =>
   (c.turns ?? [0, 90, 180, 270]).flatMap(
     (t) =>

@@ -1,4 +1,4 @@
-import { answer, moveOn, openGame, playedFair, playRun, startDay } from "./play.ts";
+import { answer, dayAs, givenUp, moveOn, openGame, playedFair, playRun, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
 test("the day: ten questions, the result, the review, and one try only", async ({ page }) => {
@@ -106,6 +106,23 @@ test("a day with none right opens its questions and their facts under the score,
   await expect(page.getByRole("dialog", { name: "Въпросите" }).locator(".reviewed")).toHaveCount(10);
   await page.keyboard.press("Escape");
   await expect(page.locator(".screen")).not.toContainText(/[Бб]раво|[Пп]оздрав|[Сс]упер|[Оо]тлично/);
+});
+
+test("a void tile is empty as on the share card, but still opens its question", async ({ page }) => {
+  await page.request.post("/api/guest", { data: {} });
+  const run = await (await page.request.post("/api/day", { data: {} })).json();
+  await givenUp(page, run.id);
+  await dayAs(page, (day) => {
+    const result = day.run as { void: number; trail: { right: boolean; void?: boolean }[] };
+    result.void = 1;
+    result.trail[0] = { right: false, void: true };
+  });
+  await page.goto("/");
+  const tiles = page.locator(".result-score .tiles");
+  await expect(tiles.locator(".tile.wrong .pic:visible")).toHaveCount(9);
+  await expect(tiles.locator(".tile.void .pic")).toBeHidden();
+  await tiles.getByRole("button", { name: /^1\. .+: не се брои$/ }).click();
+  await expect(page.locator(".reviewed.lit .reviewed-n")).toHaveText("1");
 });
 
 test("the day says how its other players did with each question: under the verdict, and in the review", async ({

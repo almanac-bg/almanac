@@ -2,7 +2,7 @@
 // laid out the same on every result screen. The questions gone over are one dialog for every game (reviewSheet): the
 // day's issue, a chapter's game, a duel.
 
-import { petal, petals } from "../art/pictures.ts";
+import { petal, petals } from "../art/mark.ts";
 import * as feel from "../feel.ts";
 import { api, errorText } from "../lib/api.ts";
 import { type Child, h, signal } from "../lib/dom.ts";

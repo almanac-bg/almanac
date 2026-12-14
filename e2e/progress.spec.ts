@@ -1,4 +1,4 @@
-import { openGame, playedBefore, playRun, startDay } from "./play.ts";
+import { openGame, playedBefore, playedFair, playRun, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
 test("a chapter's game never tells how well the chapter is known, and the avatar is anyone's to choose", async ({
@@ -18,7 +18,7 @@ test("a chapter's game never tells how well the chapter is known, and the avatar
   await page.goto("/me");
   await page.getByRole("button", { name: "Смени аватара" }).click();
   const sheet = page.getByRole("dialog", { name: "Аватар" });
-  await expect(sheet.locator(".pick")).toHaveCount(18);
+  await expect(sheet.locator(".pick")).toHaveCount(21);
   await expect(sheet.locator(".pick:disabled")).toHaveCount(0);
   await sheet.getByRole("button", { name: "Рис", exact: true }).click();
   await expect(sheet).toHaveCount(0);
@@ -100,6 +100,30 @@ test("just played, the day's ink is told whole, by its chapters", async ({ page 
   await expect(news.locator(".news-met")).toHaveText("Един от фактите вече беше в Алманаха ти и остава в сиво.");
   await expect(page.locator(".summary .day-entry, .summary .entry-q, .summary .standing")).toHaveCount(0);
   await expect(page.locator(".summary .btn.primary")).toHaveCount(1);
+});
+
+test("the first ink shows the open book once, then the nib with the same count", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await startDay(page);
+  // The test plays faster than a person. Restore its ink before asking for the game's news.
+  await page.route(
+    "**/api/me/news",
+    async (route) => {
+      await playedFair(page);
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await playRun(page);
+  const row = page.locator(".day-news .ink-row");
+  await expect(row.getByRole("img", { name: "Първи факт с мастило" })).toBeVisible();
+  await expect(row).toHaveAttribute("href", "/almanac");
+  const count = await row.textContent();
+  await page.reload();
+  await expect(row.locator(".i-nib")).toBeVisible();
+  await expect(row.locator(".first-ink")).toHaveCount(0);
+  await expect(row).toHaveText(count ?? "");
 });
 
 test("after the day: one gold thing to do next", async ({ page }) => {

@@ -248,17 +248,14 @@ func (p *picture) tiles(chapters []string, shape string, x0, y0, size, gap float
 		if void {
 			continue
 		}
-		g, a := size*0.6, 0.83
+		g := size * 0.6
 		if right {
 			g = size * 0.64
 		} else if near {
 			// As in app.css (.tile.near), the picture needs a darker tone than the filled half.
 			tone = mix(tone, ink, 0.6)
 		}
-		if right || near {
-			a = 1
-		}
-		if err := glyph(p.img, chapter, tone, x+(size-g)/2, y+(size-g)/2, g, a); err != nil {
+		if err := glyph(p.img, chapter, tone, x+(size-g)/2, y+(size-g)/2, g, !right && !near); err != nil {
 			return err
 		}
 	}

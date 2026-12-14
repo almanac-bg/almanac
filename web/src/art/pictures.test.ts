@@ -31,7 +31,7 @@ test("every avatar is drawn and named, and the choice offers no other", () => {
   const ui = read("web/src/ui.ts");
   const css = read("web/src/app.css");
   const animals = goList(go, "Shapes");
-  assert.equal(animals.length, 18);
+  assert.equal(animals.length, 21);
   for (const s of animals) {
     assert.ok(pictures[s], `${s} isn't drawn in art/pictures.ts`);
     assert.match(ui, new RegExp(`\\n  ${s}: "`), `${s} has no name in ui.ts shapeNames`);

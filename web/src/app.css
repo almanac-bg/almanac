@@ -1268,11 +1268,14 @@
     background-image: linear-gradient(to bottom right, var(--half, var(--ink)) 50%, transparent 50%);
   }
 
-  /* A tile's, in its chapter's colour, outlined in the deep one. */
+  /* Neither a near nor a miss has a white disc. Keep the picture distinct from its own colour
+     on the filled half and on the score sheet. */
+  .tile:is(.near, .wrong) {
+    --tone: color-mix(in srgb, var(--tv) 60%, #16132b);
+  }
+
   .tile.near {
     --half: var(--tv);
-    /* Keep the picture distinct from the filled half (also on the shared card, internal/card). */
-    --tone: color-mix(in srgb, var(--tv) 60%, #16132b);
     background-color: transparent;
     box-shadow: inset 0 0 0 2.5px var(--td);
   }
@@ -1307,8 +1310,7 @@
   }
 
   .tile.void .tile-pic {
-    opacity: 0.4;
-    background: none;
+    display: none;
   }
 
   /* A result's tile is a way to its question gone over (ui.ts, tiles): a button over the whole of it, a little taller
@@ -4777,6 +4779,41 @@
     --kb: #b51e43;
   }
 
+  .tone-natural.sh-hoopoe {
+    --tone: #90e3e3;
+  }
+
+  .tone-natural.sh-hoopoe .avatar-pic {
+    --k1: #25203d;
+    --k2: #f4863d;
+    --k4: #ffb064;
+    --k5: #ffdda5;
+    --ka: #e4652f;
+    --kb: #fff9ea;
+  }
+
+  .tone-natural.sh-bat {
+    --tone: #ffca73;
+  }
+
+  .tone-natural.sh-bat .avatar-pic {
+    --k1: #2f264a;
+    --k2: #534374;
+    --k4: #b79fd4;
+    --k5: #fff9ea;
+    --ka: #ec8b9b;
+  }
+
+  .tone-natural.sh-salamander {
+    --tone: #96d8b0;
+  }
+
+  .tone-natural.sh-salamander .avatar-pic {
+    --k1: #292943;
+    --k2: #494661;
+    --ka: #ffd039;
+  }
+
   .avatar.s {
     --size: 28px;
   }
@@ -5981,18 +6018,15 @@
     font-size: 1em;
   }
 
-  /* On the sheet, a hollow or a half tile is see-through: a faint wash of white, its line in the sheet's ink, faded,
-     so that it stays quieter than a right one (on white with the chapter's deep line it outshone them, worst on a
-     chapter's game, all one colour). */
-  .score-leaf .tile:is(.wrong, .near, .void) {
-    background-color: rgb(255 255 255 / 0.25);
-  }
-
+  /* A faint wash of white and a faded outline keep hollow tiles quieter than right answers on the sheet. */
   .score-leaf .tile:is(.wrong, .void) {
+    background-color: rgb(255 255 255 / 0.25);
     outline-color: rgb(22 19 43 / 0.55);
   }
 
+  /* The unfilled half must show even if the sheet and the filled half have the very same colour. */
   .score-leaf .tile.near {
+    background-color: rgb(255 255 255 / 0.8);
     box-shadow: inset 0 0 0 2.5px rgb(22 19 43 / 0.55);
   }
 
@@ -6108,6 +6142,13 @@
   .ink-row .i {
     width: 24px;
     height: 24px;
+  }
+
+  .first-ink {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    background: url("./art/first-ink.svg") center / contain no-repeat;
   }
 
   .ink-row .num {

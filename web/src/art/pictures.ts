@@ -10,6 +10,8 @@
 //   l0–l5 the same inks as strokes (round ends, no fill): only for what is a line in life (a whisker, an antler)
 //   ka kb an avatar's own accents (an iris, a beak), la the first as a stroke: named, never picked by a layer's place
 
+import { petal, petals } from "./mark.ts";
+
 type Layer = [ink: string, d: string, attrs?: string];
 
 const n = (v: number) => Math.round(v * 100) / 100;
@@ -169,7 +171,7 @@ const avatars: Record<string, Layer[]> = {
   ],
   hedgehog: [
     ["k1", spikes(32, 40, 29, 20, 158, 382, 13)],
-    ["k2", spikes(32, 41, 24, 17, 163, 377, 12)],
+    ["k2", spikes(32, 40, 24, 16, 158, 382, 13)],
     ["k1", shoulders],
     [
       "k5",
@@ -453,20 +455,89 @@ const avatars: Record<string, Layer[]> = {
     ["k0", C(34, 28, 2.8)],
     ["kw", C(33.1, 27, 1)],
   ],
+  // The hoopoe's seven black-tipped feathers fan out behind its head.
+  hoopoe: [
+    ...[6, 3, 1, 0, 0, 2, 6].flatMap((dy, i): Layer[] => {
+      const turn = `transform="rotate(${18 * i - 86} 28 31)"`;
+      return [
+        [i % 2 ? "ka" : "k2", `M28 34Q22.2 14 24.65 ${dy + 7}H31.35Q33 16 28 34Z`, turn],
+        ["k1", `M24.65 ${dy + 7}c-.85-6.3 7.55-6.3 6.7 0q-3.45-1.2-6.7 0Z`, turn],
+      ];
+    }),
+    ["ka", "M4 72Q5 52 16 43L20 32H40C38 53 53 44 55 72Z"],
+    ["k4", "M19 30C15 47 7 48 8 72H55Q55 58 47 51C42 46 39 45 40 30Z"],
+    ["k5", "M27 37Q37 44 40 33C40 52 55 47 55 72H39Q38 50 27 37Z"],
+    ["ks", "M19 32H40L41 43Q29 52 16 42Z"],
+    ["k1", "M4 72C5 51 20 41 30 55Q35 61 36 72Z"],
+    ["kb", "M8 57Q19 50 32 58L34 63Q18 55 6 62ZM5 66Q18 60 35 68L36 72H32Q20 65 4 71Z"],
+    ["k1", "M38 27Q54 30 64 42Q64.8 43.8 63 43Q51 35 38 34Z"],
+    ["kh", "M41 28.5Q54 32 61.5 40Q51 33.5 41 31Z"],
+    ["k2", "M15 31C15 22 21 18 29 18Q41 18 44 30Q44 41 32 44Q14 44 15 31Z"],
+    ["k4", "M15 33Q26 26 44 30Q43 43 32 44Q17 44 15 33Z"],
+    ["k5", "M18 37Q28 30 40 33Q32 37 25 40Z"],
+    shine(29, 31, 14, 13),
+    ["k0", C(34, 28.5, 2.9)],
+    ["kw", C(33, 27.4, 1)],
+  ],
+  bat: [
+    ["k1", shoulders],
+    ["k4", E(32, 68, 12, 16)],
+    chin,
+    // Folded wings on either side of the chest.
+    [
+      "k1",
+      both(
+        (x) =>
+          `M${x(26)} 29Q${x(36)} 43 ${x(27)} 64L${x(23)} 71H${x(7)}Q${x(10)} 57 ${x(16)} 47Q${x(25)} 39 ${x(26)} 29Z`,
+      ),
+    ],
+    [
+      "k2",
+      both(
+        (x) =>
+          `M${x(26)} 34Q${x(29)} 45 ${x(20)} 61L${x(22.5)} 55Q${x(24)} 52 ${x(27)} 54Q${x(28.5)} 49 ${x(26)} 34ZM${x(24)} 41Q${x(20)} 48 ${x(13)} 56H${x(18)}L${x(19)} 61Q${x(23)} 51 ${x(24)} 41Z`,
+      ),
+    ],
+    [
+      "k1",
+      both((x) => `M${x(19)} 34C${x(28)} 27 ${x(27.5)} 13 ${x(24)} 5Q${x(23.1)} 2.8 ${x(21)} 4Q${x(5)} 12 ${x(7)} 30Z`),
+    ],
+    ["ka", both((x) => `M${x(16)} 31C${x(22)} 25 ${x(24)} 15 ${x(21.4)} 9Q${x(10)} 16 ${x(11)} 30Z`)],
+    ["k2", "M11.5 34C11.5 23 19 16 25.5 18L32 20L38.5 18C45 16 52.5 23 52.5 34Q52 49 32 54Q12 49 11.5 34Z"],
+    ["k1", "M13 40C23 47 40 47 51 40Q46 51 32 54Q17 50 13 40Z"],
+    ["k4", both((x) => `M32 44C${x(19)} 46 ${x(19)} 25 ${x(9)} 25Q${x(2)} 25 32 35Z`)],
+    ["k4", E(32, 40, 9, 7)],
+    shine(31, 35, 18, 19),
+    ...eyes(8.6, 33, 3.55),
+    ["k5", "M26.6 42.6L30 43.5L28.3 47.1ZM34 43.5L37.4 42.6L35.7 47.1Z"],
+    ["l1", "M26.4 42.2Q32 45.7 37.6 42.2M32 40V43", 'stroke-width="1.4"'],
+    ["ka", "M28 38.5Q32 36.3 36 38.5Q32 43.1 28 38.5Z"],
+  ],
+  salamander: [
+    ["k0", shoulders],
+    ["k1", "M20 72Q18 47 32 47Q46 47 44 72Z"],
+    [
+      "ka",
+      "M13 55Q19 52 22 56C26 62 17 61 19 67Q19 71 15 71Q9 63 13 55ZM46 53Q55 58 54 66C43 66 40 60 46 53Z" +
+        E(33, 63, 3.6, 3.2),
+    ],
+    ["ks", E(32, 54, 13, 4)],
+    ["k1", both((x) => C(x(14), 26, 8.5))],
+    ["k1", "M7 39C7 29 17 18 32 18S57 29 57 39C57 47 44 54 32 54S7 47 7 39Z"],
+    ["k2", "M9 42Q32 50 55 42Q49 54 32 54Q15 54 9 42Z"],
+    ["ka", "M23 20Q27 17 31 18C34 24 24 30 22 25Q21 23 23 20ZM36 18C44 19 45 24 40 25Q32 25 36 18Z"],
+    ["ka", both((x) => E(x(14), 31, 5.6, 5.7) + E(x(20), 40, 3.8, 2.6) + E(x(9.5), 49.5, 2.6, 1.8))],
+    ...eyes(14, 31, 4),
+    ["k0", both((x) => E(x(2.5), 36, 1.1, 1.3))],
+    ["l0", "M19 41Q32 48 45 41", 'stroke-width="1.9"'],
+    ["kh", E(28, 28, 4.7, 1.3), 'transform="rotate(-21 28 28)"'],
+  ],
 };
 
 // ---- Chapters: one picture each, on a soft disc of the chapter's tone, over the card (not on a tile of the tone), so
 // the tone itself (k3) is the picture's main colour.
 
 const ground: Layer = ["kt", C(32, 32, 30)];
-/** The last Х of АЛМАНАХ. Mirror its upper left leaf about the centre, gold last for the perfect game. */
-export const petal = "M0 0H21Q34 0 40 14L47 46H36Q24 46 16 31Z";
-export const petals = [
-  "translate(100 0) scale(-1 1)",
-  "translate(100 100) scale(-1 -1)",
-  "translate(0 100) scale(1 -1)",
-  "translate(0 0)",
-];
 
 const chapters: Record<string, Layer[]> = {
   general: [
@@ -500,7 +571,7 @@ const chapters: Record<string, Layer[]> = {
   ],
   history: [
     ground,
-    ["l1", both((x) => `M${x(6.5)} 14C${x(15.5)} 13 ${x(17.5)} 18.5 ${x(13)} 25.5`), 'stroke-width="3"'],
+    ["l1", both((x) => `M${x(4)} 14C${x(15.5)} 12 ${x(17.5)} 18.5 ${x(12)} 26`), 'stroke-width="3"'],
     [
       "k3",
       "M26.5 9H37.5V11C37.5 14 36.5 15 36.5 17C36.5 19 47 23 47 34C47 44 40 51 35 56H29C24 51 17 44 17 34C17 23 27.5 19 27.5 17C27.5 15 26.5 14 26.5 11Z",
@@ -651,7 +722,7 @@ const chapters: Record<string, Layer[]> = {
   // „Микс“, every chapter at once: the game's own rosette, four answers and one of them right, the lightest.
   mix: [
     ground,
-    ...petals.map((turn, i): Layer => [i === 3 ? "k4" : "k2", petal, `transform="translate(12 12) scale(.4) ${turn}"`]),
+    ...petals.map((turn, i): Layer => [i === 3 ? "k2" : "k1", petal, `transform="translate(12 12) scale(.4) ${turn}"`]),
   ],
 };
 
@@ -676,7 +747,7 @@ const smallChapters: Record<string, Layer[]> = {
     ["k1", "M21 4H43V11H21ZM14 30H50V38H14ZM24 54H40L43 60H21Z"],
   ],
   geography: [
-    ["l1", "M32 6A24 24 0 0 1 32 54V58M21 59H43", 'stroke-width="5"'],
+    ["l1", "M32 12V6A24 24 0 0 1 32 54V47M32 54V58M21 59H43", 'stroke-width="5"'],
     ["k3", C(28, 30, 20)],
     ["k1", "M13 24Q18 12 28 15L31 26L23 31L20 41Q10 35 13 24ZM32 35L44 30Q44 41 34 45Z"],
   ],

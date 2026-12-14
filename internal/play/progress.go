@@ -31,7 +31,7 @@ var (
 	Starters = []string{"fox", "bear", "cat", "hare", "hedgehog", "dog", "deer", "stork", "frog"}
 	// Shapes are every animal a player may choose, the starters first.
 	Shapes = append(slices.Clone(Starters), "mouse", "squirrel", "sheep", "turtle", "badger", "lynx",
-		"owl", "otter", "woodpecker")
+		"owl", "otter", "woodpecker", "hoopoe", "bat", "salamander")
 )
 
 // DefaultAvatar is the avatar the game gives a player until they choose one: a starter, from their id, turning with
@@ -92,6 +92,7 @@ func (g *Game) Played(ctx context.Context, userID int64) (bool, error) {
 // player was last told (Rose, as one: rank.go).
 type News struct {
 	Ink       int          `json:"ink,omitempty"`
+	FirstInk  bool         `json:"firstInk,omitempty"` // The first time the book's first ink is told.
 	Chapters  []ChapterInk `json:"chapters,omitempty"`
 	MetBefore int          `json:"metBefore,omitempty"`
 	Rose      *Rose        `json:"rose,omitempty"`
@@ -131,6 +132,16 @@ func (g *Game) NewsOf(ctx context.Context, userID, runID int64) (News, error) {
 		var err error
 		if n.Rose, err = roseOf(tx, userID); err != nil {
 			return err
+		}
+		// The ink count comes back on every visit. Show the book only once, even on two devices:
+		// read told in the same transaction that sets it. Earlier grey facts don't count.
+		if n.Ink > 0 {
+			err = tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM runs WHERE id = ?2 AND user_id = ?1 AND NOT told
+				AND NOT EXISTS (SELECT 1 FROM facts WHERE user_id = ?1 AND ink AND run_id IS NOT ?2))`,
+				userID, runID).Scan(&n.FirstInk)
+			if err != nil {
+				return err
+			}
 		}
 		_, err = tx.Exec(`UPDATE runs SET told = 1 WHERE user_id = ?1 AND NOT told AND finished_at <= ?2`, userID, finished)
 		return err

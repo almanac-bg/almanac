@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Първи факт с мастило</title>
+  <ellipse fill="#16132b" opacity=".1" cx="32" cy="56" rx="28" ry="4"/>
+  <path fill="#16132b" d="M3 25Q18 23 32 30Q46 23 61 25V53Q45 50 32 57Q19 50 3 53Z"/>
+  <path fill="#ffc21a" d="M4 22Q20 21 32 28Q44 21 60 22V50Q45 48 32 54Q19 48 4 50Z"/>
+  <path fill="#f2d89a" d="M6 23Q21 20 32 27Q43 20 58 23V48Q44 46 32 53Q20 46 6 48Z"/>
+  <path fill="#fff9ea" d="M8 20Q21 18 32 27Q43 18 56 20V45Q43 44 32 52Q21 44 8 45Z"/>
+  <path fill="#f5e5c4" d="M32 29Q36 24 45 22Q35 29 32 52Z"/>
+  <path fill="none" stroke="#b9abc0" stroke-linecap="round" stroke-width="1.8" d="M13 30Q19 30 25 33M13 35Q19 35 23 37M51 30Q45 30 39 33M51 35Q45 35 41 37"/>
+  <path fill="#8b69e6" d="M42 46L48 45V58L45 56L42 59Z"/>
+  <ellipse fill="#9181d7" cx="32" cy="42" rx="8" ry="2.3"/>
+  <ellipse fill="#301e70" cx="32" cy="41" rx="4.5" ry="1.7"/>
+  <path fill="#16132b" d="M32 5C29 13 21 20 21 26A11 11 0 0 0 43 26C43 20 35 13 32 5Z"/>
+  <path fill="#7462b4" d="M34 14Q46 29 34 34Q40 26 34 14Z"/>
+  <ellipse fill="#fff" cx="26.8" cy="25.5" rx="2" ry="3.1"/>
+  <path fill="#ffc21a" d="M14 9Q14.6 13.4 19 14Q14.6 14.6 14 19Q13.4 14.6 9 14Q13.4 13.4 14 9ZM48 5Q48.5 8.5 52 9Q48.5 9.5 48 13Q47.5 9.5 44 9Q47.5 8.5 48 5ZM55 14L57 16L55 18L53 16Z"/>
+</svg>
