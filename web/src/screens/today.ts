@@ -1,13 +1,13 @@
 // Днес, the first of the three places: the day's issue. Its dateline („Брой 9“ · „Петък, 20 ноември“), the date set
 // large, „Десет въпроса за днес.“ and „Започни“ (left half-way, where the player stopped and „Продължи“; come by a
 // shared day's link, the score shared over the same ten). A new visitor has the cover alone; a player has beside it
-// a friend's duel waiting, and the way to their book. Once the day is played, the issue is its
+// the way to their book. Once the day is played, the issue is its
 // result (as it lands, and on every later visit): the score and its shape, how it went among everyone, sharing it
 // (game/share.ts, in a sheet with its card and its text), what its right answers wrote in the book (its ink, by
 // chapter, and a rank risen: game/news.ts), the reminder's ask,
 // and the day's board, among friends and of all България (dayBoard). A wrong game is
-// never celebrated. A chapter is played from its page in the Алманах, duels from Приятели (a friend's yes is its line);
-// a friend's duel waiting is on Днес too, under the cover's action, and the result's action once the day is played. Once, over the day:
+// never celebrated. A chapter is played from its page in the Алманах, duels from Приятели (a friend's yes is its line;
+// what waits there, a number on its place: app.ts). Once, over the day:
 // what came of a step just taken (a profile signed in to, a game brought here). In an app's own browser the result's action
 // is the way out to the phone's browser with the game (keep.ts, exitWay), and the cover has a line for a game kept
 // there; a game brought here by it (its token in the address's fragment: takeHand) lands on the result, whose action
@@ -40,16 +40,14 @@ import { type RemindAsks, remindAnswered, remindAsks } from "../lib/keep.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { pushable, pushOn, turnOn } from "../lib/push.ts";
 import { go, goBack, hold, release, title } from "../lib/router.ts";
-import { dateWords, issueOf, pointsWords, weekday, withWord } from "../lib/words.ts";
+import { dateWords, issueOf, pointsWords, weekday } from "../lib/words.ts";
 import { cover, notice, player, playing, user } from "../state.ts";
 import {
-  avatar,
   chapterName,
   failure,
   formatNumber,
   glyph,
   leaf,
-  nameWords,
   scoreRow,
   segmented,
   sheet,
@@ -92,9 +90,6 @@ export interface Today {
   /** Yesterday's issue left half-way before midnight, while it can still be finished (play.Unfinished, DayGrace): its
    * day, issue, chapters and run, and until when (ms). Днес offers it first. */
   yesterday?: { day: string; issue: number; national?: string; chapters: string[] | null; run: State; until: number };
-  /** A friend's duel waiting for the player (play.DuelsWaiting): the first sent, from whom, how many more. On the
-   * cover under its action; once the day is played, the result's action. */
-  duel?: { id: number; from: { name: string; look?: { avatar?: string } }; more: number };
   /** Днес drawn for yesterday's issue (lateView): until when it can be finished, and the way on to today's. */
   late?: { until: number; today: () => void };
 }
@@ -383,7 +378,6 @@ export function today() {
         "div",
         { class: "today-side page-2" },
         issueGo(start(t), marks.length, failed, first),
-        first ? null : duelWaiting(t),
         first ? null : untold(t),
         // On a big screen the issue's contents, a new visitor's too (their right page had „Започни“ and two lines).
         contents(t),
@@ -618,12 +612,9 @@ function result(
   const askFirst = !away && guest && (handedIn.peek() || t.firstDay !== false);
   const ask = away || t.late ? null : remindAsk(t.day, stake, reload, askFirst);
   const first = away || askFirst;
-  // A friend's duel waiting: the result's action, once the first results are past; none for
-  // yesterday's issue finished late, whose way on is today's.
-  const duel = () => (first || t.late ? null : (fresh().duel ?? null));
   // While the first reminder is offered, the questions take priority and sharing stays beside the tiles.
   const highlightReview = () => askFirst && !!(ask?.deciding() || ask?.showing());
-  const shareQuiet = () => (away || duel() || highlightReview() ? shareLink(run, t, known) : null);
+  const shareQuiet = () => (away || highlightReview() ? shareLink(run, t, known) : null);
   const reviewButton = () =>
     h(
       "button",
@@ -698,12 +689,7 @@ function result(
       : askFirst
         ? () => (ask?.deciding() ? null : ask?.showing() ? ask.view : shareButton(run, t, known))
         : null,
-    first
-      ? null
-      : () => {
-          const d = duel();
-          return d ? duelGo(d) : shareButton(run, t, known);
-        },
+    first ? null : shareButton(run, t, known),
   );
   // The left page is the player's own day: the score, what it wrote in the book, the action; the right page
   // is everyone's, the day's board, with the room to itself. On a phone, one column in that order.
@@ -735,55 +721,6 @@ function result(
     ),
   );
   return page;
-}
-
-/** A friend's duel waiting, on the cover under its action: who sent it, how many more wait, and „Играй“, the first
- * sent (Приятели's stack has them all). Never the cover's action: that's the day's ten. */
-function duelWaiting(t: Today): Child {
-  const d = t.duel;
-  if (!d) return null;
-  return h(
-    "div",
-    { class: "duel-waiting" },
-    avatar(d.from.look?.avatar, { name: d.from.name }),
-    h(
-      "p",
-      { class: "duel-waiting-text" },
-      h("b", null, nameWords(d.from.name)),
-      " те покани на дуел.",
-      d.more
-        ? [" ", h("a", { href: "/friends" }, d.more === 1 ? "Още един те чака." : `Още ${d.more} те чакат.`)]
-        : null,
-    ),
-    h(
-      "a",
-      { class: "btn inline", href: `/duel/${d.id}`, "aria-label": `Играй дуела ${withWord(d.from.name)}` },
-      "Играй",
-    ),
-  );
-}
-
-/** The result's action while a friend's duel waits: that duel. Whose it is on a line over it, as the cover's duel
- * row says it („Иво те покани на дуел.“), and the button „Играй дуела“ (a long name in it broke it over two lines);
- * „Играй дуела с Иво“ aloud. */
-function duelGo(d: NonNullable<Today["duel"]>): Child {
-  return [
-    h(
-      "p",
-      { class: "result-duel-from" },
-      avatar(d.from.look?.avatar, { name: d.from.name }),
-      h("span", null, h("b", null, nameWords(d.from.name)), " те покани на дуел."),
-    ),
-    h(
-      "a",
-      {
-        class: "btn primary result-duel-go",
-        href: `/duel/${d.id}`,
-        "aria-label": `Играй дуела ${withWord(d.from.name)}`,
-      },
-      "Играй дуела",
-    ),
-  ];
 }
 
 /** How many of the questions missed a result with none right shows at once. */

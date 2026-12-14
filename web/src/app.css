@@ -497,7 +497,7 @@
     color: var(--ink);
   }
 
-  /* Someone asks to be friends, or a friend's duel waits: a dot on Приятели. */
+  /* Something new in Приятели since the player last looked, nothing waiting for them there: a dot on it. */
   :is(.places-foot, .places) a.news::after {
     content: "";
     position: absolute;
@@ -515,6 +515,33 @@
     top: 7px;
     right: calc(50% - 19px);
     margin-top: 0;
+  }
+
+  /* What waits for the player in Приятели (requests to answer, duels to play): its number on it until it's done, in a
+     pill of ink ringed with the bar's white. On a phone on the icon's shoulder, as the dot; in the bar, after the name. */
+  .place-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.5em;
+    height: 1.5em;
+    padding: 0 0.4em;
+    border-radius: var(--radius-full);
+    background: var(--ink);
+    color: var(--on-action);
+    font: 800 min(0.75rem, 15px) / 1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .places-foot .place-count {
+    position: absolute;
+    top: 2px;
+    left: calc(50% + 4px);
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+
+  .places-foot a[aria-current="page"] .place-count {
+    box-shadow: 0 0 0 2px var(--surface-2);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -5871,27 +5898,6 @@
     font: 800 0.8125rem / 1.2 var(--font-sans);
   }
 
-  /* A friend's duel waiting, under the cover's action: the sender's face, the line, „Играй“ at its end (never the cover's
-     action: an outlined button). */
-  .duel-waiting {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--r-3);
-    background: var(--surface);
-  }
-
-  .duel-waiting-text {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-  }
-
-  .duel-waiting-text a {
-    color: var(--ink-2);
-  }
-
   /* ---- The day's result, in its budget's order: the score on its sheet, what the day wrote in the book, the friends,
      the action, tomorrow; the questions and their facts a tap away, in their dialog ---- */
 
@@ -6282,18 +6288,6 @@
   .result-share {
     display: grid;
     gap: var(--space-3);
-  }
-
-  /* A friend's duel, the result's action: whose it is over the button, as the cover's duel row says it. */
-  .result-duel-from {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 0;
-  }
-
-  .result-duel-from > span {
-    min-width: 0;
   }
 
   /* Yesterday's issue finished after midnight: today's date set big, its words beside it, the way on to it. */
@@ -8284,10 +8278,12 @@
     hyphens: auto;
   }
 
-  /* Its dot in the corner of its place, clear of the name that fills it. */
-  .tighter .places-foot a.news::after {
+  /* Its dot (and its number) in the corner of its place, clear of the name that fills it. */
+  .tighter .places-foot a.news::after,
+  .tighter .places-foot .place-count {
     top: 6px;
     right: 6px;
+    left: auto;
     margin-top: 0;
   }
 
@@ -8501,21 +8497,6 @@
   /* A result's plain buttons keep their words on one line while they can, then wrap them. */
   .tight .result-actions .btn {
     white-space: normal;
-  }
-
-  /* A friend's duel waiting (Днес): the face and the line, which has the row's width beside it, „Играй“ under the
-     line (beside them both, the line was a word or two wide and the row taller than the screen). */
-  .tight .duel-waiting {
-    flex-wrap: wrap;
-    align-items: flex-start;
-  }
-
-  .tight .duel-waiting-text {
-    flex-basis: calc(100% - 52px);
-  }
-
-  .tight .duel-waiting > .btn {
-    margin-left: 52px;
   }
 
   /* Ten of ten: the mark and „Всички верни“ a row over the date and the score, which have the sheet's width (in a

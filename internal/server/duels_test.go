@@ -44,15 +44,15 @@ func TestADuelOverHTTP(t *testing.T) {
 	playRun(ana, map[string]any{"id": duel["runId"]})
 	pushes("/bo", 1)
 
-	// Bo hears of it: a dot in Приятели, the duel his to play.
-	if _, w := bo.call("GET", "/api/friends/news", nil); w["news"] != true {
+	// Bo hears of it: a dot in Приятели, and its number counts the duel his to play.
+	if _, w := bo.call("GET", "/api/friends/news", nil); w["news"] != true || w["waiting"] != 1.0 {
 		t.Fatalf("news for Bo: %v", w)
 	}
-	// He opens Приятели: the dot goes, and the duel stays his to play.
+	// He opens Приятели: the dot goes, and the duel stays his to play, still counted.
 	if status, out := bo.call("POST", "/api/friends/seen", map[string]any{}); status != 200 {
 		t.Fatalf("Bo opens Приятели: %d %v", status, out)
 	}
-	if _, w := bo.call("GET", "/api/friends/news", nil); w["news"] != false {
+	if _, w := bo.call("GET", "/api/friends/news", nil); w["news"] != false || w["waiting"] != 1.0 {
 		t.Fatalf("news for Bo once he's looked: %v", w)
 	}
 	if _, list := bo.call("GET", "/api/duels", nil); len(list["yours"].([]any)) != 1 {
@@ -101,6 +101,9 @@ func TestADuelOverHTTP(t *testing.T) {
 	}
 	playRun(bo, map[string]any{"id": duel["runId"]})
 	pushes("/ana", 1)
+	if _, w := bo.call("GET", "/api/friends/news", nil); w["waiting"] != 0.0 {
+		t.Fatalf("Bo's duel played, still waiting: %v", w)
+	}
 	_, out = ana.call("GET", fmt.Sprintf("/api/duels/%d", id), nil)
 	duel, _ = out["duel"].(map[string]any)
 	if st := duel["state"]; (st != "won" && st != "lost" && st != "draw") || duel["record"] == nil {

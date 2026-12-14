@@ -735,9 +735,10 @@ for (const size of sizes)
         }
       });
 
-      // What a fresh game never draws: the cover on the longest national day with a friend's duel waiting, a chapter of
-      // several pages, and the day's two big moments at once (ten of ten, a best rank risen to „Страница“, the longest
-      // rank's name), the player's name ending in figures beside „ти“ on the day's board.
+      // What a fresh game never draws: the cover on the longest national day with more waiting in Приятели than its
+      // number holds („99+“), a chapter of several pages, and the day's two big moments at once (ten of ten, a best rank
+      // risen to „Страница“, the longest rank's name), the player's name ending in figures beside „ти“ on the day's
+      // board.
       test("a long-time player's moments: a national day, a chapter's pages, ten of ten and a best rank risen", async ({
         page,
       }) => {
@@ -745,7 +746,6 @@ for (const size of sizes)
         if (big) await textAt(page, text);
         await dayAs(page, (day) => {
           day.national = longestNational;
-          day.duel = { id: 1, from: { name: "Maximilian von Bulgarien", look: { avatar: "fox" } }, more: 2 };
           const run = day.run as { total: number; rights: number; points: number; trail: unknown[] } | null;
           if (run)
             [run.rights, run.points, run.trail] = [
@@ -773,6 +773,7 @@ for (const size of sizes)
             });
           await route.fulfill({ response: res, json: p });
         });
+        await page.route(/\/api\/friends\/news$/, (route) => route.fulfill({ json: { news: true, waiting: 120 } }));
         await page.goto("/");
         await ranked(page, 1);
         await daysPlayed(page, 1, 2, 3);
@@ -784,24 +785,29 @@ for (const size of sizes)
           const at = big ? `, ${percent} %` : "";
           await page.goto("/");
           await expect(page.locator(".issue-national")).toHaveText(longestNational);
-          await expect(page.locator(".duel-waiting")).toBeVisible();
+          await expect(page.locator(".place-count:visible")).toHaveText("99+");
           await textIs(page, percent);
           await settled(page);
           expect.soft(await placeFlaws(page), `the national cover${at}`).toEqual([]);
           const cover = await page.evaluate(() => {
             const bar = document.querySelector(".places-foot")?.getBoundingClientRect();
             const go = document.querySelector(".issue-go")?.getBoundingClientRect();
-            const words = document.querySelector(".duel-waiting-text");
-            const em = words ? Number.parseFloat(getComputedStyle(words).fontSize) : 1;
+            const count = [...document.querySelectorAll(".place-count")].find((c) => c.getClientRects().length);
+            const place = count?.closest("a")?.getBoundingClientRect();
+            const n = count?.getBoundingClientRect();
             return {
               go: go ? [go.top, go.bottom - (bar?.height ? bar.top : innerHeight)] : [],
-              duel: (words?.getBoundingClientRect().width ?? 0) / em,
+              // How far the number on Приятели is out of its place, on any side.
+              out:
+                n && place
+                  ? Math.max(place.left - n.left, n.right - place.right, place.top - n.top, n.bottom - place.bottom)
+                  : 99,
             };
           });
           expect.soft(cover.go[0] ?? -1, `„Започни“ over the screen's top${at}`).toBeGreaterThanOrEqual(0);
           expect.soft(cover.go[1] ?? 1, `„Започни“ under the places' bar${at}`).toBeLessThanOrEqual(1);
-          // The duel's line a line's width, not a word or two to a line.
-          expect.soft(cover.duel, `the duel's line in em${at}`).toBeGreaterThanOrEqual(5);
+          // The number on Приятели within its place, never over the next one or off the bar.
+          expect.soft(cover.out, `the number on Приятели out of its place${at}`).toBeLessThanOrEqual(1);
           await page.goto("/almanac/geography");
           await expect(page.locator(".chapter-facts .pages")).toBeVisible();
           await settled(page);

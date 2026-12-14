@@ -90,6 +90,10 @@ export const notice = signal("");
  * friend request, a duel sent to them, a result of one of their duels. The dot on Приятели: news, not what waits there. */
 export const friendsNews = signal(false);
 
+/** How many things in Приятели wait for the player (play.FriendsWaiting): friend requests to answer, and friends' duels
+ * to play. The number on Приятели: unlike the dot, a look doesn't clear it; only an answer, or a duel played, does. */
+export const friendsWaiting = signal(0);
+
 /** How many looks at Приятели have gone to the server (sawFriends), and the last on its way: a look for news begun
  * before one doesn't count. */
 let looks = 0;
@@ -130,7 +134,8 @@ export function playingWhile(now: () => boolean = () => true): void {
   });
 }
 
-/** Looks again, now, whether something has come to Приятели (after a request answered on a profile, say). */
+/** Looks again, now, whether something has come to Приятели, and how much waits there (after a request answered,
+ * say). */
 export function checkNews(): Promise<void> {
   return lookNow();
 }
@@ -156,6 +161,7 @@ export function watchNews(): void {
     if (!user.peek()) {
       // Signed out, or the account deleted: its news goes with it.
       friendsNews.set(false);
+      friendsWaiting.set(0);
       return;
     }
     // Hidden, or in a game (whose end looks again): no asking, nor any sound over a question.
@@ -163,9 +169,13 @@ export function watchNews(): void {
     try {
       await looked; // a look at Приятели on its way counts first
       const before = looks;
-      const r = await api<{ news: boolean }>("GET", "/api/friends/news");
+      const r = await api<{ news: boolean; waiting?: number }>("GET", "/api/friends/news");
+      const waiting = r.waiting ?? 0;
+      // What waits is the server's to say whatever the player has looked at: kept even when a look came meanwhile.
+      const same = waiting === friendsWaiting.peek();
+      friendsWaiting.set(waiting);
       if (before === looks) {
-        quiet = r.news === friendsNews.peek() ? Math.min(quiet + 1, 4) : 0;
+        quiet = r.news === friendsNews.peek() && same ? Math.min(quiet + 1, 4) : 0;
         if (r.news && !friendsNews.peek() && !playing.peek()) play("ping"); // never over a question
         if (r.news && path.peek() === "/friends") sawFriends();
         else friendsNews.set(r.news);

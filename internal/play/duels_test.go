@@ -722,22 +722,27 @@ func TestDuelsPlayedByPage(t *testing.T) {
 	}
 }
 
-// Днес names a friend's duel waiting for the player (DuelsWaiting): none before it's sent, the earliest sent while
-// several wait and how many more, and none once played, whether it waits for the friend or has a result.
-func TestDuelsWaiting(t *testing.T) {
+// The number on Приятели (FriendsWaiting) counts what waits for the player: a friend request to them until they answer
+// it, and a friend's duel from the moment it's sent until they've played it to the end (begun isn't played), whatever
+// their looks at Приятели. Never what waits for the friend: a duel sent, a request asked.
+func TestFriendsWaiting(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
-	ana, bo, cy := w.user(), w.user(), w.user()
+	ana, bo, cy, dee := w.user(), w.user(), w.user(), w.user()
 	w.befriend(ana, bo)
 	w.befriend(cy, bo)
-	waiting := func(user int64) *Waiting {
+	waiting := func(user int64, want int, why string) {
 		t.Helper()
-		got, err := w.g.DuelsWaiting(ctx, user)
+		got, err := w.g.FriendsWaiting(ctx, user)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return got
+		if got != want {
+			t.Fatalf("%s: %d waiting, want %d", why, got, want)
+		}
 	}
+	waiting(bo, 0, "nothing yet")
+	waiting(999_999, 0, "nobody")
 	first, err := w.g.DuelFriend(ctx, ana, bo)
 	if err != nil {
 		t.Fatal(err)
@@ -746,31 +751,37 @@ func TestDuelsWaiting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := waiting(bo); got != nil {
-		t.Fatalf("waiting before it's sent: %+v", got)
-	}
+	waiting(bo, 0, "a duel not sent yet")
 	w.play(ana, run, repeat(w.right, Length)...)
-	w.wait(time.Minute)
+	waiting(bo, 1, "a duel sent")
+	waiting(ana, 0, "Ana's duel sent, waiting for Bo")
 	later, err := w.g.DuelFriend(ctx, cy, bo)
 	if err != nil {
 		t.Fatal(err)
 	}
 	w.playSide(cy, later, repeat(w.right, Length))
-	got := waiting(bo)
-	if got == nil || got.ID != first || got.More != 1 || got.From == nil || got.From.ID != ana {
-		t.Fatalf("waiting for Bo: %+v, want duel %d from Ana and one more", got, first)
+	// Dee asks Bo (player2) to be friends.
+	if _, err := w.g.Request(ctx, dee, "player2", false); err != nil {
+		t.Fatal(err)
 	}
-	if got := waiting(ana); got != nil {
-		t.Fatalf("Ana's sent duel waits for her: %+v", got)
+	waiting(bo, 3, "two duels and a request")
+	waiting(dee, 0, "Dee's request, waiting for Bo")
+	if err := w.g.SawFriends(ctx, bo); err != nil {
+		t.Fatal(err)
 	}
-	w.playSide(bo, first, repeat(w.wrong, Length))
-	if got := waiting(bo); got == nil || got.ID != later || got.More != 0 {
-		t.Fatalf("after playing Ana's, waiting: %+v, want Cy's %d alone", got, later)
-	}
+	waiting(bo, 3, "looked at, nothing answered")
+	w.playSide(bo, first, repeat(w.wrong, Length-1))
+	waiting(bo, 3, "a duel begun, not played to the end")
 	w.playSide(bo, later, repeat(w.wrong, Length))
-	if got := waiting(bo); got != nil {
-		t.Fatalf("all played, still waiting: %+v", got)
+	waiting(bo, 2, "one duel played")
+	in, _, err := w.g.Requests(ctx, bo)
+	if err != nil || len(in) != 1 {
+		t.Fatalf("Bo's requests: %+v %v", in, err)
 	}
+	if err := w.g.Withdraw(ctx, bo, in[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	waiting(bo, 1, "the request said no to")
 }
 
 // A duel's question shown before its week ends gets its full time, as a day's does (pastClose): an answer in time is
