@@ -1,12 +1,14 @@
 // Приятели, one of the three places, one page with no tabs (both in sight at once): requests, the
-// duels open, the friends and the way to add one, the duels finished, in that order. Each duel is its card (screens/duelcards.ts); one named in the address
+// duels to play, the friends and the way to add one, the duels sent (waiting for a friend), the duels finished, in
+// that order. On a big screen, a spread: who asks, the friends and the way to add one on the left page, the duels on
+// the right (to play, sent, finished). Each duel is its card (screens/duelcards.ts); one named in the address
 // (`?duel=<id>`: just played, or an old link to it: screens/duel.ts) is first in its group. The day's board is on
 // Днес's result (today.ts, dayBoard).
 
 import { news } from "../game/news.ts";
 import { shareWordsOut } from "../game/share.ts";
 import { api, errorText, lastOf, setIfNew } from "../lib/api.ts";
-import { type Child, h, lifetime, onCleanup, signal, when } from "../lib/dom.ts";
+import { type Child, h, lifetime, onCleanup, type Signal, signal, when } from "../lib/dom.ts";
 import { go, title } from "../lib/router.ts";
 import { withWord } from "../lib/words.ts";
 import { player, sawFriends, user } from "../state.ts";
@@ -63,14 +65,34 @@ export function friends(): Child {
   title("Приятели");
   // Opened: what has come here is seen, on every device, and the dot on Приятели goes.
   if (user.peek()) sawFriends();
-  // The place's name is the page's heading, for a screen reader: its sections are headed in sight.
-  return h("section", { class: "screen" }, h("h1", { class: "sr" }, "Приятели"), page());
+  const wide = bigScreen();
+  // The place's name is the page's heading, for a screen reader: its sections are headed in sight. A big screen's
+  // spread is a player's: a new visitor's page has nothing for its left page.
+  return h(
+    "section",
+    { class: () => (wide() && user() ? "screen friends-page spread" : "screen friends-page") },
+    h("h1", { class: "sr" }, "Приятели"),
+    page(wide),
+  );
 }
 
-/** The page: who asks to be friends, the duels open, the friends (each with their day and the duels between you, a
+/** Whether the screen is a big one (app.css: a place is a spread from 56.25rem), as it changes. The two layouts are
+ * two orders of the page's parts, not one moved about by CSS: what's read and tabbed through goes as it shows. */
+function bigScreen(): Signal<boolean> {
+  const query = typeof matchMedia === "function" ? matchMedia("(min-width: 56.25rem)") : null;
+  const wide = signal(!!query?.matches);
+  if (!query) return wide;
+  const changed = () => wide.set(query.matches);
+  query.addEventListener("change", changed);
+  onCleanup(() => query.removeEventListener("change", changed));
+  return wide;
+}
+
+/** The page: who asks to be friends, the duels to play, the friends (each with their day and the duels between you, a
  * duel a tap away; while changing the list, removing them), the one field to add more and the requests that wait for
- * an answer, then the duels played. */
-function page(): Child {
+ * an answer, then the duels sent and the duels played. On a big screen (`wide`), the friends on the left page, the
+ * duels on the right. */
+function page(wide: () => boolean): Child {
   const asked = new URLSearchParams(location.search);
   // The duel named in the address (just played, or an old link to its page): first in its group, where its result
   // lands once (duelcards.ts), with what its game brought under it, asked for once (game/news.ts: it marks the game
@@ -186,7 +208,7 @@ function page(): Child {
   const adder = addFriend(load);
 
   // A group of duels, drawn once the duels are in (duelcards.ts).
-  const group = (which: "open" | "played") => () => {
+  const group = (which: "open" | "sent" | "played") => () => {
     const d = duels();
     return d ? duelGroup(which, d, top(), brought, sight) : null;
   };
@@ -196,9 +218,36 @@ function page(): Child {
   // player: nothing to ask for) and a failure are drawn at once.
   return when(
     () => !user() || data() || failed(),
-    () => [invitations(), group("open"), friendsList(), adding(), group("played")],
+    () =>
+      when(
+        () => wide() && user(),
+        () => [
+          h("div", { class: "friends-side page-1" }, invitations(), friendsList(), adding()),
+          h("div", { class: "friends-duels page-2" }, group("open"), group("sent"), group("played"), noDuels()),
+        ],
+        () => [invitations(), group("open"), friendsList(), adding(), group("sent"), group("played")],
+      ),
     () => h("p", { class: "muted" }, "…"),
   );
+
+  /** The right page of a big screen with no duel on it yet: what a duel is, and where one starts, in place of an
+   * empty page beside the friends. */
+  function noDuels(): Child {
+    return () => {
+      const d = duels();
+      if (!d || top() || d.yours.length || d.theirs.length || d.played.length) return null;
+      return h(
+        "section",
+        { class: "sect duels-none" },
+        h("div", { class: "sect-head" }, h("h2", null, "Дуели")),
+        h(
+          "p",
+          { class: "muted" },
+          "Още нямаш дуели. Дуелът е десет въпроса с приятел и всеки играе, когато може. Започва се от бутона „Дуел“ до името на приятеля.",
+        ),
+      );
+    };
+  }
 
   /** Who asks to be friends, at the page's top: each as every row of players has them (their avatar and name, a way
    * to their profile), what they ask on a line of its own under the name, and the two answers. */

@@ -3646,6 +3646,27 @@
     inset: -2px 0;
   }
 
+  /* Приятели on a big screen (screens/friends.ts): a spread, who asks, the friends and the way to add one on its left
+     page, the duels on its right (to play, sent, finished); each page its sections one under another, as a phone's
+     column has them. Two halves: a duel's card no narrower than holds its two faces and names beside each other. */
+  .friends-duels,
+  .friends-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-5);
+  }
+
+  @media (min-width: 56.25rem) {
+    .friends-page.spread > .page-1 {
+      grid-column: 1 / span 6;
+    }
+
+    .friends-page.spread > .page-2 {
+      grid-column: 7 / span 6;
+    }
+  }
+
   /* Duels as cards (Приятели, screens/duelcards.ts), each all there is of its duel, told from a friend's row at a
      glance: the two face to face (no name a link), how it stands between them, the duel question by question, and,
      theirs to play, „Играй“ at its foot, the card's one action. One whose game the player has played has a button laid

@@ -47,7 +47,7 @@ test("a duel with a friend: played first and sent, played back when they can, it
   // Sent: she lands on Приятели, the duel's card first there, once, as it's sent: waiting for him, her score and her
   // row of marks on it, the two face to face, „Чакаш“ and how long he has between them.
   await expect(a).toHaveURL(/\/friends\?duel=\d+$/);
-  const sent = a.locator(".duels-open .duel-card.landed");
+  const sent = a.locator(".duels-sent .duel-card.landed");
   await expect(sent).toHaveClass(/s-theirs/);
   await expect(sent.locator(".duel-card-row")).toHaveCount(1);
   await expect(sent.locator(".mini > i")).toHaveCount(10);
@@ -60,13 +60,16 @@ test("a duel with a friend: played first and sent, played back when they can, it
   await expect(sent.getByRole("link")).toHaveCount(0);
   await expect(sent.locator(".duel-card-open")).toHaveAccessibleName(/^Въпросите от дуела (с|със) /);
   const sentId = ((await sent.getAttribute("id")) ?? "").replace("duel-", "");
-  // Приятели is one page, no tabs; a duel she sent is his to play, not hers: not listed (only as it lands). Her
-  // friends, with their count.
+  // Приятели is one page, no tabs; a duel she sent is his to play, not hers: not with those to play, but still in
+  // sight, among those sent, until he answers it. Her friends, with their count.
   await a.goto("/friends");
   await expect(a.getByRole("tab")).toHaveCount(0);
   await expect(a.locator(".friend")).toHaveCount(1);
   await expect(a.locator(".sect.friends h2")).toHaveText("Приятели (1)");
   await expect(a.locator(".duels-open")).toHaveCount(0);
+  await expect(a.locator(".duels-sent h2")).toHaveText("Изпратени дуели (1)");
+  await expect(a.locator(".duels-sent .duel-card")).toHaveAttribute("id", `duel-${sentId}`);
+  await expect(a.locator(".duels-sent .duel-card-mid")).toHaveText(/Чакаш\s*още 7\sдни/);
   await expect(a.locator(".duels-played")).toHaveCount(0);
   // Its old page comes to it, shown as it landed.
   await a.goto(`/duel/${sentId}`);
@@ -242,9 +245,12 @@ test("every duel to play is in one stack, the first challenged on top, played fr
   };
   const ana = own("Ана");
   for (let n = 0; n < 3; n++) await send(a, ana, n);
-  // Hers aren't listed: his to play. Three wait for him: no fourth until he plays one, and his row says so, „Дуел“ off.
+  // Hers are his to play: not with those to play, but each among those sent. Three wait for him: no fourth until he
+  // plays one, and his row says so, „Дуел“ off.
   await a.goto("/friends");
   await expect(a.locator(".duels-open")).toHaveCount(0);
+  await expect(a.locator(".duels-sent h2")).toHaveText("Изпратени дуели (3)");
+  await expect(a.locator(".duels-sent .duel-card")).toHaveCount(3);
   await expect(a.locator(".friend .friend-full")).toHaveText(
     "Вече чакат три дуела. Можеш да започнеш нов, щом приключи някой от тях.",
   );

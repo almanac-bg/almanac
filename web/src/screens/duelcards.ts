@@ -6,7 +6,8 @@
 // questions in their dialog (results.ts, reviewSheet), on any day (play.Review). A new duel starts from a friend's row
 // (or their profile), never from a card. Every duel the player has to play is in one stack, in the
 // order they were challenged: the first on top, its „Играй“ the way in, the rest under it as the edges of sheets
-// (no list of them: one is played at a time, the next comes up). The duel just played, or named by an old
+// (no list of them: one is played at a time, the next comes up). Those the player sent, waiting for a friend, are
+// listed each a card of its own („Изпратени дуели“). The duel just played, or named by an old
 // link to it (`top`), comes first in its own group (a result first of the played, one sent first of those waiting for a
 // friend), in sight, and its score counts up once as it lands (feel.ts: duel), never again.
 
@@ -295,13 +296,13 @@ function land(card: HTMLElement, d: DuelView): void {
   void feel.duel(card, { mine: points(d.you), theirs: points(d.opponent), end }, hands());
 }
 
-/** One of the player's two groups of duels in Приятели (`which`: „Чакащи дуели“, „Завършени дуели“), under its
- * heading, or nothing while it's empty. The
+/** One of the player's three groups of duels in Приятели (`which`: „Чакащи дуели“, theirs to play; „Изпратени дуели“,
+ * played and sent, waiting for the friend; „Завършени дуели“), under its heading, or nothing while it's empty. The
  * one named in the address (`top`: just played, or an old link to it) is first in its own, what its game brought
  * under it (`under`: game/news.ts), its result landing once, brought into sight once a visit (`sight`: one object for
  * the visit, marked done). */
 export function duelGroup(
-  which: "open" | "played",
+  which: "open" | "sent" | "played",
   d: Duels,
   top: DuelView | null,
   under: Child = null,
@@ -328,13 +329,19 @@ export function duelGroup(
   if (which === "open") {
     // The duels to play, in the order they were challenged: the first sent (or begun) first, the first to lapse.
     const toPlay = first((v) => v.state === "yours", d.yours).sort((a, b) => (a.until ?? 0) - (b.until ?? 0));
-    // One the player sent and the friend hasn't played is theirs to do, not the player's: not listed
-    // (it only muddled the list), but for the one just played, as it lands, once (its score, sent).
-    const waiting = named?.state === "theirs" ? [named] : [];
     const [head] = toPlay;
-    const cards = [head ? card(head, true, toPlay) : null, ...waiting.map((v) => card(v))];
-    return toPlay.length || waiting.length
-      ? group(`Чакащи дуели (${formatNumber(toPlay.length + waiting.length)})`, cards)
+    return head ? group(`Чакащи дуели (${formatNumber(toPlay.length)})`, [card(head, true, toPlay)]) : null;
+  }
+  if (which === "sent") {
+    // The duels the player played and sent, the friend's to play: each its card (the player's score and row, how long
+    // the friend has), the first to lapse first, so a challenge played is in sight until it ends, not gone until the
+    // friend answers it. Not in the stack of those to play: nothing of the player's to do in them.
+    const sent = first((v) => v.state === "theirs", d.theirs);
+    return sent.length
+      ? group(
+          `Изпратени дуели (${formatNumber(sent.length)})`,
+          sent.map((v) => card(v)),
+        )
       : null;
   }
   const played = first((v) => v.state !== "yours" && v.state !== "theirs", d.played);
