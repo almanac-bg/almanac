@@ -5160,6 +5160,11 @@
   .card-leaf:not(:has(.card-ink, .card-rank)) {
     padding-block: 12px;
 
+    /* Leave room for a wrapped introduction above five rows and the navigation below. */
+    @media (max-width: 56.24rem) {
+      padding-block: 8px;
+    }
+
     & .card-top {
       gap: 6px;
       padding-bottom: 8px;
