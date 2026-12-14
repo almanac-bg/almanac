@@ -2,8 +2,8 @@
 // Asked in one quiet line under the day's result (`.asks`), from the second day played. In an app's own browser (Messenger,
 // Instagram …: lib/embedded.ts) the day's result's action is the way out to the phone's browser, with the game
 // (exitWay: account.Handoff, its token in Днес's address while it's offered, taken there by takeHand), and the cover
-// has one small line for a game kept there already (coverExit); a game brought there lands on the day's result, whose
-// action is then the ask to keep it and be reminded (handedIn). Where no notification can come, the day's reminder
+// has one small line for a game kept there already (coverExit); a game brought there lands on the day's result, with
+// the reminder under the review (handedIn). Where no notification can come, the day's reminder
 // by mail asks for the email instead (mailAsk), and keeps the game with it. On Профил, from the first game
 // (keepGame), beside the way to the sign-in page for a profile from elsewhere; and that way in open on Днес for one
 // come from the game's mail to a browser signed out (haveProfile). Whichever way the
@@ -87,15 +87,14 @@ export interface MailPrefs {
  * profile, by the notice as `signedIn` draws the page again as theirs (none: in place). `no`: a „Не сега“ under it
  * (Днес's ask); `folded`: the guest's form a tap away (Настройки, where the profile's own is further down);
  * `turning`: told as it's being turned on (before a guest's email is set as theirs); `yes`: told once it's on, with
- * the mail as it is now; `primary`: it's the page's one action (the first results'), and says first that the ten are
- * new every day (daily). */
+ * the mail as it is now; `introduce`: explain that the ten are new every day (daily). */
 export function mailAsk({
   stake,
   no,
   folded = false,
   turning,
   yes,
-  primary = false,
+  introduce = false,
   signedIn,
 }: {
   signedIn?: () => void;
@@ -104,9 +103,8 @@ export function mailAsk({
   folded?: boolean;
   turning?: () => void;
   yes?: (now: MailPrefs) => void;
-  primary?: boolean;
+  introduce?: boolean;
 }): Child {
-  const btn = primary ? "btn primary" : "btn";
   const said = signal("");
   const error = signal("");
   const saving = signal(false);
@@ -133,7 +131,7 @@ export function mailAsk({
       "p",
       { class: "muted" },
       // On the first results, first what a newcomer may not know yet: the ten are new every day.
-      primary ? `${daily} ` : null,
+      introduce ? `${daily} ` : null,
       // The address broken after its @ or before a dot, never at any letter (twice the text on a narrow phone).
       to ? ["Да ти пишем на ", emailWords(to), ", ако"] : "Да ти пишем, ако",
       " броят още те чака? Веднъж на ден, около часа, в който играеш.",
@@ -152,7 +150,7 @@ export function mailAsk({
           h(
             "div",
             { class: "remind-actions" },
-            h("button", { class: btn, type: "button", onclick: () => turnOn("") }, "Напомняй ми по имейл"),
+            h("button", { class: "btn", type: "button", onclick: () => turnOn("") }, "Напомняй ми по имейл"),
             nope(),
           ),
         ];
@@ -164,7 +162,7 @@ export function mailAsk({
           () => [
             signIn({
               form: "remind-mail",
-              primary,
+              primary: false,
               send: "Напомняй ми по имейл",
               note: keepNote,
               done: (kept, now) => void turnOn(kept, now.id !== user.peek()?.id),
@@ -175,7 +173,7 @@ export function mailAsk({
             h(
               "div",
               { class: "remind-actions" },
-              h("button", { class: btn, type: "button", onclick: () => open.set(true) }, "Напомняй ми по имейл"),
+              h("button", { class: "btn", type: "button", onclick: () => open.set(true) }, "Напомняй ми по имейл"),
               nope(),
             ),
         ),

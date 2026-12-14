@@ -114,21 +114,14 @@ func TestTilesPartInGrey(t *testing.T) {
 	}
 }
 
-// The chapters' colours are app.css's by day (its first :root, before the dark theme), every one of them, and every
-// chapter has its glyph.
+// The chapters have the same colours as in app.css, and every chapter has its glyph.
 func TestChaptersAreTheClients(t *testing.T) {
 	src, err := os.ReadFile("../../web/src/app.css")
 	if err != nil {
 		t.Fatal(err)
 	}
-	css := string(src)
-	start := strings.Index(css, ":root {")
-	end := strings.Index(css, "@media (prefers-color-scheme: dark)")
-	if start < 0 || end < start {
-		t.Fatal("app.css has no day's :root before its dark theme")
-	}
 	for name, colours := range map[string]map[string]color.RGBA{"t": vivid, "d": deep} {
-		pairs := regexp.MustCompile(`--`+name+`-(\w+): #([0-9a-f]{6});`).FindAllStringSubmatch(css[start:end], -1)
+		pairs := regexp.MustCompile(`--`+name+`-(\w+): #([0-9a-f]{6});`).FindAllStringSubmatch(string(src), -1)
 		if len(pairs) != len(colours) {
 			t.Errorf("--%s-: app.css has %d, here %d", name, len(pairs), len(colours))
 		}

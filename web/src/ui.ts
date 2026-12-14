@@ -6,7 +6,7 @@ import { petal } from "./art/pictures.ts";
 import type { Credit, Score } from "./game/types.ts";
 import { errorText, passing } from "./lib/api.ts";
 import { append, type Child, h, listen, scope } from "./lib/dom.ts";
-import { calm, type Scheme, scheme, setScheme } from "./lib/prefs.ts";
+import { calm } from "./lib/prefs.ts";
 import { count, formatNumber, formatValue, found, hyphenate, keepNumbers, keepShort } from "./lib/words.ts";
 import { glyphBox, rankName, rankNames, sealParts } from "./seal.ts";
 import { chapters, chaptersAndMix, starters, user } from "./state.ts";
@@ -47,42 +47,24 @@ export function verdict(kind: VerdictKind, words = verdictWords[kind], points = 
   );
 }
 
-/** A segmented switch of a few choices: tabs that switch what a screen shows, or (`radio`) a setting to choose. */
-export function segmented<T>(
-  label: string,
-  options: [T, Child][],
-  now: () => T,
-  choose: (v: T) => void,
-  small = false,
-  radio = false,
-): Child {
+/** Tabs that switch what a screen shows. */
+export function segmented<T>(label: string, options: [T, Child][], now: () => T, choose: (v: T) => void): Child {
   return h(
     "div",
-    { class: small ? "segmented small" : "segmented", role: radio ? "radiogroup" : "tablist", "aria-label": label },
+    { class: "segmented", role: "tablist", "aria-label": label },
     options.map(([id, text]) =>
       h(
         "button",
         {
           type: "button",
-          role: radio ? "radio" : "tab",
-          [radio ? "aria-checked" : "aria-selected"]: () => now() === id,
+          role: "tab",
+          "aria-selected": () => now() === id,
           onclick: () => choose(id),
         },
         text,
       ),
     ),
   );
-}
-
-/** How the game looks on this device (prefs.ts: scheme): as the device is set, or Night or Day whatever it says. Not
- * „Тема“: in the game that's what questions are about. */
-export function schemeSwitch(): Child {
-  const schemes: [Scheme, string][] = [
-    ["device", "Като устройството"],
-    ["night", "Нощ"],
-    ["day", "Ден"],
-  ];
-  return segmented("Изглед", schemes, scheme, setScheme, false, true);
 }
 
 /** The fact behind an answer; over it, for a question of the day's ten dealt on its date, what happened that day

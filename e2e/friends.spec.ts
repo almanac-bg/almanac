@@ -420,7 +420,11 @@ test("a day isn't rubbed in: a place on the board of all България only i
 // friends' heading alone, pushed down as the requests and duels come above it. A new visitor's page is there at once.
 test("Приятели's first open waits for its lists whole; a new visitor's page is there at once", async ({ page }) => {
   await page.goto("/friends");
-  await expect(page.locator(".friends").getByRole("button", { name: "Добави приятел" })).toBeVisible();
+  const intro = page.locator(".friends");
+  await expect(intro).toContainText("За да изпратиш покана, първо завърши една игра");
+  await expect(intro.getByRole("link", { name: "Към днешния брой" })).toHaveAttribute("href", "/");
+  await expect(intro.getByRole("link", { name: "влез с имейл" })).toHaveAttribute("href", "/signin");
+  await expect(intro.getByRole("button", { name: "Добави приятел" })).toBeVisible();
   await page.evaluate(() => fetch("/api/guest", { method: "POST", body: "{}" }));
   let come = () => {};
   const held = new Promise<void>((done) => {

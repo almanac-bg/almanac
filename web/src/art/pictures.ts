@@ -3,7 +3,7 @@
 //
 // The style: flat shapes with depth, no outlines, lit from the top left. Every picture is painted from one ramp of
 // its tone (the chapter's, the avatar's) with the night ink and white, so a picture always sits in the colours around
-// it and follows the theme. The inks are classes coloured in app.css (.pic):
+// it. The inks are classes coloured in app.css (.pic):
 //
 //   k0 night ink · k1 deep · k2 shade · k3 the tone itself · k4 light · k5 pale · kw white
 //   ks a shadow over what's below · kh a light over it · kt a tint of the tone (a ground behind a picture)

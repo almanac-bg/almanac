@@ -1,5 +1,5 @@
 // The look fits, held in one place: at a 320 × 568 phone, Safari's 375 × 600 and
-// 390 × 664, and a 1366 × 900 laptop, at the usual text and at twice it (a phone's own setting), each screen looked at by day and by night:
+// 390 × 664, and a 1366 × 900 laptop, at the usual text and at twice it (a phone's own setting):
 //
 // - Днес keeps its budget in the HTML's order and shows „Започни“ whole and high; the day's first question (its head
 //   has the issue and the clock), its answer and the day's result scroll nowhere sideways, the clock never over the count, the answer's panel never squeezed.
@@ -20,6 +20,7 @@
 
 import { answerAs, beside, closeable, flaws, kinds, panelFlaws, type Q, unseenAnswers } from "./kinds.ts";
 import {
+  answer,
   befriend,
   cutOrOverlapping,
   dayAs,
@@ -41,13 +42,53 @@ import {
 } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
+for (const [width, height] of [
+  [360, 760],
+  [390, 844],
+] as const) {
+  test(`a tall phone keeps answer buttons in place across consecutive questions at ${width}×${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    // Short and long questions, wrapping answers, a picture, clues, then two true/false questions.
+    const ids = ["nat-017", "spo-025", "gen-002", "geo-901", "his-964", "his-961", "his-960"];
+    await dealt(page, "history", ids);
+    await page.goto("/play/history");
+    await page.getByRole("button", { name: "Продължи", exact: true }).click();
+    await page.getByRole("button", { name: "Веднага" }).click();
+    const positions = new Map<number, number[]>();
+    for (const [index, id] of ids.entries()) {
+      await expect(page.locator(".question-head")).toContainText(`${index + 1} от ${ids.length}`);
+      const options = page.locator(".answering :is(.choices, .tf-options) > .option");
+      await expect(options).toHaveCount(id === "his-961" || id === "his-960" ? 2 : 4);
+      await settled(page);
+      const rows = await options.evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { top, bottom } = button.getBoundingClientRect();
+          return { top: Math.round(top), bottom: Math.round(bottom) };
+        }),
+      );
+      const tops = rows.map((row) => row.top);
+      if (!positions.has(rows.length)) positions.set(rows.length, tops);
+      expect(tops, id).toEqual(positions.get(rows.length));
+      expect(rows.at(-1)?.bottom, id).toBe(height - 16);
+      if (id === "nat-017" || id === "spo-025") {
+        const end = await page.locator(".q-leaf").evaluate((el) => el.getBoundingClientRect().bottom);
+        expect(end, id).toBeGreaterThan(height / 2);
+      }
+      await answer(page);
+      await moveOn(page);
+    }
+  });
+}
+
 const sizes = [
   { width: 320, height: 568, go: 500 },
   { width: 375, height: 600, go: 540 },
   { width: 390, height: 664, go: 664 },
   { width: 1366, height: 900, go: 900 },
 ];
-const schemes = ["light", "dark"] as const;
 
 /** The text at `percent` of its size from the page's start, as a phone set to large text gives it (a style the page's
  * own rules can't undo; CSP lets the test add it). A later size for the same page: `textNow`. */
@@ -88,16 +129,6 @@ async function settled(page: Page): Promise<void> {
     undefined,
     { polling: "raf", timeout: 10_000 },
   );
-}
-
-/** What `check` finds by day and by night, each line with its scheme (the look's colours change, never its room). */
-async function byDayAndNight(page: Page, check: () => Promise<string[]>): Promise<string[]> {
-  const out: string[] = [];
-  for (const scheme of schemes) {
-    await page.emulateMedia({ colorScheme: scheme });
-    out.push(...(await check()).map((x) => `${scheme}: ${x}`));
-  }
-  return out;
 }
 
 /** What makes the page wider than the screen, if anything: the deepest element that does, found by hiding each in
@@ -483,24 +514,21 @@ for (const size of sizes)
         await expect(page.locator(".issue")).toBeVisible();
         await textIs(page, text);
         await settled(page);
-        const today = await byDayAndNight(page, async () => {
-          const out = await sideways(page);
-          // The budget: the issue, then its action; nothing else.
-          const parts = await page.locator("section.today > *").evaluateAll((all) =>
-            all
-              .filter((el) => (el as HTMLElement).offsetParent !== null || el.childElementCount)
-              .map((el) => el.className)
-              .filter((c) => !c.includes("notices")),
-          );
-          if (parts.join(" | ") !== "issue day page-1 | today-side page-2") out.push(`Днес's parts: ${parts}`);
-          const go = await page
-            .locator(".issue-go")
-            .first()
-            .evaluate((el) => el.getBoundingClientRect().toJSON());
-          if (!big && (go.top < 0 || go.bottom > size.go))
-            out.push(`„Започни“ not whole, high enough: ${Math.round(go.top)}–${Math.round(go.bottom)}`);
-          return out;
-        });
+        const today = await sideways(page);
+        // The budget: the issue, then its action; nothing else.
+        const parts = await page.locator("section.today > *").evaluateAll((all) =>
+          all
+            .filter((el) => (el as HTMLElement).offsetParent !== null || el.childElementCount)
+            .map((el) => el.className)
+            .filter((c) => !c.includes("notices")),
+        );
+        if (parts.join(" | ") !== "issue day page-1 | today-side page-2") today.push(`Днес's parts: ${parts}`);
+        const go = await page
+          .locator(".issue-go")
+          .first()
+          .evaluate((el) => el.getBoundingClientRect().toJSON());
+        if (!big && (go.top < 0 || go.bottom > size.go))
+          today.push(`„Започни“ not whole, high enough: ${Math.round(go.top)}–${Math.round(go.bottom)}`);
         expect(today, "Днес").toEqual([]);
         // Nothing sounds, nor is started, before a touch.
         expect(await audio()).toEqual({ contexts: 0, state: undefined, tones: 0 });
@@ -509,12 +537,12 @@ for (const size of sizes)
         await startDay(page);
         await expect(page.locator(".question-head")).toContainText("1 от 10", { timeout: 10_000 });
         await settled(page);
-        const asked = await byDayAndNight(page, async () => [...(await sideways(page)), ...(await crowded(page))]);
+        const asked = [...(await sideways(page)), ...(await crowded(page))];
         expect.soft(asked, "the day's first question, asked").toEqual([]);
         await answerAnyhow(page);
         await expect(page.locator(".after .up-next-go")).toBeVisible({ timeout: 40_000 });
         await settled(page);
-        const said = await byDayAndNight(page, async () => [...(await sideways(page)), ...(await crowded(page))]);
+        const said = [...(await sideways(page)), ...(await crowded(page))];
         expect.soft(said, "the day's first question, answered").toEqual([]);
         // The sounds start with the first tap, and come back with the game from the background, the one audio.
         await expect.poll(audio).toMatchObject({ contexts: 1, state: "running" });
@@ -534,7 +562,7 @@ for (const size of sizes)
         await page.goto("/");
         await expect(page.locator(".summary")).toBeVisible({ timeout: 10_000 });
         await settled(page);
-        expect(await byDayAndNight(page, () => sideways(page)), "the day's result").toEqual([]);
+        expect(await sideways(page), "the day's result").toEqual([]);
         // The score's ten tiles a finger's size: on the smallest phone two rows of five, not ten specks in one.
         const tile = await page.locator(".score-leaf .tile").first().boundingBox();
         expect.soft(tile?.width ?? 0, "the result's tiles too small").toBeGreaterThanOrEqual(small ? 40 : 24);
@@ -544,7 +572,7 @@ for (const size of sizes)
           await page.goto(path);
           await expect(page.locator("main :is(h1, h2)").first()).toBeVisible();
           await settled(page);
-          expect.soft(await byDayAndNight(page, () => placeFlaws(page)), path).toEqual([]);
+          expect.soft(await placeFlaws(page), path).toEqual([]);
         }
       });
 
@@ -591,7 +619,7 @@ for (const size of sizes)
               expect(await questionsKept(page), "the questions over, kept in memory").toEqual([]);
             // At the usual text, what answers it and its action whole in sight; at twice it, each control a scroll
             // away, never only under „Готово“, „Отговори“ or the head, nor off the screen's side.
-            const asked = await byDayAndNight(page, async () => [
+            const asked = [
               ...(browserName === "chromium" ? await spaced(page, q) : []),
               ...(await flaws(page)),
               ...(await brokenWords(page, cells)),
@@ -601,14 +629,14 @@ for (const size of sizes)
               ...(big || small ? await outOfReach(page, controls) : await unseenAnswers(page)),
               ...(await startsInSight(page, small && !big)),
               ...(await askedFits(page, big || small)),
-            ]);
+            ];
             expect.soft(asked, `${where}, asked`).toEqual([]);
 
             await answerAs(page, q, how);
             await expect(page.locator(".after .up-next-go")).toBeVisible({ timeout: 40_000 });
             await settled(page);
             await shot(`${name}-after-${how}`);
-            const said = await byDayAndNight(page, async () => [
+            const said = [
               ...(await flaws(page)),
               ...(await brokenWords(page, cells)),
               ...(await crowded(page)),
@@ -622,7 +650,7 @@ for (const size of sizes)
                   ]
                 : [...(await panelFlaws(page)), ...(await answerInPlace(page)), ...(await packed(page))]),
               ...(!big && laptop ? await beside(page) : []),
-            ]);
+            ];
             expect.soft(said, `${where}, answered ${how}`).toEqual([]);
             if (how === "wrong") await rightSaid(page, q);
             await next(page);
@@ -669,7 +697,7 @@ for (const size of sizes)
             if (path.startsWith("/friends")) await expect(page.locator(".friend, .duel-card").first()).toBeVisible();
             if (path === "/") await textIs(page, percent);
             await settled(page);
-            expect.soft(await byDayAndNight(page, () => placeFlaws(page)), `${path}${at}`).toEqual([]);
+            expect.soft(await placeFlaws(page), `${path}${at}`).toEqual([]);
             if (path === "/") {
               // „Започни“ (or „Продължи“) on the first screen, over the places' bar, at every text size.
               const go = await page.evaluate(() => {
@@ -702,7 +730,7 @@ for (const size of sizes)
             .soft(Math.round((await box(".brand")).left), `the sign-in page's mark moved${at}`)
             .toBe(Math.round(always.left));
           await settled(cover);
-          expect.soft(await byDayAndNight(cover, () => placeFlaws(cover)), `/signin${at}`).toEqual([]);
+          expect.soft(await placeFlaws(cover), `/signin${at}`).toEqual([]);
           await cover.context().close();
         }
       });
@@ -759,7 +787,7 @@ for (const size of sizes)
           await expect(page.locator(".duel-waiting")).toBeVisible();
           await textIs(page, percent);
           await settled(page);
-          expect.soft(await byDayAndNight(page, () => placeFlaws(page)), `the national cover${at}`).toEqual([]);
+          expect.soft(await placeFlaws(page), `the national cover${at}`).toEqual([]);
           const cover = await page.evaluate(() => {
             const bar = document.querySelector(".places-foot")?.getBoundingClientRect();
             const go = document.querySelector(".issue-go")?.getBoundingClientRect();
@@ -777,7 +805,7 @@ for (const size of sizes)
           await page.goto("/almanac/geography");
           await expect(page.locator(".chapter-facts .pages")).toBeVisible();
           await settled(page);
-          expect.soft(await byDayAndNight(page, () => placeFlaws(page)), `a chapter's pages${at}`).toEqual([]);
+          expect.soft(await placeFlaws(page), `a chapter's pages${at}`).toEqual([]);
           const off = await page
             .locator(".chapter-facts .pages > *")
             .evaluateAll((all) =>
@@ -799,7 +827,7 @@ for (const size of sizes)
           await expect(page.locator(".result .perfect")).toBeVisible();
           await expect(page.locator(".rankup .rankup-name")).toHaveText("Страница");
           await settled(page);
-          expect.soft(await byDayAndNight(page, () => placeFlaws(page)), `ten of ten, a rank risen${at}`).toEqual([]);
+          expect.soft(await placeFlaws(page), `ten of ten, a rank risen${at}`).toEqual([]);
           const lines = await page.evaluate(() =>
             [".score-n", ".score-kicker", ".rankup-name"].map((s) => {
               const el = document.querySelector(s);
@@ -1060,23 +1088,6 @@ test("a switch in Настройки is its whole row to tap, words and all", as
   const was = await sounds.getAttribute("aria-checked");
   await sounds.locator("xpath=ancestor::label").locator(".switch-text").click();
   await expect(sounds).not.toHaveAttribute("aria-checked", was ?? "");
-});
-
-test("Настройки' three-way switch: every choice on one line, on a 320px phone too", async ({ page }) => {
-  for (const width of [320, 375]) {
-    await page.setViewportSize({ width, height: 740 });
-    await page.goto("/settings");
-    const choices = page.getByRole("radio");
-    await expect(choices.first()).toBeVisible();
-    const lines = await choices.evaluateAll((all) =>
-      all.map((b) => {
-        const r = document.createRange();
-        r.selectNodeContents(b);
-        return `${b.textContent}: ${r.getClientRects().length}`;
-      }),
-    );
-    expect(lines, `${width}px`).toEqual(lines.map((l) => l.replace(/\d+$/, "1")));
-  }
 });
 
 // Between a phone and a laptop (a tablet upright), the page a phone's column in the middle, the places' bar under it
@@ -1413,13 +1424,42 @@ test.describe("the questions gone over, twice the text, 320 × 568", () => {
   });
 });
 
+test.describe("the distribution of scores on a narrow phone", () => {
+  test.use({ viewport: { width: 320, height: 568 }, bypassCSP: true });
+
+  test("the average label stays inside the chart at both ends, even at twice the text size", async ({ page }) => {
+    await textAt(page, 200);
+    await page.goto("/");
+    await page.request.post("/api/guest", { data: {} });
+    const run = await (await page.request.post("/api/day", { data: {} })).json();
+    await givenUp(page, run.id);
+    let average = 0;
+    await dayAs(page, (day) => {
+      const spread = Array(11).fill(0);
+      spread[Math.floor(average / 100)] = 10;
+      Object.assign(day.board as object, { spread, average });
+    });
+    for (average of [0, 30, 550, 995, 1000]) {
+      await page.goto("/");
+      const chart = page.locator(".spread-chart");
+      await expect(chart).toBeVisible();
+      await textIs(page, 200);
+      await settled(page);
+      const box = await chart.boundingBox();
+      const label = await chart.locator(".spread-avg span").boundingBox();
+      if (!box || !label) throw new Error("Missing chart or average label");
+      expect(label.x).toBeGreaterThanOrEqual(box.x);
+      expect(label.x + label.width).toBeLessThanOrEqual(box.x + box.width);
+    }
+  });
+});
+
 // The day's board's rows, on a phone and on a laptop: every row's ten squares start in one column, whatever its
 // score's digits („1000 точки“ is wider than „0 точки“), on both its tabs.
 for (const width of [390, 1366])
   test.describe(`the day's board at ${width} px`, () => {
     test.use({
       viewport: { width, height: 900 },
-      colorScheme: "light",
       ...(width > 1000 ? { isMobile: false, hasTouch: false } : {}),
     });
 

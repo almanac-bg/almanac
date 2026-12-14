@@ -129,7 +129,7 @@ function book(p: Page): Child {
         // At zero, said once here, not on each chapter.
         Object.values(p.ink).some(Boolean)
           ? "С мастило са фактите от верните ти отговори в броя на деня. Всички други, които срещнеш, са в сиво."
-          : "Всеки верен отговор в броя на деня вписва един факт с мастило в твоя Алманах.",
+          : "Всеки верен отговор в броя на деня вписва факт с мастило. Първият във всяка глава ти носи печат.",
       ),
     ),
     h(
@@ -140,39 +140,26 @@ function book(p: Page): Child {
   );
 }
 
-/** A chapter's card: its colour, its seal as the badge (or its glyph, before a rank) over its name, its ink, and its
- * rank over its bar, and under the bar what's left to the next („Тетрадка“, the bar, „още 15 до „Книга““: ui.ts,
- * standing; before a rank, „Още без печат“, the bar empty, „още 1 до „Бележка““). The corner turned, as a page of the
- * book. */
+/** Show a glyph and a name until there's ink. The seal and progress follow when the issue ends. */
 function card(id: string, ink: number, r: Rank | undefined): Child {
   // The rank as counted when the last issue was over, what's left to the next from the ink shown (written answer by
   // answer, an issue under way too), as Профил has it.
   const ranked = r && r.level > 0 ? { ...r, ink } : null;
-  // Before its first rank, the same foot: „Още без печат“ over an empty bar, and what's left to „Бележка“ under it.
-  const way = ranked ?? { chapter: id, level: 0, ink, from: 0, nextAt: r?.nextAt || 1 };
+  const badge = ranked ? seal(id, ranked.level, 40) : glyph(id, 40);
+  // The link already includes the chapter and rank in words.
+  badge.setAttribute("aria-hidden", "true");
   return h(
     "a",
     { class: "chapter-card", href: `/almanac/${id}` },
     leaf(
       id,
       [
-        h(
-          "span",
-          { class: "card-top" },
-          ranked ? seal(id, ranked.level, 40) : glyph(id, 40),
-          h("span", { class: "card-name" }, nameOf(id)),
-        ),
+        h("span", { class: "card-top" }, badge, h("span", { class: "card-name" }, nameOf(id))),
         // A counter at zero is hidden: the book's head says once how ink is written.
         ink
           ? h("span", { class: "card-ink" }, h("b", { class: "num" }, formatNumber(ink)), h("span", null, "с мастило"))
           : null,
-        // A card is too narrow for both ends' words under the bar: the rank goes over it, what's left under it.
-        h(
-          "span",
-          { class: "card-rank" },
-          ranked ? h("b", null, ranked.name) : h("b", { class: "none" }, "Още без печат"),
-          standing(way, false),
-        ),
+        ranked ? h("span", { class: "card-rank" }, h("b", null, ranked.name), standing(ranked, false)) : null,
       ],
       "card-leaf",
       { next: "" },

@@ -10,11 +10,11 @@ import (
 	"strings"
 )
 
-// light is the mark's petals on the ink tile: the night's ink (app.css, --petal by night).
+// light is the mark's petals on the ink tile.
 var light = color.RGBA{0xf5, 0xf3, 0xff, 0xff}
 
 // An Icon is one of the game's icons in web/public (the browser's, the phone's, the installed app's): one version of
-// the mark, the rosette light on an ink tile with its one gold petal, as favicon.svg draws it and the bar by night.
+// the mark, the rosette light on an ink tile with its one gold petal, as favicon.svg draws it.
 // The files are drawn from here (`go test ./internal/card -run TestIcons -update`), and TestIcons holds them equal.
 type Icon struct {
 	File string

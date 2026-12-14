@@ -1,6 +1,5 @@
 // Package card draws the pictures a link to the game shows where it's sent (Viber, Messenger, WhatsApp: its Open Graph
-// image, 1200 × 630), in the game's look, „a bright almanac“, always by day, whatever the theme of
-// whoever opens it:
+// image, 1200 × 630), in the game's look, „a bright almanac“:
 //
 //   - a shared day's card (Draw), the picture a shared day's link shows and the browser shares as the day is shared
 //     (web/src/game/share.ts, cardFile): the mark and the name, „Брой 9 · 20 ноември“ small (on a national day its
@@ -72,7 +71,7 @@ var (
 	surf = color.RGBA{0xff, 0xff, 0xff, 0xff}
 )
 
-// vivid and deep are the chapters' colours by day (app.css's --t- and --d-; card_test.go holds them equal).
+// vivid and deep are the chapters' colours (app.css's --t- and --d-; card_test.go holds them equal).
 var (
 	vivid = map[string]color.RGBA{
 		"general": hex(0xffc21a), "science": hex(0x22ccc4), "history": hex(0xff6b4a), "geography": hex(0x4b90ff),

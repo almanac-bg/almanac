@@ -18,6 +18,7 @@ var adminFrame = template.Must(template.New("admin-page").Parse(frame + `<!docty
 <html lang="bg">
 <head>
 <meta charset="utf-8">
+` + pageColours + `
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · АЛМАНАХ</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">

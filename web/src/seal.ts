@@ -85,7 +85,7 @@ export function sealParts(rank: number): SealPart[] {
     silhouette = scallop(10, 21.4, 2.2);
     parts.push({ d: silhouette, fill: "vivid" });
   }
-  // A fine outline in the chapter's deep colour by day, so a light chapter keeps its shape on white (the ribbon's
+  // A fine outline in the chapter's deep colour, so a light chapter keeps its shape on white (the ribbon's
   // tails have their own).
   parts.push({ d: silhouette, fill: "none", stroke: "outline", width: 1 });
   // The core: the glyph on white.
