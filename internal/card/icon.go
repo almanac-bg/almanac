@@ -11,7 +11,7 @@ import (
 )
 
 // light is the mark's petals on the ink tile.
-var light = color.RGBA{0xf5, 0xf3, 0xff, 0xff}
+var light = color.RGBA{0xff, 0xf9, 0xea, 0xff}
 
 // An Icon is one of the game's icons in web/public (the browser's, the phone's, the installed app's): one version of
 // the mark, the rosette light on an ink tile with its one gold petal, as favicon.svg draws it.
@@ -27,14 +27,14 @@ type Icon struct {
 	Span float64
 }
 
-// Icons are the icons the game serves (server/pages.go lists the files; badge-96.png, a notification's white
-// silhouette, has no colour and isn't drawn here).
+// Icons are the icons the game serves (server/pages.go lists the files).
 var Icons = []Icon{
-	{File: "favicon.ico", Size: 48, Round: true, Span: 0.625},
-	{File: "icon-192.png", Size: 192, Round: true, Span: 0.625},
-	{File: "icon-512.png", Size: 512, Round: true, Span: 0.625},
-	{File: "icon-maskable-512.png", Size: 512, Span: 0.47},
-	{File: "apple-touch-icon.png", Size: 180, Span: 0.625},
+	{File: "favicon.ico", Size: 48, Round: true, Span: 306.0 / 512},
+	{File: "icon-192.png", Size: 192, Round: true, Span: 306.0 / 512},
+	{File: "icon-512.png", Size: 512, Round: true, Span: 306.0 / 512},
+	{File: "icon-maskable-512.png", Size: 512, Span: 0.54},
+	{File: "badge-96.png", Size: 96, Span: 0.84},
+	{File: "apple-touch-icon.png", Size: 180, Span: 306.0 / 512},
 }
 
 // Draw draws the icon: a PNG, or, for a .ico file (what a browser asks for by itself), the same PNG after an ICO's
@@ -62,13 +62,18 @@ const icoHeader = 6 + 16
 func (ic Icon) png() ([]byte, error) {
 	s := float64(ic.Size)
 	img := image.NewRGBA(image.Rect(0, 0, ic.Size, ic.Size))
-	if ic.Round {
-		box(img, 0, 0, s, s, s*15/64, ink) // favicon.svg's tile: rx 15 of 64
-	} else {
+	span := s * ic.Span
+	petals, first := light, gold
+	switch {
+	case ic.File == "badge-96.png":
+		// Notifications use only the alpha channel.
+		petals, first = surf, surf
+	case ic.Round:
+		box(img, 0, 0, s, s, s*118/512, ink)
+	default:
 		draw.Draw(img, img.Bounds(), image.NewUniform(ink), image.Point{}, draw.Src)
 	}
-	span := s * ic.Span
-	rosette(img, (s-span)/2, (s-span)/2, span, light)
+	rosette(img, (s-span)/2, (s-span)/2, span, petals, first)
 	var b bytes.Buffer
 	if err := png.Encode(&b, img); err != nil {
 		return nil, err

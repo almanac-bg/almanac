@@ -22,7 +22,7 @@ import { settings } from "./screens/settings.ts";
 import { signInPage } from "./screens/signin.ts";
 import { sharedDay, today } from "./screens/today.ts";
 import { cover, friendsNews, look, playing, user, watchNews } from "./state.ts";
-import { avatar, rosette } from "./ui.ts";
+import { avatar } from "./ui.ts";
 
 /** The three places: where each goes, its name, and which paths are part of it. A game
  * of the day is played on Днес, and its board is on its result; a chapter's from its chapter in the Алманах; a duel
@@ -79,7 +79,11 @@ function draw(root: HTMLElement): void {
       h(
         "div",
         { class: "bar" },
-        h("a", { href: "/", class: "brand", "aria-label": "АЛМАНАХ, днешният брой" }, rosette(), "АЛМАНАХ"),
+        h(
+          "a",
+          { href: "/", class: "brand", "aria-label": "АЛМАНАХ, днешният брой" },
+          h("span", { class: "sr" }, "АЛМАНАХ"),
+        ),
         h("nav", { class: "places", "aria-label": "Основна навигация" }, placeLinks()),
         () => {
           const c = corner();

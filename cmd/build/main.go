@@ -91,7 +91,7 @@ func build(watch, sourceMaps bool) error {
 		Charset:       api.CharsetUTF8,
 		LegalComments: api.LegalCommentsNone,
 		// The fonts are files of their own, named by content.
-		Loader:   map[string]api.Loader{".woff2": api.LoaderFile},
+		Loader:   map[string]api.Loader{".woff2": api.LoaderFile, ".svg": api.LoaderDataURL},
 		LogLevel: api.LogLevelWarning,
 	}
 	if watch {

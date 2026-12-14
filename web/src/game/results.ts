@@ -2,7 +2,7 @@
 // laid out the same on every result screen. The questions gone over are one dialog for every game (reviewSheet): the
 // day's issue, a chapter's game, a duel.
 
-import { petal } from "../art/pictures.ts";
+import { petal, petals } from "../art/pictures.ts";
 import * as feel from "../feel.ts";
 import { api, errorText } from "../lib/api.ts";
 import { type Child, h, signal } from "../lib/dom.ts";
@@ -166,17 +166,17 @@ export function perfectHead(): HTMLElement {
 function perfectMark(): SVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 64 64");
+  svg.setAttribute("viewBox", "-12 -12 124 124");
   svg.setAttribute("class", "perfect-mark");
   svg.setAttribute("aria-hidden", "true");
-  for (const turn of [45, 135, 225, -45]) {
+  for (const [i, turn] of petals.entries()) {
     // Turned by its group, so the petal itself is free to grow (feel.ts) about the centre.
     const group = document.createElementNS(ns, "g");
-    group.setAttribute("transform", `rotate(${turn} 32 32)`);
+    group.setAttribute("transform", turn);
     const path = document.createElementNS(ns, "path");
     path.setAttribute("d", petal);
-    path.setAttribute("class", turn < 0 ? "petal gold" : "petal");
-    path.style.transformOrigin = "32px 32px";
+    path.setAttribute("class", i === 3 ? "petal gold" : "petal");
+    path.style.transformOrigin = "50px 50px";
     group.append(path);
     svg.append(group);
   }

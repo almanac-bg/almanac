@@ -459,9 +459,14 @@ const avatars: Record<string, Layer[]> = {
 // the tone itself (k3) is the picture's main colour.
 
 const ground: Layer = ["kt", C(32, 32, 30)];
-/** A petal of the game's rosette (the logo: favicon.svg, ui.ts's rosette, the perfect game's mark), upright: turned about the
- * centre for the others. */
-export const petal = "M32 30.2C24.5 24.7 21.5 14.7 26 9.9c3.2-3.4 8.8-3.4 12 0 4.5 4.8 1.5 14.8-6 20.3z";
+/** The last Х of АЛМАНАХ. Mirror its upper left leaf about the centre, gold last for the perfect game. */
+export const petal = "M0 0H21Q34 0 40 14L47 46H36Q24 46 16 31Z";
+export const petals = [
+  "translate(100 0) scale(-1 1)",
+  "translate(100 100) scale(-1 -1)",
+  "translate(0 100) scale(1 -1)",
+  "translate(0 0)",
+];
 
 const chapters: Record<string, Layer[]> = {
   general: [
@@ -646,7 +651,7 @@ const chapters: Record<string, Layer[]> = {
   // „Микс“, every chapter at once: the game's own rosette, four answers and one of them right, the lightest.
   mix: [
     ground,
-    ...[45, 135, 225, -45].map((deg): Layer => [deg < 0 ? "k4" : "k2", petal, `transform="rotate(${deg} 32 32)"`]),
+    ...petals.map((turn, i): Layer => [i === 3 ? "k4" : "k2", petal, `transform="translate(12 12) scale(.4) ${turn}"`]),
   ],
 };
 

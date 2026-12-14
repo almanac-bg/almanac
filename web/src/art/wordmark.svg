@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 732 100" fill="#16132b"><title>АЛМАНАХ</title>
+  <path d="M0 100L32 0H67L99 100H70L65 81H34L29 100ZM40 59H59L49.5 24Z" transform="translate(0 0)"/>
+  <path d="M0 100L32 0H67L99 100H69L49.5 26L30 100Z" transform="translate(104 0)"/>
+  <path d="M0 100V0H30L51 41L72 0H102V100H75V45L56 80H45L27 45V100Z" transform="translate(214 0)"/>
+  <path d="M0 100L32 0H67L99 100H70L65 81H34L29 100ZM40 59H59L49.5 24Z" transform="translate(324 0)"/>
+  <path d="M0 0H28V38H61V0H89V100H61V62H28V100H0Z" transform="translate(432 0)"/>
+  <path d="M0 100L32 0H67L99 100H70L65 81H34L29 100ZM40 59H59L49.5 24Z" transform="translate(529 0)"/>
+  <g transform="translate(632 0)">
+    <path d="M0 0H21Q34 0 40 14L47 46H36Q24 46 16 31Z" fill="#e0a81e" transform="translate(0 0)"/>
+    <path d="M0 0H21Q34 0 40 14L47 46H36Q24 46 16 31Z" fill="#16132b" transform="translate(100 0) scale(-1 1)"/>
+    <path d="M0 0H21Q34 0 40 14L47 46H36Q24 46 16 31Z" fill="#16132b" transform="translate(0 100) scale(1 -1)"/>
+    <path d="M0 0H21Q34 0 40 14L47 46H36Q24 46 16 31Z" fill="#16132b" transform="translate(100 100) scale(-1 -1)"/>
+  </g>
+</svg>

@@ -20,7 +20,15 @@ import { percent, withOwn } from "../game/numbers.ts";
 import { answerWords } from "../game/questions.ts";
 import { land, opensReview, perfectHead, pointsNoun, reviewSheet } from "../game/results.ts";
 import { getReady, leftLine, playRun, shownHere, starting } from "../game/run.ts";
-import { cardFile, cardPath, type SharedDay, shareCard, shareDay, shareText } from "../game/share.ts";
+import {
+  cardFile,
+  cardPath,
+  type SharedDay,
+  shareCard,
+  shareDay,
+  shareText,
+  shareLink as shareURL,
+} from "../game/share.ts";
 import type { Board, Mark, Reviewed, Score, State } from "../game/types.ts";
 import { api, errorText, keepAnswer, lastOf, serverNow } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
@@ -1088,21 +1096,37 @@ function shareButton(run: State, t: Today, known: () => boolean): Child {
   );
 }
 
-/** The share sheet over the result (a <dialog>, from the foot on a phone, centred on a big screen): the card that goes
- * with it (the server's, as a link's preview shows it: game/share.ts, cardFile), the text, and the ways to send it. Esc, „Затвори“ or a tap beside it puts it
- * away. */
+/** Share either a message with the day's link or a portrait for a story. Each picture is sent
+ * on its own or downloaded if the device has no file sharing. */
 function shareSheet(run: State, t: Today): void {
   const issue = t.issue ?? issueOf(t.day);
   const national = t.national ? `${dateWords(t.day)} · ${t.national}` : undefined;
   const day: SharedDay = { issue, points: run.points, marks: run.trail, national };
   const text = signal("");
   const said = signal("");
-  const card = signal<File | null>(null);
+  const storyNote = signal("");
+  const story = signal(false);
+  const card = signal<File | null | undefined>(undefined);
+  const portrait = signal<File | null | undefined>(undefined);
   const close = () => box.close();
   shareText(run.id, day).then(text.set, (err) => said.set(errorText(err)));
-  // Fetched as the sheet opens, so a tap on „Сподели картинката“ shares at once; shown once it's here (from the
-  // browser's cache), the tiles until then or without it.
-  cardFile(issue, run.trail, run.points).then(card.set, () => {});
+  // Have the file ready before a native share tap. Only ask for a story when selected.
+  function load(vertical: boolean) {
+    const target = vertical ? portrait : card;
+    target.set(undefined);
+    cardFile(issue, run.trail, run.points, vertical).then(target.set, () => target.set(null));
+  }
+  load(false);
+  let asked = false;
+  function choose(vertical: boolean) {
+    story.set(vertical);
+    said.set("");
+    storyNote.set("");
+    if (vertical && !asked) {
+      asked = true;
+      load(true);
+    }
+  }
   const send = async () => {
     said.set("");
     try {
@@ -1116,15 +1140,30 @@ function shareSheet(run: State, t: Today): void {
   };
   // The card on its own, where the device's share sheet takes a picture: the text with its link goes by „Сподели“
   // (an app that takes both keeps only the picture: WhatsApp on an iPhone).
-  const sendCard = async () => {
-    said.set("");
-    const file = card.peek();
-    if (file && (await shareCard(file)) === "shared") close();
-  };
-  const canShareCard = () => {
-    const file = card();
-    return !!file && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
-  };
+  function pictureAction(file: File, vertical: boolean): Child {
+    if (typeof navigator.share === "function" && navigator.canShare?.({ files: [file] })) {
+      return h(
+        "button",
+        {
+          class: vertical ? "btn primary" : "btn",
+          type: "button",
+          onclick: async () => {
+            if ((await shareCard(file)) === "shared") close();
+          },
+        },
+        vertical ? "Сподели сторито" : "Сподели картинката",
+      );
+    }
+    return h(
+      "a",
+      {
+        class: vertical ? "btn primary" : "btn",
+        href: cardPath(issue, run.trail, run.points, vertical),
+        download: file.name,
+      },
+      vertical ? "Свали сторито" : "Свали картинката",
+    );
+  }
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text.peek() || (await shareText(run.id, day)));
@@ -1133,32 +1172,82 @@ function shareSheet(run: State, t: Today): void {
       said.set("Не успяхме да го копираме. Маркирай текста по-горе и го копирай.");
     }
   };
+  // A story is a picture alone. Let the player add the actual result link as a sticker.
+  async function copyStoryLink() {
+    let url = "";
+    try {
+      url = await shareURL(run.id);
+      await navigator.clipboard.writeText(url);
+      storyNote.set("Връзката е копирана.");
+    } catch (err) {
+      storyNote.set(url || errorText(err));
+    }
+  }
   const canShare = typeof navigator.share === "function";
   const box = sheet({ class: "share-sheet", title: "Сподели резултата" }, () => [
-    h("div", { class: "share-card-box" }, () =>
-      card()
-        ? h("img", {
-            class: "share-card",
-            src: cardPath(issue, run.trail, run.points),
-            alt: `АЛМАНАХ, Брой ${issue}, ${dateWords(t.day)}: как мина всеки от десетте въпроса`,
-            width: 1200,
-            height: 630,
-          })
-        : tiles(run.trail, t.chapters ?? []),
+    segmented<boolean>(
+      "Формат",
+      [
+        [false, "Връзка"],
+        [true, "Стори"],
+      ],
+      story,
+      choose,
     ),
-    h("pre", { class: "share-text" }, () => text() || "…"),
-    h(
-      "div",
-      { class: "share-ways" },
-      canShare ? h("button", { class: "btn primary", type: "button", onclick: send }, "Сподели") : null,
-      h("button", { class: canShare ? "btn" : "btn primary", type: "button", onclick: copy }, "Копирай текста"),
-      () =>
-        canShareCard()
-          ? h("button", { class: "btn share-card-go", type: "button", onclick: sendCard }, "Сподели картинката")
-          : null,
+    () => {
+      const vertical = story();
+      const file = vertical ? portrait() : card();
+      return h(
+        "div",
+        { class: "share-card-box" },
+        file
+          ? h("img", {
+              class: vertical ? "share-card share-story" : "share-card",
+              src: cardPath(issue, run.trail, run.points, vertical),
+              alt: `АЛМАНАХ, Брой ${issue}, ${dateWords(t.day)}, ${pointsWords(run.points)}`,
+              width: vertical ? 1080 : 1200,
+              height: vertical ? 1920 : 630,
+            })
+          : vertical
+            ? h(
+                "p",
+                { class: "share-note", role: "status" },
+                file === null ? "Сторито не се зареди." : "Подготвяме сторито…",
+              )
+            : tiles(run.trail, t.chapters ?? []),
+      );
+    },
+    () => (story() ? null : h("pre", { class: "share-text" }, () => text() || "…")),
+    h("div", { class: "share-ways" }, () => {
+      if (story()) {
+        const file = portrait();
+        if (file === null)
+          return h("button", { class: "btn", type: "button", onclick: () => load(true) }, "Опитай пак");
+        return file
+          ? [
+              pictureAction(file, true),
+              h("button", { class: "link tap", type: "button", onclick: copyStoryLink }, "Копирай връзка"),
+            ]
+          : null;
+      }
+      return [
+        canShare ? h("button", { class: "btn primary", type: "button", onclick: send }, "Сподели") : null,
+        h("button", { class: canShare ? "btn" : "btn primary", type: "button", onclick: copy }, "Копирай текста"),
+        () => {
+          const file = card();
+          return file ? pictureAction(file, false) : null;
+        },
+      ];
+    }),
+    () => {
+      const note = story() ? storyNote() : said();
+      return note ? h("p", { class: "share-said", role: "status" }, note) : null;
+    },
+    h("p", { class: "small share-note" }, () =>
+      story()
+        ? "Добави връзката към сторито, за да играят и приятелите ти."
+        : "Отговорите не се виждат. Който отвори връзката днес, играе същия брой.",
     ),
-    () => (said() ? h("p", { class: "share-said", role: "status" }, said()) : null),
-    h("p", { class: "small share-note" }, "Отговорите не се виждат. Който отвори връзката днес, играе същия брой."),
   ]);
 }
 

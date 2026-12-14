@@ -21,7 +21,7 @@ async function standIn(page: Page, sheet: boolean): Promise<void> {
 
 // On a national day its date and name come after the issue (any test day may be one: 8 декември was).
 const shape =
-  /^АЛМАНАХ · Брой \d+(?: · \d{1,2} [а-я]+ · [^·\n]+)? · (\d+) точк[аи]\n([■◩□]{10})\nhttps?:\/\/\S+(\/d\/\d+-[a-z2-9]{8})$/;
+  /^АЛМАНАХ · Брой \d+(?: · \d{1,2} [а-я]+ · [^·\n]+)?\n(\d+) точк[аи]\. А ти\?\n([■◩□]{10})\nhttps?:\/\/\S+(\/d\/\d+-[a-z2-9]{8})$/;
 
 test("the day shared: its score and shape and a link, which brings another to the same ten", async ({
   page,
@@ -41,11 +41,23 @@ test("the day shared: its score and shape and a link, which brings another to th
   const card = sheet.locator(".share-card");
   await expect(card).toHaveAttribute("src", /^\/card\/\d+-[0-3]{10}-\d+\.png\?v=[^&]+$/);
   await expect.poll(() => card.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1200);
-  await expect(sheet.locator(".share-text")).toContainText("точк");
+  await expect(sheet.locator(".share-text")).toContainText("А ти?");
+  await sheet.getByRole("tab", { name: "Стори" }).click();
+  await expect(card).toHaveAttribute("src", /-story\.png\?v=/);
+  await expect
+    .poll(() => card.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]))
+    .toEqual([1080, 1920]);
+  await expect(sheet.locator(".share-text")).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Копирай връзка" }).click();
+  await expect(sheet.getByRole("status")).toHaveText("Връзката е копирана.");
+  const sticker = await page.evaluate(() => (window as unknown as { copied: string[] }).copied[0]);
+  await sheet.getByRole("tab", { name: "Връзка" }).click();
+  await expect(card).toHaveAttribute("src", /-\d+\.png\?v=/);
   await sheet.getByRole("button", { name: "Сподели", exact: true }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { sent: string[] }).sent.length)).toBe(1);
   await expect(sheet).toBeHidden();
   const text = await page.evaluate(() => (window as unknown as { sent: string[] }).sent[0] ?? "");
+  expect(sticker).toBe(text.split("\n").at(-1));
   const m = text.match(shape);
   expect(m, text).not.toBeNull();
   const [, points = "", squares = "", link = ""] = m ?? [];
@@ -130,6 +142,24 @@ test("without a share sheet, the day's text is copied", async ({ page }) => {
   await playRun(page);
   await page.getByRole("button", { name: "Сподели", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Сподели резултата" });
+  await page.route(
+    "**/card/*-story.png*",
+    (route) =>
+      route.fulfill({ status: 200, contentType: "image/png", headers: { "X-Stand-In": "1" }, body: "stand-in" }),
+    { times: 1 },
+  );
+  await sheet.getByRole("tab", { name: "Стори" }).click();
+  await expect(sheet.getByRole("status")).toHaveText("Сторито не се зареди.");
+  await expect(sheet.getByRole("link", { name: "Свали сторито" })).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Опитай пак" }).click();
+  const download = sheet.getByRole("link", { name: "Свали сторито" });
+  await expect(download).toHaveAttribute("download", /^almanah-\d+-story\.png$/);
+  const saving = page.waitForEvent("download");
+  await download.click();
+  const saved = await saving;
+  expect(saved.suggestedFilename()).toMatch(/^almanah-\d+-story\.png$/);
+  expect(await saved.failure()).toBeNull();
+  await sheet.getByRole("tab", { name: "Връзка" }).click();
   // No share sheet on the device: copying is the way, gold.
   await expect(sheet.getByRole("button", { name: "Сподели", exact: true })).toHaveCount(0);
   await sheet.getByRole("button", { name: "Копирай текста" }).click();
@@ -171,5 +201,5 @@ test("a national day: the cover names it under the date, and the share says it a
   await sheet.getByRole("button", { name: "Копирай текста" }).click();
   await expect(sheet.getByRole("status")).toHaveText("Копирано.");
   const [copied = ""] = await page.evaluate(() => (window as unknown as { copied: string[] }).copied);
-  expect(copied).toMatch(/^АЛМАНАХ · Брой \d+ · \d{1,2} [а-я]+ · Освобождението · \d+ точк[аи]\n[■◩□]{10}\n/);
+  expect(copied).toMatch(/^АЛМАНАХ · Брой \d+ · \d{1,2} [а-я]+ · Освобождението\n\d+ точк[аи]\. А ти\?\n[■◩□]{10}\n/);
 });

@@ -20,7 +20,7 @@ import (
 // Sharing the day's result (play/share.go): the link a player shares, made as they first share their day (POST
 // /api/runs/{id}/share: the text to share, ending with it); the page it opens (/d/<issue>-<code>: the app, with the
 // shared day in its boot, which shows the day's issue to play while it lasts, and the card in its preview: pages.go);
-// and the card (GET /card/<issue>-<shape>-<points>.png: internal/card, drawn with the issue's chapters).
+// and the card (GET /card/<issue>-<shape>-<points>[-story].png: internal/card, drawn with the issue's chapters).
 //
 // What it costs, if one network does it all day: a link is made once for each finished day, and asked for within
 // sharesPlayer a player and sharesNet a network an hour (with their site's); a card is the same for every result of
@@ -39,37 +39,27 @@ const (
 	cardsDrawing = 2
 )
 
-// sharePath is a shared day's link (play.Share.Path), and cardName a card's file: only as cardOf spells it (the issue
+// sharePath is a shared day's link (play.Share.Path), and cardName a card's file: as cardOf spells it, optionally with -story (the issue
 // without a leading zero, its ten marks, then its points without one), so that no card is drawn, kept or cached under a
 // second name.
 var (
 	sharePath = regexp.MustCompile(`^/d/([0-9]{1,5})-([a-z2-9]{8})$`)
-	cardName  = regexp.MustCompile(`^([1-9][0-9]{0,4})-([0-3]{10})-(0|[1-9][0-9]{0,3})\.png$`)
+	cardName  = regexp.MustCompile(`^([1-9][0-9]{0,4})-([0-3]{10})-(0|[1-9][0-9]{0,3})(-story)?\.png$`)
 )
 
 // standIn is the header that marks the site's picture sent in a card's place, past its budget: the page sharing the
 // day (game/share.ts, cardFile) shares no card then; a link's preview shows the picture as it is.
 const standIn = "X-Stand-In"
 
-// siteImage is the site's own picture (card.Site), drawn once.
-var siteImage = sync.OnceValues(card.Site)
-
-// sitePicture serves the site's own picture (GET /og.png): what a link to any page but a shared day shows, and a
-// card's stand-in past its budget.
+// sitePicture serves the cover for the site and as a stand-in past the card budget.
 func (s *Server) sitePicture(w http.ResponseWriter, r *http.Request) {
-	b, err := siteImage()
-	if err != nil {
-		slog.Error("site picture", "err", err)
-		http.Error(w, "Нещо се обърка при нас. Опитай пак след малко.", http.StatusInternalServerError)
-		return
-	}
 	// Its address names no version, but it changes only with a release that redraws it, and a day late is harmless:
 	// previewers ask for it with every link to the site.
 	if w.Header().Get("Cache-Control") == "" {
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 	}
 	w.Header().Set("Content-Type", "image/png")
-	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(card.Site))
 }
 
 // share makes the link to a player's finished day, or gives the one it has, with the text to share.
@@ -183,7 +173,7 @@ func (s *Server) card(w http.ResponseWriter, r *http.Request) {
 		chapters, err := s.game.IssueChapters(r.Context(), day)
 		if err == nil {
 			b, err = s.cards.draw(r.Context(), name, card.Card{Issue: issue, Date: play.DateWords(day),
-				National: bank.NationalName(day), Chapters: chapters, Shape: m[2], Points: points})
+				National: bank.NationalName(day), Chapters: chapters, Shape: m[2], Points: points, Story: m[4] != ""})
 		}
 		if err != nil {
 			if r.Context().Err() == nil {
