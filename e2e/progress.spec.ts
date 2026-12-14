@@ -18,7 +18,7 @@ test("a chapter's game never tells how well the chapter is known, and the avatar
   await page.goto("/me");
   await page.getByRole("button", { name: "Смени аватара" }).click();
   const sheet = page.getByRole("dialog", { name: "Аватар" });
-  await expect(sheet.locator(".pick")).toHaveCount(15);
+  await expect(sheet.locator(".pick")).toHaveCount(18);
   await expect(sheet.locator(".pick:disabled")).toHaveCount(0);
   await sheet.getByRole("button", { name: "Рис", exact: true }).click();
   await expect(sheet).toHaveCount(0);

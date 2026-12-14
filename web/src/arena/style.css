@@ -377,13 +377,7 @@ body[data-heat="win"] .ghost-btn {
   text-align: left;
 }
 
-.rank-i {
-  width: 30px;
-  height: 30px;
-  object-fit: contain;
-}
-
-.rank-btn span {
+.rank-btn span:not(.ico) {
   display: flex;
   flex-direction: column;
 }

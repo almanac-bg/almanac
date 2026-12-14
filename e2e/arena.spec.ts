@@ -49,11 +49,14 @@ test("only with a profile: one without is sent to sign in, and comes back to the
 test("the front page: the arena's own, with the player the game's", async ({ page }) => {
   await front(page);
   await expect(page).toHaveTitle("Арена · Алманах");
+  await expect(page.locator(".rank-btn svg")).toBeVisible();
   // nobody else has played in the last minutes: the line that would count them keeps its place, unseen
   await expect(page.locator(".lobby .online")).toBeHidden();
   // the player is the game's: the same player on its pages
   const me = await page.request.get("/api/me");
   expect(me.ok()).toBe(true);
+  await page.getByRole("button", { name: "Ти" }).click();
+  await expect(page.locator(".me-rank svg")).toBeVisible();
 });
 
 test("a match: a question answered against the clock, its answer, and leaving it costs the last place", async ({

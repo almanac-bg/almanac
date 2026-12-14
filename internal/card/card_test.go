@@ -26,14 +26,14 @@ var day = []string{"movies", "technology", "history", "nature", "geography", "li
 func TestDraw(t *testing.T) {
 	pictures := map[string]func() ([]byte, error){"site": Site}
 	for name, c := range map[string]Card{
-		"seven": {Issue: 9, Date: "20 ноември", Chapters: day, Shape: "1102111013"},
-		"ten":   {Issue: 365, Date: "11 ноември", Chapters: day, Shape: "1111111111"},
+		"seven": {Issue: 9, Date: "20 ноември", Chapters: day, Shape: "1102111013", Points: 675},
+		"ten":   {Issue: 365, Date: "11 ноември", Chapters: day, Shape: "1111111111", Points: 1000},
 		"none":  {Issue: 42, Date: "23 декември", Chapters: day, Shape: "0000000000"},
-		"near":  {Issue: 10, Date: "21 ноември", Chapters: day, Shape: "2222222222"},
-		"wide":  {Issue: 10000, Date: "29 септември", Chapters: day, Shape: "1201201201"},
+		"near":  {Issue: 10, Date: "21 ноември", Chapters: day, Shape: "2222222222", Points: 750},
+		"wide":  {Issue: 10000, Date: "29 септември", Chapters: day, Shape: "1201201201", Points: 625},
 		"national": {Issue: 194, Date: "24 май", National: "Денят на българската азбука и култура", Chapters: day,
-			Shape: "1101110111"},
-		"unknown": {Issue: 3, Date: "14 ноември", Chapters: day[:7], Shape: "101101"},
+			Shape: "1101110111", Points: 800},
+		"unknown": {Issue: 3, Date: "14 ноември", Chapters: day[:7], Shape: "101101", Points: 400},
 	} {
 		pictures[name] = func() ([]byte, error) { return Draw(c) }
 	}

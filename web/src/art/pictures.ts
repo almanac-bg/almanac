@@ -77,7 +77,7 @@ const chest = "M25 66C25.5 57 28.5 52.5 32 52.5C35.5 52.5 38.5 57 39 66V72H25Z";
 const chinShadow = E(33, 51.5, 13.5, 4.4);
 const chin: Layer = ["ks", chinShadow];
 
-// ---- Avatars: fifteen animals, each anyone's from the first day (account.Animals). Each is a bust on a tile of its
+// ---- Avatars: animals, each anyone's from the first day (play.Shapes). Each is a bust on a tile of its
 // scene, in its own colours (app.css, .tone-natural.sh-<shape>: k1 its darkest fur, k2 its fur, k4 and k5 its pale
 // parts, ka and kb its own accents), drawn to one sheet: a skull 34–38 wide about x = 32, the eyes at y 32–36, the
 // shoulders the same for all, the light on its upper left and its shadow under the chin.
@@ -150,7 +150,7 @@ const avatars: Record<string, Layer[]> = {
     ["k5", C(29, 43.6, 4.7) + C(35, 43.6, 4.7)],
     ...catEyes(8, 35),
     ["kb", "M29.6 40Q32 39.1 34.4 40L32 42.8Z"],
-    ["l5", both((x) => `M${x(7.5)} 43.4L${x(18)} 42M${x(7.5)} 45.8L${x(17.5)} 47.8`), 'stroke-width="1"'],
+    ["l5", both((x) => `M${x(7.5)} 43.4L${x(18)} 42M${x(7.5)} 45.8L${x(17.5)} 47.8`), 'stroke-width="1.3"'],
   ],
   hare: [
     ["k1", shoulders],
@@ -232,8 +232,8 @@ const avatars: Record<string, Layer[]> = {
   ],
   // In profile, as a beak is: the breast where the others' shoulders are, the black of the wing behind it.
   stork: [
-    ["k5", "M4 66C5 55 13 46.5 26 46.5C39 46.5 47 55 48 66V72H4Z"],
-    ["k0", "M0 66C1 57 6 50.5 14.5 48.5C13 55 15.5 61.5 21 66V72H0Z"],
+    ["k5", "M4 66C5 55 13 46.5 26 46.5C42 46.5 54 54 56 66V72H4Z"],
+    ["k0", "M0 66C1 57 6 50.5 14.5 48.5C13 55 15.5 64 28 72H0Z"],
     ["k5", "M20.5 26C19.5 34 20.5 40 17 50H37C32.5 43 30 34 30.5 26Z"],
     ["ks", "M30.5 26C30 34 32.5 43 37 50H34C30.4 43 28.4 34 28.6 27Z"],
     ["ka", "M32 14.8L60.6 24.4Q61.8 25.4 60.2 25.8L33.5 24.8Z"],
@@ -343,7 +343,7 @@ const avatars: Record<string, Layer[]> = {
           `M${x(3)} 50.5C${x(3.6)} 42 ${x(5)} 32 ${x(7.2)} 22C${x(11)} 22.6 ${x(14.6)} 25 ${x(16.4)} 28.6C${x(15.6)} 37.5 ${x(10.6)} 46.5 ${x(4.6)} 52Z`,
       ),
     ],
-    ...eyes(9.6, 35.5),
+    ...eyes(9.6, 35.5, 2.8),
     ["k0", E(32, 51.8, 3.5, 2.6)],
   ],
   // Its head is its face in its wool; its body, wool where the others' shoulders are.
@@ -395,7 +395,63 @@ const avatars: Record<string, Layer[]> = {
     ["k5", E(32, 47.8, 6.6, 5.2)],
     ["k4", C(32, 52.4, 2.3)],
     ...eyes(7.2, 38.2, 2.5),
-    ["l5", both((x) => `M${x(6.8)} 47.4L${x(17.5)} 45.4M${x(6.8)} 49.4L${x(17)} 51.4`), 'stroke-width="0.9"'],
+    ["l5", both((x) => `M${x(6.8)} 47.4L${x(17.5)} 45.4M${x(6.8)} 49.4L${x(17)} 51.4`), 'stroke-width="1.3"'],
+  ],
+  owl: [
+    ["k1", shoulders],
+    ["k4", E(32, 66, 15, 20)],
+    ["k2", "M26 56Q29 62 32 56Q35 62 38 56Q36 65 32 61Q28 65 26 56ZM28 64Q32 69 36 64Q32 74 28 64Z"],
+    chin,
+    // Two swept ear tufts above the round facial discs.
+    ["k2", both((x) => `M${x(19)} 29Q${x(16)} 21 ${x(20)} 10Q${x(21)} 6 ${x(18)} 8Q${x(11)} 15 ${x(2)} 19V28Z`)],
+    ["k2", E(32, 34, 21, 19)],
+    shine(32, 34, 21, 19),
+    ["k5", both((x) => E(x(8.7), 35, 10.1, 12.2))],
+    ["k1", both((x) => C(x(8.5), 34, 7.6))],
+    ["ka", both((x) => C(x(8.5), 34, 6.2))],
+    ...eyes(8.5, 34, 4),
+    ["k1", "M28 40Q32 36 36 40L32 47Z"],
+    ["ka", "M28 40Q32 36 36 40L32 44Z"],
+  ],
+  otter: [
+    ["k1", shoulders],
+    ["k5", "M18 72Q23 62 21 49H43Q41 62 46 72Z"],
+    chin,
+    ["k2", both((x) => C(x(18), 29, 4.8))],
+    ["k1", both((x) => C(x(18), 29, 2.7))],
+    ["k2", E(32, 36, 20, 17)],
+    shine(32, 36, 20, 17),
+    ["k4", E(32, 43, 16, 9.5)],
+    ["k5", E(32, 47, 10.5, 6.5)],
+    ["k5", both((x) => E(x(5.3), 43, 8.6, 6.6))],
+    ...eyes(9, 33, 2.6),
+    ["l1", "M32 42V45Q30 48 27.5 46M32 45Q34 48 36.5 46", 'stroke-width="1.4"'],
+    ["k0", "M26.6 39C26.6 36.5 37.4 36.5 37.4 39C37.4 41 34 43 32 43C30 43 26.6 41 26.6 39Z"],
+    ["kh", E(30, 39, 1.8, 0.8)],
+    [
+      "l5",
+      both((x) => `M${x(12)} 42Q${x(18)} 40 ${x(24)} 41M${x(12)} 44Q${x(19)} 44 ${x(23)} 47`),
+      'stroke-width="1.4"',
+    ],
+    ["k2", both((x) => C(x(8), 42, 0.9) + C(x(10), 44, 0.8))],
+  ],
+  // In profile: a scarlet crest, a straight chisel bill and a spotted black wing.
+  woodpecker: [
+    ["k1", "M6 72C6 56 13 48 18 42L16 32H41C40 52 54 46 55 72Z"],
+    ["k5", "M21 36H41C40 52 54 46 55 72H32Q34 53 21 36Z"],
+    ["ks", "M21 36H41Q41 43 43 47Q35 52 24 48Z"],
+    ["k2", "M6 72Q7 50 21 46Q39 49 35 72Z"],
+    ["k5", E(21, 53, 4.2, 2.3) + E(15, 60, 3.2, 2) + E(26, 61, 3.8, 2.2)],
+    ["k1", "M37 24L62 30Q64 31 62 32L38 35Z"],
+    ["k4", "M39 25L62 30L39 30Z"],
+    ["k1", "M14 31C14 17 26 13 37 18Q44 21 45 30Q45 44 31 45Q16 45 14 31Z"],
+    ["k5", "M14 29Q19 27 24 24Q37 17 44 27L45 31Q36 31 31 36Q21 39 14 29Z"],
+    ["k5", "M18 36Q27 41 34 37L43 33Q41 43 33 46Q25 47 18 36Z"],
+    ["kb", "M15 27L6 23Q15 16 24 16Z"],
+    ["ka", "M12 27L16 19L7 20Q11 14 20 11L14 8Q37 5 44 25Q32 17 22 24Z"],
+    ["kh", "M20 11Q29 9 35 15Q29 13 20 15Z"],
+    ["k0", C(34, 28, 2.8)],
+    ["kw", C(33.1, 27, 1)],
   ],
 };
 
@@ -426,13 +482,15 @@ const chapters: Record<string, Layer[]> = {
   science: [
     ground,
     ["k4", C(45, 21, 2.6) + C(50.5, 12.5, 1.9) + C(45.5, 5.5, 1.3)],
-    ["kw", "M27.5 12V24L14 47C12 51 14.5 55.5 19 55.5H45C49.5 55.5 52 51 50 47L36.5 24V12Z"],
+    // Tinted glass keeps the neck visible on a white tile as well as in a seal.
+    ["k4", "M27 11V24L20.4 36H43.6L37 24V11Z"],
+    ["k5", "M29.5 11V24.5L23 36H41L34.5 24.5V11Z"],
     ["k3", "M20.4 36H43.6L50 47C52 51 49.5 55.5 45 55.5H19C14.5 55.5 12 51 14 47Z"],
     ["k2", "M38.5 36H43.6L50 47C52 51 49.5 55.5 45 55.5H39C44.5 52.5 46 48 42.6 42.4Z"],
     ["k4", "M20.4 36H43.6L44.8 38H19.2Z"],
     ["k5", C(25.5, 47.5, 2.3) + C(32.5, 43, 1.5) + C(36.5, 49.5, 1.9)],
-    ["kh", "M29.4 13.5H31.6V24.6L22 41H19.6L29.4 24.2Z"],
-    ["ks", "M34 12H36.5V24L43.6 36H40.4L34 25Z"],
+    ["kh", "M29.5 13.5H32V25L22.5 41H20L29.5 24.5Z"],
+    ["ks", "M34.5 12H37V24L43.6 36H41L34.5 24.5Z"],
     ["k1", "M25 6.5H39Q40.6 6.5 40.6 8.1V10.4Q40.6 12 39 12H25Q23.4 12 23.4 10.4V8.1Q23.4 6.5 25 6.5Z"],
   ],
   history: [
@@ -454,7 +512,7 @@ const chapters: Record<string, Layer[]> = {
   ],
   geography: [
     ground,
-    ["l1", "M32 8A23.5 23.5 0 0 1 32 55", 'stroke-width="3"'],
+    ["l1", "M32 13V8A23.5 23.5 0 0 1 32 55V50", 'stroke-width="3"'],
     ["k3", C(30, 31.5, 19)],
     [
       "k1",
@@ -479,7 +537,8 @@ const chapters: Record<string, Layer[]> = {
         "M14.5 19H20.5L17 25.5H12V22ZM26.5 19H32.5L29 25.5H23ZM38.5 19H44.5L41 25.5H35ZM50.5 19H52V21.5L49.8 25.5H47Z",
         arm,
       ],
-      ["k5", C(13.8, 27.3, 1.5)],
+      ["k1", "M12 30V23Q12 21 14 21H16L21 30Z"],
+      ["k5", C(15, 26.5, 1.5)],
       ["l3", "M17.5 42H31M17.5 48H26.5", 'stroke-width="2.4"'],
       ["k3", "M37.5 39.5L46.5 45L37.5 50.5Z"],
       ["kh", "M12 35.5H52V37.3H12Z"],
@@ -502,54 +561,25 @@ const chapters: Record<string, Layer[]> = {
       ["kw", E(38.2, 51, 1.6, 0.9) + E(51.8, 47, 1.6, 0.9)],
     ] as Layer[];
   })(),
-  // A football as it is: a ball of twelve five-sided patches (and twenty six-sided ones between them), one of the
-  // twelve turned a little up and left of the middle, seen from far (so what's near the rim is narrow).
+  // A football seen face on: five patches round the central pentagon. Each follows the ball's curved
+  // edge, with the seam to the next patch bowing out towards it.
   sports: (() => {
-    const cx = 32;
-    const cy = 31;
-    const R = 23;
-    const g = (1 + Math.sqrt(5)) / 2;
-    type P = [number, number, number];
-    const [ax, ay] = [0.42, -0.2];
-    // The twelve corners of the solid the patches sit on, turned to face us.
-    const corners: P[] = [];
-    for (const a of [-1, 1])
-      for (const b of [-g, g])
-        for (const [x, y, z] of [
-          [0, a, b],
-          [a, b, 0],
-          [b, 0, a],
-        ] as P[]) {
-          const [y1, z1] = [y * Math.cos(ax) - z * Math.sin(ax), y * Math.sin(ax) + z * Math.cos(ax)];
-          corners.push([x * Math.cos(ay) + z1 * Math.sin(ay), y1, z1 * Math.cos(ay) - x * Math.sin(ay)]);
-        }
-    const near = (p: P, q: P) => Math.abs(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) - 2) < 0.01;
-    /** A third of the way from one corner to its neighbour, on the ball, as a point of the picture: one that's
-     * behind the ball is set on its rim. */
-    const third = (p: P, q: P) => {
-      const v = [0, 1, 2].map((i) => (p[i] ?? 0) + ((q[i] ?? 0) - (p[i] ?? 0)) / 3) as P;
-      const k = v[2] > 0 ? Math.hypot(...v) : Math.hypot(v[0], v[1]);
-      return `${n(cx + (R * v[0]) / k)} ${n(cy + (R * v[1]) / k)}`;
-    };
-    let patches = "";
+    const point = (r: number, degrees: number) => at(32, 31, r, degrees);
+    const angles = [-102, -30, 42, 114, 186];
+    let patches = `M${angles.map((a) => point(8, a)).join("L")}Z`;
     let seams = "";
-    for (const p of corners) {
-      if (p[2] < -0.3) continue;
-      // Its five neighbours, in order around it: each next to the one before.
-      const round = corners.filter((q) => near(p, q)).slice(0, 1);
-      while (round.length < 5)
-        round.push(corners.find((q) => near(p, q) && !round.includes(q) && near(q, round[round.length - 1] ?? p)) ?? p);
-      patches += `M${round.map((q) => third(p, q)).join("L")}Z`;
-      for (const q of round)
-        if (q[2] > 0.3 && corners.indexOf(q) > corners.indexOf(p)) seams += `M${third(p, q)}L${third(q, p)}`;
+    for (const a of angles) {
+      patches += `M${point(16, a)}L${point(20.5, a - 22)}L${point(23, a - 12)}A23 23 0 0 1 ${point(23, a + 12)}L${point(20.5, a + 22)}Z`;
+      seams += `M${point(8, a)}L${point(16, a)}M${point(20.5, a + 22)}Q${point(22, a + 36)} ${point(20.5, a + 50)}`;
     }
     return [
       ground,
       ["ks", E(32, 58.5, 15, 2.6)],
-      ["kw", C(cx, cy, R)],
-      ["l3", seams, 'stroke-width="1.2"'],
+      ["k5", C(32, 31, 23)],
+      ["kh", C(29, 28, 18)],
+      ["l3", seams, 'stroke-width="1.5"'],
       ["k1", patches],
-      ["ks", "M49.6 16A23 23 0 0 1 16.1 47.6A25 25 0 0 0 49.6 16Z"],
+      ["ks", "M50.4 17.2A23 23 0 0 1 18.2 49.4A25 25 0 0 0 50.4 17.2Z"],
     ] as Layer[];
   })(),
   technology: [
@@ -620,6 +650,70 @@ const chapters: Record<string, Layer[]> = {
   ],
 };
 
+// At 12–24px the fine details disappear. Give the same objects broader silhouettes, fewer
+// highlights and wider gaps. The rosette already consists of just four petals.
+const smallChapters: Record<string, Layer[]> = {
+  general: [
+    ["k3", "M22 46C22 39 12 35 12 23A20 20 0 0 1 52 23C52 35 42 39 42 46Z"],
+    ["k5", C(27, 19, 8)],
+    ["l1", "M32 46V33L25 26M32 33L39 26", 'stroke-width="5"'],
+    ["k1", "M21 48H43V55H38Q32 66 26 55H21Z"],
+  ],
+  science: [
+    ["k4", "M24 10H40V24L54 48Q60 58 47 58H17Q4 58 10 48L24 24Z"],
+    ["k2", "M18 34H46L54 48Q60 58 47 58H17Q4 58 10 48Z"],
+    ["kw", C(25, 45, 4)],
+    ["k1", "M20 5H44V13H20Z"],
+  ],
+  history: [
+    ["l1", both((x) => `M${x(6)} 15Q${x(29)} 10 ${x(15)} 29`), 'stroke-width="5"'],
+    ["k3", "M25 9H39V17C39 21 50 22 50 34Q50 45 38 55H26Q14 45 14 34C14 22 25 21 25 17Z"],
+    ["k1", "M21 4H43V11H21ZM14 30H50V38H14ZM24 54H40L43 60H21Z"],
+  ],
+  geography: [
+    ["l1", "M32 6A24 24 0 0 1 32 54V58M21 59H43", 'stroke-width="5"'],
+    ["k3", C(28, 30, 20)],
+    ["k1", "M13 24Q18 12 28 15L31 26L23 31L20 41Q10 35 13 24ZM32 35L44 30Q44 41 34 45Z"],
+  ],
+  movies: [
+    ["k1", "M7 17L54 6L57 17L19 26H57V51Q57 56 52 56H12Q7 56 7 51Z"],
+    ["k5", "M18 14.5L26 12.5L23 25L15 27ZM36 10L44 8.5L41 21L33 23Z"],
+    ["kw", "M26 32L43 41L26 50Z"],
+  ],
+  music: [
+    ["k0", C(26, 27, 22)],
+    ["k3", C(26, 27, 9)],
+    ["k5", C(26, 27, 3)],
+    ["k3", "M35 29L59 23V47H53V33L41 36V54H35Z"],
+    ["k3", E(33, 54, 8, 6) + E(51, 47, 8, 6)],
+  ],
+  sports: [
+    ["k5", C(32, 32, 26)],
+    ["k1", "M32 21L43 29L39 42H25L21 29Z"],
+    ...[0, 72, 144, 216, 288].map(
+      (deg): Layer => ["k1", "M22 8Q32 4 42 8L40 13L32 17L24 13Z", `transform="rotate(${deg} 32 32)"`],
+    ),
+  ],
+  technology: [
+    ["k3", "M17 14H47Q57 14 59 29L61 43Q61 56 49 52L40 43H24L15 52Q3 56 3 43L5 29Q7 14 17 14Z"],
+    ["k1", "M15 22H21V28H27V34H21V40H15V34H9V28H15Z"],
+    ["k1", C(42, 27, 4.5) + C(50, 35, 4.5)],
+  ],
+  literature: [
+    ["k2", "M27 39C31 16 41 8 55 5Q54 30 36 32L33 39Z"],
+    ["l5", "M35 28L46 16", 'stroke-width="4"'],
+    ["k1", "M21 34H43V40Q50 40 50 55Q50 59 46 59H18Q14 59 14 55Q14 40 21 40Z"],
+    ["k4", "M22 46H42V53H22Z"],
+  ],
+  nature: [
+    ["k3", both((x) => `M32 32Q${x(14)} 5 ${x(27)} 12Q${x(33)} 32 32 36Z`)],
+    ["k2", both((x) => `M32 34Q${x(27)} 29 ${x(20)} 49Q${x(7)} 63 32 34Z`)],
+    ["k5", both((x) => C(x(18), 21, 4))],
+    ["l0", "M32 25L23 9M32 25L41 9", 'stroke-width="4"'],
+    ["k0", E(32, 34, 3.8, 16)],
+  ],
+};
+
 const draw = (layers: Layer[]) =>
   layers.map(([ink, d, attrs]) => `<path class="${ink}" d="${d}"${attrs ? ` ${attrs}` : ""}/>`).join("");
 
@@ -628,3 +722,7 @@ export const pictures: Record<string, string> = {
   ...Object.fromEntries(Object.entries(avatars).map(([id, l]) => [id, draw(l)])),
   ...Object.fromEntries(Object.entries(chapters).map(([id, l]) => [`chapter-${id}`, draw(l)])),
 };
+
+export const smallPictures: Record<string, string> = Object.fromEntries(
+  Object.entries(smallChapters).map(([id, layers]) => [`chapter-${id}`, draw([ground, ...layers])]),
+);

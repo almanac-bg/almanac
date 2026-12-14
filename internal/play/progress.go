@@ -30,7 +30,8 @@ var (
 	// names say the same animal: a test keeps it).
 	Starters = []string{"fox", "bear", "cat", "hare", "hedgehog", "dog", "deer", "stork", "frog"}
 	// Shapes are every animal a player may choose, the starters first.
-	Shapes = append(slices.Clone(Starters), "mouse", "squirrel", "sheep", "turtle", "badger", "lynx")
+	Shapes = append(slices.Clone(Starters), "mouse", "squirrel", "sheep", "turtle", "badger", "lynx",
+		"owl", "otter", "woodpecker")
 )
 
 // DefaultAvatar is the avatar the game gives a player until they choose one: a starter, from their id, turning with

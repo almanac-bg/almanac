@@ -26,7 +26,7 @@ export function rankName(rank: number): string {
 
 const f = (v: number) => Math.round(v * 100) / 100;
 
-/** A closed edge round (24, 22): `r(θ)` gives the radius at each angle, from the top, clockwise. */
+/** A closed edge round (24, 23): `r(θ)` gives the radius at each angle, from the top, clockwise. */
 function edge(r: (a: number) => number, steps = 240): string {
   let d = "";
   for (let i = 0; i < steps; i++) {
@@ -68,8 +68,9 @@ export function sealParts(rank: number): SealPart[] {
   const r = Math.min(Math.max(rank, 1), 6);
   const parts: SealPart[] = [];
   let silhouette: string;
-  if (r === 6) parts.push({ d: tail(-1), fill: "vivid" }, { d: tail(1), fill: "vivid" });
-  if (r === 5) parts.push({ d: tail(1), fill: "vivid" });
+  // The disc covers the tops of the ribbons, including their outlines.
+  if (r === 6) parts.push({ d: tail(-1), fill: "vivid", stroke: "outline", width: 1 });
+  if (r >= 5) parts.push({ d: tail(1), fill: "vivid", stroke: "outline", width: 1 });
   if (r === 1) {
     silhouette = circle(19.6);
     parts.push({ d: silhouette, fill: "none", stroke: "vivid", width: 2.6 });
@@ -87,8 +88,6 @@ export function sealParts(rank: number): SealPart[] {
   // A fine outline in the chapter's deep colour by day, so a light chapter keeps its shape on white (the ribbon's
   // tails have their own).
   parts.push({ d: silhouette, fill: "none", stroke: "outline", width: 1 });
-  if (r >= 5) parts.push({ d: tail(1), fill: "none", stroke: "outline", width: 1 });
-  if (r === 6) parts.push({ d: tail(-1), fill: "none", stroke: "outline", width: 1 });
   // The core: the glyph on white.
   parts.push({ d: circle(13.2), fill: "core" });
   return parts;

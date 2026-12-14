@@ -15,7 +15,7 @@
 // art.ts's.
 
 import { reportErrors } from "../lib/errors.ts";
-import { icons, trophy } from "./art.ts";
+import { icons } from "./art.ts";
 import { drawFace, faceCount, faceSpec } from "./avatar.ts";
 import {
   ArenaError,
@@ -399,7 +399,7 @@ function top(): HTMLElement {
           },
           "aria-label": "Класация",
         },
-        h("img", { class: "rank-i", src: trophy, alt: "" }),
+        icon("trophy", 30),
         h("span", null, h("b", null, placeOf(me.place)), h("small", null, "в България")),
       ),
       soundButton(),
@@ -935,7 +935,7 @@ function mePage(): void {
               boards();
             },
           },
-          h("img", { class: "rank-i", src: trophy, alt: "" }),
+          icon("trophy", 30),
           h("span", null, h("b", null, placeOf(rank)), " в България"),
           h("i", { class: "chev", "aria-hidden": "true" }, "›"),
         ),

@@ -15,6 +15,17 @@ function sampleFacts(chapter = ""): string[] {
     );
 }
 
+test("the cover switches between small and full illustrations as the tiles resize", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  const cover = page.locator(".issue-toc");
+  await expect(cover.locator(".pic-small:visible")).toHaveCount(10);
+  await expect(cover.locator(".pic-full:visible")).toHaveCount(0);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await expect(cover.locator(".pic-small:visible")).toHaveCount(0);
+  await expect(cover.locator(".pic-full:visible")).toHaveCount(10);
+});
+
 test("the book's contents: a chapter a row with its ink, and no count of it all", async ({ page }) => {
   // Every fact of the sample's „Кино и телевизия“ in ink, and one of „История“ in pencil.
   await page.goto("/");

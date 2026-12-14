@@ -90,8 +90,8 @@ func build(watch, sourceMaps bool) error {
 		Engines:       []api.Engine{{Name: api.EngineChrome, Version: "111"}, {Name: api.EngineFirefox, Version: "121"}, {Name: api.EngineSafari, Version: "16.4"}},
 		Charset:       api.CharsetUTF8,
 		LegalComments: api.LegalCommentsNone,
-		// the fonts: files of their own, named by content; the Арена's one picture (a few kB) inside its script
-		Loader:   map[string]api.Loader{".woff2": api.LoaderFile, ".webp": api.LoaderDataURL},
+		// The fonts are files of their own, named by content.
+		Loader:   map[string]api.Loader{".woff2": api.LoaderFile},
 		LogLevel: api.LogLevelWarning,
 	}
 	if watch {
