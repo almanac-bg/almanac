@@ -17,6 +17,8 @@ import { chapterName, ladder, seal } from "../ui.ts";
 interface News {
   /** The facts the game wrote in the Алманах in ink (play.News.Ink). */
   ink?: number;
+  /** This result is the first telling of the player's first ink, on any device. */
+  firstInk?: boolean;
   /** The same by chapter, in the order the game asked them (play.News.Chapters), each with the facts written (their
    * questions' ids). */
   chapters?: ChapterInk[];
@@ -82,7 +84,7 @@ export function news(
     if (!n) return null;
     const best = !!n.rose?.best && !!n.rose.ranks.length;
     const lines = [
-      n.ink ? inkLine(n.ink, n.chapters ?? []) : null,
+      n.ink ? inkLine(n.ink, n.chapters ?? [], n.firstInk) : null,
       n.metBefore ? metLine(n.metBefore) : null,
       n.rose && !best ? roseLine(n.rose) : null,
     ].filter(Boolean);
@@ -102,12 +104,14 @@ export function news(
 /** The ink a game wrote, the whole of it at a glance and a tap from the book („+6 с мастило“), and under it the
  * chapters it went to in the order they were asked, each its tile (a right one's, as the score has it) and its „+1“,
  * a tap from those facts in its chapter (read aloud „История: +2“). */
-function inkLine(ink: number, chapters: ChapterInk[]): Child {
+function inkLine(ink: number, chapters: ChapterInk[], firstInk = false): Child {
   return [
     h(
       "a",
       { class: "news-facts ink-row", href: "/almanac" },
-      h("span", { class: "i i-nib", "aria-hidden": "true" }),
+      firstInk
+        ? h("span", { class: "first-ink", role: "img", "aria-label": "Първи факт с мастило" })
+        : h("span", { class: "i i-nib", "aria-hidden": "true" }),
       h("b", { class: "num" }, `+${ink}`),
       h("span", null, " с\u00a0мастило"),
     ),

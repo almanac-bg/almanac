@@ -1,4 +1,6 @@
-// The boards' cup: two loops, a gold bowl with the four petals, and the same hard shadow as the faces.
+import { petal, petals } from "../art/mark.ts";
+
+// The boards' cup: two loops, a gold bowl with the wordmark's Х, and the same hard shadow as the faces.
 const trophy = `<svg viewBox="0 0 64 64">
   <path fill="#131345" d="M12 9H52Q52 42 37 44V49H46Q50 49 50 53V61H14V53Q14 49 18 49H27V44Q12 42 12 9Z"/>
   <path fill="none" stroke="#ffac20" stroke-width="6" stroke-linejoin="round" d="M18 12H5Q5 32 22 32M46 12H59Q59 32 42 32"/>
@@ -6,7 +8,9 @@ const trophy = `<svg viewBox="0 0 64 64">
   <path fill="#ffcd12" d="M14 6H50V18C50 32 42 40 32 40S14 32 14 18Z"/>
   <path fill="#ff981a" d="M44 8H50V18Q50 38 32 40Q44 34 44 8Z"/>
   <rect x="11" y="4" width="42" height="7" rx="3.5" fill="#ffed74"/>
-  <path fill="#492462" d="M31 22C20 22 22 11 28 15Q31 17 31 22ZM33 22C33 11 44 13 40 19Q38 22 33 22ZM33 24C44 24 42 35 36 31Q33 29 33 24ZM31 24C31 35 20 33 24 27Q26 24 31 24Z"/>
+  <g fill="#492462" transform="translate(22 13) scale(.2)">
+    ${petals.map((turn) => `<path d="${petal}" transform="${turn}"/>`).join("")}
+  </g>
   <rect x="15" y="48" width="34" height="9" rx="3" fill="#ffc400"/>
   <rect x="21" y="48" width="22" height="5" rx="2" fill="#fff19c"/>
 </svg>`;

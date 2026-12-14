@@ -704,7 +704,7 @@ function result(
       when(known, () => [
         best,
         zero ? missed(missedList, reviewButton) : null,
-        // 2. What the day wrote in the book. Asked on every visit: the ink is counted again; a rank risen is told once
+        // 2. What the day wrote in the book. The count comes back on every visit, the first ink and a rank risen once
         // (play.NewsOf).
         told,
         // 3. Let newcomers revisit the questions before asking for contact details.
@@ -755,7 +755,7 @@ function missed(all: () => Reviewed[] | null, reviewButton: () => Child): Child 
               {
                 class: `tile ${q.void ? "void" : "wrong"} ch-${q.chapter}`,
                 role: "img",
-                "aria-label": chapterName(q.chapter),
+                "aria-label": q.void ? `${chapterName(q.chapter)}: не се брои` : chapterName(q.chapter),
               },
               h("span", { class: "tile-pic" }, picture(`chapter-${q.chapter}`)),
             ),

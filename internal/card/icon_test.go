@@ -85,7 +85,7 @@ func alike(t *testing.T, a, b []byte) bool {
 
 // The same paths as the PNGs, in the bar, the browser tab and the mail icon.
 func TestIconsSVG(t *testing.T) {
-	src, err := os.ReadFile("../../web/src/art/pictures.ts")
+	src, err := os.ReadFile("../../web/src/art/mark.ts")
 	if err != nil || !bytes.Contains(src, []byte(petal)) {
 		t.Fatal("the perfect result must use the mark's petal", err)
 	}

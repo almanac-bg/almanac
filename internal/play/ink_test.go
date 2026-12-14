@@ -164,7 +164,7 @@ func TestInkAndGrey(t *testing.T) {
 		}
 	}
 	news, err := w.g.NewsOf(ctx, ana, s.ID)
-	if err != nil || news.Ink != w.inkShown(picks, 0, 3, 4, 5, 6, 7, 8, 9) ||
+	if err != nil || !news.FirstInk || news.Ink != w.inkShown(picks, 0, 3, 4, 5, 6, 7, 8, 9) ||
 		news.MetBefore != w.inkShown(picks, 1) {
 		t.Fatalf("the day's news: %+v %v", news, err)
 	}

@@ -51,7 +51,7 @@ test("Профил: one list of seals, never chosen, none on the avatar; only an
   await expect(page.getByRole("heading", { name: "Аватар" })).toHaveCount(0);
   await page.getByRole("button", { name: "Смени аватара" }).click();
   const sheet = page.getByRole("dialog", { name: "Аватар" });
-  await expect(sheet.locator(".pick")).toHaveCount(18);
+  await expect(sheet.locator(".pick")).toHaveCount(21);
   // Both the seals and the animals are on the page. A shared CSS width used to override the
   // drawings' fine whiskers and thick handles, even though the share card kept their widths.
   const strokes = page.locator(".pic path[stroke-width]");
@@ -110,7 +110,15 @@ test("Профил: the avatar is changed on a sheet, the one worn marked; a tap
   expect(await page.locator(".me-head .avatar").getAttribute("class")).toBe(was);
   // A tap on an animal wears it at once and puts the sheet away; kept, as Профил shows it again.
   await page.getByRole("button", { name: "Смени аватара" }).click();
-  for (const [id, name] of Object.entries({ lynx: "Рис", owl: "Бухал", otter: "Видра", woodpecker: "Кълвач" })) {
+  for (const [id, name] of Object.entries({
+    lynx: "Рис",
+    owl: "Бухал",
+    otter: "Видра",
+    woodpecker: "Кълвач",
+    hoopoe: "Папуняк",
+    bat: "Прилеп",
+    salamander: "Дъждовник",
+  })) {
     const choice = sheet.getByRole("button", { name, exact: true });
     await choice.click();
     await expect(sheet).toHaveCount(0);
