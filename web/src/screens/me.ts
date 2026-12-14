@@ -86,7 +86,7 @@ export function me() {
                 "span",
                 { class: "me-settings-text" },
                 h("strong", null, "Настройки"),
-                h("span", { class: "muted" }, "Изглед, звук, напомняне, име, имейл и профил"),
+                h("span", { class: "muted" }, "Име, известия, звук и имейл"),
               ),
               h("span", { class: "i i-right me-settings-i", "aria-hidden": "true" }),
             ),

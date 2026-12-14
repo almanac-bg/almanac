@@ -72,11 +72,10 @@ test("each chapter has a simpler drawing for small tiles and seals", () => {
 
 // The server draws a shared day's card (internal/card) in Go, from the chapters' glyphs as pictures.ts draws them:
 // kept in internal/card/glyphs.json, written again by WRITE_GLYPHS=1 npm test, and held equal here. The chapters are
-// app.css's, each with its colour by day (--t-<id>).
+// app.css's, each with its colour (--t-<id>).
 test("the server's card has the chapters' glyphs as pictures.ts draws them", () => {
   const css = read("web/src/app.css");
-  const day = css.slice(css.indexOf(":root {"), css.indexOf("@media (prefers-color-scheme: dark)"));
-  const ids = [...day.matchAll(/--t-(\w+): #/g)].map((m) => m[1] ?? "");
+  const ids = [...css.matchAll(/--t-(\w+): #/g)].map((m) => m[1] ?? "");
   assert.ok(ids.length >= 10, "app.css has the chapters' colours");
   const glyphs = Object.fromEntries(
     ids.map((id) => [id, pictures[`chapter-${id}`] ?? assert.fail(`no picture for ${id}`)]),

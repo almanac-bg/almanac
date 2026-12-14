@@ -124,7 +124,8 @@ test("a first day asks for the reminder only, not yet to keep the game; „Не 
   await page.goto("/");
   await startDay(page);
   await playRun(page);
-  // The first result's action, under what the day wrote in the book.
+  const primary = page.locator(".result-main .btn.primary");
+  await expect(primary).toHaveText("Прегледай въпросите");
   const ask = page.locator(".result-share.result-first");
   // A newcomer may not know yet that the ten are new every day: said first.
   await expect(ask).toContainText("Всеки ден излизат нови десет. Да ти пишем, ако броят още те чака?");
@@ -132,6 +133,7 @@ test("a first day asks for the reminder only, not yet to keep the game; „Не 
   // Sharing stays, a quiet link beside the tiles.
   await expect(page.locator(".score-leaf .result-share-link")).toBeVisible();
   await ask.getByRole("button", { name: "Не сега" }).click();
+  await expect(primary).toHaveClass(/result-share-go/);
   await expect(page.locator(".summary")).not.toContainText("Да ти пишем");
   await page.reload();
   await expect(page.locator(".summary .score-n")).toBeVisible();
@@ -362,6 +364,7 @@ test("Профил names Настройки in words, and says nothing of a name
   await page.goto("/me");
   await expect(page.locator(".me-head")).not.toContainText("наслуки");
   await expect(page.locator(".me-settings strong")).toHaveText("Настройки");
+  await expect(page.locator(".me-settings")).not.toContainText("Изглед");
   await expect(page.locator(".me-settings")).toHaveAttribute("href", "/settings");
   await page.locator(".me-settings").click();
   await expect(page.getByLabel("Име", { exact: true })).toBeVisible();

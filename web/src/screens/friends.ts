@@ -25,6 +25,7 @@ import {
 } from "../ui.ts";
 import { type Accepted, acceptedLine, type Duels, type DuelView, startDuel } from "./duel.ts";
 import { duelGroup } from "./duelcards.ts";
+import { noEmail } from "./signin.ts";
 
 interface Friend {
   id: number;
@@ -265,8 +266,16 @@ function page(): Child {
                 h(
                   "p",
                   { class: "muted friends-none" },
-                  "Добави приятели, за да играете дуели и да виждате всеки ден как сте изиграли днешния брой.",
+                  "С приятели можете да играете дуели и да сравнявате резултатите си от броя на деня.",
                 ),
+                h(
+                  "p",
+                  null,
+                  "За да изпратиш покана, първо завърши една игра",
+                  noEmail ? null : [" или ", h("a", { class: "link", href: "/signin" }, "влез с имейл")],
+                  ".",
+                ),
+                h("a", { class: "btn primary", href: "/" }, "Към днешния брой"),
                 h(
                   "button",
                   {
@@ -300,7 +309,7 @@ function page(): Child {
           : h(
               "p",
               { class: "muted friends-none" },
-              "Още нямаш приятели тук. С приятел можете да играете дуели: едни и същи десет въпроса, всеки ги играе, когато може. И всеки ден ще виждате как сте изиграли днешния брой. Добави приятел по потребителско име или имейл.",
+              "Още нямаш приятели тук. С приятел можете да играете дуели с по десет въпроса. Всеки играе, когато може.",
             );
       },
       // Outside the parts drawn again on each look (every 15 s): drawn again, its field would lose the focus mid-word.

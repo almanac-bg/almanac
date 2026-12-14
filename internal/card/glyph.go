@@ -79,7 +79,7 @@ var (
 	attr    = regexp.MustCompile(`([a-z-]+)="([^"]*)"`)
 )
 
-// inks are a glyph's colours from its chapter's tone, as app.css's .pic sets them by day.
+// inks are a glyph's colours from its chapter's tone, as app.css's .pic sets them.
 func inks(tone color.RGBA) map[string]color.Color {
 	night := color.RGBA{0x14, 0x0f, 0x26, 0xff}
 	white := color.RGBA{0xff, 0xff, 0xff, 0xff}

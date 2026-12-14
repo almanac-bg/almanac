@@ -18,13 +18,13 @@ var plainPage = template.Must(template.New("page").Parse(frame + `<!doctype html
 <html lang="bg">
 <head>
 <meta charset="utf-8">
+` + pageColours + `
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · АЛМАНАХ</title>
 {{with .Description}}<meta name="description" content="{{.}}">
 {{end}}{{with .Canonical}}<link rel="canonical" href="{{.}}">
 {{end}}<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 {{if .CSS}}<link rel="stylesheet" href="/{{.CSS}}">{{end}}
-<script src="/scheme.js"></script>
 </head>
 <body>
 <div id="app">

@@ -84,10 +84,15 @@ func (f files) link() string {
 	return strings.Join(links, ", ")
 }
 
+// The browser's controls and bar match the page before its stylesheet arrives.
+const pageColours = `<meta name="color-scheme" content="only light">
+<meta name="theme-color" content="#f3f4fa">`
+
 var shell = template.Must(template.New("shell").Parse(`<!doctype html>
 <html lang="bg">
 <head>
 <meta charset="utf-8">
+` + pageColours + `
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{.HomeTitle}}</title>
 <meta name="description" content="{{.Description}}">
@@ -103,12 +108,9 @@ var shell = template.Must(template.New("shell").Parse(`<!doctype html>
 <meta property="og:image:alt" content="{{.ImageAlt}}">
 <meta property="og:locale" content="bg_BG">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#f3f4fa" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0e0c1d" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<script src="/scheme.js"></script>
 {{with .Files}}{{range .Fonts}}<link rel="preload" href="/{{.}}" as="font" type="font/woff2" crossorigin>
 {{end}}{{if .CSS}}<link rel="stylesheet" href="/{{.CSS}}">{{end}}
 {{if .JS}}<script type="module" src="/{{.JS}}"></script>{{end}}{{end}}
@@ -426,17 +428,15 @@ func accepts(r *http.Request, encoding string) bool {
 
 // publicFiles are served from the site's root as they are (web/public).
 var publicFiles = []string{
-	"favicon.svg", "favicon.ico", "bimi.svg", "manifest.webmanifest", "sw.js", "scheme.js",
+	"favicon.svg", "favicon.ico", "bimi.svg", "manifest.webmanifest", "sw.js",
 	"icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "badge-96.png",
 }
 
 func (s *Server) publicFile(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "public, max-age=3600")
-	switch r.URL.Path {
-	case "/sw.js": // a new service worker reaches every browser at once
+	if r.URL.Path == "/sw.js" { // a new service worker reaches every browser at once
 		w.Header().Set("Cache-Control", "no-cache")
-	case "/scheme.js": // in every page's head, before its first paint: a day's player never waits on asking for it again
-		w.Header().Set("Cache-Control", "public, max-age=3600, stale-while-revalidate=2592000")
+	} else {
+		w.Header().Set("Cache-Control", "public, max-age=3600")
 	}
 	serveFile(w, r, s.client, strings.TrimPrefix(r.URL.Path, "/"))
 }

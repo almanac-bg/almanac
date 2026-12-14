@@ -1,9 +1,7 @@
 // Where a chapter stands (ui.ts, standing), in words and as a bar: the rank held (none before a first seal) and what's
 // left to the next, past Летопис as well; and the bar, in steps a glance counts, filled for the chapter's ink out of the
-// next rank's (past Летопис, within its hundred), never the whole while the next isn't held. Its colours hold their contrast: the bar's fill
-// against its track and the page, by day and by night, and on a chapter's sheet.
+// next rank's (past Летопис, within its hundred), never the whole while the next isn't held. Its colours are checked in contrast.test.ts.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 // The page ui.ts loads into, as little of it as it reads as it loads.
@@ -95,72 +93,3 @@ test("past Летопис, each rank a further hundred, the bar is the ink withi
   assert.deepEqual(fills(at(7, 460, 350, 450)), [1, 1, 1, 1, 1, 1, 1, 0]);
   assert.deepEqual(fills(at(8, 440, 450, 550)), [0, 0, 0, 0, 0, 0, 0, 0]);
 });
-
-const css = readFileSync(new URL("./app.css", import.meta.url), "utf8");
-
-function tokens(block: string): Record<string, string> {
-  return Object.fromEntries(
-    [...block.matchAll(/--([a-z0-9-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1] ?? "", m[2] ?? ""]),
-  );
-}
-
-const dayAt = css.indexOf(":root {");
-const day = tokens(css.slice(dayAt, css.indexOf("@media (prefers-color-scheme: dark)", dayAt)));
-const nightAt = css.indexOf(':root[data-scheme="night"] {\n    --bg');
-const night = { ...day, ...tokens(css.slice(nightAt, css.indexOf("}", nightAt))) };
-
-const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
-const luminance = (c: number[]) =>
-  [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => {
-    const v = (c[i] ?? 0) / 255;
-    return sum + k * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-  }, 0);
-const contrast = (a: number[], b: number[]) => {
-  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
-  return ((x ?? 0) + 0.05) / ((y ?? 0) + 0.05);
-};
-const mix = (a: number[], b: number[], share: number) =>
-  a.map((v, i) => (v * share + (b[i] ?? 0) * (100 - share)) / 100);
-
-/** The share of the fill a track takes in a rule (`color-mix(in srgb, <fill> N%, transparent)`). */
-function trackShare(selector: string): number {
-  const rule = css.slice(css.indexOf(`${selector} {`));
-  return Number(
-    /background: color-mix\(in srgb, [^ ]+ (\d+)%, transparent\)/.exec(rule.slice(0, rule.indexOf("}")))?.[1],
-  );
-}
-
-const chapters = Object.keys(day)
-  .filter((k) => k.startsWith("d-"))
-  .map((k) => k.slice(2));
-
-for (const [name, t] of [
-  ["day", day],
-  ["night", night],
-] as const) {
-  test(`${name}: the bar's fill holds 3:1 on the page and its track, in every chapter's colour`, () => {
-    const share = trackShare(".standing-bar > span");
-    assert.ok(share > 0, "no track for .standing-bar");
-    assert.ok(chapters.length >= 10);
-    for (const ch of chapters)
-      for (const ground of ["bg", "surface"]) {
-        const fill = rgb(t[`d-${ch}`] ?? "");
-        const g = rgb(t[ground] ?? "");
-        const page = contrast(fill, g);
-        const track = contrast(fill, mix(fill, g, share));
-        assert.ok(page >= 3, `${name}: ${ch}'s bar on --${ground} is ${page.toFixed(2)}`);
-        assert.ok(track >= 3, `${name}: ${ch}'s bar on its track on --${ground} is ${track.toFixed(2)}`);
-      }
-  });
-
-  test(`${name}: on a chapter's sheet the bar is the sheet's ink, 3:1 on its track`, () => {
-    const share = trackShare(".leaf .standing-bar > span");
-    assert.ok(share > 0, "no track for .leaf .standing-bar");
-    const ink = rgb("#16132b");
-    for (const ch of chapters) {
-      const sheet = rgb(t[`s-${ch}`] ?? "");
-      const c = contrast(ink, mix(ink, sheet, share));
-      assert.ok(c >= 3, `${name}: the bar on ${ch}'s sheet is ${c.toFixed(2)}`);
-    }
-  });
-}

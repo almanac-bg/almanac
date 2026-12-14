@@ -1,5 +1,5 @@
 // Настройки: the name and tag (saved as they're left), the account and its email, reminders, and the data the game
-// keeps; and this device's look (Night or Day), sound and access, with a profile or without one.
+// keeps; and this device's sound settings, with a profile or without one.
 
 import { type ApiError, api, errorText } from "../lib/api.ts";
 import { type Child, computed, effect, h, onCleanup, type Signal, signal, untracked, when } from "../lib/dom.ts";
@@ -19,7 +19,7 @@ import {
 import { go, title } from "../lib/router.ts";
 import { quietWhenSilent, setSound, soundOn } from "../lib/sound.ts";
 import { notice, type User, user } from "../state.ts";
-import { back, emailWords, inSight, schemeSwitch } from "../ui.ts";
+import { back, emailWords, inSight } from "../ui.ts";
 import { type MailPrefs, mailAsk } from "./keep.ts";
 import { noEmail, signIn } from "./signin.ts";
 
@@ -37,7 +37,7 @@ export function settings() {
     "section",
     { class: "screen narrow" },
     h("div", { class: "intro" }, () => (user() ? back("/me", "Профил") : null), h("h1", null, "Настройки")),
-    // What's this device's (sounds, less motion) is there with a profile or without one.
+    // Sound settings are available with or without a profile.
     when(
       () => user(),
       () =>
@@ -46,7 +46,6 @@ export function settings() {
           { class: "settings" },
           nameForm(),
           reminders(),
-          looks(),
           sounds(),
           account(),
           h(
@@ -80,7 +79,6 @@ export function settings() {
                   ),
             signIn({ form: "settings", done: (said) => signedIn.set(said) }),
           ),
-          looks(),
           sounds(),
         ),
     ),
@@ -251,7 +249,13 @@ let switches = 0;
 
 /** A setting kept on this device: its name, what it does, and a switch. The whole row is the switch's to tap (a
  * label), not only its knob. */
-function switchRow(label: string, about: string, on: () => boolean, set: (v: boolean) => void): Child {
+function switchRow(
+  label: string,
+  about: Child,
+  on: () => boolean,
+  set: (v: boolean) => void,
+  disabled?: () => boolean,
+): Child {
   const said = `switch-about-${++switches}`;
   return h(
     "label",
@@ -263,6 +267,7 @@ function switchRow(label: string, about: string, on: () => boolean, set: (v: boo
         class: "switch",
         type: "button",
         role: "switch",
+        disabled,
         "aria-checked": on,
         "aria-label": label,
         "aria-describedby": said,
@@ -278,22 +283,16 @@ function sounds(): Child {
   return h(
     "section",
     null,
-    h("h2", null, "Звук"),
-    // That it holds for this device is said once, over Изглед, the first of the three.
+    h("h2", null, "Звук на това устройство"),
     quietWhenSilent() ? h("p", { class: "muted" }, "Когато телефонът е в безшумен режим, звуци няма.") : null,
-    switchRow("Звуци", "Часовникът, отговорите, резултатът.", soundOn, setSound),
-    switchRow("Тиктакане", "Последните секунди на въпроса.", tickOn, setTick),
-  );
-}
-
-/** Изглед: Night or Day, for this device; as the device is set until chosen. */
-function looks(): Child {
-  return h(
-    "section",
-    null,
-    h("h2", null, "Изглед"),
-    h("p", { class: "muted" }, "Изгледът и звукът важат за това устройство."),
-    schemeSwitch(),
+    switchRow("Звуци", "За отговорите, резултата и часовника.", soundOn, setSound),
+    switchRow(
+      "Тиктакане",
+      () => (soundOn() ? "В последните секунди на въпроса." : "Първо включи звуците."),
+      () => soundOn() && tickOn(),
+      setTick,
+      () => !soundOn(),
+    ),
   );
 }
 

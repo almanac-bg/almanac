@@ -162,7 +162,7 @@ export function perfectHead(): HTMLElement {
   return h("div", { class: "perfect" }, perfectMark(), h("p", { class: "kicker perfect-words" }, "Всички верни"));
 }
 
-/** The logo's rosette: four petals, the gold one last, on the sheet in its ink in both themes. */
+/** The logo's rosette: four petals, the gold one last, on the sheet in its ink. */
 function perfectMark(): SVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");

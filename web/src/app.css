@@ -55,13 +55,9 @@
 }
 
 @layer app {
-  /* ---- Tokens: Day first, then Night: for a dark system, or chosen (data-scheme: prefs.ts). Night is a deep
-     violet-blue page with the same vivid chapters; a chapter's large sheet is darkened by night as far as its ink
-     still holds 4.5:1 (--s-<chapter>). Text holds 4.5:1 on --bg, --surface and --surface-2 in both; control lines
-     (--line-2) 3:1. ---- */
-
+  /* Text holds 4.5:1 on the page and its surfaces, control outlines 3:1. */
   :root {
-    color-scheme: light dark;
+    color-scheme: only light;
     --bg: #f3f4fa;
     /* Cards, answers, the bars. */
     --surface: #ffffff;
@@ -80,23 +76,17 @@
     --line: #dadced;
     /* Control outlines: an answer's frame, a field, a switch off, a pip to come (3:1). */
     --line-2: #8a87a6;
-    /* The one action: ink by day, the page's light by night. */
     --action: #16132b;
     --on-action: #ffffff;
-    /* A switch's knob when off: white by day, the page's light by night (on, it is --on-action on --action). */
-    --knob: #ffffff;
-    /* Text on a chapter's colour: always the dark ink, in both themes. */
     --on-sheet: #16132b;
     /* Something gone wrong (a failed send, a field refused) and a step that can't be undone. */
     --danger: #b3261e;
     /* The mark's one gold petal. */
     --gold: #e0a81e;
-    --petal: #16132b;
     --scrim: rgb(22 19 43 / 0.45);
     --lift: 0 4px 0 rgb(22 19 43 / 0.18);
 
-    /* The chapters. Vivid (--t-): a tile, a seal, a glyph's ring, the sheet by day; the same in both themes, with the
-       dark ink on it. Deep (--d-): a line or a word in the chapter's colour on the page. Sheet (--s-): a large sheet. */
+    /* Each chapter has a vivid colour for tiles, seals and sheets, and a deep one for text and lines. */
     --t-general: #ffc21a;
     --t-science: #22ccc4;
     --t-history: #ff6b4a;
@@ -119,17 +109,6 @@
     --d-literature: #c42d6c;
     --d-nature: #0f8148;
     --d-mix: #4a4766;
-    --s-general: #ffc21a;
-    --s-science: #22ccc4;
-    --s-history: #ff6b4a;
-    --s-geography: #4b90ff;
-    --s-movies: #e863e6;
-    --s-music: #9a82ff;
-    --s-sports: #ff9a2e;
-    --s-technology: #a3db2e;
-    --s-literature: #ff77ae;
-    --s-nature: #33cf7a;
-    --s-mix: #c9c4de;
 
     --space-1: 4px;
     --space-2: 8px;
@@ -171,158 +150,50 @@
     --i-friends: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.25'/%3E%3Cpath d='M3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5'/%3E%3Cpath d='M15.5 4.9a3.25 3.25 0 0 1 0 6.2M17.5 14.3c2 .6 3.5 2.4 3.5 5.2'/%3E%3C/svg%3E");
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-scheme="day"]) {
-      --bg: #0e0c1d;
-      --surface: #1a1730;
-      --surface-2: #262243;
-      --surface-3: #312c54;
-      --ink: #f5f3ff;
-      --ink-2: #cdc9e6;
-      --ink-3: #a7a3c6;
-      --grey: #9a96bb;
-      --line: #34305a;
-      --line-2: #7f7aa8;
-      --action: #f5f3ff;
-      --on-action: #16132b;
-      --knob: #cdc9e6;
-      --danger: #ff8f80;
-      --petal: #f5f3ff;
-      --scrim: rgb(0 0 0 / 0.6);
-      --lift: 0 4px 0 rgb(0 0 0 / 0.5);
-      --d-general: #ffc21a;
-      --d-science: #22ccc4;
-      --d-history: #ff7f63;
-      --d-geography: #6aa3ff;
-      --d-movies: #ec7eea;
-      --d-music: #a893ff;
-      --d-sports: #ff9a2e;
-      --d-technology: #a3db2e;
-      --d-literature: #ff89b9;
-      --d-nature: #33cf7a;
-      --d-mix: #c9c4de;
-      --s-general: #cc9b15;
-      --s-science: #1ba39d;
-      --s-history: #e05e41;
-      --s-geography: #427fe0;
-      --s-movies: #cc57cb;
-      --s-music: #8873e0;
-      --s-sports: #cc7b25;
-      --s-technology: #82af25;
-      --s-literature: #cc5f8b;
-      --s-nature: #29a662;
-      --s-mix: #a19db2;
-    }
-  }
-
-  /* Night or Day chosen (Настройки: prefs.ts, scheme) whatever the device says: the browser's own parts
-     (scrollbars, fields) go with it, and Night's tokens, the same as above (scheme.test.ts holds them equal). */
-  :root[data-scheme="day"] {
-    color-scheme: light;
-  }
-
-  :root[data-scheme="night"] {
-    color-scheme: dark;
-  }
-
-  :root[data-scheme="night"] {
-    --bg: #0e0c1d;
-    --surface: #1a1730;
-    --surface-2: #262243;
-    --surface-3: #312c54;
-    --ink: #f5f3ff;
-    --ink-2: #cdc9e6;
-    --ink-3: #a7a3c6;
-    --grey: #9a96bb;
-    --line: #34305a;
-    --line-2: #7f7aa8;
-    --action: #f5f3ff;
-    --on-action: #16132b;
-    --knob: #cdc9e6;
-    --danger: #ff8f80;
-    --petal: #f5f3ff;
-    --scrim: rgb(0 0 0 / 0.6);
-    --lift: 0 4px 0 rgb(0 0 0 / 0.5);
-    --d-general: #ffc21a;
-    --d-science: #22ccc4;
-    --d-history: #ff7f63;
-    --d-geography: #6aa3ff;
-    --d-movies: #ec7eea;
-    --d-music: #a893ff;
-    --d-sports: #ff9a2e;
-    --d-technology: #a3db2e;
-    --d-literature: #ff89b9;
-    --d-nature: #33cf7a;
-    --d-mix: #c9c4de;
-    --s-general: #cc9b15;
-    --s-science: #1ba39d;
-    --s-history: #e05e41;
-    --s-geography: #427fe0;
-    --s-movies: #cc57cb;
-    --s-music: #8873e0;
-    --s-sports: #cc7b25;
-    --s-technology: #82af25;
-    --s-literature: #cc5f8b;
-    --s-nature: #29a662;
-    --s-mix: #a19db2;
-  }
-
-  /* A chapter's colours, on whatever is of it (.ch-<chapter>): --tv vivid, --td deep, --ts its sheet. Its art
-     takes the vivid as its tone. */
+  /* A chapter's colours: --tv vivid, --td deep. Its art takes the vivid as its tone. */
   .ch-general {
     --tv: var(--t-general);
     --td: var(--d-general);
-    --ts: var(--s-general);
   }
   .ch-science {
     --tv: var(--t-science);
     --td: var(--d-science);
-    --ts: var(--s-science);
   }
   .ch-history {
     --tv: var(--t-history);
     --td: var(--d-history);
-    --ts: var(--s-history);
   }
   .ch-geography {
     --tv: var(--t-geography);
     --td: var(--d-geography);
-    --ts: var(--s-geography);
   }
   .ch-movies {
     --tv: var(--t-movies);
     --td: var(--d-movies);
-    --ts: var(--s-movies);
   }
   .ch-music {
     --tv: var(--t-music);
     --td: var(--d-music);
-    --ts: var(--s-music);
   }
   .ch-sports {
     --tv: var(--t-sports);
     --td: var(--d-sports);
-    --ts: var(--s-sports);
   }
   .ch-technology {
     --tv: var(--t-technology);
     --td: var(--d-technology);
-    --ts: var(--s-technology);
   }
   .ch-literature {
     --tv: var(--t-literature);
     --td: var(--d-literature);
-    --ts: var(--s-literature);
   }
   .ch-nature {
     --tv: var(--t-nature);
     --td: var(--d-nature);
-    --ts: var(--s-nature);
   }
   .ch-mix {
     --tv: var(--t-mix);
     --td: var(--d-mix);
-    --ts: var(--s-mix);
   }
 
   /* ---- Base ---- */
@@ -544,7 +415,7 @@
   }
 
   .rosette .petal {
-    fill: var(--petal);
+    fill: var(--ink);
   }
 
   .rosette .gold {
@@ -936,7 +807,7 @@
       background: var(--surface);
     }
 
-    .segmented button:not([aria-selected="true"], [aria-checked="true"]):hover,
+    .segmented button:not([aria-selected="true"]):hover,
     .link:hover:not(:disabled),
     :is(.news-facts, .ink-row, .ink-chapter):hover {
       color: var(--ink);
@@ -956,7 +827,7 @@
       text-underline-offset: 4px;
     }
 
-    .switch-row:hover .switch:not([aria-checked="true"]) {
+    .switch-row:hover .switch:not(:disabled, [aria-checked="true"]) {
       box-shadow: inset 0 0 0 2px var(--ink-3);
     }
 
@@ -1481,24 +1352,13 @@
   }
 
   /* ---- The seal (seal.ts, ui.ts): a chapter's rank, in its colour, with its glyph in the middle; 24px at the least.
-     By day its edge has a fine outline in the chapter's deep colour, so the light chapters keep their shape on white;
-     by night none. On its own chapter's colour (a sheet), a 2px ink rim. ---- */
+     A fine outline keeps light chapters distinct on white. On a sheet, a 2px ink rim. ---- */
 
   .seal {
     --seal-outline: var(--td);
     display: block;
     flex: none;
     overflow: visible;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-scheme="day"]) .seal {
-      --seal-outline: transparent;
-    }
-  }
-
-  :root[data-scheme="night"] .seal {
-    --seal-outline: transparent;
   }
 
   /* The glyph, an <svg> inside the seal's, kept to its own box: every picture is drawn inside its 64 × 64, and
@@ -1559,7 +1419,7 @@
 
   /* Where a chapter stands (ui.ts, standing): a bar of steps filled for the chapter's ink out of the next rank's, and under it
      its two ends named, the rank held at the left in ink, what's left to the next at the right. On the page, the
-     chapter's deep colour (4.5:1 on it, by day and night) over a track of it; on a chapter's sheet, where its colour
+     chapter's deep colour (4.5:1 on it) over a track of it; on a chapter's sheet, where its colour
      is the paper, the sheet's ink. Where the two don't fit on a line (large text), the right goes under the left, at
      the left; never cut. */
   .standing {
@@ -1624,13 +1484,6 @@
 
   .leaf .standing-bar > span > i {
     background: #16132b;
-  }
-
-  /* Art drawn on white (a glyph's tile, a tile's, the seal's core) keeps the day's inks by night too. */
-  :is(.seal, .glyph, .tile-pic, .chip) .pic {
-    --k4: color-mix(in srgb, var(--tone) 72%, #fff);
-    --k5: color-mix(in srgb, var(--tone) 32%, #fff);
-    --kt: 0.26;
   }
 
   /* On a glyph's rounded tile (and a tile's), the picture without its round ground: the tile is its ground. The seal,
@@ -1862,7 +1715,7 @@
     gap: var(--space-4);
     padding: 20px 20px 26px;
     border-radius: var(--r-3);
-    background: var(--ts);
+    background: var(--tv);
     color: var(--on-sheet);
   }
 
@@ -1901,7 +1754,7 @@
       transparent 50%,
       rgb(22 19 43 / 0.28) 50%,
       rgb(22 19 43 / 0.28) calc(50% + 2px),
-      color-mix(in srgb, var(--ts) 42%, #fff) calc(50% + 2px)
+      color-mix(in srgb, var(--tv) 42%, #fff) calc(50% + 2px)
     );
     pointer-events: none;
   }
@@ -1914,7 +1767,7 @@
     width: var(--fold, 54px);
     height: var(--fold, 54px);
     border-bottom-right-radius: var(--r-3);
-    background: var(--ts);
+    background: var(--tv);
   }
 
   .leaf-wrap {
@@ -2206,8 +2059,7 @@
     --i: var(--i-check);
   }
 
-  /* The player's own right answer: ink, a dark fill with white text by day and a light one with dark text by night,
-     and a solid ✓. It pops. */
+  /* The player's own right answer: solid ink and a check mark. */
   .option.right.mine {
     border-color: var(--ink);
     background: var(--ink);
@@ -3747,10 +3599,7 @@
     }
   }
 
-  /* Tabs that switch what a screen shows: a well, the chosen one a raised surface, both pills; a setting's few choices
-     the same, as radios. */
-  /* Its choices of one width, unless one's longest word needs more („Като устройството“): that one wider, its words
-     whole, never broken inside one (on a phone each as wide as its words, below). */
+  /* Leaderboard tabs: equal widths, with the selected tab raised. */
   .segmented {
     display: inline-grid;
     grid-auto-columns: minmax(min-content, 1fr);
@@ -3762,14 +3611,10 @@
     background: var(--surface-2);
   }
 
-  /* On a phone a switch is the screen's width, its choices sharing it: a target the thumb finds, not a pill on the
-     left. */
-  /* Each choice as wide as its words, the room left shared among them: one of equal thirds broke „Като устройството“
-     onto two lines. */
+  /* On a phone, the tabs fill the row. */
   @media (max-width: 47.99rem) {
     .segmented {
       display: grid;
-      grid-auto-columns: auto;
       justify-self: stretch;
     }
   }
@@ -3787,32 +3632,7 @@
     cursor: pointer;
   }
 
-  /* A phone: a little less room either side of a choice's words, so that the three fit a 320px phone whole. */
-  @media (max-width: 47.99rem) {
-    .segmented button {
-      padding-inline: 12px;
-    }
-  }
-
-  /* The narrowest phones, the switch on a card (Настройки): less again. */
-  @media (max-width: 22.5rem) {
-    .segmented button {
-      padding-inline: 8px;
-    }
-
-    /* „Като устройството“ whole (a few px short with Linux's fonts broke it in two); with large text the switch
-       wraps its choices instead (.tight, below). */
-    :root:not(.tight) .segmented button {
-      white-space: nowrap;
-    }
-
-    .segmented {
-      gap: 2px;
-      padding: 3px;
-    }
-  }
-
-  .segmented button:is([aria-selected="true"], [aria-checked="true"]) {
+  .segmented button[aria-selected="true"] {
     background: var(--surface);
     box-shadow: 0 1px 0 var(--line);
     color: var(--ink);
@@ -4549,10 +4369,7 @@
     line-height: 1.5rem;
   }
 
-  /* ---- Pictures (art/pictures.ts): painted from one ramp of the tone they sit in, with the night ink and white ---- */
-
-  /* By day, on paper, the light inks and the tinted disc would wash out (a flask), so they take
-     more of the tone than by night. */
+  /* ---- Pictures (art/pictures.ts): a ramp from the tone, deep ink and white ---- */
   .pic {
     --ink: #140f26;
     --k1: color-mix(in srgb, var(--tone, var(--gold)) 42%, var(--ink));
@@ -4561,21 +4378,6 @@
     --k4: color-mix(in srgb, var(--tone, var(--gold)) 72%, #fff);
     --k5: color-mix(in srgb, var(--tone, var(--gold)) 32%, #fff);
     --kt: 0.26;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :where(:root:not([data-scheme="day"])) .pic {
-      --k4: color-mix(in srgb, var(--tone, var(--gold)) 55%, #fff);
-      --k5: color-mix(in srgb, var(--tone, var(--gold)) 18%, #fff);
-      --kt: 0.16;
-    }
-  }
-
-  /* The same, chosen whatever the device says (prefs.ts: scheme; scheme.test.ts holds the two equal). */
-  :where(:root[data-scheme="night"]) .pic {
-    --k4: color-mix(in srgb, var(--tone, var(--gold)) 55%, #fff);
-    --k5: color-mix(in srgb, var(--tone, var(--gold)) 18%, #fff);
-    --kt: 0.16;
   }
 
   /* A picture fills its box unless its own class sizes it (no weight here, so that one always wins). */
@@ -5317,7 +5119,7 @@
   }
 
   /* The chapters: two to a row on a phone, five on a big screen, each a page of the book in its colour, its corner
-     turned; the one nearest its next rank first. */
+     turned, in chapter order. */
   .chapters {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5348,6 +5150,24 @@
     height: 100%;
     gap: 8px;
     padding: 14px;
+  }
+
+  .card-leaf:not(:has(.card-rank)) {
+    --fold: 20px;
+  }
+
+  /* An unopened chapter needs only its badge and name, clear of the fold. */
+  .card-leaf:not(:has(.card-ink, .card-rank)) {
+    padding-block: 12px;
+
+    & .card-top {
+      gap: 6px;
+      padding-bottom: 8px;
+    }
+  }
+
+  .card-leaf:not(:has(.card-rank)) .card-ink {
+    padding-right: 12px;
   }
 
   .card-leaf:has(.card-ink) {
@@ -5389,21 +5209,16 @@
     line-height: 0.85;
   }
 
+  .card-top + .card-rank {
+    margin-top: auto;
+  }
+
   /* The rank over its bar, what's left under it (.standing), clear of the turned corner. */
   .card-rank {
     display: grid;
     gap: 5px;
     padding-right: 22px;
     font: 900 0.8125rem / 1.25 var(--font-sans);
-  }
-
-  /* Before a first rank, with no ink to stand over it, the foot at the card's foot as on the others. */
-  .card-top + .card-rank {
-    margin-top: auto;
-  }
-
-  .card-rank .none {
-    font-weight: 700;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -5734,7 +5549,7 @@
     }
   }
 
-  /* What a search found: a soft tone of the chapter's colour under the full ink (4.5:1 on both themes' surfaces:
+  /* What a search found: a soft tone of the chapter's colour under the full ink (4.5:1 on the page and cards:
      contrast.test.ts), in grey as in ink. */
   .entry mark {
     border-radius: 3px;
@@ -5864,7 +5679,7 @@
     bottom: calc(var(--under) - var(--i) * var(--under) / 10);
     left: calc(var(--i) * 3px);
     border-radius: var(--r-3);
-    background: var(--ts);
+    background: var(--tv);
     box-shadow: inset 0 -1px 0 rgb(22 19 43 / 0.18);
   }
 
@@ -5952,7 +5767,7 @@
   .issue-toc {
     display: grid;
     grid-template-columns: repeat(10, minmax(0, 1fr));
-    gap: 5px;
+    gap: clamp(5px, 1.8vw, 10px);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -6183,7 +5998,7 @@
     white-space: nowrap;
   }
 
-  /* The rosette on the sheet (the same in both themes), its last petal gold: as large as the score leaves room for. */
+  /* The rosette on the sheet, its last petal gold: as large as the score leaves room for. */
   .perfect-mark {
     width: clamp(64px, 24vw, 128px);
     height: auto;
@@ -6319,7 +6134,7 @@
     gap: 8px;
     padding: 24px 20px 26px;
     border-radius: var(--r-3);
-    background: var(--ts);
+    background: var(--tv);
     color: var(--on-sheet);
     text-align: center;
   }
@@ -6411,19 +6226,12 @@
     filter: grayscale(1);
   }
 
-  /* On the rank-up's sheet the ladder is white, its inks the day's in both themes. */
   .rankup .ladder {
     max-width: 26rem;
-    background: #fff;
   }
 
-  .rankup .ladder-name,
-  .rankup .ladder > .now .ladder-name {
-    color: #16132b;
-  }
-
-  .rankup .ladder > .now .seal {
-    outline-color: #16132b;
+  .rankup .ladder-name {
+    color: var(--ink);
   }
 
   /* Large text: the ladder in two rows of three. */
@@ -6542,7 +6350,7 @@
     align-self: start;
   }
 
-  /* On the page, not a sheet: the faded glyph keeps its white disc, so it holds on the night's dark page too. */
+  /* On the page, not a sheet: the faded glyph keeps its white disc. */
   .miss > .tile.wrong .tile-pic {
     background: #fff;
   }
@@ -6613,8 +6421,8 @@
   /* Over the bars, a row of its own for the average's label: „ти“ over the player's bar (as high as the tallest) never
      meets it, whatever the two counts. */
   .spread-chart {
-    margin-top: 14px;
-    padding-top: 1.75rem;
+    margin-top: var(--space-2);
+    padding-top: 2.5rem;
   }
 
   .spread-bars {
@@ -6630,7 +6438,7 @@
   .spread-bars i {
     display: block;
     border-radius: 3px 3px 0 0;
-    background: var(--line);
+    background: var(--line-2);
   }
 
   .spread-bars i.me {
@@ -6654,9 +6462,10 @@
 
   .spread-avg {
     position: absolute;
-    top: -2rem;
+    top: -2.5rem;
     bottom: 0;
-    border-left: 2px solid var(--ink-3);
+    border-left: 2px solid var(--ink-2);
+    box-shadow: 0 0 0 1px var(--bg);
   }
 
   .spread-avg span {
@@ -6666,6 +6475,11 @@
     color: var(--ink-2);
     font: 700 0.75rem / 1 var(--font-sans);
     white-space: nowrap;
+  }
+
+  .spread-avg.label-right span {
+    right: auto;
+    left: 6px;
   }
 
   /* Eleven labels across the phone's width: with large text no bigger than their columns hold („10“ beside „9“ at
@@ -6960,6 +6774,10 @@
     padding: var(--space-2) 0;
     color: var(--ink-2);
     font: 600 1rem / 1.45 var(--font-sans);
+  }
+
+  .friends-none {
+    text-wrap: pretty;
   }
 
   /* On the board's card, under the player's row alone: why it's alone. */
@@ -7307,6 +7125,20 @@
     cursor: pointer;
   }
 
+  .switch-text .muted {
+    font: var(--t-note);
+  }
+
+  .switch-row:has(:disabled),
+  .switch:disabled {
+    color: var(--ink-3);
+    cursor: default;
+  }
+
+  .switch:disabled {
+    opacity: 0.55;
+  }
+
   .switch-knob {
     position: absolute;
     top: 3px;
@@ -7314,7 +7146,7 @@
     width: 24px;
     height: 24px;
     border-radius: var(--radius-full);
-    background: var(--knob);
+    background: var(--on-action);
     box-shadow: 0 1px 3px rgb(22 19 43 / 0.3);
     transition: transform 160ms ease;
   }
@@ -7325,7 +7157,6 @@
   }
 
   .switch[aria-checked="true"] .switch-knob {
-    background: var(--on-action);
     transform: translateX(22px);
   }
 
@@ -7387,6 +7218,50 @@
       display: grid;
       gap: var(--space-4);
       margin-top: auto;
+    }
+
+    /* The clues a size smaller, in a wider column, so that all three in their room and the four answers under them
+       fit the screen at the start of the longest (questions.ts, clues). */
+    .run-question .clues {
+      gap: 4px;
+    }
+
+    .run-question .clue {
+      gap: var(--space-2);
+      min-height: 0;
+      padding: 6px 10px 6px 8px;
+    }
+
+    .run-question .clue-worth {
+      width: 2rem;
+      font-size: 1.125rem;
+    }
+
+    .run-question :is(.clue-text, .clue-room) {
+      font-size: 0.9375rem;
+      line-height: 1.25rem;
+    }
+
+    /* Keep the answer rows at the foot, even with two lines of text. On tall phones give the
+       question some of the spare space and split the rest above and below it. */
+    @media (min-height: 47.5rem) {
+      .run-question:not(.answered):has(.choices, .tf-options):not(:has(> .picture)) > .q-leaf {
+        flex-grow: 0.5;
+        margin-top: auto;
+        align-content: center;
+      }
+
+      .run-question:not(.answered) .choices > .option {
+        --row: clamp(3.75rem, 8.5dvh, 4.75rem);
+        padding-block: 4px;
+      }
+
+      /* Allow the sheet to shrink to its text when the clues need more space. */
+      .run-question:not(.answered):has(.clues) > .q-leaf {
+        min-height: 0;
+        gap: 10px;
+        padding-block: 12px;
+      }
     }
 
     /* A question with a picture: the sheet as tall as its words, the picture right under it, as large as the room
@@ -7506,10 +7381,6 @@
 
   /* A narrow phone: a chapter's longest word still fits its tile whole. */
   @media (max-width: 22.5rem) {
-    .segmented button {
-      font-size: 0.8125rem;
-    }
-
     /* A board's row gives its gaps to the name. */
     .row {
       gap: var(--space-2);
@@ -7930,29 +7801,7 @@
       --row: 3.25rem;
     }
 
-    /* The clues a size smaller, in a wider column, so that all three in their room and the four answers under them
-       fit the screen at the start of the longest (questions.ts, clues). */
-    .run-question .clues {
-      gap: 4px;
-    }
-
-    .run-question .clue {
-      gap: var(--space-2);
-      min-height: 0;
-      padding: 6px 10px 6px 8px;
-    }
-
-    .run-question .clue-worth {
-      width: 2rem;
-      font-size: 1.125rem;
-    }
-
-    .run-question :is(.clue-text, .clue-room) {
-      font-size: 0.9375rem;
-      line-height: 1.25rem;
-    }
-
-    /* And the answers under them a size smaller too: four long names of two lines each still fit. */
+    /* The answers under the clues a size smaller too: four long names of two lines each still fit. */
     .run-question .stack:has(> .clues) > .options {
       gap: 6px;
     }

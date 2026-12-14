@@ -13,9 +13,10 @@ test("the day: ten questions, the result, the review, and one try only", async (
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/\d+\s?точк[аи]/);
   // A first result is quiet: its points, no XP, level or goals (the game has none).
   await expect(page.locator(".screen")).not.toContainText(/XP|[Нн]иво \d|Цели за деня/);
-  // The first result's action sits under the score and what the day wrote in the book: keeping the game and being
-  // reminded (or, until that's there to ask, sharing it). Chapters are played from the Алманах, duels from Приятели.
-  await expect(page.locator(".result-main > :is(.result-score, .day-news) + .result-share.result-first")).toBeVisible();
+  // The questions come before the first reminder, on the same page as the score and the day's news.
+  await expect(
+    page.locator(".result-main > :is(.result-score, .day-news) + button + .result-share.result-first"),
+  ).toBeVisible();
   await expect(page.locator(".result-main > .result-share.result-first ~ .day-news")).toHaveCount(0);
   // The questions gone over, in their dialog: by the button, each question with its answers.
   const review = page.getByRole("dialog", { name: "Въпросите" });

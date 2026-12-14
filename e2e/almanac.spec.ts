@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { knows, readText } from "./play.ts";
+import { knows, ranked, readText } from "./play.ts";
 import { expect, test } from "./test.ts";
 
 /** Every live question with a fact in the sample bank (in one chapter's file, `chapter`). */
@@ -26,6 +26,20 @@ test("the cover switches between small and full illustrations as the tiles resiz
   await expect(cover.locator(".pic-full:visible")).toHaveCount(10);
 });
 
+test("a new player's ten chapters fit above the navigation on a tall phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/almanac");
+  const cards = page.locator(".chapter-card");
+  await expect(cards).toHaveCount(10);
+  await expect(cards.locator(".card-ink, .card-rank")).toHaveCount(0);
+  await expect(cards.first()).toHaveAccessibleName("Обща култура");
+  await page.evaluate(() => document.fonts.ready);
+  const last = await cards.last().boundingBox();
+  const nav = await page.locator(".places-foot").boundingBox();
+  if (!last || !nav) throw new Error("Missing chapter or navigation");
+  expect(last.y + last.height).toBeLessThan(nav.y);
+});
+
 test("the book's contents: a chapter a row with its ink, and no count of it all", async ({ page }) => {
   // Every fact of the sample's „Кино и телевизия“ in ink, and one of „История“ in pencil.
   await page.goto("/");
@@ -39,10 +53,9 @@ test("the book's contents: a chapter a row with its ink, and no count of it all"
   await expect(cards).toHaveCount(10);
   const movies = cards.filter({ hasText: "Кино и телевизия" });
   await expect(movies).toContainText(/7\s*с\sмастило/);
-  // A counter at zero is hidden: the book's head says how ink is written.
-  await expect(cards.filter({ hasText: "География" })).not.toContainText("с мастило");
-  // A chapter before its first rank has the foot the others have: no seal yet, and how far the first is.
-  await expect(cards.filter({ hasText: "География" })).toContainText(/Още\sбез\sпечат\s*още\s1\sдо\s„Бележка“/);
+  // While the issue is under way the ink is visible, but no chapter has earned its seal yet.
+  await expect(cards.filter({ hasText: "География" })).toHaveText("География");
+  await expect(cards.locator(".card-rank")).toHaveCount(0);
   await expect(page.locator(".book-head a")).toHaveCount(0);
   // The chapters in their numbers' order, whatever their ink: a book's contents.
   await expect(cards.first()).toContainText("Обща култура");
@@ -318,10 +331,12 @@ test("a chapter the book doesn't have is the page that isn't there; the book wit
 test("on a big screen the book's chapters are five across, none over another", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
-  await knows(page, sampleFacts().slice(0, 12));
+  await ranked(page);
   await page.goto("/almanac");
+  await expect(page.locator(".card-rank .standing-bar")).toHaveCount(10);
   const rows = page.locator(".chapter-card");
   await expect(rows).toHaveCount(10);
+  await expect(rows.first()).toHaveAccessibleName(/^Обща култура Тетрадка още/);
   const boxes = await rows.evaluateAll((all) =>
     all.map((e) => {
       const r = e.getBoundingClientRect();

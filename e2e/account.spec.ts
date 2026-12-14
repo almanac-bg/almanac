@@ -58,7 +58,7 @@ test("a guest keeps their game with a code by email, and can sign out", async ({
   await expect(page.getByText("Излезе от профила си.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Прати ми код" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Звуци" })).toBeVisible();
-  await expect(page.getByRole("radiogroup", { name: "Изглед" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Тиктакане" })).toBeVisible();
   // Said there, once: Днес, next, doesn't say it again.
   await page.locator("nav.places-foot").getByRole("link", { name: "Днес" }).click();
   await expect(page.locator(".issue")).toBeVisible();
@@ -350,4 +350,23 @@ test("Профил with nobody on the device is the sign-in page", async ({ page
   await page.goto("/me");
   await expect(page).toHaveURL(/\/signin$/);
   await expect(page.getByLabel("Имейл")).toBeVisible();
+});
+
+test("muting sounds suspends ticking and preserves its own setting", async ({ page }) => {
+  await page.goto("/settings");
+  const sound = page.getByRole("switch", { name: "Звуци" });
+  const tick = page.getByRole("switch", { name: "Тиктакане" });
+  await expect(tick).toBeChecked();
+  await sound.click();
+  await expect(tick).toBeDisabled();
+  await expect(tick).not.toBeChecked();
+  await page.reload();
+  await expect(tick).toBeDisabled();
+  await sound.click();
+  await expect(tick).toBeEnabled();
+  await expect(tick).toBeChecked();
+  await tick.click();
+  await sound.click();
+  await sound.click();
+  await expect(tick).not.toBeChecked();
 });

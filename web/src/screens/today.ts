@@ -601,11 +601,8 @@ function result(
           : () => api<{ friends: FriendDay[] }>("GET", `/api/runs/${run.id}/friends`).then((r) => r.friends),
     });
   const order = t.chapters ?? [];
-  // What the game risks and the reminder's ask. A guest in an app's own browser has the way out
-  // for the action; a guest on the first day, or one whose game was just brought here, the ask to keep it and be
-  // reminded (while it's there to ask), right under the score; everyone else, sharing the day, and the reminder's ask
-  // under the result, in `.asks` (a guest's by mail keeps the game too), never a second action: at most three times,
-  // once a day (remindAsk). None for yesterday's issue finished late: the way on to today's is in their place.
+  // A guest in an app's browser gets the way out. On a first day or after handoff the reminder
+  // follows the review, later it goes in .asks. A late finish points to today's issue instead.
   const stake = keepStake(() => fresh().firstDay === false);
   const guest = !user.peek()?.email;
   const away = !!app && guest;
@@ -616,9 +613,23 @@ function result(
   // A friend's duel waiting: the result's action, once the first results are past; none for
   // yesterday's issue finished late, whose way on is today's.
   const duel = () => (first || t.late ? null : (fresh().duel ?? null));
-  // While the action is another (the ask, the way out, a duel), sharing stays a quiet link beside the tiles.
-  const shareQuiet = () =>
-    away || duel() || (askFirst && (ask?.deciding() || ask?.showing())) ? shareLink(run, t, known) : null;
+  // While the first reminder is offered, the questions take priority and sharing stays beside the tiles.
+  const highlightReview = () => askFirst && !!(ask?.deciding() || ask?.showing());
+  const shareQuiet = () => (away || duel() || highlightReview() ? shareLink(run, t, known) : null);
+  const reviewButton = () =>
+    h(
+      "button",
+      {
+        class: () => (highlightReview() ? "btn primary" : "more"),
+        type: "button",
+        "aria-haspopup": "dialog",
+        onclick: () => openReview(),
+      },
+      "Прегледай въпросите",
+      () => (highlightReview() ? null : h("span", { class: "i i-right", "aria-hidden": "true" })),
+    );
+  // At zero, the preview already includes this button as soon as its questions arrive.
+  const reviewLink = () => (missedList()?.length ? null : reviewButton());
   // 1. The score, the cover's heavy numeral on the sheet of the issue's first chapter.
   const score = h(
     "h1",
@@ -642,8 +653,11 @@ function result(
         shareQuiet,
         tenthLine(questions),
         () => {
-          const avg = fresh().board.average;
-          return avg ? h("p", { class: "score-bg" }, `България днес: средно ${averageWords(avg)}`) : null;
+          const board = fresh().board;
+          // A zero average is omitted from the response even when the distribution is available.
+          return board.average || board.spread?.length
+            ? h("p", { class: "score-bg" }, `България днес: средно ${averageWords(board.average ?? 0)}`)
+            : null;
         },
         shared ? h("p", { class: "score-bg" }, `По връзката: ${sharedWords(shared.points)}`) : null,
       ]),
@@ -695,19 +709,12 @@ function result(
       hero,
       when(known, () => [
         best,
-        zero ? missed(missedList, () => openReview()) : null,
+        zero ? missed(missedList, reviewButton) : null,
         // 2. What the day wrote in the book. Asked on every visit: the ink is counted again; a rank risen is told once
         // (play.NewsOf).
         told,
-        // The first results' action (keeping the game, or the way out of an app's browser) right under it: what the
-        // game wrote is what keeping it keeps, and on a phone it was under the ask, out of the first screen.
-        first ? action : null,
-        // 3. The action, once the first results are past.
-        first ? null : action,
-        // The day's questions, the player's own day's: on its page, never under the board (a phone had it after
-        // twenty rows of everyone's). None right: the first questions are open under the score already, with the way
-        // to them all there (once they came).
-        () => (missedList()?.length ? null : reviewButton(() => openReview())),
+        // 3. Let newcomers revisit the questions before asking for contact details.
+        ...(askFirst && ask ? [reviewLink, action] : [action, reviewLink]),
         // 4. Yesterday's issue finished after midnight: on to today's. Otherwise the asks, if any.
         t.late ? onToToday(t, t.late.today) : asks(stake, first ? null : ask, reload),
       ]),
@@ -771,22 +778,13 @@ function duelGo(d: NonNullable<Today["duel"]>): Child {
   ];
 }
 
-/** „Прегледай въпросите“: the day's questions and their facts, a tap away in their dialog. */
-const reviewButton = (open: () => void): Child =>
-  h(
-    "button",
-    { class: "more", type: "button", "aria-haspopup": "dialog", onclick: open },
-    "Прегледай въпросите",
-    h("span", { class: "i i-right", "aria-hidden": "true" }),
-  );
-
 /** How many of the questions missed a result with none right shows at once. */
 const missedShown = 4;
 
 /** None right: the first questions, each its chapter's tile, the question, the right answer and the fact, right under
- * the score; „Прегледай въпросите“ under them opens them all in their dialog (`open`). Never a word of praise: only
+ * the score; „Прегледай въпросите“ under them opens them all in their dialog. Never a word of praise: only
  * what the questions were. */
-function missed(all: () => Reviewed[] | null, open: () => void): Child {
+function missed(all: () => Reviewed[] | null, reviewButton: () => Child): Child {
   return () => {
     const list = all();
     if (!list?.length) return null;
@@ -822,7 +820,7 @@ function missed(all: () => Reviewed[] | null, open: () => void): Child {
           ),
         ),
       ),
-      reviewButton(open),
+      reviewButton(),
     );
   };
 }
@@ -1018,20 +1016,25 @@ function ownRow(mine: Score, place: number, shown: number): Child {
 }
 
 /** How all of България did with the day: how many got each hundred of points (the last bar, all of them), the
- * player's own bar in ink with „ти“ over it and the average dashed; every other hundred named under the bars. From ten
+ * player's own bar in ink with „ти“ over it and the average marked by a line; every other hundred named under the bars. From ten
  * players (play.Board.Spread: people only). */
 function spreadChart(b: Board, run: State): Child {
   const spread = b.spread;
   if (!spread?.length) return null;
-  const most = Math.max(1, ...spread);
+  const most = Math.max(...spread);
+  if (!most) return null;
+  const peak = spread.indexOf(most);
+  const range = peak === spread.length - 1 ? String(peak * 100) : `от ${peak * 100} до ${peak * 100 + 99}`;
   const avg = b.average ?? 0;
+  // Each bar spans 100 points. Put the label on the wider side of the line.
+  const position = avg / spread.length;
   const mine = Math.min(Math.floor(run.points / 100), spread.length - 1);
   return h(
     "div",
     {
       class: "spread-chart",
       role: "img",
-      "aria-label": `Колко играчи имат по колко точки: най-много имат от ${spread.indexOf(Math.max(...spread)) * 100} нагоре. Ти: ${run.points}.`,
+      "aria-label": `Най-много играчи имат ${range} точки. Средно ${pointsWords(avg)}. Ти имаш ${pointsWords(run.points)}.`,
     },
     h(
       "div",
@@ -1039,13 +1042,11 @@ function spreadChart(b: Board, run: State): Child {
       spread.map((n, i) =>
         h("i", { class: i === mine ? "me" : undefined, style: { height: `${Math.max(1, (100 * n) / most)}%` } }),
       ),
-      avg
-        ? h(
-            "span",
-            { class: "spread-avg", style: { left: `${(avg / 100 / spread.length) * 100}%` } },
-            h("span", null, `средно ${averageWords(avg)}`),
-          )
-        : null,
+      h(
+        "span",
+        { class: position < 50 ? "spread-avg label-right" : "spread-avg", style: { left: `${position}%` } },
+        h("span", null, `средно ${averageWords(avg)}`),
+      ),
     ),
     h(
       "div",
@@ -1223,7 +1224,7 @@ function remindAsk(
   day: string,
   stake: () => string | null,
   signedIn: () => void,
-  primary = false,
+  introduce = false,
 ): { view: Child; mailing: () => boolean; showing: () => boolean; deciding: () => boolean } {
   let asked = remindAsks(null);
   try {
@@ -1295,7 +1296,7 @@ function remindAsk(
         mailAsk({
           stake,
           no,
-          primary,
+          introduce,
           signedIn,
           yes: () => save(remindAnswered(asked, "mail", day, true)),
         }),
@@ -1305,13 +1306,13 @@ function remindAsk(
         "p",
         { class: "muted" },
         // On the first results, first that the ten are new every day (daily).
-        primary ? `${daily} ` : null,
+        introduce ? `${daily} ` : null,
         "Да ти напомняме, ако броят още те чака? Веднъж на ден, около часа, в който играеш.",
       ),
       h(
         "div",
         { class: "remind-actions" },
-        h("button", { class: primary ? "btn primary" : "btn", type: "button", onclick: yes }, "Напомняй ми"),
+        h("button", { class: "btn", type: "button", onclick: yes }, "Напомняй ми"),
         h("button", { class: "link tap", type: "button", onclick: no }, "Не сега"),
       ),
       () => error() && h("p", { class: "bad", role: "alert" }, error()),
