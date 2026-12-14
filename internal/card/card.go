@@ -4,12 +4,12 @@
 //
 //   - a shared day's card (Draw), the picture a shared day's link shows and the browser shares as the day is shared
 //     (web/src/game/share.ts, cardFile): the mark and the name, „Брой 9 · 20 ноември“ small (on a national day its
-//     name after it: „3 март · Освобождението“), the score big („6 от 9“: sharing is the score and its
+//     name after it: „3 март · Освобождението“), the score big („675 точки“: sharing is the score and its
 //     tiles), the game in a line (Line) for whoever sees the card alone (a picture shared on its own, a preview
 //     without its title, a thumbnail), almanac.bg, and the ten tiles two rows of five, each its chapter's colour with
 //     its glyph, filled right (the glyph on a white tile), the upper left half filled близо (◩), dashed and hollow
 //     wrong (so that they part in grey too), dashed and empty one that counts for nobody. Never an answer, never a
-//     name. The score follows from the shape, so it adds no card to draw;
+//     name;
 //   - the site's own picture (Site, /og.png): the mark and the name, „Десет въпроса на ден, едни и същи за цяла
 //     България.“, a day's ten tiles and almanac.bg.
 //
@@ -19,7 +19,7 @@
 // It's drawn here, in Go, with the game's own faces (fonts: static TrueType cuts of the client's families, made by
 // web/src/fonts/subset.sh; the SIL Open Font License, fonts/OFL.txt), the mark drawn from web/public/favicon.svg's
 // petal as shapes, and the chapters' glyphs from the client's art (glyph.go). Drawing one takes some milliseconds of
-// CPU: the server keeps what it drew (server/share.go), and a card is the same for every result of one shape on one
+// CPU: the server keeps what it drew (server/share.go), and a card is the same for every result of one shape and score on one
 // day, so there are only so many to draw.
 package card
 
@@ -298,6 +298,9 @@ func (p *picture) tiles(chapters []string, shape string) error {
 		g, a := size*0.6, 0.45
 		if right {
 			g = size * 0.64
+		} else if near {
+			// As in app.css (.tile.near), the picture needs a darker tone than the filled half.
+			tone = mix(tone, ink, 0.6)
 		}
 		if right || near {
 			a = 1

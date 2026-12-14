@@ -224,7 +224,7 @@ export function seal(chapter: string, rank: number, size = 32, cls = ""): SVGSVG
     if (p.width) path.setAttribute("stroke-width", String(p.width));
     svg.append(path);
   }
-  const art = picture(`chapter-${chapter}`, `ch-${chapter}`);
+  const art = picture(`chapter-${chapter}`, `ch-${chapter}`, (size * glyphBox.size) / 48);
   art.setAttribute("x", String(glyphBox.x));
   art.setAttribute("y", String(glyphBox.y));
   art.setAttribute("width", String(glyphBox.size));
@@ -449,7 +449,7 @@ export interface Look {
   avatar?: string;
 }
 
-/** Every avatar's name: the animals, each anyone's to choose from the first day (account.Animals), in the order the
+/** Every avatar's name: the animals, each anyone's to choose from the first day (play.Shapes), in the order the
  * choice shows them. */
 export const shapeNames: Record<string, string> = {
   fox: "Лисица",
@@ -467,6 +467,9 @@ export const shapeNames: Record<string, string> = {
   turtle: "Костенурка",
   badger: "Язовец",
   lynx: "Рис",
+  owl: "Бухал",
+  otter: "Видра",
+  woodpecker: "Кълвач",
 };
 
 /** An avatar for someone without one of their own: picked from their name, the same every time. */

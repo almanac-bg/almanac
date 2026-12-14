@@ -45,13 +45,24 @@ test("Профил: one list of seals, never chosen, none on the avatar; only an
   // No day they started, and nothing of how long they've played.
   await expect(page.locator(".me-head")).not.toContainText(/\d{4}\u00a0г\./);
   expect((await page.request.patch("/api/me/seal", { data: { chapter: "music" } })).ok()).toBe(false);
-  // An avatar is a face: the fifteen animals, and no chapter's art, whatever its rank, here or by the API. A choice
+  // An avatar is a face: the animals, and no chapter's art, whatever its rank, here or by the API. A choice
   // made rarely: on a sheet, not on the page.
   await expect(page.locator(".screen .pick")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Аватар" })).toHaveCount(0);
   await page.getByRole("button", { name: "Смени аватара" }).click();
   const sheet = page.getByRole("dialog", { name: "Аватар" });
-  await expect(sheet.locator(".pick")).toHaveCount(15);
+  await expect(sheet.locator(".pick")).toHaveCount(18);
+  // Both the seals and the animals are on the page. A shared CSS width used to override the
+  // drawings' fine whiskers and thick handles, even though the share card kept their widths.
+  const strokes = page.locator(".pic path[stroke-width]");
+  expect(await strokes.count()).toBeGreaterThan(0);
+  expect(
+    await strokes.evaluateAll((paths) =>
+      paths
+        .filter((p) => Number.parseFloat(getComputedStyle(p).strokeWidth) !== Number(p.getAttribute("stroke-width")))
+        .map((p) => p.outerHTML),
+    ),
+  ).toEqual([]);
   await expect(sheet).not.toContainText(/История|Страница/);
   for (const art of ["history", "geography"])
     expect((await page.request.patch("/api/me/look", { data: { avatar: art } })).ok()).toBe(false);
@@ -99,13 +110,17 @@ test("Профил: the avatar is changed on a sheet, the one worn marked; a tap
   expect(await page.locator(".me-head .avatar").getAttribute("class")).toBe(was);
   // A tap on an animal wears it at once and puts the sheet away; kept, as Профил shows it again.
   await page.getByRole("button", { name: "Смени аватара" }).click();
-  await sheet.getByRole("button", { name: "Рис", exact: true }).click();
-  await expect(sheet).toHaveCount(0);
-  await expect(page.locator(".me-head .avatar.sh-lynx")).toBeVisible();
-  await page.reload();
-  await expect(page.locator(".me-head .avatar.sh-lynx")).toBeVisible();
-  await page.getByRole("button", { name: "Смени аватара" }).click();
-  await expect(sheet.getByRole("button", { name: "Рис", exact: true })).toHaveAttribute("aria-pressed", "true");
+  for (const [id, name] of Object.entries({ lynx: "Рис", owl: "Бухал", otter: "Видра", woodpecker: "Кълвач" })) {
+    const choice = sheet.getByRole("button", { name, exact: true });
+    await choice.click();
+    await expect(sheet).toHaveCount(0);
+    const worn = page.locator(`.me-head .avatar.sh-${id} .avatar-pic`);
+    await expect(worn).toBeVisible();
+    await page.reload();
+    await expect(worn).toBeVisible();
+    await page.getByRole("button", { name: "Смени аватара" }).click();
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+  }
   // Esc puts it away too.
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);

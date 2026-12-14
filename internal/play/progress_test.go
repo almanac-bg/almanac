@@ -18,9 +18,9 @@ func TestAvatars(t *testing.T) {
 		if err := w.g.SetAvatar(ctx, ana, shape); err != nil {
 			t.Fatalf("%s: %v", shape, err)
 		}
-	}
-	if look, _ := w.g.LookOf(ctx, ana); look.Avatar != "lynx" {
-		t.Fatalf("the last chosen: %+v", look)
+		if look, err := w.g.LookOf(ctx, ana); err != nil || look.Avatar != shape {
+			t.Fatalf("chose %s, got %+v: %v", shape, look, err)
+		}
 	}
 	for _, bad := range []string{"crown", "flame", "fox-gold", "fox-natural", "", "fox/ring"} {
 		if err := w.g.SetAvatar(ctx, ana, bad); !errors.Is(err, ErrNoAvatar) {
@@ -29,7 +29,7 @@ func TestAvatars(t *testing.T) {
 	}
 	// Every starter's animal is drawn among the shapes, first, in order: a new player's default is one a player may
 	// choose.
-	if !slices.Equal(Shapes[:len(Starters)], Starters) || len(Shapes) != 15 {
+	if !slices.Equal(Shapes[:len(Starters)], Starters) || len(Shapes) != 18 {
 		t.Fatalf("shapes %v", Shapes)
 	}
 }

@@ -1383,6 +1383,8 @@
   /* A tile's, in its chapter's colour, outlined in the deep one. */
   .tile.near {
     --half: var(--tv);
+    /* Keep the picture distinct from the filled half (also on the shared card, internal/card). */
+    --tone: color-mix(in srgb, var(--tv) 60%, #16132b);
     background-color: transparent;
     box-shadow: inset 0 0 0 2.5px var(--td);
   }
@@ -1635,6 +1637,26 @@
      round, keeps it. */
   :is(.glyph, .tile-pic) .pic {
     --kt: 0;
+  }
+
+  /* The picture fills 86–100% of its tile. At about 24px switch to the simpler drawing. */
+  .glyph,
+  .tile-pic {
+    container: chapter-art / inline-size;
+  }
+
+  .pic-small {
+    display: none;
+  }
+
+  @container chapter-art (width <= 28px) {
+    .pic-full {
+      display: none;
+    }
+
+    .pic-small {
+      display: inline;
+    }
   }
 
   /* ---- A question: the head (the way out, what's played, the count), the pips and the clock; the question on its
@@ -4563,6 +4585,8 @@
     width: 100%;
     height: 100%;
     overflow: visible;
+    /* Inherit the card renderer's default without overriding a path's own stroke-width. */
+    stroke-width: 2;
   }
 
   .k0 {
@@ -4603,7 +4627,6 @@
   .l3,
   .l5 {
     fill: none;
-    stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
@@ -4823,7 +4846,7 @@
   }
 
   .tone-natural.sh-badger .avatar-pic {
-    --k1: #3f3d4a;
+    --k1: #575463;
     --k2: #7d7f86;
     --k5: #f5f3ee;
   }
@@ -4839,6 +4862,42 @@
     --k5: #fbf3e6;
     --ka: #b9c43c;
     --kb: #a8563f;
+  }
+
+  .tone-natural.sh-owl {
+    --tone: #91b5e5;
+  }
+
+  .tone-natural.sh-owl .avatar-pic {
+    --k1: #50344a;
+    --k2: #915752;
+    --k4: #d99760;
+    --k5: #ffe6bc;
+    --ka: #ffac26;
+  }
+
+  .tone-natural.sh-otter {
+    --tone: #80dfc6;
+  }
+
+  .tone-natural.sh-otter .avatar-pic {
+    --k1: #57342a;
+    --k2: #935c40;
+    --k4: #cf9368;
+    --k5: #ffe4bb;
+  }
+
+  .tone-natural.sh-woodpecker {
+    --tone: #cbe87b;
+  }
+
+  .tone-natural.sh-woodpecker .avatar-pic {
+    --k1: #262443;
+    --k2: #424467;
+    --k4: #a4afc8;
+    --k5: #fff9eb;
+    --ka: #ef3941;
+    --kb: #b51e43;
   }
 
   .avatar.s {

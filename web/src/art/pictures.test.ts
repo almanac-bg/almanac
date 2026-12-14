@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pictures } from "./pictures.ts";
+import { pictures, smallPictures } from "./pictures.ts";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -31,7 +31,7 @@ test("every avatar is drawn and named, and the choice offers no other", () => {
   const ui = read("web/src/ui.ts");
   const css = read("web/src/app.css");
   const animals = goList(go, "Shapes");
-  assert.equal(animals.length, 15);
+  assert.equal(animals.length, 18);
   for (const s of animals) {
     assert.ok(pictures[s], `${s} isn't drawn in art/pictures.ts`);
     assert.match(ui, new RegExp(`\\n  ${s}: "`), `${s} has no name in ui.ts shapeNames`);
@@ -59,6 +59,15 @@ test("every avatar is drawn and named, and the choice offers no other", () => {
   const named = ui.slice(ui.indexOf("export const shapeNames"), ui.indexOf("const freeShapes"));
   const names = [...named.matchAll(/\n {2}([a-z]+): "/g)].map((m) => m[1] ?? "");
   assert.deepEqual(names, animals, "shapeNames are the server's animals, in its order");
+});
+
+test("each chapter has a simpler drawing for small tiles and seals", () => {
+  for (const [id, full] of Object.entries(pictures)) {
+    if (!id.startsWith("chapter-") || id === "chapter-mix") continue;
+    const small = smallPictures[id] ?? assert.fail(`missing small drawing for ${id}`);
+    assert.match(small, /<path/, id);
+    assert.ok(small.length < full.length, id);
+  }
 });
 
 // The server draws a shared day's card (internal/card) in Go, from the chapters' glyphs as pictures.ts draws them:
