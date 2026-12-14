@@ -4,16 +4,15 @@ import (
 	"bytes"
 	"encoding/binary"
 	"flag"
+	"fmt"
 	"image/png"
 	"os"
 	"path/filepath"
-	"regexp"
-	"slices"
 	"strings"
 	"testing"
 )
 
-var update = flag.Bool("update", false, "draw the icons in web/public again")
+var update = flag.Bool("update", false, "draw the icons and wordmark again")
 
 const public = "../../web/public"
 
@@ -84,38 +83,52 @@ func alike(t *testing.T, a, b []byte) bool {
 	return true
 }
 
-// The mark's SVGs (the browser's icon, the mail's BIMI) are painted in the icons' three colours and no other, with the
-// rosette's own petal; and the client draws it (art/pictures.ts, petal) and the server's pages' bar (server/privacy.go,
-// frame) with the same petal.
-func TestMarkSVGs(t *testing.T) {
-	const petal = "M32 30.2C24.5 24.7 21.5 14.7 26 9.9c3.2-3.4 8.8-3.4 12 0 4.5 4.8 1.5 14.8-6 20.3z"
-	for _, path := range []string{"../../web/src/art/pictures.ts", "../server/privacy.go"} {
-		b, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(string(b), petal) {
-			t.Errorf("%s hasn't the rosette's petal", path)
-		}
+// The same paths as the PNGs, in the bar, the browser tab and the mail icon.
+func TestIconsSVG(t *testing.T) {
+	src, err := os.ReadFile("../../web/src/art/pictures.ts")
+	if err != nil || !bytes.Contains(src, []byte(petal)) {
+		t.Fatal("the perfect result must use the mark's petal", err)
 	}
-	want := []string{"#16132b", "#e0a81e", "#f5f3ff"}
-	for _, name := range []string{"favicon.svg", "bimi.svg"} {
-		b, err := os.ReadFile(filepath.Join(public, name))
-		if err != nil {
-			t.Fatal(err)
+	for _, name := range []string{"favicon.svg", "bimi.svg", "../src/art/wordmark.svg"} {
+		var b strings.Builder
+		b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" `)
+		if name == "bimi.svg" {
+			b.WriteString(`version="1.2" baseProfile="tiny-ps" `)
 		}
-		var have []string
-		for _, m := range regexp.MustCompile(`fill="(#[0-9a-fA-F]{6})"`).FindAllStringSubmatch(string(b), -1) {
-			if c := strings.ToLower(m[1]); !slices.Contains(have, c) {
-				have = append(have, c)
+		accent, rest := "#ffc21a", "#fff9ea"
+		if name == "../src/art/wordmark.svg" {
+			accent, rest = "#e0a81e", "#16132b"
+			fmt.Fprintln(&b, `viewBox="0 0 732 100" fill="#16132b"><title>АЛМАНАХ</title>`)
+			for _, l := range letters {
+				fmt.Fprintf(&b, "  <path d=\"%s\" transform=\"translate(%d 0)\"/>\n", l.d, l.x)
 			}
+			fmt.Fprintln(&b, `  <g transform="translate(632 0)">`)
+		} else {
+			fmt.Fprintln(&b, `viewBox="0 0 512 512"><title>АЛМАНАХ</title>`)
+			radius := ""
+			if name == "favicon.svg" {
+				radius = ` rx="118"`
+			}
+			fmt.Fprintf(&b, `  <rect width="512" height="512"%s fill="#16132b"/>`+"\n", radius)
+			fmt.Fprintln(&b, `  <g transform="translate(103 103) scale(3.06)">`)
 		}
-		slices.Sort(have)
-		if !slices.Equal(have, want) {
-			t.Errorf("%s is painted %v, not the mark's %v", name, have, want)
+		for i, tr := range []string{"translate(0 0)", "translate(100 0) scale(-1 1)", "translate(0 100) scale(1 -1)", "translate(100 100) scale(-1 -1)"} {
+			c := rest
+			if i == 0 {
+				c = accent
+			}
+			fmt.Fprintf(&b, `    <path d="%s" fill="%s" transform="%s"/>`+"\n", petal, c, tr)
 		}
-		if !strings.Contains(string(b), petal) {
-			t.Errorf("%s hasn't the rosette's petal", name)
+		fmt.Fprintln(&b, "  </g>\n</svg>")
+		file := filepath.Join(public, name)
+		if *update {
+			if err := os.WriteFile(file, []byte(b.String()), 0644); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		if have, err := os.ReadFile(file); err != nil || string(have) != b.String() {
+			t.Errorf("%s is stale: go test ./internal/card -run TestIcons -update", file)
 		}
 	}
 }

@@ -1,25 +1,6 @@
-// Package card draws the pictures a link to the game shows where it's sent (Viber, Messenger, WhatsApp: its Open Graph
-// image, 1200 × 630), in the game's look, „a bright almanac“:
-//
-//   - a shared day's card (Draw), the picture a shared day's link shows and the browser shares as the day is shared
-//     (web/src/game/share.ts, cardFile): the mark and the name, „Брой 9 · 20 ноември“ small (on a national day its
-//     name after it: „3 март · Освобождението“), the score big („675 точки“: sharing is the score and its
-//     tiles), the game in a line (Line) for whoever sees the card alone (a picture shared on its own, a preview
-//     without its title, a thumbnail), almanac.bg, and the ten tiles two rows of five, each its chapter's colour with
-//     its glyph, filled right (the glyph on a white tile), the upper left half filled близо (◩), dashed and hollow
-//     wrong (so that they part in grey too), dashed and empty one that counts for nobody. Never an answer, never a
-//     name;
-//   - the site's own picture (Site, /og.png): the mark and the name, „Десет въпроса на ден, едни и същи за цяла
-//     България.“, a day's ten tiles and almanac.bg.
-//
-// It also draws the game's icons in web/public (icon.go: the mark light on its ink tile, its one version), which a test
-// holds equal to the files.
-//
-// It's drawn here, in Go, with the game's own faces (fonts: static TrueType cuts of the client's families, made by
-// web/src/fonts/subset.sh; the SIL Open Font License, fonts/OFL.txt), the mark drawn from web/public/favicon.svg's
-// petal as shapes, and the chapters' glyphs from the client's art (glyph.go). Drawing one takes some milliseconds of
-// CPU: the server keeps what it drew (server/share.go), and a card is the same for every result of one shape and score on one
-// day, so there are only so many to draw.
+// Package card draws an anonymous result for link previews and vertical stories.
+// Both show the same score, issue and chapter tiles, never a name or an answer.
+// The type is Sofia Sans (fonts/OFL.txt), the chapter glyphs the client's (glyph.go).
 package card
 
 import (
@@ -31,7 +12,6 @@ import (
 	"image/draw"
 	"image/png"
 	"math"
-	"strings"
 	"sync"
 
 	"golang.org/x/image/font"
@@ -42,8 +22,10 @@ import (
 
 // Width and Height are the card's size: what link previews take for a large picture.
 const (
-	Width  = 1200
-	Height = 630
+	Width       = 1200
+	Height      = 630
+	StoryWidth  = 1080
+	StoryHeight = 1920
 )
 
 // Card is what a shared day's card shows.
@@ -60,14 +42,14 @@ type Card struct {
 	Shape string
 	// Points is the day's score (play.Share.Points).
 	Points int
+	// Story selects the vertical layout instead of the link preview.
+	Story bool
 }
 
 // The day's colours.
 var (
-	page = color.RGBA{0xf3, 0xf4, 0xfa, 0xff}
-	ink  = color.RGBA{0x16, 0x13, 0x2b, 0xff}
-	ink3 = color.RGBA{0x5d, 0x5a, 0x77, 0xff}
-	gold = color.RGBA{0xe0, 0xa8, 0x1e, 0xff}
+	ink  = hex(0x16132b)
+	gold = hex(0xffc21a)
 	surf = color.RGBA{0xff, 0xff, 0xff, 0xff}
 )
 
@@ -105,119 +87,91 @@ var fonts = sync.OnceValues(func() (map[string]*opentype.Font, error) {
 	return out, nil
 })
 
-// Words are what the pictures say besides a day's issue.
+// The cover never depends on a day's result. Serve the finished illustration as is.
+//
+//go:embed site.png
+var Site []byte
+
 const (
-	Name    = "АЛМАНАХ"
-	Address = "almanac.bg"
-	Line    = "Десет въпроса на ден, едни и същи за цяла България."
+	Address  = "almanac.bg"
+	question = "Колко ще събереш ти?"
+	perfect  = "Ще направиш ли и ти 10 от 10?"
 )
 
-// column is how wide the card's words are at its left, beside the tiles.
-const column = 372.0
-
-// Draw draws a shared day's card as a PNG.
-func Draw(c Card) ([]byte, error) {
-	p, err := newPicture()
-	if err != nil {
-		return nil, err
-	}
-	// The issue and its date, small, over the tiles' top (a national day's name after it: smaller should it ever be
-	// wider than the card).
-	head := fmt.Sprintf("Брой %d · %s", c.Issue, c.Date)
-	if c.National != "" {
-		head += " · " + c.National
-	}
-	size := 36.0
-	if w := p.measure(p.face("sofia-sans-800", size), head, 0); w > Width-2*64 {
-		size *= (Width - 2*64) / w
-	}
-	p.write(p.face("sofia-sans-800", size), ink, 64, 158, head, 0)
-	// The score, the card's hero as it's the result's: its points set big, „точки“ after it on its baseline, both
-	// smaller should they ever be wider than the column. A thumbnail of the card says it at a glance.
-	n, rest := fmt.Sprint(c.Points), "точки"
-	if c.Points == 1 {
-		rest = "точка"
-	}
-	big, small := 270.0, 66.0
-	if w := p.measure(p.face("sofia-sans-extra-condensed-900", big), n, 0) + 18 +
-		p.measure(p.face("sofia-sans-900", small), rest, 0); w > column {
-		big, small = big*column/w, small*column/w
-	}
-	end := p.write(p.face("sofia-sans-extra-condensed-900", big), ink, 58, 400, n, 0)
-	p.write(p.face("sofia-sans-900", small), ink, end+18, 400, rest, 0)
-	// What the game is, for whoever sees the card alone (a picture shared on its own, a preview with no title).
-	line := p.face("sofia-sans-900", 30)
-	y := 462.0
-	for _, l := range wrap(p, line, Line, column) {
-		p.write(line, ink, 64, y, l, 0)
-		y += 36
-	}
-	if err := p.tiles(c.Chapters, c.Shape); err != nil {
-		return nil, err
-	}
-	return p.png()
-}
-
-// The site's picture: the ten chapters of the game as a day's tiles, mostly right, one близо, two not.
-var (
-	siteChapters = []string{"general", "science", "history", "geography", "movies", "music", "sports", "technology",
-		"literature", "nature"}
-	siteShape = "1120111101"
-)
-
-// Site draws the site's own picture as a PNG: the mark and the name, the game in a line, a day's tiles.
-func Site() ([]byte, error) {
-	p, err := newPicture()
-	if err != nil {
-		return nil, err
-	}
-	line := p.face("sofia-sans-900", 50)
-	y := 240.0 // its four lines about the tiles' middle
-	for _, l := range wrap(p, line, Line, 372) {
-		p.write(line, ink, 64, y, l, 0)
-		y += 58
-	}
-	if err := p.tiles(siteChapters, siteShape); err != nil {
-		return nil, err
-	}
-	return p.png()
-}
-
-// wrap breaks s into lines no wider than w.
-func wrap(p *picture, face font.Face, s string, w float64) []string {
-	var lines []string
-	line := ""
-	for _, word := range strings.Fields(s) {
-		if line != "" && p.measure(face, line+" "+word, 0) > w {
-			lines = append(lines, line)
-			line = word
-			continue
-		}
-		line = strings.TrimSpace(line + " " + word)
-	}
-	return append(lines, line)
-}
-
-// picture is one being drawn: its page with the mark, the name and the address on it.
 type picture struct {
 	img   *image.RGBA
 	fonts map[string]*opentype.Font
 }
 
-func newPicture() (*picture, error) {
+// Draw draws a shared day's card as a PNG.
+func Draw(c Card) ([]byte, error) {
 	all, err := fonts()
 	if err != nil {
 		return nil, err
 	}
-	p := &picture{img: image.NewRGBA(image.Rect(0, 0, Width, Height)), fonts: all}
-	draw.Draw(p.img, p.img.Bounds(), image.NewUniform(page), image.Point{}, draw.Src)
-	rosette(p.img, 64, 58, 52, ink)
-	name := p.face("sofia-sans-900", 34)
-	m := name.Metrics()
-	// Set on its middle at 86: half-way between the face's ascent and its descent.
-	p.write(name, ink, 134, 86+float64(m.Ascent-m.Descent)/64/2, Name, 7)
-	p.write(p.face("sofia-sans-800", 34), ink3, 64, 590, Address, 0)
-	return p, nil
+	w, h := Width, Height
+	if c.Story {
+		w, h = StoryWidth, StoryHeight
+	}
+	p := &picture{img: image.NewRGBA(image.Rect(0, 0, w, h)), fonts: all}
+	draw.Draw(p.img, p.img.Bounds(), image.NewUniform(ink), image.Point{}, draw.Src)
+	head := fmt.Sprintf("Брой %d  ·  %s", c.Issue, c.Date)
+	unit, call := "точки", question
+	if c.Points == 1 {
+		unit = "точка"
+	}
+	if c.Points == 1000 {
+		call = perfect
+	}
+	const bold, heavy, number = "sofia-sans-800", "sofia-sans-900", "sofia-sans-extra-condensed-900"
+	if c.Story {
+		// Leave room above and below for the story viewer's controls.
+		wordmark(p.img, 321, 244, 438)
+		if c.National != "" {
+			p.label(head, bold, 59, light, 540, 392, 940, .5, 0)
+			p.label(c.National, bold, 46, light, 540, 450, 940, .5, 0)
+		} else {
+			p.label(head, bold, 59, light, 540, 437, 940, .5, 0)
+		}
+		p.label(fmt.Sprint(c.Points), number, 539, gold, 540, 833, 920, .5, -12)
+		p.label(unit, heavy, 99, light, 540, 927, 930, .5, -2)
+		p.label(call, heavy, 80, light, 540, 1490, 930, .5, -1.6)
+		p.label(Address, heavy, 66, gold, 540, 1601, 930, .5, -1.2)
+		err = p.tiles(c.Chapters, c.Shape, 127, 1019, 146, 24)
+	} else {
+		wordmark(p.img, 60, 52, 322)
+		for _, y := range []int{138, 495} {
+			draw.Draw(p.img, image.Rect(60, y, 1140, y+2), image.NewUniform(hex(0x514c64)), image.Point{}, draw.Src)
+		}
+		if c.National != "" {
+			p.label(head, bold, 41, light, 1140, 65, 700, 1, 0)
+			p.label(c.National, bold, 36, light, 1140, 110, 700, 1, 0)
+		} else {
+			p.label(head, bold, 42, light, 1140, 93, 700, 1, 0)
+		}
+		p.label(fmt.Sprint(c.Points), number, 296, gold, 52, 377, 423, 0, -3)
+		p.label(unit, heavy, 76, light, 62, 454, 423, 0, -1.5)
+		p.label(call, heavy, 51, light, 60, 578, 790, 0, -.6)
+		p.label(Address, heavy, 46, gold, 1140, 578, 260, 1, -.8)
+		err = p.tiles(c.Chapters, c.Shape, 516, 195, 112, 16)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return p.png()
+}
+
+// label fits a single line to its column. Anchor 0 starts at x, .5 centres on x and 1 ends at x.
+func (p *picture) label(text, name string, size float64, c color.Color, x, y, width, anchor, track float64) {
+	face := p.face(name, size)
+	w := p.measure(face, text, track)
+	if w > width {
+		scale := width / w
+		face = p.face(name, size*scale)
+		track *= scale
+		w = p.measure(face, text, track)
+	}
+	p.write(face, c, x-anchor*w, y, text, track)
 }
 
 // face is one of the faces at a size. A face keeps buffers of its own: one for each drawing, never shared between
@@ -235,12 +189,9 @@ func (p *picture) png() ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// tiles draws the ten tiles, two rows of five at the right, as the screen's are: chapters are their colours and glyphs,
-// shape how each went (Card.Shape).
-func (p *picture) tiles(chapters []string, shape string) error {
-	const size, gap = 120.0, 18.0
-	const x0, y0 = Width - 64 - 5*size - 4*gap, (Height - 2*size - gap) / 2
-	const r = size * 0.24
+// tiles draws two rows of five. A miss shows the dark ground through a dashed edge.
+func (p *picture) tiles(chapters []string, shape string, x0, y0, size, gap float64) error {
+	r := size * 0.24
 	for i := range 10 {
 		chapter := "mix"
 		if i < len(chapters) {
@@ -261,7 +212,6 @@ func (p *picture) tiles(chapters []string, shape string) error {
 		x := x0 + float64(i%5)*(size+gap)
 		y := y0 + float64(i/5)*(size+gap)
 		right, near, void := mark == '1', mark == '2', mark == '3'
-		box(p.img, x, y, x+size, y+size, r, surf)
 		switch {
 		case right:
 			box(p.img, x, y, x+size, y+size, r, tone)
@@ -269,6 +219,7 @@ func (p *picture) tiles(chapters []string, shape string) error {
 			in := size * 0.37
 			box(p.img, x+size/2-in, y+size/2-in, x+size/2+in, y+size/2+in, 2*in*0.28, surf)
 		case near:
+			box(p.img, x, y, x+size, y+size, r, surf)
 			// The upper left half in the chapter's colour (◩): the tile's shape, cut on its diagonal, so that it
 			// parts from a full one at a glance, in grey too.
 			half := image.NewRGBA(image.Rect(0, 0, int(size), int(size)))
@@ -284,17 +235,20 @@ func (p *picture) tiles(chapters []string, shape string) error {
 				image.Point{}, draw.Over)
 		}
 		if !right {
-			// A void one's dashes in the page's grey: it counts for nobody, nothing of its chapter.
-			c := edge
+			// Lighten the dashed edge against the ink. A void tile has no chapter.
+			c := mix(tone, surf, .73)
+			if near {
+				c = edge
+			}
 			if void {
-				c = ink3
+				c = hex(0x88869c)
 			}
 			outline(p.img, x+3, y+3, x+size-3, y+size-3, r-3, 6, c, !near)
 		}
 		if void {
 			continue
 		}
-		g, a := size*0.6, 0.45
+		g, a := size*0.6, 0.83
 		if right {
 			g = size * 0.64
 		} else if near {
@@ -311,8 +265,8 @@ func (p *picture) tiles(chapters []string, shape string) error {
 	return nil
 }
 
-// write sets s in face from x on the baseline y, with track more between the letters, and says where it ended.
-func (p *picture) write(face font.Face, c color.Color, x, y float64, s string, track float64) float64 {
+// write sets s in face from x on the baseline y, with track more between the letters.
+func (p *picture) write(face font.Face, c color.Color, x, y float64, s string, track float64) {
 	src := image.NewUniform(c)
 	dot := fixed.Point26_6{X: fixed.Int26_6(math.Round(x * 64)), Y: fixed.Int26_6(math.Round(y * 64))}
 	prev := rune(-1)
@@ -327,7 +281,6 @@ func (p *picture) write(face font.Face, c color.Color, x, y float64, s string, t
 		dot.X += advance + fixed.Int26_6(math.Round(track*64))
 		prev = r
 	}
-	return float64(dot.X)/64 - track
 }
 
 // measure is how wide write sets s.
@@ -432,42 +385,4 @@ func outline(dst draw.Image, x0, y0, x1, y1, r, w float64, c color.Color, dashed
 		}
 		flush()
 	})
-}
-
-// petal is the mark's petal (web/public/favicon.svg: „M32 30.2C24.5 24.7 21.5 14.7 26 9.9c3.2-3.4 8.8-3.4 12
-// 0 4.5 4.8 1.5 14.8-6 20.3z“) as absolute points on the mark's 64 × 64: where it starts, then three cubic curves.
-var petal = [10][2]float64{
-	{32, 30.2},
-	{24.5, 24.7}, {21.5, 14.7}, {26, 9.9},
-	{29.2, 6.5}, {34.8, 6.5}, {38, 9.9},
-	{42.5, 14.7}, {39.5, 24.7}, {32, 30.2},
-}
-
-// rosette draws the mark, size across from (x, y): four petals about its centre, three in `petals` (ink on paper, light on
-// ink: Icon) and the gold one turned up to the left, as favicon.svg has them, without its tile. Its box is the part
-// of the 64 × 64 the petals fill (5 to 59).
-func rosette(dst draw.Image, x, y, size float64, petals color.Color) {
-	scale := size / 54
-	for _, turn := range []float64{45, 135, 225, -45} {
-		sin, cos := math.Sincos(turn * math.Pi / 180)
-		c := petals
-		if turn < 0 {
-			c = gold
-		}
-		shape(dst, x, y, x+size, y+size, c, func(z *vector.Rasterizer, ox, oy float64) {
-			at := func(i int) (float32, float32) {
-				px, py := petal[i][0]-32, petal[i][1]-32
-				rx, ry := px*cos-py*sin+32, px*sin+py*cos+32
-				return float32(x + (rx-5)*scale - ox), float32(y + (ry-5)*scale - oy)
-			}
-			z.MoveTo(at(0))
-			for i := 1; i < len(petal); i += 3 {
-				bx, by := at(i)
-				cx, cy := at(i + 1)
-				dx, dy := at(i + 2)
-				z.CubeTo(bx, by, cx, cy, dx, dy)
-			}
-			z.ClosePath()
-		})
-	}
 }

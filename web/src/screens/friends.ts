@@ -373,7 +373,7 @@ function addFriend(reload: () => Promise<void>): { form: Child; quiet: () => voi
   const invite = async () => {
     const tag = user.peek()?.tag;
     const r = await shareWordsOut(
-      `${tag ? `Играй днешния брой на АЛМАНАХ и ме добави: @${tag}` : "Играй днешния брой на АЛМАНАХ"}\n${location.origin}/`,
+      `${tag ? `Кой от двама ни ще събере повече точки?\nДобави ме в АЛМАНАХ за дуел — @${tag}` : "Играй днешния брой на АЛМАНАХ"}\n${location.origin}/`,
     );
     sent.set(r === "copied" ? "Копирано." : typeof r === "object" ? r.text : "");
   };

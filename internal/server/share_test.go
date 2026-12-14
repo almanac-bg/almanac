@@ -116,6 +116,15 @@ func TestSharingTheDay(t *testing.T) {
 		!strings.HasPrefix(res.Header.Get("Cache-Control"), "public") {
 		t.Fatalf("the card: %d %v %v", res.StatusCode, err, res.Header)
 	}
+	// The very same result has a vertical image of its own. Neither cache entry replaces the other.
+	status, h, portrait := other.get("/card/"+card+"-story.png", browserUA)
+	story, err := png.DecodeConfig(strings.NewReader(portrait))
+	if status != 200 || h.Get("Content-Type") != "image/png" || err != nil || story.Width != 1080 || story.Height != 1920 {
+		t.Fatalf("story: %d %v %v", status, story, err)
+	}
+	if _, _, again := other.get("/card/"+card+".png", browserUA); again != string(b) {
+		t.Error("story replaced the link preview")
+	}
 	// Only by its one name, cardOf's: an alias would have the same picture drawn, kept and cached again.
 	for _, name := range []string{
 		fmt.Sprintf("%d-%s-%d.png", issue+1, shape, points), // not out yet
@@ -126,7 +135,7 @@ func TestSharingTheDay(t *testing.T) {
 		fmt.Sprintf("%d-%s-0%d.png", issue, shape, points),                                             // the points with a leading zero
 		"1-0000000000-100.png", "1-1111111111-1001.png", "1-1000000000-200.png", "1-1111111111-+1.png", // not the shape's
 		"0-1111111111-1000.png", "1-11111111111-1000.png", "1-4-0.png", "1--0.png", "1-1111-400.png",
-		"1-1111111111-1000.jpg", "1-1111111114-900.png", "+1-1111111111-1000.png",
+		"1-1111111111-1000-story-story.png", "1-1111111111-1000.jpg", "1-1111111114-900.png", "+1-1111111111-1000.png",
 	} {
 		if status, _, _ := other.get("/card/"+name, browserUA); status != 404 {
 			t.Errorf("card %s: %d", name, status)

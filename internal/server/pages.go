@@ -283,7 +283,7 @@ func (s *Server) preview(r *http.Request, shared play.Share) linkPreview {
 	switch path := r.URL.Path; {
 	case shared.Code != "":
 		p.title = fmt.Sprintf("%s · АЛМАНАХ, Брой %d", play.PointsWords(shared.Points), shared.Issue)
-		p.description = "Десет въпроса на ден, едни и същи за цяла България. Колко ще познаеш ти?"
+		p.description = "Десет въпроса на ден, едни и същи за цяла България. Колко точки ще събереш ти?"
 		p.image = cardOf(shared, s.cfg.Version)
 		p.alt = fmt.Sprintf("АЛМАНАХ, Брой %d: %s от %d", shared.Issue, play.PointsWords(shared.Points),
 			bank.MaxPoints*shared.Counted())

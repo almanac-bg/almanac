@@ -2,7 +2,6 @@
 // chapter's colour. The stylesheet draws them; these only say what to draw.
 
 import { picture } from "./art/picture.ts";
-import { petal } from "./art/pictures.ts";
 import type { Credit, Score } from "./game/types.ts";
 import { errorText, passing } from "./lib/api.ts";
 import { append, type Child, h, listen, scope } from "./lib/dom.ts";
@@ -475,23 +474,6 @@ export function avatar(id: string | undefined, opts: { size?: "s" | "l"; name?: 
     { class: ["avatar", opts.size, "tone-natural", `sh-${shape}`].filter(Boolean).join(" ") },
     h("span", { class: "avatar-tile", "aria-hidden": "true" }, picture(shape, "avatar-pic")),
   );
-}
-
-/** The mark: the rosette, four petals, the gold one up and to the left (web/public/favicon.svg, bare). */
-export function rosette(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "5 5 54 54");
-  svg.setAttribute("class", "rosette");
-  svg.setAttribute("aria-hidden", "true");
-  for (const turn of [-45, 45, 135, 225]) {
-    const path = document.createElementNS(ns, "path");
-    path.setAttribute("d", petal);
-    path.setAttribute("transform", `rotate(${turn} 32 32)`);
-    path.setAttribute("class", turn < 0 ? "petal gold" : "petal");
-    svg.append(path);
-  }
-  return svg;
 }
 
 /** Whether a tag is the player's own (tags are lower case on the server: account.NormalTag). */

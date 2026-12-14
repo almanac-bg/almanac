@@ -193,7 +193,11 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await b.getByRole("button", { name: "Сподели", exact: true }).click();
   await expect
     .poll(() => b.evaluate(() => (window as unknown as { sent: string[] }).sent))
-    .toEqual([expect.stringMatching(/^Играй днешния брой на АЛМАНАХ и ме добави: @\S+\nhttps?:\/\/\S+\/$/)]);
+    .toEqual([
+      expect.stringMatching(
+        /^Кой от двама ни ще събере повече точки\?\nДобави ме в АЛМАНАХ за дуел — @\S+\nhttps?:\/\/\S+\/$/,
+      ),
+    ]);
   await b
     .locator(".waiting li", { hasText: "not-a-player@example.com" })
     .getByRole("button", { name: "Отмени" })

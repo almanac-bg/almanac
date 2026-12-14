@@ -22,7 +22,7 @@ const day: SharedDay = {
     { right: true },
   ],
 };
-const text = "АЛМАНАХ · Брой 9 · 750 точки\n■■◩■□■■□■■\nhttps://almanac.bg/d/9-k4f2m7qa";
+const text = "АЛМАНАХ · Брой 9\n750 точки. А ти?\n■■◩■□■■□■■\nhttps://almanac.bg/d/9-k4f2m7qa";
 
 /** The server, giving the link; what was asked of it. */
 function serve(): string[] {
@@ -53,7 +53,7 @@ test("the text: the issue, the score, the tiles, the link whole (its scheme too:
   // A national day says its date and name after the issue.
   assert.equal(
     shareWords({ ...day, national: "3 март · Освобождението" }, "https://almanac.bg/d/9-x").split("\n")[0],
-    "АЛМАНАХ · Брой 9 · 3 март · Освобождението · 750 точки",
+    "АЛМАНАХ · Брой 9 · 3 март · Освобождението",
   );
   assert.equal(squares([{ right: true }, { right: false, void: true }, { right: false }]), "■□");
   // Близо is the upper left half (U+25E9), as the tiles draw it: apart from ■ at a glance, unlike the left half ◧.
@@ -85,6 +85,7 @@ test("the text never goes with the card (an app given both may drop the link); t
 test("the card is the server's, by the issue, the shape as play.Share spells it and the points; none where it isn't given", async () => {
   const marks = [{ right: true }, { right: false, close: true }, { right: false, void: true }, { right: false }];
   assert.equal(cardPath(9, marks, 150), "/card/9-1230-150.png");
+  assert.equal(cardPath(9, marks, 150, true), "/card/9-1230-150-story.png");
   const asked: string[] = [];
   globalThis.fetch = (async (path: string) => {
     asked.push(path);

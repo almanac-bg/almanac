@@ -24,7 +24,7 @@ var day = []string{"movies", "technology", "history", "nature", "geography", "li
 // A card is a PNG of the size link previews take, drawn the same each time for the same result; CARD_OUT names a
 // folder to keep the pictures drawn, to look at.
 func TestDraw(t *testing.T) {
-	pictures := map[string]func() ([]byte, error){"site": Site}
+	pictures := map[string]func() ([]byte, error){"site": func() ([]byte, error) { return Site, nil }}
 	for name, c := range map[string]Card{
 		"seven": {Issue: 9, Date: "20 ноември", Chapters: day, Shape: "1102111013", Points: 675},
 		"ten":   {Issue: 365, Date: "11 ноември", Chapters: day, Shape: "1111111111", Points: 1000},
@@ -36,6 +36,11 @@ func TestDraw(t *testing.T) {
 		"unknown": {Issue: 3, Date: "14 ноември", Chapters: day[:7], Shape: "101101", Points: 400},
 	} {
 		pictures[name] = func() ([]byte, error) { return Draw(c) }
+		pictures[name+"-story"] = func() ([]byte, error) {
+			story := c
+			story.Story = true
+			return Draw(story)
+		}
 	}
 	for name, draw := range pictures {
 		b, err := draw()
@@ -46,7 +51,11 @@ func TestDraw(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if s := img.Bounds().Size(); s.X != Width || s.Y != Height {
+		want := image.Pt(Width, Height)
+		if strings.HasSuffix(name, "-story") {
+			want = image.Pt(StoryWidth, StoryHeight)
+		}
+		if s := img.Bounds().Size(); s != want {
 			t.Errorf("%s: %v", name, s)
 		}
 		again, _ := draw()
@@ -75,40 +84,38 @@ func TestTilesPartInGrey(t *testing.T) {
 			t.Fatal(err)
 		}
 		img, _ := png.Decode(bytes.NewReader(b))
-		const size, gap = 120, 18
-		x0, y0 := Width-64-5*size-4*gap, (Height-2*size-gap)/2
-		// grey is the lightest grey in a part of tile i (x and y from its corner): light all over, or not.
-		grey := func(i, xa, xb, ya, yb int) (lightest uint8) {
-			for y := y0 + ya; y < y0+yb; y++ {
-				for x := x0 + i*(size+gap) + xa; x < x0+i*(size+gap)+xb; x++ {
-					lightest = max(lightest, color.GrayModel.Convert(img.At(x, y)).(color.Gray).Y)
+		const size, gap, x0, y0 = 112, 16, 516, 195
+		// On the dark card a filled side is lighter. A close answer has a white lower right.
+		grey := func(i, x, y int) uint8 {
+			return color.GrayModel.Convert(img.At(x0+i*(size+gap)+x, y0+y)).(color.Gray).Y
+		}
+		for i, want := range []struct{ left, right, solid bool }{
+			{true, true, true}, {true, false, true}, {false, false, false}, {false, false, false},
+		} {
+			left, right := grey(i, 9, 54), grey(i, 103, 54)
+			solid := true
+			for x := 32; x < 80; x++ {
+				if grey(i, x, 3) < 40 {
+					solid = false
 				}
 			}
-			return lightest
-		}
-		filled := func(i, xa, xb int) bool { return grey(i, xa, xb, 40, 80) < 230 }
-		whole := func(i int) bool { return grey(i, 30, 90, 2, 5) < 230 } // its edge along the top
-		for i, want := range []struct {
-			name               string
-			left, right, whole bool
-		}{{"right", true, true, true}, {"близо", true, false, true}, {"wrong", false, false, false},
-			{"void", false, false, false}} {
-			left, right := filled(i, 8, 14), filled(i, 106, 112)
-			if left != want.left || right != want.right || whole(i) != want.whole {
-				t.Errorf("%s, %s: filled at the left %v, at the right %v; its edge whole %v", chapter, want.name, left,
-					right, whole(i))
+			if (left > 40 && left < 250) != want.left || (right > 40 && right < 250) != want.right || solid != want.solid {
+				t.Errorf("%s tile %d: grey %d/%d solid %v, want %v", chapter, i, left, right, solid, want)
 			}
 		}
-		if grey(3, 12, 108, 12, 108) < 250 {
-			t.Errorf("%s: one that counts for nobody has something in it", chapter)
+		if grey(1, 103, 54) < 250 {
+			t.Errorf("%s: close tile missing white half", chapter)
 		}
-		darkest := uint8(255)
-		for y := y0 + 30; y < y0+90; y++ {
-			for x := x0 + 2*(size+gap) + 30; x < x0+2*(size+gap)+90; x++ {
-				darkest = min(darkest, color.GrayModel.Convert(img.At(x, y)).(color.Gray).Y)
+		var brightest uint8
+		for x := 16; x < 96; x++ {
+			for y := 16; y < 96; y++ {
+				if grey(3, x, y) > 40 {
+					t.Fatalf("%s: void tile has a glyph", chapter)
+				}
+				brightest = max(brightest, grey(2, x, y))
 			}
 		}
-		if darkest > 240 {
+		if brightest < 50 {
 			t.Errorf("%s: a wrong one has no glyph", chapter)
 		}
 	}
@@ -207,8 +214,8 @@ func TestFacesHaveTheLetters(t *testing.T) {
 		dates += d.Name
 	}
 	for name, text := range map[string]string{
-		"sofia-sans-900":                 Name + Line + "от 0123456789",
-		"sofia-sans-800":                 Address + "Брой" + dates,
+		"sofia-sans-900":                 Address + question + perfect + "точка точки",
+		"sofia-sans-800":                 "Брой" + dates,
 		"sofia-sans-extra-condensed-900": "0123456789",
 	} {
 		f, err := opentype.NewFace(all[name], &opentype.FaceOptions{Size: 20, DPI: 72, Hinting: font.HintingNone})

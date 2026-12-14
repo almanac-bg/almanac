@@ -394,32 +394,27 @@
   }
 
   /* The mark and the name, a way back to Днес. */
+  /* The last Х doubles as the icon. Inline the wordmark in the stylesheet for the first paint. */
   .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    position: relative;
+    width: min(146px, 44vw);
     min-height: 44px;
-    padding: 0 0.1em 0 0;
-    color: var(--ink);
-    /* At large text, no wider than leaves „Вход“ or the avatar their room on a phone. */
-    font: 900 min(calc(7.5px + 0.46875rem), 5vw) / 1 var(--font-sans);
-    letter-spacing: 0.2em;
-    text-decoration: none;
+    background: url("./art/wordmark.svg") left center / contain no-repeat;
   }
 
-  .rosette {
-    display: block;
-    flex: none;
-    width: 26px;
-    height: 26px;
-  }
+  @media (forced-colors: active) {
+    .brand {
+      display: flex;
+      align-items: center;
+      background: none;
+    }
 
-  .rosette .petal {
-    fill: var(--ink);
-  }
-
-  .rosette .gold {
-    fill: var(--gold);
+    .brand .sr {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+    }
   }
 
   /* The places in the bar: a big screen's (a phone's are at its foot). */
@@ -578,12 +573,7 @@
     }
 
     .brand {
-      font-size: calc(8.5px + 0.53125rem);
-    }
-
-    .rosette {
-      width: 28px;
-      height: 28px;
+      width: 164px;
     }
 
     .bar .places {
@@ -6542,6 +6532,15 @@
     box-shadow: 0 0 0 1px var(--line);
   }
 
+  .share-story {
+    justify-self: center;
+    max-width: clamp(110px, 50vh - 166px, 260px);
+  }
+
+  .share-sheet .segmented {
+    justify-self: stretch;
+  }
+
   .share-text {
     margin: 0;
     padding: var(--space-3) 14px;
@@ -6559,8 +6558,11 @@
     gap: var(--space-2);
   }
 
-  /* A short phone (320 × 568): the rows closer, so that the sheet's last line shows whole; the card keeps the
-     sheet's width. */
+  .share-ways .link {
+    justify-self: center;
+  }
+
+  /* Keep the actions close to the preview on short phones. */
   @media (max-height: 37.5rem) {
     .share-sheet .sheet-panel {
       gap: var(--space-2);
@@ -6575,6 +6577,7 @@
 
   .share-note,
   .share-said {
+    overflow-wrap: anywhere;
     text-align: center;
   }
 
