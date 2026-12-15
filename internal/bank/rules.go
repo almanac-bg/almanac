@@ -91,6 +91,7 @@ var Rules = []Rule{
 	{Name: "own-number", Says: "a number question's text or a name in it shows no number within the tolerance of its answer („Стоте дни“)", From: AuditFrom, one: ruleOwnNumber},
 	{Name: "order-gap", Says: "an order's measured values are 10% apart from their neighbours; exact ones (years, counts) only differ", one: ruleOrderGap},
 	{Name: "chronology", Says: "an order of when things happened (years) goes from the earliest, as a timeline reads", From: ChronologySince, one: ruleChronology},
+	{Name: "own-item", Says: "an order's text names none of its items („…като започнеш от новолунието:“ with Новолуние an item): it would give that item its place", From: OwnItemSince, one: ruleOwnItem},
 	{Name: "options", Says: "no option stands out by its form: only the answer with a regnal numeral, in another script, or in quotes", one: ruleOptions},
 	{Name: "number-rank", Says: "across the bank and a category, a choice of numbers has its answer about as often at each of the four ranks, not mostly in the middle", Hint: true, all: ruleNumberRank},
 	{Name: "long-answer", Says: "the answer isn't much longer than every wrong option", Hint: true, one: ruleLongAnswer},
