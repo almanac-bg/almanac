@@ -1,19 +1,19 @@
 // Дуел: two friends on the same ten questions, each on their own time (play/duels.go): the player plays first, and the
 // friend, told, plays the same ten when they can (seven days); whoever plays second sees both at once. A duel is played
 // as any game is (game/run.ts), with the other's answers beside the player's once they've given theirs. It starts from
-// a friend's row, their profile or a rematch. One address holds the invitation, run, wait and result, including
-// when opened from Приятели or from the notification sent to the first player.
+// „Дуел“ on a friend's row in Приятели or on their profile (startDuel), the only ways; one duel's page (/duel/<id>) is
+// where it's played, and nothing else: everything about a duel is on its card in Приятели (screens/duelcards.ts),
+// where its game's end lands, and where the page of a duel not the player's to play goes (an old link to its result,
+// a notification of it).
 
-import { news } from "../game/news.ts";
-import { getReady, playRun, shownHere, starting } from "../game/run.ts";
+import { getReady, playRun, shownHere, starting, startScreen } from "../game/run.ts";
 import type { State } from "../game/types.ts";
-import { type ApiError, api } from "../lib/api.ts";
-import { type Child, effect, h, lifetime, onCleanup, slot } from "../lib/dom.ts";
+import { type ApiError, api, errorText } from "../lib/api.ts";
+import { type Child, effect, h, lifetime, slot } from "../lib/dom.ts";
 import { backOut, byTap, go, hold, title } from "../lib/router.ts";
 import { withWord } from "../lib/words.ts";
 import { player, user } from "../state.ts";
-import { failure, type Look } from "../ui.ts";
-import { duelEnd, duelStart } from "./duelpage.ts";
+import { avatar, failure, type Look } from "../ui.ts";
 import { missing } from "./missing.ts";
 import { nameFirst } from "./name.ts";
 import { signIn } from "./signin.ts";
@@ -58,10 +58,6 @@ export interface DuelView {
   /** When an open duel lapses. */
   until?: number;
   lapsed?: "you" | "they";
-  /** All finished duels between these two players, including this one if it has a result. */
-  record?: { won: number; lost: number; drawn: number };
-  /** Available for a rematch only while the opponent is a friend. */
-  friendId?: number;
 }
 
 /** The player's duels, as Приятели lists them (play.Duels). */
@@ -155,145 +151,124 @@ function notHere(signedIn: () => void): Child {
 /** What a duel is called over its game: „Дуел с Мария“. */
 const duelName = (d: DuelView): string => `Дуел ${withWord(d.opponent?.name ?? "")}`;
 
-/** Only a tap on a result counts straight into the next duel. No reload, link or trip through history starts it. */
-let rematch: { duel: DuelView; heading: string } | undefined;
-
+/** One duel's page: the player's side played, if it's theirs to play; any other duel (waiting for the friend, ended:
+ * an old link to its result, a notification of it) is on its card in Приятели, and the page goes there. */
 export function duelOne(params: string[]) {
   title("Дуел");
   const id = Number(params[0]);
   const screen = slot(() => h("p", { class: "muted" }, "…"));
+  // What comes back once the screen is gone (another page opened meanwhile) does nothing.
   const life = lifetime();
-  const next = byTap() && rematch?.duel.id === id ? rematch : undefined;
-  rematch = undefined;
+  const tap = byTap();
 
-  const again = async (friend: number, previous: DuelView) => {
-    const duel = await startDuel(friend);
-    if (!duel || life.aborted) return;
-    rematch = { duel, heading: previous.state === "lost" ? "Реванш" : "Още един дуел" };
-    go(`/duel/${duel.id}`);
-  };
+  // How the duel stands: the player's side to play, or its card, in place of this page.
+  const show = (d: DuelView) => (d.state === "yours" ? void ready(d) : go(cardHref(d.id), true));
 
-  // The result can arrive while the sender is still here. Keep their review and any newly earned ink in place.
-  const result = (d: DuelView): Child => {
-    const poster = slot(() => {
-      if (d.state !== "theirs") return duelEnd(d, (friend) => again(friend, d));
-      const waiting = lifetime();
-      let asking = false;
-      const check = async () => {
-        if (document.hidden || asking) return;
-        asking = true;
-        try {
-          const now = await oneDuel(id);
-          if (waiting.aborted || now.state === "theirs") return;
-          if (now.state === "expired" || now.opponent?.gone) return go(cardHref(id), true);
-          poster.show(() => duelEnd(now, (friend) => again(friend, now)));
-        } catch {
-          // A temporary loss of connection leaves the player's score readable.
-        } finally {
-          asking = false;
-        }
-      };
-      const timer = setInterval(check, 15_000);
-      document.addEventListener("visibilitychange", check, { signal: waiting });
-      onCleanup(() => clearInterval(timer));
-      return duelEnd(d, (friend) => again(friend, d));
-    });
-    return h("div", { class: "duel-finish" }, poster, d.runId ? news(d.runId) : null);
-  };
-
-  const ready = (d: DuelView, s: State | null) => {
-    if (s?.question && shownHere(s.id)) return play(d, s);
+  // The player's side: straight in where this tab was showing its question, after a count when a tap brought them,
+  // else what it is and „Започни“ (or „Продължи“ where it was left).
+  const ready = async (d: DuelView) => {
+    const name = duelName(d);
+    let s: State | null = null;
+    if (d.runId) s = await api<State>("GET", `/api/runs/${d.runId}`).catch(() => null);
+    if (life.aborted) return;
+    if (s && !s.done && s.question && shownHere(s.id)) return play(d, s);
     const begin = () => {
-      if (s?.at || s?.question) return void start(d);
       hold();
       screen.show(() =>
         getReady(
-          duelName(d),
+          name,
           () => void start(d),
-          () => backOut("/friends", () => ready(d, s)),
-          (clock) => duelStart(d, s, clock.begin, clock, next?.heading),
+          () => backOut("/friends", () => void ready(d)),
         ),
       );
     };
-    if (next && !s?.at && !s?.question) return begin();
-    screen.show(() => duelStart(d, s, begin));
-  };
-
-  const start = async (d: DuelView) => {
-    screen.show(starting);
-    try {
-      const now = (await api<{ duel: DuelView }>("POST", `/api/duels/${d.id}/play`, {})).duel;
-      if (life.aborted) return;
-      if (now.state !== "yours") return void load(Promise.resolve(now));
-      const s = await api<State>("GET", `/api/runs/${now.runId}`);
-      if (!life.aborted) play(now, s);
-    } catch (err) {
-      if (life.aborted) return;
-      if ((err as ApiError).code === "duel_over") {
-        // The game can have ended on another device. Between expiry and the next sweep it can still
-        // be listed as playable. In that case show the reason instead of inviting the player again.
-        return void load(
-          oneDuel(id).then((now) => {
-            if (now.state === "yours") throw err;
-            return now;
-          }),
-        );
-      }
-      screen.show(() => failure(err, () => void start(d), ["/friends", "Към Приятели"]));
-    }
-  };
-
-  // The server settles a duel before returning the final answer. Read its score while that answer is on screen.
-  const play = (d: DuelView, s: State) => {
-    let ahead: Promise<DuelView | null> | undefined;
+    if (tap && !s?.at) return begin();
+    const lead = d.first
+      ? `Отговори на десет въпроса. После ${d.opponent?.name ?? "приятелят ти"} ще получи същите въпроси.`
+      : `Играете с едни и същи десет въпроса. След всеки твой отговор виждаш и този на ${d.opponent?.name ?? "приятеля ти"}.`;
+    // On a card, the two face to face over its words, as a chapter's game has its glyph.
+    const faces = h(
+      "span",
+      { class: "start-faces", "aria-hidden": "true" },
+      avatar(d.you?.look?.avatar, { size: "l", name: d.you?.name ?? "" }),
+      avatar(d.opponent?.look?.avatar, { size: "l", name: d.opponent?.name ?? "" }),
+    );
     screen.show(() =>
-      playRun(
-        s,
-        () => {
-          void load(ahead);
-          return h("p", { class: "muted" }, "Резултатът идва…");
-        },
-        duelName(d),
-        d.opponent?.name ?? "",
-        () => {
-          ahead = oneDuel(id).catch(() => null);
-        },
+      startScreen(
+        name,
+        lead,
+        s?.at ? { at: s.at, total: s.total, marks: s.trail, leftMs: s.question?.leftMs } : null,
+        () => (s?.at ? void start(d) : begin()),
+        undefined,
+        "",
+        faces,
       ),
     );
   };
 
-  const load = async (ahead?: Promise<DuelView | null>) => {
+  // Its run, made as it's first played (the friend's side), then played.
+  const start = async (d: DuelView) => {
+    screen.show(starting);
     try {
-      const d = (await ahead) ?? (await oneDuel(id));
+      const now = (await api<{ duel: DuelView }>("POST", `/api/duels/${d.id}/play`, {})).duel;
+      const s = await api<State>("GET", `/api/runs/${now.runId}`);
+      if (!life.aborted) play(now, s);
+    } catch (err) {
       if (life.aborted) return;
-      if (d.state === "expired" || d.opponent?.gone) return go(cardHref(id), true);
-      if (d.state !== "yours") return screen.show(() => result(d));
-      const s = d.runId ? await api<State>("GET", `/api/runs/${d.runId}`) : null;
-      if (life.aborted) return;
-      if (s?.done) {
-        // The last question ran out on another device, or settlement is being retried on the server.
-        const now = await oneDuel(id);
-        if (life.aborted) return;
-        if (now.state !== "yours") return void load(Promise.resolve(now));
-        return screen.show(() =>
-          h(
-            "div",
-            { class: "stack" },
-            h("p", { role: "status" }, "Изчакваме резултата."),
-            h("button", { class: "btn", onclick: () => void load() }, "Обнови"),
-            h("a", { class: "link", href: "/friends" }, "Към Приятели"),
-          ),
-        );
-      }
-      ready(d, s);
+      // Gone while its start waited (left before its first question showed, for long: play.DuelUnbegun).
+      if ((err as ApiError).code === "duel_gone") return screen.show(missing);
+      screen.show(() =>
+        h(
+          "div",
+          { class: "stack" },
+          h("p", { role: "alert" }, errorText(err)),
+          h("button", { class: "btn primary", onclick: () => void start(d) }, "Опитай пак"),
+        ),
+      );
+    }
+  };
+
+  // Played as any game, the other's answers beside the player's (when the other has played: the run has them, each as
+  // far as the player has come). Its end lands on its card in Приятели, first in its group, in place of this
+  // page: the duel is settled by then (play: finished), sent to the friend or with its result.
+  // Приятели (the friends, the duels) is asked for as the last answer shows, so that the game's end lands there in
+  // one draw, from them (api.ts, lastOf), never a blank page between.
+  const play = (d: DuelView, s: State) => {
+    let ahead: Promise<unknown> | null = null;
+    const askAhead = () => {
+      ahead ??= Promise.all([api("GET", "/api/friends"), api("GET", "/api/duels")]).catch(() => null);
+      return ahead;
+    };
+    screen.show(() =>
+      playRun(
+        s,
+        () => {
+          askAhead().then(() => {
+            if (!life.aborted) go(cardHref(d.id), true);
+          });
+          return h("p", { class: "muted" }, "…");
+        },
+        duelName(d),
+        d.opponent?.name ?? "",
+        () => void askAhead(),
+      ),
+    );
+  };
+
+  const load = async () => {
+    try {
+      const d = await oneDuel(id);
+      if (!life.aborted) show(d);
     } catch (err) {
       if (life.aborted) return;
       const code = (err as ApiError).code;
+      // No such duel at all (never was, or gone; the server tells anyone that): the page isn't there, not a sign-in.
       if (code === "duel_gone") return screen.show(missing);
+      // There, but not this profile's: it may be the player's in another one.
       if (code === "signed_out" || code === "no_duel") return screen.show(() => notHere(() => void load()));
       screen.show(() => failure(err, () => void load(), ["/friends", "Към Приятели"]));
     }
   };
-  void load(next ? Promise.resolve(next.duel) : undefined);
+  load();
   return h("div", null, screen);
 }

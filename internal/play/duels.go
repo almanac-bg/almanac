@@ -13,11 +13,12 @@ import (
 )
 
 // Duels are two players on the same ten questions, each played on one's own time, as any game is (play.go: the run's
-// own clock, a question at a time). More points wins, equal points draw. Time never counts.
-// Nothing moves but the record between two people:
+// own clock, a question at a time); more right answers wins, and between the same, what breaks a tie on the day's
+// board (tiebreak: how close the hard number came); even in both, it's a draw, as the board would share their place
+// (duelScore): time never counts. Nothing moves but the record between two people:
 // there's no rating.
 //
-// A duel is with a friend (DuelFriend), challenged from Приятели, their profile or a previous result. The player plays ten
+// A duel is with a friend (DuelFriend), challenged directly: from their row in Приятели or their profile (the duel against a recording of another's game is gone, and „Нов дуел“ with it). The player plays ten
 // questions drawn for the two of them (drawFor: „Микс“, at their pair's level, questions neither has seen first). Once
 // their side is played, the duel is sent: the friend is told (DuelNews: a push through the server's notifyFrom, and a
 // dot and a row in Приятели) and has DuelFor to play the same ten, as the first player was shown them (their versions:
@@ -26,8 +27,9 @@ import (
 // new duel the other way round. A player may have DuelsToOne duels open with one friend at once, and start DuelsADay
 // a day.
 //
-// Приятели lists the duels (DuelsOf). Each duel's page (DuelOf) shows the meeting, the game and its result,
-// with its questions to go over (Review) and another duel to play while the two are still friends.
+// A duel has no page of its own but the one it's played on: everything about it is on its card
+// in Приятели (DuelsOf): the two, the score, how each question went for each side, and, on the day the
+// player's own game ended, its questions gone over (Review).
 //
 // A duel the player started and left unfinished is gone on with when they start one with the same friend again; one
 // never finished goes at its time, as if never started (SettleDue). One left before its first question showed (a tap,
@@ -94,8 +96,6 @@ type DuelView struct {
 	Lapsed string `json:"lapsed,omitempty"`
 	// Record is how the player's duels against this person went, this one with them.
 	Record *Record `json:"record,omitempty"`
-	// FriendID is for a rematch, only on a result's own page and only while they are friends (as on Profile).
-	FriendID int64 `json:"friendId,omitempty"`
 
 	against, theirRun int64
 }
@@ -849,13 +849,6 @@ func (g *Game) DuelOf(ctx context.Context, userID, duelID int64) (DuelView, erro
 			return v, err
 		}
 		v.Record = &r
-		if v.hasResult() {
-			if _, err := g.Friend(ctx, userID, v.against); err == nil {
-				v.FriendID = v.against
-			} else if !errors.Is(err, ErrNotFriends) {
-				return v, err
-			}
-		}
 	}
 	return v, nil
 }

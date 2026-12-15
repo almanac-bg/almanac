@@ -1,7 +1,7 @@
 // A name of the player's own, asked the first time others will see them (screens/name.ts): saved before the game goes
 // on, however slow the line, and one refused said in the sheet; one ask for a double tap.
 
-import { befriend, own } from "./play.ts";
+import { befriend } from "./play.ts";
 import { type Browser, expect, type Page, test } from "./test.ts";
 
 /** The name's saving held back `ms`, as on a slow line, then sent on to the server. */
@@ -38,13 +38,12 @@ test("before a first duel sent to a friend: a slow save is waited for, a refused
   await expect(sheet.getByRole("alert")).toHaveText(/Остави интервал след точката/, { timeout: 5_000 });
   await expect(page).toHaveURL(/\/friends$/);
   // A good one, as slow: the duel starts once it's saved, the name the player's.
-  const name = own("Ана Слаба");
-  await field.fill(name);
+  await field.fill("Ана Слаба");
   await sheet.getByRole("button", { name: "Готово" }).click();
   await expect(sheet).toBeHidden({ timeout: 5_000 });
   await expect(page).toHaveURL(/\/duel\/\d+$/);
   const me = await page.evaluate(() => fetch("/api/me").then((r) => r.json()));
-  expect(me.user?.name ?? me.name).toBe(name);
+  expect(me.user?.name ?? me.name).toBe("Ана Слаба");
 });
 
 // The second tap lands where the first did. On a tall phone (the Pixel's) that's beside the sheet the first one opened:
