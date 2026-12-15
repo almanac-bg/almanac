@@ -307,7 +307,7 @@ func TestDuelLapses(t *testing.T) {
 		t.Fatalf("a lapsed duel played: %v", err)
 	}
 	// Three right and the rest not played beat ten wrong.
-	if d, _ := w.g.DuelOf(ctx, bo, halfway); d.State != DuelWon || d.You.Points != 3*bank.MaxPoints {
+	if d, _ := w.g.DuelOf(ctx, bo, halfway); d.State != DuelWon || d.You.Points != 3*bank.MaxPoints || d.FriendID != ana {
 		t.Fatalf("Bo's half-played duel: %+v", d)
 	}
 	if there, _ := w.g.DuelExists(ctx, left); there {
@@ -653,7 +653,7 @@ func TestUnfriendEndsTheirDuels(t *testing.T) {
 	if _, err := w.g.PlayDuel(ctx, bo, sent); !errors.Is(err, ErrDuelOver) {
 		t.Fatalf("a duel played after unfriending: %v", err)
 	}
-	if d, _ := w.g.DuelOf(ctx, bo, halfway); d.State != DuelWon || d.You.Points != 3*bank.MaxPoints {
+	if d, _ := w.g.DuelOf(ctx, bo, halfway); d.State != DuelWon || d.You.Points != 3*bank.MaxPoints || d.FriendID != 0 {
 		t.Fatalf("the duel half-played: %+v", d)
 	}
 	if there, _ := w.g.DuelExists(ctx, unsent); there {

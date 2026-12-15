@@ -438,7 +438,7 @@ export function duel(card: HTMLElement, plan: DuelPlan, hands: Hands): Promise<v
     });
   }
   const landAt = first + n * step + 50;
-  for (const el of card.querySelectorAll(".duel-chip, .duel-card-note")) rise(el, landAt);
+  for (const el of card.querySelectorAll(".duel-chip, .duel-card-note, .duel-crown, .duel-story")) rise(el, landAt);
   for (const p of scores)
     moving.push(
       p.animate(

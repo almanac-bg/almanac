@@ -36,7 +36,7 @@ func TestADuelOverHTTP(t *testing.T) {
 	}
 	status, out := ana.call("POST", "/api/duels", map[string]any{"friend": boID})
 	duel, _ := out["duel"].(map[string]any)
-	if status != 200 || duel["state"] != "yours" || duel["runId"] == nil {
+	if status != 200 || duel["state"] != "yours" || duel["runId"] == nil || duel["friendId"] != nil {
 		t.Fatalf("Ana's duel: %d %v", status, out)
 	}
 	id := int64(duel["id"].(float64))
@@ -106,10 +106,14 @@ func TestADuelOverHTTP(t *testing.T) {
 	}
 	_, out = ana.call("GET", fmt.Sprintf("/api/duels/%d", id), nil)
 	duel, _ = out["duel"].(map[string]any)
-	if st := duel["state"]; (st != "won" && st != "lost" && st != "draw") || duel["record"] == nil {
+	if st := duel["state"]; (st != "won" && st != "lost" && st != "draw") || duel["record"] == nil || duel["friendId"] != float64(boID) {
 		t.Fatalf("the result: %v", out)
 	}
 	if status, out := bo.call("POST", fmt.Sprintf("/api/duels/%d/play", id), map[string]any{}); status != 410 {
 		t.Fatalf("played again: %d %v", status, out)
+	}
+	_, out = bo.call("GET", fmt.Sprintf("/api/duels/%d", id), nil)
+	if out["duel"].(map[string]any)["friendId"] != float64(anaID) {
+		t.Fatalf("the second player's rematch: %v", out)
 	}
 }
