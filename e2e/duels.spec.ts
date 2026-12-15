@@ -253,6 +253,9 @@ test("the duels to play, a row a friend, how many on the avatar, the first chall
   await expect(a.locator(".duels-open")).toHaveCount(0);
   await expect(a.locator(".duels-sent h2")).toHaveText("Изпратени дуели (3)");
   await expect(a.locator(".duels-sent .duel-row")).toHaveCount(3);
+  // The last sent first.
+  for (const [i, id] of [...sentIds].reverse().entries())
+    await expect(a.locator(".duels-sent .duel-row").nth(i)).toHaveAttribute("id", `duel-${id}`);
   await expect(a.locator(".friend .friend-full")).toHaveText(
     "Вече чакат три дуела. Можеш да започнеш нов, щом приключи някой от тях.",
   );

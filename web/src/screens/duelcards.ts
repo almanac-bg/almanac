@@ -2,8 +2,9 @@
 // are: the player is in every one of them, so a row says only who the other is and what's left. Those to play
 // („Чакащи дуели“), a row a friend: their avatar with how many of theirs wait on its shoulder (from two up, the pill
 // Приятели's place counts with), how long the first has, and „Играй“, which plays the first challenged (the first to
-// lapse); the first row's filled, the page's one action. Those the player sent („Изпратени дуели“), a row a duel: who
-// it waits for, the player's score and its ten small squares as a board's row has them, and how long the friend has.
+// lapse); the first row's filled, the page's one action. Those the player sent („Изпратени дуели“), a row a duel, the
+// last sent first: who it waits for, the player's score and its ten small squares as a board's row has them, and how
+// long the friend has.
 // Those played are cards, all there is of a duel (no page of its result): the two face to face (no name a link: a
 // profile opens from the friends' list) with its score and end between them, how each question went for each side (two
 // rows of ten small squares, as the boards draw them), one quiet line where there's more to say. Once the player's own
@@ -405,9 +406,10 @@ export function duelGroup(
   }
   if (which === "sent") {
     // The duels the player played and sent, the friend's to play: a row each (the player's score and squares, how long
-    // the friend has), the first to lapse first, so a challenge played is in sight until it ends, not gone until the
-    // friend answers it.
-    const sent = first((v) => v.state === "theirs", d.theirs);
+    // the friend has), the last sent first (each lapses a week from when it was sent, play.DuelFor: the latest to lapse
+    // is the latest sent), so a challenge played is in sight until it ends, not gone until the friend answers it.
+    const latest = [...d.theirs].sort((a, b) => (b.until ?? 0) - (a.until ?? 0) || b.id - a.id);
+    const sent = first((v) => v.state === "theirs", latest);
     return sent.length
       ? group(
           `Изпратени дуели (${formatNumber(sent.length)})`,
