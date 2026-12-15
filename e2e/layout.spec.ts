@@ -682,7 +682,7 @@ for (const size of sizes)
           "/almanac",
           "/almanac/history",
           "/almanac/literature",
-          // A played duel's card, first of the played.
+          // A played duel's card, first of the played (its old page goes there).
           `/friends?duel=${kept.duel}`,
           "/admin",
           "/settings",
@@ -1238,7 +1238,7 @@ test.describe("a short wide window with a mouse, 640 × 400", () => {
   });
 });
 
-// A phone on its side: the count's „Отказ“ and a duel's „Приеми и играй“ in sight, the screen's height not grown past by the
+// A phone on its side: the count's „Отказ“ and a duel's „Започни“ in sight, the screen's height not grown past by the
 // ring centred for an upright phone, nor by the faces over a duel's start (the review of #712 found both below it).
 for (const viewport of [
   { width: 568, height: 320 },
@@ -1253,7 +1253,7 @@ for (const viewport of [
         return r ? r.bottom <= innerHeight + 1 : false;
       }, selector);
 
-    test("the count's „Отказ“ and a duel's „Приеми и играй“ within the screen", async ({ page, browser }) => {
+    test("the count's „Отказ“ and a duel's „Започни“ within the screen", async ({ page, browser }) => {
       await page.goto("/");
       await page.getByRole("button", { name: "Започни", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Приготви се" })).toBeVisible();
@@ -1269,8 +1269,8 @@ for (const viewport of [
       await givenUp(other, run); // sent once its first player has played it
       await other.context().close();
       await page.goto(`/duel/${made.duel.id}`);
-      await expect(page.getByRole("button", { name: "Приеми и играй" })).toBeVisible();
-      expect(await inSight(page, ".duel-poster .btn.primary"), "„Приеми и играй“").toBe(true);
+      await expect(page.getByRole("button", { name: "Започни", exact: true })).toBeVisible();
+      expect(await inSight(page, ".get-ready .btn.primary"), "„Започни“").toBe(true);
     });
   });
 }

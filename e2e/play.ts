@@ -158,7 +158,7 @@ export async function playRun(page: Page): Promise<void> {
     await answer(page);
     await moveOn(page);
   }
-  await expect(page.locator(".summary, .screen h1, .duel-poster h1").first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".summary, .screen h1").first()).toBeVisible({ timeout: 10_000 });
 }
 
 /** After an answer: its verdict shows; with a fact to read, a tap moves on (as a quick reader would), else the game
@@ -170,7 +170,7 @@ export async function moveOn(page: Page): Promise<void> {
   // This answer's own button, and only it: the game moves on by itself a few seconds after it shows, and a tap that
   // comes later (a busy machine) must not wait for the next question's button and press that one, which would skip
   // the next question unanswered.
-  const go = page.locator(".after").getByRole("button", { name: /^(Напред|Към резултата)$/ });
+  const go = page.locator(".after").getByRole("button", { name: /^(Напред|Към резултата|Към дуела)$/ });
   const button = (await go.count()) ? await go.elementHandle({ timeout: 1000 }).catch(() => null) : null;
   await button?.click({ timeout: 5000 }).catch(() => {}); // gone already: the game moved on
   await button?.dispose();

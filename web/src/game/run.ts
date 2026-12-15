@@ -255,15 +255,11 @@ function givenUp(g: GivenUp, total: number, on: () => void): Child {
   );
 }
 
-/** A duel counts in between the two players on its own start screen. */
-export interface CountIn {
-  left: () => number;
-  begin: () => void;
-  cancel: () => void;
-}
-
-/** Three seconds before a run. Skip or cancel by button or keyboard, including when a duel draws its own clock. */
-export function getReady(what: string, start: () => void, cancel: () => void, draw?: (count: CountIn) => Child): Child {
+/** Before a run: three seconds to settle in, a ring running out around them, with a way back out (also Esc) and
+ * a way to start at once. Each second beeps; the start an octave higher. The game has the whole screen from here (on
+ * a phone, the header and the bar of places step aside), and keeps it while its first question comes (starting, in
+ * its place): should none come (it failed to start), the screen is given back with what shows instead. */
+export function getReady(what: string, start: () => void, cancel: () => void): Child {
   const seconds = 3;
   const left = signal(seconds);
   let gone = false;
@@ -292,7 +288,6 @@ export function getReady(what: string, start: () => void, cancel: () => void, dr
     else if (e.key === "Enter" && !(e.target as Element).closest?.("button:enabled, a")) begin();
   });
 
-  if (draw) return draw({ left, begin, cancel: () => leave(cancel) });
   return h(
     "div",
     { class: "screen get-ready" },
@@ -317,7 +312,7 @@ export function starting(): Child {
 /** A game come to without a tap (a reload, back or forward, a link from outside): nothing starts by itself. What it is
  * (`what`, `lead`), where it stopped if it was left half-way (`left`: its pips, and the next question), and the gold
  * button that starts it (its count) or goes on with it (`button`, if it says another word). A chapter's game on the
- * chapter's sheet. */
+ * chapter's sheet; a duel on a card, the two players' faces (`faces`) over its words, as the chapter's glyph is. */
 export function startScreen(
   what: string,
   lead: string,
@@ -325,6 +320,7 @@ export function startScreen(
   start: () => void,
   button = left ? "Продължи" : "Започни",
   chapter = "",
+  faces: Child = null,
 ): Child {
   const go = h("button", { class: "btn primary big", type: "button", onclick: start }, button);
   const words = [
@@ -337,7 +333,9 @@ export function startScreen(
     // A chapter's game on its sheet, with its glyph, as the chapter's page has it.
     chapter
       ? leaf(chapter, [glyph(chapter, 72), h("div", { class: "intro" }, words)], "start-leaf")
-      : h("div", { class: "intro" }, words),
+      : faces
+        ? h("div", { class: "card start-card" }, faces, h("div", { class: "intro" }, words))
+        : h("div", { class: "intro" }, words),
     left?.marks ? trail(left.marks, left.total, left.at, chapter) : null,
     h("div", { class: "actions" }, go),
   );
@@ -766,7 +764,15 @@ function question(
         inkable(fact(res.reveal.fact, res.reveal.day), s.kind === "day" && !!res.reveal.fact, !!res.ink),
         res.reveal.credit ? pictureCredit(res.reveal.credit) : null,
         res.reveal.credits?.length ? h("p", { class: "credit" }, creditsWords(res.reveal.credits)) : null,
-        upNext(lasts, res.state.done ? "Резултатът идва след малко…" : `Въпрос ${q.n + 2} идва след малко…`),
+        upNext(
+          lasts,
+          // A duel has no result page: its end is on its card in Приятели.
+          res.state.done
+            ? versus
+              ? "Към дуела след малко…"
+              : "Резултатът идва след малко…"
+            : `Въпрос ${q.n + 2} идва след малко…`,
+        ),
         // „Напред“ on a foot of its own, opaque to the panel's edge: what scrolls in the panel never shows under it.
         h(
           "div",
@@ -781,7 +787,7 @@ function question(
                 moveOn();
               },
             },
-            res.state.done ? "Към резултата" : "Напред",
+            res.state.done ? (versus ? "Към дуела" : "Към резултата") : "Напред",
           ),
         ),
       ].map(waiting);

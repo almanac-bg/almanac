@@ -4,17 +4,17 @@
 // Приятели's place counts with), how long the first has, and „Играй“, which plays the first challenged (the first to
 // lapse); the first row's filled, the page's one action. Those the player sent („Изпратени дуели“), a row a duel, the
 // last sent first: who it waits for, the player's score and its ten small squares as a board's row has them, and how
-// long the friend has. Those played are cards: the two face to face (no name a link: a
+// long the friend has. Those played are cards, all there is of a duel (no page of its result): the two face to face
+// (no name a link: a
 // profile opens from the friends' list) with its score and end between them, how each question went for each side (two
 // rows of ten small squares, as the boards draw them), one quiet line where there's more to say. Once the player's own
-// game in a duel is played, a tap on its row or card opens the duel, with its review and (for friends) a rematch.
-// Where there's no longer a match to show, it still opens the player's questions directly.
+// game in a duel is played, a tap anywhere on its row or card opens its questions in their dialog (results.ts,
+// reviewSheet), on any day (play.Review). A new duel starts from a friend's row (or their profile), never from here.
 // The duel just played, or named by an old link to it (`top`), comes first in its own group (a result first of the
 // played, one sent first of those waiting for a friend), in sight, and a result's score counts up once as it lands
 // (feel.ts: duel), never again.
 
 import * as feel from "../feel.ts";
-import { markPoints } from "../game/duelstory.ts";
 import { hands, reviewSheet } from "../game/results.ts";
 import type { Reviewed } from "../game/types.ts";
 import { api, errorText } from "../lib/api.ts";
@@ -94,26 +94,18 @@ function cardMiddle(d: DuelView): Child {
  * words for a screen reader). A row only of a game played to its end (where the duel ran out, the player's own alone);
  * none of a player gone since. Time never counts, so no mark says how long
  * an answer took or who was quicker. */
-export function marksRows(d: DuelView, at?: number): Child {
-  const decisive =
-    at === undefined
-      ? undefined
-      : markPoints(d.you?.marks?.[at]) > markPoints(d.opponent?.marks?.[at])
-        ? d.you
-        : d.opponent;
+function marksRows(d: DuelView): Child {
   const row = (s: Side | undefined, label: string) => {
     const marks = s?.marks ?? [];
     if (!s?.done || !marks.length || s.gone) return null;
     // A game that ended short of its ten (its time up half-way): what wasn't answered wasn't right.
     const ten: DuelMark[] = Array.from({ length: total }, (_, i) => marks[i] ?? { right: false });
-    const squares = mini(ten);
-    if (at !== undefined && s === decisive) squares.children[at]?.classList.add("deciding");
     return h(
       "span",
       { class: "duel-card-row" },
       avatar(bare(s), { size: "s", name: s.name }),
       h("span", { class: "sr" }, `${label}: `),
-      squares,
+      mini(ten),
     );
   };
   const rows = [row(d.you, "Ти"), ended(d) ? row(d.opponent, d.opponent?.name ?? "Съперникът") : null].filter(Boolean);
@@ -130,9 +122,8 @@ function sheetOf(d: DuelView): string {
 
 /** A duel's questions in the game's one dialog for them („Въпросите“: results.ts, reviewSheet), on any day: each
  * question, how it went for the two side by side, the answers and the fact. */
-export function duelQuestions(d: DuelView, at?: number): void {
+function questions(d: DuelView): void {
   reviewSheet({
-    at,
     load: () => api<{ questions: Reviewed[] }>("GET", `/api/runs/${d.runId}/review`).then((r) => r.questions),
     of: sheetOf(d),
     versus: {
@@ -145,18 +136,16 @@ export function duelQuestions(d: DuelView, at?: number): void {
   });
 }
 
-/** The whole card opens the duel. An expired duel or a player gone has only the player's own review left. */
-function openDuel(d: DuelView): Child {
-  const name = withWord(d.opponent?.name ?? "");
-  if (!d.opponent?.gone && (d.state === "theirs" || ended(d)))
-    return h("a", { class: "duel-card-open", href: `/duel/${d.id}` }, h("span", { class: "sr" }, `Виж дуела ${name}`));
-  if (!d.you?.done || !d.runId) return null;
-  return h(
-    "button",
-    { class: "duel-card-open", type: "button", "aria-haspopup": "dialog", onclick: () => duelQuestions(d) },
-    h("span", { class: "sr" }, `Въпросите от дуела ${name}`),
-  );
-}
+/** A button laid over the whole of a duel's row or card, to its questions: nothing on it to say so but its light
+ * under a pointer. Only once the player's own game in it is played. */
+const openQuestions = (d: DuelView): Child =>
+  d.you?.done && d.runId
+    ? h(
+        "button",
+        { class: "duel-card-open", type: "button", "aria-haspopup": "dialog", onclick: () => questions(d) },
+        h("span", { class: "sr" }, `Въпросите от дуела ${withWord(d.opponent?.name ?? "")}`),
+      )
+    : null;
 
 /** Who an open duel's row is with: their avatar (a player gone since, a plain tile: shown), and, where `count` of
  * theirs wait (from two up), the number on its shoulder, as the pill Приятели's place counts with. */
@@ -209,8 +198,8 @@ function openRow(d: DuelView, n: number, play: boolean, top: boolean): Child {
 
 /** A duel the player played and sent, waiting for the friend, as a row: who it waits for; under the name the
  * player's score and the ten small squares of their game, as a board's row has them (a game ended short of its ten:
- * what wasn't answered wasn't right); how long the friend has at the row's end. A tap opens the waiting screen.
- * `top`: the duel named in the address (just sent), brought into sight once. */
+ * what wasn't answered wasn't right); how long the friend has at the row's end; and a tap anywhere on it opens its
+ * questions. `top`: the duel named in the address (just sent), brought into sight once. */
 function sentRow(d: DuelView, top: boolean): Child {
   const marks = d.you?.marks ?? [];
   const ten: DuelMark[] = Array.from({ length: total }, (_, i) => marks[i] ?? { right: false });
@@ -226,7 +215,7 @@ function sentRow(d: DuelView, top: boolean): Child {
       marks.length ? mini(ten) : null,
     ),
     h("span", { class: "duel-row-left" }, leftWords(d.until ?? 0)),
-    openDuel(d),
+    openQuestions(d),
   ) as HTMLElement;
   if (top) shownNamed(row, d);
   return row;
@@ -234,7 +223,7 @@ function sentRow(d: DuelView, top: boolean): Child {
 
 /** A played duel as a card: the two face to face, the player on the left (no name a link), with how it ended between
  * them (cardMiddle), the duel question by question (marksRows), and what more there is to say on one quiet line
- * (noteLine). A link over the whole card opens the result (or only the review for an expired duel).
+ * (noteLine). Once the player's own game in it is played, a button laid over the whole card opens its questions.
  * `top`: the duel named in the address, shown in sight, its result landing as a moment, once. */
 function duelCard(d: DuelView, top = false): Child {
   const them = d.opponent;
@@ -251,7 +240,7 @@ function duelCard(d: DuelView, top = false): Child {
     ),
     marksRows(d),
     note ? h("span", { class: "duel-card-note" }, note) : null,
-    openDuel(d),
+    openQuestions(d),
   ) as HTMLElement;
   if (top) shownNamed(card, d);
   return h("li", null, card);
@@ -337,7 +326,7 @@ function shownNamed(card: HTMLElement, d: DuelView): void {
       else if (r.top < 0 || r.bottom > innerHeight * 0.8) card.scrollIntoView({ block: "center" });
       card.classList.add("lit");
     }
-    if (ended(d)) land(card, d);
+    land(card, d);
   });
 }
 
@@ -356,12 +345,12 @@ function firstTime(key: string): boolean {
   return true;
 }
 
-/** Animate the score and marks once per result. The sender sees their own score first, then both when settled. */
-export function land(card: HTMLElement, d: DuelView): void {
-  if ((!ended(d) && d.state !== "theirs") || d.opponent?.gone || !firstTime(`${d.id}:${d.state}`)) return;
-  card.classList.add("duel-landing");
+/** A duel's result as a moment, the first time its card shows at the top (feel.ts: duel: the marks fill pair by
+ * pair, the score counts up with them, then the chip lands with the end's sound). A duel still waiting for the friend has no result to land. */
+function land(card: HTMLElement, d: DuelView): void {
+  if (!ended(d) || !firstTime(`${d.id}:${d.state}`)) return;
   const end: SoundName = d.state === "won" ? "win" : d.state === "lost" ? "lose" : "end";
-  const points = (s?: Side) => (s?.marks ?? []).map(markPoints);
+  const points = (s?: Side) => (s?.marks ?? []).map((m) => m.points ?? (m.right ? 100 : 0));
   void feel.duel(card, { mine: points(d.you), theirs: points(d.opponent), end }, hands());
 }
 
