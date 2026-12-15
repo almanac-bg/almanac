@@ -171,6 +171,7 @@ enough to be worth a look, not always.
 | `own-number` † | A number question's text, and a name it quotes, shows no number (in figures or words) within the tolerance of its answer: „Стоте дни“ asked as 110 with 33 answers itself |
 | `chronology` | An order of when things happened (years, no unit) goes from the earliest: „Подреди от най-ранния към най-новия:“, `asc`. Asked from the latest, players who knew every year put it the other way round. An error from `bank.ChronologySince` (2026-12-13) |
 | `order-gap` | An order's measured values (м, км², кг, жители, %, …: `measured` in order.go) stand 10% apart; exact ones (years, counts, coordinates) only differ |
+| `own-item` | An order's text names none of its items: „…като започнеш от новолунието:“ with Новолуние an item gives it the first place, and the player orders three. Matched when every word of one item is in the text (a word of the theme, „…тези риби…“ with Риба меч, names none; a text naming two or more names their series, „филми за Роки“). An error from `bank.OwnItemSince` (2026-12-15) |
 | `options` | No option stands out by its form: only the answer with a regnal numeral (Симеон I), only the answer in Latin or in Cyrillic letters (bTV among БНТ, Нова), quotes on some options only |
 | `number-rank` (hint) | Across the bank, and within a category, a choice of numbers has its answer about as often the smallest, the second, the third and the largest of its four: never mostly in the middle, where a player who doesn't know picks. Write the wrong numbers on either side as the question allows (all above, all below), not always around the answer |
 | `long-answer` (hint) | The answer isn't half again as long as every wrong option and 10 letters longer |
@@ -359,7 +360,10 @@ By type:
   dates) only need to be distinct and undisputed. The reveal shows every value, so none of them may be another
   question's answer, and no other question's text, options or fact may show a value an order or number question
   asks next to its subject („„Титаник“ (1997)“ when an order asks it); drop the year unless it is needed to tell
-  the thing apart (a remake, a namesake).
+  the thing apart (a remake, a namesake). **The text gives no item its place:** it names none of them (the `own-item`
+  rule), and doesn't describe one either („…като започнеш от онази, при която Луната не се вижда“ is the new moon
+  again). A cycle (the Moon's phases, the seasons, a life cycle) has no first item of its own, so anchor it on what
+  isn't an item: „…в реда, в който идват след новолунието:“ with the four phases after it.
 
 ## Writing the fact
 

@@ -53,6 +53,8 @@ Your prompt gives you: `<skill>` (this folder), `<repo>` (the game's code), `<ba
    that removes the leak. No "who or what is this" answer the bank asks already. This is the commonest flaw.
    `bank add -check` finds the plain cases (a value next to the same subject, both sides of a pair, shared order
    items, an identity asked twice) as errors; the rest only a reader finds: a name, a date said another way.
+   An order's own text gives none of its items a place: it neither names one (`own-item` finds that) nor describes
+   one („…като започнеш от онази, при която Луната не се вижда“): a FIX anchors it on what isn't an item.
 7. **Pictures:** the picture really is what it says; the licence on its Commons page is PD, CC0, CC BY or CC BY-SA
    (an artwork: the artist died 70+ years ago); no legible text naming the answer; it reads at about 170×100 px on a
    phone. Look at each with the Read tool.

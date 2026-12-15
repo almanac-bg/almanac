@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Order is „Подреди“: four things put in order by a number each has (a year, a height), the numbers shown with the
@@ -302,4 +304,51 @@ func (d *dealtOrder) Reveal(c *Crowd) any {
 		Unit   string    `json:"unit,omitempty"`
 		reveal
 	}{order, values, d.q.Unit, revealOf(&d.q.Head, &d.q.Tail, c.view(nil))}
+}
+
+// OwnItemSince is when the own-item rule became an error for new questions.
+const OwnItemSince = "2026-12-15"
+
+// ruleOwnItem: an order's text names none of its items. A text that names one („…като започнеш от новолунието:“ with
+// Новолуние an item) gives that item its place, first or last, for nothing: the player orders three, and the reveal
+// shows a given item as if it were found. Anchor the order on what isn't among its items („…след новолунието:“ with
+// the four phases after it), or ask it plainly. An item is named when every word of it is in the text (a long word by
+// its stem, as answer-word matches it; a short one, a number, whole): a word of the theme an item shares with the text
+// („Подреди планинските вериги…“ with Скалистите планини, „…тези риби…“ with Риба меч) names none of them. A text that
+// names two or more items names the series they belong to („Кога излизат тези филми за Роки Балбоа?“ with „Роки 2“ and
+// „Роки Балбоа“), not one of them: it gives none a place.
+func ruleOwnItem(q Question) []string {
+	o, ok := q.(*Order)
+	if !ok {
+		return nil
+	}
+	text := map[string]bool{}
+	for _, t := range itemWords(o.Text) {
+		text[t] = true
+	}
+	var named []string
+	for _, it := range o.Items {
+		words := itemWords(it.Text)
+		if len(words) > 0 && !slices.ContainsFunc(words, func(w string) bool { return !text[w] }) {
+			named = append(named, it.Text)
+		}
+	}
+	if len(named) != 1 {
+		return nil
+	}
+	return []string{fmt.Sprintf("the text names the item %s: it gives that item its place", named[0])}
+}
+
+// itemWords are the words own-item matches: a word's stem, or a short word or a number whole; a word of one or two
+// small letters (в, на, и) is left out, as a text's grammar rather than its subject.
+func itemWords(s string) []string {
+	var out []string
+	for _, w := range strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if st := stem(w); st != "" {
+			out = append(out, st)
+		} else if utf8.RuneCountInString(w) >= 3 || strings.ToLower(w) != w || unicode.IsDigit([]rune(w)[0]) {
+			out = append(out, strings.ToLower(w))
+		}
+	}
+	return out
 }
