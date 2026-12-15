@@ -119,6 +119,8 @@ test("a duel's card and its questions are accessible", async ({ page }) => {
   const duel = {
     id: 1,
     state: "won",
+    friendId: 2,
+    record: { won: 4, lost: 3, drawn: 1 },
     you: side("Заек 817", "", [1, 1, 0, 1, 1, 2, 1, 1, 1, 1]),
     opponent: side("Мария", "maria", [1, 0, 1, 1, 1, 0, 1, 0, 1, 0]),
     runId: 1,
@@ -138,6 +140,8 @@ test("a duel's card and its questions are accessible", async ({ page }) => {
   await page.goto("/");
   expect((await page.request.post("/api/guest", { data: {} })).ok()).toBe(true);
   await page.route("**/api/duels", (r) => r.fulfill({ json: { yours: [], theirs: [], played: [duel] } }));
+  await page.route("**/api/duels/1", (r) => r.fulfill({ json: { duel } }));
+  await page.route("**/api/me/news", (r) => r.fulfill({ json: {} }));
   await page.route("**/api/runs/1/review", (r) =>
     r.fulfill({ json: { questions: [asked(0, true), asked(1, false)] } }),
   );
@@ -157,10 +161,12 @@ test("a duel's card and its questions are accessible", async ({ page }) => {
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 
-  // Its questions in their dialog, each with how it went for the two, its answers and its fact: a button over the
-  // card, named for them; no name a link on a played card.
-  await expect(card.getByRole("link")).toHaveCount(0);
-  await card.getByRole("button", { name: "Въпросите от дуела с Мария" }).click();
+  await card.getByRole("link", { name: "Виж дуела с Мария" }).click();
+  await expect(page.getByRole("heading", { name: "Победа!" })).toBeVisible();
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+  const result = await new AxeBuilder({ page }).analyze();
+  expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  await page.getByRole("button", { name: "Виж въпросите" }).click();
   const sheet = page.locator("dialog.review-sheet");
   await expect(sheet.locator(".reviewed")).toHaveCount(2);
   await expect(sheet.locator(".duel-q-side")).toHaveCount(4);

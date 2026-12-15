@@ -98,9 +98,7 @@ function page(wide: () => boolean): Child {
   // lands once (duelcards.ts), with what its game brought under it, asked for once (game/news.ts: it marks the game
   // as told). One that isn't among those listed (older than the last ten) is asked for by itself.
   const named = Number(asked.get("duel")) || 0;
-  // Come back to (or come to from a duel's game, which asked for them as it ended: screens/duel.ts), the page as it
-  // was last shown, at once, the duel named first in its group, and anew in place where it has changed (api.ts,
-  // lastOf).
+  // Show the last lists at once, the named duel first, then update in place (api.ts, lastOf).
   const data = signal<Friends | null>(lastOf<Friends>("/api/friends") ?? null);
   const duels = signal<Duels | null>(lastOf<Duels>("/api/duels") ?? null);
   const had = duels.peek();
