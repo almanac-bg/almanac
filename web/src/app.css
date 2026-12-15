@@ -1703,14 +1703,24 @@
     background: var(--ink);
   }
 
+  /* Larger and thicker by a transform alone: the head is the same height and width at every second, so the question
+     and its answers under it never move as the time runs low. */
+  .secs,
+  .track {
+    transition: transform 200ms ease;
+  }
+
+  .secs {
+    transform-origin: right center;
+  }
+
   .timer:is(.soon, .low) .secs {
     color: var(--ink);
-    font-size: 1.125rem;
+    transform: scale(1.125);
   }
 
   .timer.low .track {
-    height: 8px;
-    border-radius: 4px;
+    transform: scaleY(1.333);
   }
 
   .timer.stopped .time-bar {
@@ -7343,15 +7353,9 @@
       line-height: 1.25rem;
     }
 
-    /* Keep the answer rows at the foot, even with two lines of text. On tall phones give the
-       question some of the spare space and split the rest above and below it. */
+    /* Keep the answer rows at the foot, even with two lines of text. The question stays right under the head whatever
+       its kind: the spare room of a tall phone is between it and the answers, never over it. */
     @media (min-height: 47.5rem) {
-      .run-question:not(.answered):has(.choices, .tf-options):not(:has(> .picture)) > .q-leaf {
-        flex-grow: 0.5;
-        margin-top: auto;
-        align-content: center;
-      }
-
       .run-question:not(.answered) .choices > .option {
         --row: clamp(3.75rem, 8.5dvh, 4.75rem);
         padding-block: 4px;

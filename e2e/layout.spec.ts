@@ -46,7 +46,7 @@ for (const [width, height] of [
   [360, 760],
   [390, 844],
 ] as const) {
-  test(`a tall phone keeps answer buttons in place across consecutive questions at ${width}×${height}`, async ({
+  test(`a tall phone keeps the question at the top and the answers in place, question after question, at ${width}×${height}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -58,6 +58,7 @@ for (const [width, height] of [
     await page.getByRole("button", { name: "Продължи", exact: true }).click();
     await page.getByRole("button", { name: "Веднага" }).click();
     const positions = new Map<number, number[]>();
+    let sheetTop: number | undefined;
     for (const [index, id] of ids.entries()) {
       await expect(page.locator(".question-head")).toContainText(`${index + 1} от ${ids.length}`);
       const options = page.locator(".answering :is(.choices, .tf-options) > .option");
@@ -73,10 +74,10 @@ for (const [width, height] of [
       if (!positions.has(rows.length)) positions.set(rows.length, tops);
       expect(tops, id).toEqual(positions.get(rows.length));
       expect(rows.at(-1)?.bottom, id).toBe(height - 16);
-      if (id === "nat-017" || id === "spo-025") {
-        const end = await page.locator(".q-leaf").evaluate((el) => el.getBoundingClientRect().bottom);
-        expect(end, id).toBeGreaterThan(height / 2);
-      }
+      // The question's sheet right under the head on every question, never moved down into the spare room.
+      const top = await page.locator(".q-leaf").evaluate((el) => Math.round(el.getBoundingClientRect().top));
+      sheetTop ??= top;
+      expect(top, `${id}: its sheet's top`).toBe(sheetTop);
       await answer(page);
       await moveOn(page);
     }
