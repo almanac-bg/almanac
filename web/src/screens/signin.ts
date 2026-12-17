@@ -54,6 +54,7 @@ export function signInPage(): Child {
     "section",
     { class: "screen narrow" },
     h("div", { class: "intro" }, back(from, "Назад"), h("h1", null, "Влез в профила си")),
+    arena ? h("p", { class: "lead" }, "За игра в Арена ти трябва профил с потвърден имейл.") : null,
     signIn({
       form: "signin",
       focus: true,
@@ -93,6 +94,11 @@ export function signIn({
   const digits = signal(was?.digits ?? 6);
   const busy = signal(false);
   const error = signal("");
+  const invalid = signal(false);
+  const clearError = () => {
+    invalid.set(false);
+    error.set("");
+  };
   // The code sent can't be used any more (its tries used up, or its time): a new one is the way on.
   const dead = signal(false);
   // The seconds until another code may go (account.CodeEvery), counted down beside „прати нов код“.
@@ -112,28 +118,40 @@ export function signIn({
   if (was) countDown(Math.max(0, Math.ceil((was.again - Date.now()) / 1000)));
 
   const run = async (fn: () => Promise<void>) => {
+    if (busy.peek()) return;
     busy.set(true);
-    error.set("");
+    clearError();
     try {
       await fn();
     } catch (err) {
       const e = err as ApiError;
       error.set(e.message);
-      if (e.code === "code_tries" || e.code === "code_expired") dead.set(true);
+      if (e.code === "code_tries" || e.code === "code_expired") {
+        invalid.set(true);
+        dead.set(true);
+      } else if (e.code === "bad_code" || e.code === "bad_email") {
+        invalid.set(true);
+        const field = sent.peek() ? codeField : emailField;
+        field?.focus();
+        field?.select();
+      }
     } finally {
       busy.set(false);
     }
   };
   const send = () =>
     run(async () => {
-      const r = await api<{ again?: number; digits?: number }>("POST", "/api/auth/code", { email: email.peek() });
+      const address = email.peek().trim();
+      const r = await api<{ again?: number; digits?: number }>("POST", "/api/auth/code", { email: address });
+      email.set(address);
       countDown(r.again ?? 60);
       digits.set(r.digits ?? 6);
       code.set("");
       dead.set(false);
-      sent.set(true);
+      if (sent.peek()) queueMicrotask(() => codeField?.focus());
+      else sent.set(true);
       keepSent({
-        email: email.peek(),
+        email: address,
         digits: digits.peek(),
         at: Date.now(),
         again: Date.now() + (r.again ?? 60) * 1000,
@@ -141,9 +159,10 @@ export function signIn({
       });
     });
 
-  const errorLine = () => error() && h("p", { class: "bad", role: "alert" }, error());
+  const errorLine = () => error() && h("p", { class: "bad", role: "alert", ref: inSight }, error());
   // What's missing, said the game's way in the error line (not the browser's bubble), and the field it's about.
   const missing = (words: string, field?: HTMLInputElement) => {
+    invalid.set(true);
     error.set(words);
     field?.focus();
   };
@@ -161,6 +180,7 @@ export function signIn({
           ref: inSight,
           onsubmit: (e: SubmitEvent) => {
             e.preventDefault();
+            if (busy.peek() || dead.peek()) return;
             if (code.peek().length !== digits.peek()) return missing(`Кодът е от ${digits.peek()} цифри.`, codeField);
             run(async () => {
               const r = await api<{ user: User; avatar?: string; daysLeft?: number }>("POST", "/api/auth/verify", {
@@ -187,12 +207,17 @@ export function signIn({
             class: () => (digits() > 6 ? "code long" : "code"),
             inputmode: "numeric",
             autocomplete: "one-time-code",
+            placeholder: () => `${digits()} цифри`,
+            readonly: busy,
+            disabled: dead,
+            "aria-invalid": invalid,
             value: code,
             // Only the digits, however it was typed or pasted (a long code comes in fours, with spaces).
             oninput: (e: Event) => {
               const el = e.target as HTMLInputElement;
               el.value = el.value.replace(/\D/g, "").slice(0, digits.peek());
               code.set(el.value);
+              clearError();
             },
             ref: (el) => {
               codeField = el as HTMLInputElement;
@@ -227,9 +252,14 @@ export function signIn({
             {
               type: "button",
               class: "link",
+              disabled: busy,
               onclick: () => {
                 keepSent(null);
+                clearError();
+                dead.set(false);
+                code.set("");
                 sent.set(false);
+                emailField?.focus();
               },
             },
             "Смени имейла",
@@ -254,10 +284,12 @@ export function signIn({
           h("input", {
             type: "email",
             autocomplete: "email",
+            readonly: busy,
+            "aria-invalid": invalid,
             value: email.peek(),
             oninput: (e: Event) => {
               email.set((e.target as HTMLInputElement).value);
-              error.set("");
+              clearError();
             },
             ref: (el) => {
               emailField = el as HTMLInputElement;

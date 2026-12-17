@@ -17,11 +17,11 @@
 import * as feel from "../feel.ts";
 import { hands, reviewSheet } from "../game/results.ts";
 import type { Reviewed } from "../game/types.ts";
-import { api, errorText } from "../lib/api.ts";
+import { api } from "../lib/api.ts";
 import { type Child, h, signal } from "../lib/dom.ts";
 import type { SoundName } from "../lib/sound.ts";
 import { endedWords, leftWords, pointsWords, withWord } from "../lib/words.ts";
-import { avatar, formatNumber, type Look, mini, nameWords, pointsOf, sheet } from "../ui.ts";
+import { avatar, failure, formatNumber, type Look, loading, mini, nameWords, pointsOf, sheet } from "../ui.ts";
 import type { DuelMark, Duels, DuelView, PlayedPage, Side } from "./duel.ts";
 
 /** How many questions a duel has. */
@@ -251,14 +251,19 @@ function duelCard(d: DuelView, top = false): Child {
  * („Страница 2 от 4“), each off at its end. */
 function allPlayed(): void {
   const page = signal<PlayedPage | null>(null);
-  const error = signal("");
+  const error = signal<{ err: unknown; n: number } | null>(null);
+  const busy = signal(false);
   const load = async (n: number) => {
-    error.set("");
+    if (busy.peek()) return;
+    busy.set(true);
+    error.set(null);
     try {
       page.set(await api<PlayedPage>("GET", `/api/duels/played?page=${n}`));
       box.querySelector(".sheet-panel")?.scrollTo({ top: 0 });
     } catch (err) {
-      error.set(errorText(err));
+      error.set({ err, n });
+    } finally {
+      busy.set(false);
     }
   };
   const go = (step: number) => () => {
@@ -267,23 +272,29 @@ function allPlayed(): void {
   };
   const box = sheet({ class: "duels-all", title: "Завършени дуели" }, () => () => {
     const p = page();
-    if (!p) return error() ? h("p", { class: "bad", role: "alert" }, error()) : h("p", { class: "muted" }, "…");
+    const failed = error();
+    const retry = failed && failure(failed.err, () => load(failed.n), null);
+    if (!p) return retry ?? loading();
     return [
       h(
         "ul",
         { class: "duel-cards" },
         p.duels.map((v) => duelCard(shown(v))),
       ),
-      error() ? h("p", { class: "bad", role: "alert" }, error()) : null,
+      retry,
       p.pages > 1
         ? h(
             "nav",
             { class: "pages", "aria-label": "Страници" },
-            h("button", { class: "btn inline", type: "button", disabled: p.page <= 1, onclick: go(-1) }, "По-нови"),
+            h(
+              "button",
+              { class: "btn inline", type: "button", disabled: () => busy() || p.page <= 1, onclick: go(-1) },
+              "По-нови",
+            ),
             h("span", { class: "pages-at" }, `Страница ${formatNumber(p.page)}\u00a0от\u00a0${formatNumber(p.pages)}`),
             h(
               "button",
-              { class: "btn inline", type: "button", disabled: p.page >= p.pages, onclick: go(1) },
+              { class: "btn inline", type: "button", disabled: () => busy() || p.page >= p.pages, onclick: go(1) },
               "По-стари",
             ),
           )

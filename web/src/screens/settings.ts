@@ -102,38 +102,57 @@ function nameForm(): Child {
   let form: HTMLFormElement | null = null;
   let nameField: HTMLInputElement | undefined;
   let tagField: HTMLInputElement | undefined;
+  let queued = false;
   // A name or tag changed and not saved yet.
   const changed = () => {
     const u = user.peek();
     return !!u && (name.peek().trim() !== u.name || tag.peek().trim() !== u.tag);
   };
   // What's typed is the news now: the last answer's words („Запазено.“, or why not) go with the first key.
-  const typed = (to: (v: string) => void) => (e: Event) => {
-    to((e.target as HTMLInputElement).value);
+  const typed = (field: Signal<string>) => (e: Event) => {
+    const el = e.target as HTMLInputElement;
+    // The @ is already beside the field. A full tag copied from a profile fits too.
+    if (field === tag && el.value.startsWith("@")) el.value = el.value.slice(1);
+    field.set(el.value);
     note.set(null);
   };
   const save = async () => {
+    if (busy.peek()) {
+      queued = true;
+      return;
+    }
+    const owner = user.peek()?.id;
+    if (!owner) return;
+    const fields = { name: name.peek(), tag: tag.peek() };
+    const edited = () => fields.name !== name.peek() || fields.tag !== tag.peek();
     busy.set(true);
     note.set(null);
     try {
-      const r = await api<{ user: User }>("PATCH", "/api/me", { name: name.peek(), tag: tag.peek() });
+      const r = await api<{ user: User }>("PATCH", "/api/me", fields);
+      if (user.peek()?.id !== owner) return;
       user.set(r.user);
+      if (edited()) return;
       name.set(r.user.name);
       tag.set(r.user.tag);
       note.set({ text: "Запазено." });
     } catch (err) {
+      if (user.peek()?.id !== owner || edited()) return;
       // Why not, in the server's words (the rule, said the same everywhere), and the field it's about, to change.
       note.set({ text: errorText(err), bad: true });
       const code = (err as ApiError).code ?? "";
       (code === "bad_tag" || code === "tag_taken" ? tagField : code.endsWith("_name") ? nameField : undefined)?.focus();
     } finally {
       busy.set(false);
+      if (queued) {
+        queued = false;
+        if (user.peek()?.id === owner && edited() && changed()) void save();
+      }
     }
   };
   // Saved as the form is left, and as the screen is: a name changed is never dropped by going elsewhere (one the
   // server refuses isn't saved, and nothing else with it).
   const saveIfChanged = () => {
-    if (!busy.peek() && changed()) save();
+    if (busy.peek() || changed()) void save();
   };
   onCleanup(saveIfChanged);
   return h(
@@ -145,7 +164,7 @@ function nameForm(): Child {
       },
       onsubmit: (e: SubmitEvent) => {
         e.preventDefault();
-        if (!busy.peek()) save();
+        void save();
       },
       onfocusout: (e: FocusEvent) => {
         // Not while moving between the form's own fields and its button.
@@ -167,7 +186,7 @@ function nameForm(): Child {
         // Room past the rule's 30, so that a longer name is refused in words (the server's), never cut short and saved.
         maxlength: 60,
         value: name,
-        oninput: typed(name.set),
+        oninput: typed(name),
       }),
       // Seen by everyone (the boards, a duel, a link's preview): no more than a player means to show.
       h(
@@ -191,19 +210,19 @@ function nameForm(): Child {
           autocomplete: "username",
           autocapitalize: "none",
           spellcheck: false,
-          maxlength: 20,
+          maxlength: 60,
           value: tag,
           ref: (el) => {
             tagField = el as HTMLInputElement;
           },
-          oninput: typed(tag.set),
+          oninput: typed(tag),
         }),
       ),
       // One player's only, but never private: it's on their page for anyone to see (account.NormalTag's rule after).
       h(
         "small",
         { class: "muted", id: "tag-how" },
-        "Вижда се в профила ти и по него те намират приятелите ти. Избери име от 3 до 20 знака с латински букви, цифри, точки и долни черти. Започни с буква.",
+        "Вижда се в профила ти. Използвай от 3 до 20 знака с латински букви, цифри, точки и долни черти. Започни с буква. Избягвай две точки поред или точка накрая.",
       ),
     ),
     h("button", { class: "btn", disabled: busy }, "Запази"),
@@ -480,6 +499,7 @@ function reminders(): Child {
 /** Deleting the profile: everything goes, after a second, explicit yes. */
 function deleteAccount(): Child {
   const asking = signal(false);
+  const busy = signal(false);
   const error = signal("");
   return () =>
     asking()
@@ -495,7 +515,11 @@ function deleteAccount(): Child {
             "button",
             {
               class: "btn danger",
+              disabled: busy,
               onclick: async () => {
+                if (busy.peek()) return;
+                busy.set(true);
+                error.set("");
                 try {
                   // This browser's notifications go too: kept, they'd come back to whoever plays here next, unasked
                   // (pushOn tells the server of them again). The server forgets them with the player.
@@ -507,13 +531,26 @@ function deleteAccount(): Child {
                   go("/", true);
                 } catch (err) {
                   error.set(errorText(err));
+                } finally {
+                  busy.set(false);
                 }
               },
             },
             "Изтрий профила",
           ),
-          h("button", { class: "link tap", onclick: () => asking.set(false) }, "Отказ"),
-          error() && h("p", { class: "bad", role: "alert" }, error()),
+          h(
+            "button",
+            {
+              class: "link tap",
+              disabled: busy,
+              onclick: () => {
+                asking.set(false);
+                error.set("");
+              },
+            },
+            "Отказ",
+          ),
+          () => error() && h("p", { class: "bad", role: "alert" }, error()),
         )
       : h("button", { class: "link tap danger", onclick: () => asking.set(true) }, "Изтрий профила");
 }

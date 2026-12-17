@@ -8,6 +8,74 @@ async function becomeGuest(page: Page) {
   await expect(page.locator(".question-head")).toContainText("1 от 10"); // playing made a guest
 }
 
+test("a code stays with the address it was sent to and changing the address clears its errors", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route("**/api/auth/code", async (r) => {
+    if (r.request().postDataJSON().email === "not-an-email") return r.continue();
+    await held;
+    await r.fulfill({ json: { digits: 6, again: 60 } });
+  });
+  await page.goto("/signin");
+  const email = page.getByLabel("Имейл");
+  await email.fill("not-an-email");
+  await email.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("Провери дали имейл адресът е изписан правилно.");
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  await email.fill("address@example.com");
+  await expect(email).toHaveAttribute("aria-invalid", "false");
+  await page.getByRole("button", { name: "Прати ми код" }).click();
+  await expect(email).not.toBeEditable();
+  release();
+  await expect(page.getByText(/Пратихме код на address/)).toBeVisible();
+  const code = page.getByLabel("Код");
+  await expect(code).toHaveAttribute("placeholder", "6 цифри");
+  await code.fill("12");
+  await code.press("Enter");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await code.fill("123");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await code.press("Enter");
+  await page.getByRole("button", { name: "Смени имейла" }).click();
+  await expect(email).toBeFocused();
+  await expect(email).toHaveValue("address@example.com");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a pasted full-length tag and edits during a save are kept", async ({ page }, info) => {
+  await page.request.post("/api/guest");
+  await page.goto("/settings");
+  const tag = page.getByLabel("Потребителско име", { exact: true });
+  const id = `tag_${info.project.name.slice(0, 3)}${Date.now()}`;
+  expect(id.length).toBe(20);
+  await tag.fill(`@${id}`);
+  await expect(tag).toHaveValue(id);
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route("**/api/me", async (r) => {
+    if (r.request().method() !== "PATCH") return r.continue();
+    const response = await r.fetch();
+    await held;
+    await r.fulfill({ response });
+  });
+  const save = page.getByRole("button", { name: "Запази", exact: true });
+  await save.click();
+  await expect(save).toBeDisabled();
+  const name = page.getByLabel("Име", { exact: true });
+  const next = own("Васил");
+  await name.fill(next);
+  await name.blur();
+  release();
+  await expect(page.getByText("Запазено.", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(name).toHaveValue(next);
+  await expect(tag).toHaveValue(id);
+});
+
 test("a guest keeps their game with a code by email, and can sign out", async ({ page }, info) => {
   const email = `player-${info.project.name}-${Date.now()}@example.com`;
   await becomeGuest(page);
@@ -108,9 +176,11 @@ test("a code tried too often is dead, and a new one goes at once", async ({ page
   await page.getByLabel("Код").fill(wrong);
   await page.getByRole("button", { name: "Потвърди" }).click();
   await expect(page.getByRole("alert")).toHaveText("Твърде много опити. Поискай нов код.");
+  await expect(page.getByLabel("Код")).toBeDisabled();
   // The way on is a new code, not a minute's wait.
   await page.getByRole("button", { name: "Прати нов код" }).click();
   await expect(page.getByRole("button", { name: "Потвърди" })).toBeVisible();
+  await expect(page.getByLabel("Код")).toBeFocused();
   await expect.poll(() => mailedCode(email)).not.toBe(first);
   await page.getByLabel("Код").fill(mailedCode(email));
   await page.getByRole("button", { name: "Потвърди" }).click();

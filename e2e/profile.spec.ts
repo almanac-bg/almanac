@@ -1,6 +1,37 @@
 import { daysPlayed, playedBefore, playRun, ranked, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
+test("a temporary failure opening a player can be retried and does not claim their profile is missing", async ({
+  page,
+}) => {
+  await page.route("**/api/players/reader", (route) =>
+    route.fulfill({ json: { name: "Теодора", tag: "reader", ranks: [], avatar: "fox" } }),
+  );
+  await page.route(
+    "**/api/players/reader",
+    (route) => route.fulfill({ status: 503, json: { message: "Опитай отново." } }),
+    { times: 1 },
+  );
+  await page.goto("/players/reader");
+  await expect(page.getByRole("alert")).toHaveText("Опитай отново.");
+  await expect(page.getByText("Няма такъв профил")).toHaveCount(0);
+  await page.getByRole("button", { name: "Опитай пак" }).click();
+  await expect(page.locator(".me-tag")).toHaveText("@reader");
+});
+
+test("missing seals on a slow connection can be fetched again from Профил", async ({ page }) => {
+  await page.goto("/");
+  await ranked(page, 3);
+  await page.route("**/api/players/*", (r) => r.fulfill({ status: 503, json: { message: "Опитай отново." } }), {
+    times: 1,
+  });
+  await page.goto("/me");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.getByRole("button", { name: "Опитай пак" }).click();
+  await expect(page.locator(".me-seals .seal-row")).toHaveCount(10);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("Профил: one list of seals, never chosen, none on the avatar; only animals as avatars", async ({ page }) => {
   await page.goto("/");
   // Every chapter at Тетрадка: music with the most ink, history next, the rest at the rank's first (15).

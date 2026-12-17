@@ -653,6 +653,7 @@ func TestReportsAndTheAdminPage(t *testing.T) {
 	}
 	_, main := at("/admin")
 	for _, part := range []string{"По дни", "След 30 дни", `<td>` + short(g.srv.game.Today()) + `</td>`, "Играчи",
+		`tabindex="0" role="region" aria-label="Статистика по дни"`,
 		`href="/admin/questions"`} {
 		if !strings.Contains(main, part) {
 			t.Fatalf("the admin page has no %q", part)

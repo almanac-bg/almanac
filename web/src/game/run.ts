@@ -26,6 +26,7 @@ import {
   filed,
   glyph,
   leaf,
+  loading,
   pictureCredit,
   type VerdictKind,
   verdict,
@@ -306,7 +307,7 @@ export function getReady(what: string, start: () => void, cancel: () => void): C
  * game keeps the whole screen meanwhile (playingWhile), and gives it back if what shows next isn't the game. */
 export function starting(): Child {
   playingWhile();
-  return h("p", { class: "muted" }, "…");
+  return loading();
 }
 
 /** A game come to without a tap (a reload, back or forward, a link from outside): nothing starts by itself. What it is
@@ -425,19 +426,25 @@ export function guardLeaving(
   const going = signal(false);
   const now = computed(costs);
   let proceed: (() => void) | null = null;
-  const stay = h("button", { class: "btn primary", type: "button", onclick: () => keep() }, "Остани");
+  let origin: HTMLElement | null = null;
+  const stay = h("button", { class: "btn primary", type: "button", disabled: going, onclick: () => keep() }, "Остани");
   onCleanup(
     beforeLeaving((on) => {
       if (!now()) return false;
+      if (!asking.peek()) origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       proceed = on;
       asking.set(true);
-      requestAnimationFrame(() => stay.focus({ preventScroll: true }));
+      requestAnimationFrame(() => {
+        if (asking.peek()) stay.focus({ preventScroll: true });
+      });
       return true;
     }),
   );
   const keep = () => {
+    if (going.peek()) return;
     proceed = null;
     asking.set(false);
+    origin?.focus({ preventScroll: true });
   };
   const go = async () => {
     const on = proceed;
@@ -446,6 +453,9 @@ export function guardLeaving(
     await leave(on);
   };
   const shown = () => asking() && (now() || going());
+  const exit = h("button", { class: "btn", type: "button", disabled: going, onclick: go }, () =>
+    going() ? "Излизане…" : "Излез",
+  );
   const layer = h(
     "div",
     { class: "leave-layer", hidden: () => !shown() },
@@ -453,24 +463,24 @@ export function guardLeaving(
       "div",
       { class: "card leave-ask", role: "alertdialog", "aria-modal": "true", "aria-label": "Излизане от играта" },
       h("p", { class: "leave-text" }, text),
-      h(
-        "div",
-        { class: "leave-actions" },
-        stay,
-        h("button", { class: "btn", type: "button", disabled: going, onclick: go }, "Излез"),
-      ),
+      h("div", { class: "leave-actions" }, stay, exit),
     ),
   );
   // While it asks, keys are the ask's alone: the question's own (1–4, a number's digits and Enter: questions.ts, on the
-  // document) never hear them, so Enter on „Остани“ stays and answers nothing behind it. A key from outside the ask
-  // (Tab took the focus past „Излез“) only brings the focus back to „Остани“. Esc goes on, to close it.
+  // document) never hear them. Both directions of Tab cycle between the two actions. Esc closes the ask.
   listen(
     document,
     "keydown",
     (e: KeyboardEvent) => {
       if (!shown() || e.key === "Escape") return;
       e.stopImmediatePropagation();
-      if (layer.contains(e.target as Node) || e.metaKey || e.ctrlKey || e.altKey) return; // the browser's own keys pass
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "Tab") {
+        e.preventDefault();
+        (e.target === stay && !exit.disabled ? exit : stay).focus({ preventScroll: true });
+        return;
+      }
+      if (layer.contains(e.target as Node)) return;
       e.preventDefault();
       stay.focus({ preventScroll: true });
     },

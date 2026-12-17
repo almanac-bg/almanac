@@ -76,25 +76,34 @@ test("while it asks, keys are the ask's: none answers the question behind it, of
 
   // A number half typed, then Esc, then Enter on „Остани“: it stays, and the number is still there to send.
   await expect(page.locator(".question-head")).toContainText("1 от 3");
-  await page.keyboard.type("42");
+  const four = page.locator(".keypad").getByRole("button", { name: "4", exact: true });
+  await four.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".number .typed")).toHaveText("4");
+  await page.keyboard.type("2");
+  await expect(page.locator(".number .typed")).toHaveText("42");
   await page.keyboard.press("Escape");
   await expect(page.getByText(over)).toBeVisible();
   await expect(stay).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByText(over)).toBeHidden();
   await unanswered(1);
-  // Tab past „Излез“, out of the ask, then Enter: nothing behind it is pressed, and the focus is back on „Остани“.
-  await page.keyboard.press("Escape");
-  await expect(stay).toBeFocused();
-  const inAsk = () => page.evaluate(() => !!document.activeElement?.closest(".leave-ask"));
-  for (let i = 0; i < 3 && (await inAsk()); i++) await page.keyboard.press("Tab"); // WebKit's Tab skips buttons
-  expect(await inAsk()).toBe(false);
+  await expect(four).toBeFocused();
+  // Tab and Shift+Tab stay in the ask. Enter on the arrow out opens it, never sends the number.
+  await page.locator(".game-leave").focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByText(over)).toBeVisible();
   await expect(stay).toBeFocused();
+  for (const key of ["Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    await expect(page.getByRole("button", { name: "Излез", exact: true })).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(stay).toBeFocused();
+  }
   await unanswered(1);
   await page.keyboard.press("Escape");
   await expect(page.getByText(over)).toBeHidden();
+  await expect(page.locator(".game-leave")).toBeFocused();
+  await page.locator(".game-leave").blur();
   await page.keyboard.press("Enter");
   await expect(page.locator(".verdict")).toBeVisible();
   expect(sent).toHaveLength(1);

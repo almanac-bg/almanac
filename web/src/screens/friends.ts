@@ -7,7 +7,7 @@
 
 import { news } from "../game/news.ts";
 import { shareWordsOut } from "../game/share.ts";
-import { api, errorText, lastOf, setIfNew } from "../lib/api.ts";
+import { type ApiError, api, errorText, lastOf, setIfNew } from "../lib/api.ts";
 import { type Child, h, lifetime, onCleanup, type Signal, signal, when } from "../lib/dom.ts";
 import { go, title } from "../lib/router.ts";
 import { withWord } from "../lib/words.ts";
@@ -18,6 +18,7 @@ import {
   formatNumber,
   inSight,
   type Look,
+  loading,
   nameWords,
   playerRow,
   profileHref,
@@ -122,11 +123,13 @@ function page(wide: () => boolean): Child {
 
   // The page gone, an answer still on its way does nothing (news marks what it brings as told).
   const life = lifetime();
+  let latest = 0;
   const load = async () => {
     if (!user.peek()) return;
+    const request = ++latest;
     try {
       const [f, d] = await Promise.all([api<Friends>("GET", "/api/friends"), api<Duels>("GET", "/api/duels")]);
-      if (life.aborted) return;
+      if (life.aborted || request !== latest) return;
       if (named) {
         const first =
           [...d.yours, ...d.theirs, ...d.played].find((o) => o.id === named) ??
@@ -135,7 +138,7 @@ function page(wide: () => boolean): Child {
             (r) => r.duel,
             () => null,
           ));
-        if (life.aborted) return;
+        if (life.aborted || request !== latest) return;
         if (first?.runId && first.state !== "yours" && !brought) brought = news(first.runId);
         top.set(first);
       }
@@ -147,7 +150,7 @@ function page(wide: () => boolean): Child {
       if (f.accepted && !yes.peek()) yes.set(acceptedLine(f.accepted));
     } catch (err) {
       // A look again that failed, with the list on the screen, waits for the next one quietly.
-      if (!data.peek()) failed.set(err);
+      if (!life.aborted && request === latest && !data.peek()) failed.set(err);
     }
   };
   load();
@@ -158,13 +161,18 @@ function page(wide: () => boolean): Child {
   }, 15_000);
   onCleanup(() => clearInterval(every));
 
+  const acting = signal(false);
   const act = async (fn: () => Promise<unknown>, at: "list" | "sent" = "list") => {
+    if (acting.peek()) return;
+    acting.set(true);
     error.set("");
     errorAt.set(at);
     try {
       await fn();
     } catch (err) {
       error.set(errorText(err));
+    } finally {
+      acting.set(false);
     }
   };
   // A friend removed, once the player says so on a sheet over the page: at once, the duels open between them ending
@@ -205,7 +213,7 @@ function page(wide: () => boolean): Child {
   const challenge = (f: Friend) =>
     act(async () => {
       const d = await startDuel(f.id);
-      if (d) go(`/duel/${d.id}`);
+      if (d && !life.aborted) go(`/duel/${d.id}`);
     });
   // Made once: what it says after a request stays while the list around it is drawn again.
   const adder = addFriend(load);
@@ -216,7 +224,7 @@ function page(wide: () => boolean): Child {
     return d ? duelGroup(which, d, top(), brought, sight) : null;
   };
 
-  // A player's lists not here yet (the first open, a notification's tap on a slow line): „…“, then the page whole,
+  // A player's lists not here yet (the first open, a notification's tap on a slow line): a wait, then the page whole,
   // not the friends' heading alone, pushed down as the requests and duels come above it. A new visitor's page (no
   // player: nothing to ask for) and a failure are drawn at once.
   return when(
@@ -230,7 +238,7 @@ function page(wide: () => boolean): Child {
         ],
         () => [invitations(), group("open"), friendsList(), adding(), group("sent"), group("played")],
       ),
-    () => h("p", { class: "muted" }, "…"),
+    () => loading(),
   );
 
   /** The right page of a big screen with no duel on it yet: what a duel is, and where one starts, in place of an
@@ -246,7 +254,7 @@ function page(wide: () => boolean): Child {
         h(
           "p",
           { class: "muted" },
-          "Още нямаш дуели. Дуелът е десет въпроса с приятел и всеки играе, когато може. Започва се от бутона „Дуел“ до името на приятеля.",
+          "Още нямаш дуели. Избери „Дуел“ до името на приятел. Тук ще виждаш поканите и резултатите ви.",
         ),
       );
     };
@@ -275,8 +283,8 @@ function page(wide: () => boolean): Child {
           h(
             "div",
             { class: "invitation-actions" },
-            h("button", { class: "btn inline", type: "button", onclick: () => accept(r) }, "Приеми"),
-            h("button", { class: "link tap", type: "button", onclick: () => drop(r) }, "Откажи"),
+            h("button", { class: "btn inline", type: "button", disabled: acting, onclick: () => accept(r) }, "Приеми"),
+            h("button", { class: "link tap", type: "button", disabled: acting, onclick: () => drop(r) }, "Откажи"),
           ),
         ),
       );
@@ -335,10 +343,12 @@ function page(wide: () => boolean): Child {
                   {
                     class: "btn",
                     type: "button",
+                    disabled: acting,
                     onclick: () =>
                       act(async () => {
                         await player();
                         await load();
+                        if (!life.aborted) adder.focus();
                       }),
                   },
                   "Добави приятел",
@@ -356,6 +366,7 @@ function page(wide: () => boolean): Child {
                   () => remove(f),
                   () => challenge(f),
                   editing,
+                  acting,
                   d.friends.some((o) => o.id !== f.id && o.name === f.name),
                 ),
               ),
@@ -400,7 +411,11 @@ function page(wide: () => boolean): Child {
                       : r.via
                         ? h("span", null, `Човекът, който ти прати връзката към брой\u00a0${r.via}`)
                         : h("a", { href: profileHref(r.tag ?? "") }, nameWords(r.name ?? "")),
-                    h("button", { class: "link muted tap", type: "button", onclick: () => drop(r, "sent") }, "Отмени"),
+                    h(
+                      "button",
+                      { class: "link muted tap", type: "button", disabled: acting, onclick: () => drop(r, "sent") },
+                      "Отмени",
+                    ),
                   ),
                 ),
               ),
@@ -416,10 +431,10 @@ function page(wide: () => boolean): Child {
  * player's own tag, for a friend to add them by. A request by email is seen only by a player with that address, in
  * the game: no letter goes to it (privacy: one player can't have the game mail a stranger). So it says so, and offers
  * what does bring someone who doesn't play yet: today's issue and the player's username, shared (invite). */
-function addFriend(reload: () => Promise<void>): { form: Child; quiet: () => void } {
+function addFriend(reload: () => Promise<void>) {
   const to = signal("");
   const busy = signal(false);
-  const note = signal<{ text: string; bad?: boolean; invite?: boolean } | null>(null);
+  const note = signal<{ text: string; bad?: boolean; invite?: boolean; play?: boolean } | null>(null);
   // What came of sharing the invitation, said under it.
   const sent = signal("");
   const invite = async () => {
@@ -436,6 +451,7 @@ function addFriend(reload: () => Promise<void>): { form: Child; quiet: () => voi
       class: "add-friend",
       onsubmit: async (e: SubmitEvent) => {
         e.preventDefault();
+        if (busy.peek()) return;
         const who = to.peek().trim();
         // Said the game's way, not in the browser's bubble.
         if (!who) {
@@ -462,7 +478,7 @@ function addFriend(reload: () => Promise<void>): { form: Child; quiet: () => voi
           to.set("");
           await reload();
         } catch (err) {
-          note.set({ text: errorText(err), bad: true });
+          note.set({ text: errorText(err), bad: true, play: (err as ApiError).code === "play_first" });
         } finally {
           busy.set(false);
         }
@@ -474,7 +490,8 @@ function addFriend(reload: () => Promise<void>): { form: Child; quiet: () => voi
       h("input", {
         name: "to",
         "aria-label": "Потребителско име или имейл на приятел",
-        placeholder: "потребителско име или имейл",
+        placeholder: "@име или имейл",
+        readonly: busy,
         autocomplete: "off",
         autocapitalize: "none",
         spellcheck: false,
@@ -502,6 +519,14 @@ function addFriend(reload: () => Promise<void>): { form: Child; quiet: () => voi
       const n = note();
       if (!n) return null;
       const said = h("p", { class: n.bad ? "bad" : "muted", role: n.bad ? "alert" : "status", ref: inSight }, n.text);
+      if (n.play)
+        return h(
+          "div",
+          { class: "stack", ref: inSight },
+          said,
+          h("a", { class: "btn", href: "/" }, "Към днешния брой"),
+          noEmail ? null : h("a", { class: "link tap", href: "/signin" }, "Влез с имейл"),
+        );
       if (!n.invite) return said;
       return [
         said,
@@ -515,7 +540,7 @@ function addFriend(reload: () => Promise<void>): { form: Child; quiet: () => voi
     note.set(null);
     sent.set("");
   };
-  return { form, quiet };
+  return { form, quiet, focus: () => field?.focus() };
 }
 
 /** A friend: their name (with their @username only where another friend has the same name: `same`); under it the
@@ -523,7 +548,14 @@ function addFriend(reload: () => Promise<void>): { form: Child; quiet: () => voi
  * „Още нямате дуели“ before the first: the words the new duel picker had; how they did today is
  * the day's board's); while three duels the player sent wait for them (`full`), a line that says so, and „Дуел“ off
  * until they play one; and „Дуел“, a button, at its end (while changing the list, „Премахни“ instead). */
-function row(f: Friend, remove: () => void, challenge: () => void, editing: () => boolean, same = false): Child {
+function row(
+  f: Friend,
+  remove: () => void,
+  challenge: () => void,
+  editing: () => boolean,
+  acting: () => boolean,
+  same = false,
+): Child {
   const played = f.won + f.lost + f.drawn;
   return playerRow(
     "friend",
@@ -543,13 +575,17 @@ function row(f: Friend, remove: () => void, challenge: () => void, editing: () =
     null,
     () =>
       editing()
-        ? h("button", { class: "link muted tap friend-act", type: "button", onclick: remove }, "Премахни")
+        ? h(
+            "button",
+            { class: "link muted tap friend-act", type: "button", disabled: acting, onclick: remove },
+            "Премахни",
+          )
         : h(
             "button",
             {
               class: "btn inline friend-act",
               type: "button",
-              disabled: !!f.full,
+              disabled: () => !!f.full || acting(),
               "aria-label": `Дуел ${withWord(f.name)}`,
               onclick: challenge,
             },

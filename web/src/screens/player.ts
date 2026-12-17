@@ -4,13 +4,14 @@
 // profileHead, sealsSection). Nothing that's only one's own (Смени, Настройки). One's own, opened by its tag, is Профил: the page goes there (ui.ts, profileHref,
 // links there already).
 
-import { api, errorText } from "../lib/api.ts";
+import { type ApiError, api, errorText } from "../lib/api.ts";
 import { type Child, h, lifetime, signal } from "../lib/dom.ts";
 import { go, title } from "../lib/router.ts";
 import { withWord } from "../lib/words.ts";
 import { checkNews, user } from "../state.ts";
-import { avatar, type ChapterRank, isOwnTag, nameWords, profileHead, sealsSection } from "../ui.ts";
+import { avatar, type ChapterRank, failure, isOwnTag, loading, nameWords, profileHead, sealsSection } from "../ui.ts";
 import { startDuel } from "./duel.ts";
+import { noEmail } from "./signin.ts";
 
 interface Profile {
   name: string;
@@ -33,11 +34,12 @@ export function playerProfile([tag]: string[]): Child {
   }
   title(`@${tag}`);
   const profile = signal<Profile | null>(null);
-  const error = signal("");
+  const error = signal<unknown>(null);
   // The page gone, a profile still on its way does nothing: never Профил in place of the page gone to meanwhile.
   const life = lifetime();
-  const load = () =>
-    api<Profile>("GET", `/api/players/${tag}`).then(
+  const load = () => {
+    error.set(null);
+    return api<Profile>("GET", `/api/players/${tag}`).then(
       (p) => {
         if (life.aborted) return;
         // One's own by another spelling of it (the server's word): Профил too.
@@ -45,19 +47,24 @@ export function playerProfile([tag]: string[]): Child {
         profile.set(p);
         title(p.name);
       },
-      (err) => error.set(errorText(err)),
+      (err) => {
+        if (life.aborted) return;
+        profile.set(null);
+        error.set(err);
+      },
     );
+  };
   load();
   return h("section", { class: "screen me" }, (): Child => {
     const p = profile();
-    if (error() && !p) {
+    const err = error();
+    if (err) {
       return [
-        h("h1", null, "Няма такъв профил"),
-        h("p", { class: "lead" }, error()),
-        h("a", { class: "btn primary", href: "/friends" }, "Към Приятели"),
+        h("h1", null, (err as ApiError).status === 404 ? "Няма такъв профил" : "Профил"),
+        failure(err, load, ["/friends", "Към Приятели"]),
       ];
     }
-    if (!p) return h("p", { class: "muted" }, "…");
+    if (!p) return loading();
     return h(
       "div",
       { class: "me-intro" },
@@ -86,7 +93,16 @@ function tally(n: number, one: string, many: string): Child {
  * friends, the duels between the two (wins and losses as numerals, draws where there are any, or that there are none
  * yet) and „Дуел“, the card's one action; else ask to be friends, or answer their asking. */
 function relation(p: Profile, reload: () => Promise<unknown>): Child {
+  const life = lifetime();
   const busy = signal(false);
+  const needsGame = signal(false);
+  const ways = () =>
+    h(
+      "div",
+      { class: "player-buttons" },
+      h("a", { class: "btn primary", href: "/" }, "Към днешния брой"),
+      noEmail ? null : h("a", { class: "btn", href: "/signin" }, "Влез"),
+    );
   const note = signal<{ text: string; bad?: boolean } | null>(null);
   const act = async (fn: () => Promise<unknown>) => {
     busy.set(true);
@@ -95,6 +111,7 @@ function relation(p: Profile, reload: () => Promise<unknown>): Child {
       await fn();
     } catch (err) {
       note.set({ text: errorText(err), bad: true });
+      if ((err as ApiError).code === "play_first") needsGame.set(true);
     } finally {
       busy.set(false);
     }
@@ -130,7 +147,7 @@ function relation(p: Profile, reload: () => Promise<unknown>): Child {
           "primary",
           async () => {
             const d = await startDuel(id);
-            if (d) go(`/duel/${d.id}`);
+            if (d && !life.aborted) go(`/duel/${d.id}`);
           },
           `Дуел ${withWord(p.name)}`,
         )
@@ -161,11 +178,12 @@ function relation(p: Profile, reload: () => Promise<unknown>): Child {
     // Nobody yet on this device: a request is a player's, never a guest made for the asking (a guest with no game
     // finished is told so by the server).
     kicker = "Приятели";
-    body = line("За да добавяш приятели, първо завърши една игра или влез с имейл.");
-    actions = [
-      h("a", { class: "btn primary", href: "/" }, "Към днешния брой"),
-      h("a", { class: "btn", href: "/signin" }, "Влез"),
-    ];
+    body = line(
+      noEmail
+        ? "За да добавяш приятели, първо завърши една игра."
+        : "За да добавяш приятели, първо завърши една игра или влез с имейл.",
+    );
+    needsGame.set(true);
   } else {
     kicker = "Не сте приятели";
     body = line("Като приятели ще можете да сравнявате резултатите си всеки ден.");
@@ -180,10 +198,11 @@ function relation(p: Profile, reload: () => Promise<unknown>): Child {
     { class: "player-actions" },
     h("h2", { class: "kicker" }, kicker),
     body,
-    actions ? h("div", { class: "player-buttons" }, actions) : null,
+    () => (!needsGame() && actions ? h("div", { class: "player-buttons" }, actions) : null),
     () => {
       const n = note();
       return n && h("p", { class: n.bad ? "bad" : "muted", role: n.bad ? "alert" : "status" }, n.text);
     },
+    () => (needsGame() ? ways() : null),
   );
 }

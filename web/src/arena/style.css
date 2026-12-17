@@ -31,6 +31,7 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  overflow-wrap: anywhere;
   overflow-x: clip;
   transition: background-color 0.9s;
 }
@@ -101,7 +102,7 @@ button {
   cursor: pointer;
 }
 
-button:focus-visible {
+:is(button, a, .chart-plot):focus-visible {
   outline: 3px solid var(--you);
   outline-offset: 3px;
 }
@@ -350,6 +351,9 @@ body[data-heat="win"] .ghost-btn {
 }
 
 .me-lines b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 17px;
 }
 
@@ -361,12 +365,14 @@ body[data-heat="win"] .ghost-btn {
 }
 
 .top-right {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
 .rank-btn {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -891,6 +897,44 @@ body.paged {
   margin-top: 24px;
 }
 
+/* Keep the winner in the middle even while the first few matches fill the board. */
+.pod:only-child {
+  grid-column: 2;
+}
+
+.podium:has(.pod:nth-child(2):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 400px;
+  margin-inline: auto;
+}
+
+.board-message {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.board-message > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--you);
+  font-weight: 800;
+  text-underline-offset: 4px;
+}
+
+.page > .board-message {
+  max-width: 600px;
+}
+
+.board-message .ghost-btn {
+  max-width: 280px;
+}
+
 .pod {
   display: flex;
   flex-direction: column;
@@ -1169,20 +1213,20 @@ body.paged {
 /* the experience line: the note over the point picked, the days under it */
 .chart-plot {
   position: relative;
-  padding-top: 46px;
   touch-action: pan-y;
   cursor: crosshair;
 }
 
 .chart-tip {
-  position: absolute;
-  top: 0;
-  /* its own width: shrunk to the room left of where it starts, it was 8 px wide at the right end, its words outside */
+  position: relative;
   width: max-content;
+  max-width: 100%;
+  min-height: 46px;
   display: grid;
+  align-content: start;
   gap: 5px;
   margin: 0;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 
@@ -1523,7 +1567,7 @@ body[data-heat="win"]::before {
   animation: brandIn 0.7s var(--ease);
 }
 .brand::after {
-  content: attr(data-t);
+  content: attr(aria-label);
   position: absolute;
   inset: 0;
   color: transparent;
@@ -2122,6 +2166,8 @@ body[data-heat="win"]::before {
 }
 
 .me-card h1 {
+  max-width: 100%;
+  text-wrap: balance;
   margin-top: 4px;
   font-size: 50px;
   line-height: 0.95;
@@ -2333,15 +2379,15 @@ body[data-heat="win"]::before {
 
 @media (min-width: 960px) {
   /* the boards: the top on the left, where the player is on the right */
-  .page.boards > *,
+  .page.boards.wide > *,
   .page.me-page > * {
     max-width: 1040px;
   }
-  .boards .tabs {
+  .boards.wide .tabs {
     max-width: 420px;
     margin-left: max(0px, calc((100% - 1040px) / 2));
   }
-  .boards .board-cols {
+  .boards.wide .board-cols {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 400px;
     align-items: start;
@@ -2451,6 +2497,9 @@ body[data-heat="win"]::before {
   /* the page’s × just beside what it closes, not at the corner of a wide window */
   .page-top > .close {
     right: max(10px, calc((100% - 1040px) / 2 - 60px));
+  }
+  .boards:not(.wide) .close {
+    right: calc((100% - 600px) / 2 - 60px);
   }
 }
 

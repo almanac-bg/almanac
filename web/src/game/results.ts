@@ -4,12 +4,12 @@
 
 import { petal, petals } from "../art/mark.ts";
 import * as feel from "../feel.ts";
-import { api, errorText } from "../lib/api.ts";
+import { api } from "../lib/api.ts";
 import { type Child, h, signal } from "../lib/dom.ts";
 import { calm } from "../lib/prefs.ts";
 import { play } from "../lib/sound.ts";
 import { pointsWords } from "../lib/words.ts";
-import { avatar, chapterName, chip, fact, type Look, leaf, sheet, tiles, who } from "../ui.ts";
+import { avatar, chapterName, chip, fact, failure, type Look, leaf, loading, sheet, tiles, who } from "../ui.ts";
 import { type FriendDay, fewFriends, friendsLine, groupWords, markAt, shortName } from "./knew.ts";
 import { answered, crowdLine, picture } from "./questions.ts";
 import { report } from "./report.ts";
@@ -219,19 +219,20 @@ export interface ReviewOf {
 export function reviewSheet(o: ReviewOf): void {
   const all = signal<Reviewed[] | null>(null);
   let friends: FriendDay[] = [];
-  const error = signal("");
+  const error = signal<unknown>(null);
   const box = sheet({ class: "review-sheet", title: "Въпросите" }, () => [
     h("p", { class: "muted review-of" }, o.of),
     () => {
       const list = all();
       if (list) return reviewed(list, o.versus, friends);
-      return error() ? h("p", { class: "bad", role: "alert" }, error()) : h("p", { class: "muted" }, "…");
+      return error() ? failure(error(), load, null) : loading();
     },
   ]);
   // The friends with the questions, drawn once (nothing moves under the player's eye); questions without them if they
   // didn't come.
-  Promise.all([o.load(), o.friends?.().catch(() => []) ?? []]).then(
-    ([list, theirs]) => {
+  function load() {
+    error.set(null);
+    Promise.all([o.load(), o.friends?.().catch(() => []) ?? []]).then(([list, theirs]) => {
       friends = theirs;
       all.set(list);
       if (o.at === undefined) return;
@@ -244,9 +245,9 @@ export function reviewSheet(o: ReviewOf): void {
         panel.scrollTop += q.getBoundingClientRect().top - head.getBoundingClientRect().bottom - 8;
         q.classList.add("lit");
       });
-    },
-    (err) => error.set(errorText(err)),
-  );
+    }, error.set);
+  }
+  load();
 }
 
 /** A duel's two sides, for its questions gone over (reviewSheet): each one's avatar, the other's name, and how each
