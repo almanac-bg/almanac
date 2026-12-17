@@ -136,6 +136,35 @@ test("a chapter comes a page at a time, by its numbers", async ({ page }) => {
   await expect(entries).toHaveCount(5);
 });
 
+test("a new search clears stale results and can be retried, refined and cleared", async ({ page }) => {
+  const facts = sampleFacts("geography");
+  await page.goto("/");
+  await knows(page, facts);
+  await page.goto("/almanac/geography?page=1.5");
+  const field = page.getByRole("searchbox");
+  const entries = page.locator(".entry");
+  const mark = entries.locator("mark").first();
+  await expect(entries).toHaveCount(facts.length);
+  await page.route(
+    "**/api/almanac?*q=*",
+    (route) => route.fulfill({ status: 503, json: { message: "Опитай отново." } }),
+    { times: 1 },
+  );
+  await field.fill("луостр");
+  await expect(entries).toHaveCount(0);
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.getByRole("button", { name: "Опитай пак" }).click();
+  await expect.poll(() => readText(mark)).toBe("луостр");
+  await field.fill("луостро");
+  await expect.poll(() => readText(mark)).toBe("луостро");
+  await page.getByRole("button", { name: "Изчисти търсенето" }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await expect(entries).toHaveCount(facts.length);
+  await expect(mark).toHaveCount(0);
+  await expect(page).toHaveURL(/\/almanac\/geography$/);
+});
+
 test("a chapter finds its facts by their words", async ({ page }) => {
   const facts = sampleFacts("geography"); // more than the ten from which a chapter is searched
   await page.goto("/");

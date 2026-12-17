@@ -16,7 +16,7 @@ import { embedded, handMark, handToken, outsideLink } from "../lib/embedded.ts";
 import { askToKeep } from "../lib/keep.ts";
 import { fragment } from "../lib/router.ts";
 import { notice, setLook, type User, user } from "../state.ts";
-import { emailWords } from "../ui.ts";
+import { emailWords, loading } from "../ui.ts";
 import { noEmail, noEmailLine, signIn } from "./signin.ts";
 
 /** This page's app browser, if it's in one. */
@@ -140,7 +140,7 @@ export function mailAsk({
   return [
     () => {
       if (said()) return h("p", { class: "muted", role: "status" }, said());
-      if (saving()) return h("p", { class: "muted" }, "…");
+      if (saving()) return loading("Запазване…");
       const to = email();
       // Where no email may be asked for, a guest isn't offered mail at all (the page says why, once).
       if (!to && noEmail) return null;
@@ -350,7 +350,7 @@ interface Handing {
  * the game and be reminded, and the notice says what came of it. The app's browser it came from stays signed in
  * (account.TakeHandoff). Opened where it was made, nothing changes and nothing is asked. */
 export function takeHand(token: string, done: () => void): Child {
-  const screen = slot(() => h("p", { class: "muted" }, "…"));
+  const screen = slot(() => loading());
   const finish = (words: string) => {
     if (words) notice.set(words);
     done();

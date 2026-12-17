@@ -1,8 +1,20 @@
 /* /arena: the Арена's styles, loaded only on its page (server/arena_page.go). The page's look and a match's, then the
    game's own fonts: the same files as app.css's (one download for both). */
 
-@import "./style.css";
-@import "./match.css";
+@import "./style.css" layer(arena);
+@import "./match.css" layer(arena);
+
+/* Finish decorative entrances and exits in place. The question's countdown still shows the time left. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.timebar > i),
+  *::before,
+  *::after {
+    transition: none;
+    animation-duration: 1ms;
+    animation-delay: 0s;
+    animation-iteration-count: 1;
+  }
+}
 
 @font-face {
   font-family: "Sofia Sans";

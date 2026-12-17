@@ -1,7 +1,8 @@
 // The Арена (/arena): its own page beside the game's, for players with a profile. One signs in on the way, sits down to
 // a match the server deals, answers a question against the clock, sees the answer, and leaves; the front page then
 // says what leaving cost, and the player's page and the board count the match.
-import { mailedCode } from "./play.ts";
+import AxeBuilder from "@axe-core/playwright";
+import { mailedCode, own } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 // People who come at once share a room: the specs here take turns, or one's match would take in another's player (the
@@ -49,6 +50,7 @@ test("only with a profile: one without is sent to sign in, and comes back to the
 test("the front page: the arena's own, with the player the game's", async ({ page }) => {
   await front(page);
   await expect(page).toHaveTitle("Арена · Алманах");
+  await expect(page.getByRole("heading", { name: "АРЕНА", exact: true })).toBeVisible();
   await expect(page.locator(".rank-btn svg")).toBeVisible();
   // nobody else has played in the last minutes: the line that would count them keeps its place, unseen
   await expect(page.locator(".lobby .online")).toBeHidden();
@@ -57,6 +59,105 @@ test("the front page: the arena's own, with the player the game's", async ({ pag
   expect(me.ok()).toBe(true);
   await page.getByRole("button", { name: "Ти" }).click();
   await expect(page.locator(".me-rank svg")).toBeVisible();
+});
+
+test("the arena header fits a long name and the empty boards are usable with a keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signedIn(page);
+  const name = own("КалиннаМихайловаЯнковаТеодора").replace(" ", "");
+  expect((await page.request.patch("/api/me", { data: { name } })).ok()).toBe(true);
+  await page.route("**/api/arena/board", (r) =>
+    r.fulfill({
+      json: { players: 0, top: [], me: null, around: [], friends: [{ name, face: 1, exp: 1000, you: true }] },
+    }),
+  );
+  await page.goto("/arena");
+  const me = page.getByRole("button", { name: /^Ти / });
+  await expect(me).toContainText(name);
+  await expect(page.getByRole("button", { name: "Звук" })).toHaveAttribute("aria-pressed", "false");
+  const text = await me.locator(".me-lines b").boundingBox();
+  const rank = await page.locator(".rank-btn").boundingBox();
+  expect(text && rank && text.x + text.width <= rank.x).toBe(true);
+  const axe = async () => {
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+  };
+  await axe();
+  await me.click();
+  await expect(page.getByRole("dialog").locator("h1")).toHaveText(name);
+  expect(await page.getByRole("dialog").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.getByRole("button", { name: "Затвори" }).click();
+  await page.getByRole("button", { name: "Класация" }).click();
+  await expect(page.getByText(/^Още няма класирани/)).toBeVisible();
+  const bg = page.getByRole("tab", { name: "България" });
+  await bg.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Приятели", selected: true })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Към Приятели" })).toHaveAttribute("href", "/friends");
+  await expect(page.locator(".podium")).toHaveCount(0);
+  await axe();
+  await page.keyboard.press("Home");
+  await expect(bg).toBeFocused();
+  await expect(bg).toHaveAttribute("aria-selected", "true");
+});
+
+test("the arena chart can be read one point at a time with the keyboard", async ({ page }) => {
+  await page.route(
+    (url) => url.pathname === "/api/arena",
+    async (route) => {
+      const response = await route.fetch();
+      const home = await response.json();
+      home.me.games = 3;
+      home.stats.places = [5, 6, 7];
+      home.stats.log = [7, 6, 5].map((place, i) => ({
+        place,
+        at: Date.now() - (2 - i) * 60000,
+        exp: 1480 + 10 * i,
+        d: 10,
+        rank: place,
+      }));
+      await route.fulfill({ response, json: home });
+    },
+  );
+  await front(page);
+  await page.locator(".me-btn").click();
+  const chart = page.getByRole("slider", { name: "Опит след всеки мач" });
+  await expect(chart).toHaveAttribute("aria-valuenow", "3");
+  await chart.press("ArrowLeft");
+  await expect(chart).toHaveAttribute("aria-valuetext", /1490 опит/);
+  await chart.press("Home");
+  await expect(chart).toHaveAttribute("aria-valuenow", "1");
+  await chart.press("End");
+  await expect(chart).toHaveAttribute("aria-valuenow", "3");
+});
+
+test("the arena board can retry and shares places on and below the podium", async ({ page }) => {
+  await front(page);
+  const top = [1, 1, 3, 3].map((place, i) => ({
+    place,
+    name: `Играч ${i + 1}`,
+    face: i + 1,
+    exp: 1003 - place,
+    you: i === 1,
+  }));
+  await page.route("**/api/arena/board", (r) =>
+    r.fulfill({ json: { players: 4, top, me: null, around: [], friends: top } }),
+  );
+  await page.route("**/api/arena/board", (r) => r.fulfill({ status: 503, json: { message: "Няма връзка." } }), {
+    times: 3,
+  });
+  await page.getByRole("button", { name: "Класация" }).click();
+  await expect(page.getByRole("status")).toHaveText("Зареждаме класацията…");
+  await expect(page.getByRole("alert")).toHaveText("Няма връзка.");
+  await page.getByRole("button", { name: "Опитай пак" }).click();
+  const check = async () => {
+    await expect(page.locator(".pod-step")).toHaveText(["1", "1", "3"]);
+    await expect(page.locator(".list .n")).toHaveText("3");
+  };
+  await check();
+  await page.getByRole("tab", { name: "Приятели" }).click();
+  await expect(page.getByText("Делиш първото място.")).toBeVisible();
+  await check();
 });
 
 test("a match: a question answered against the clock, its answer, and leaving it costs the last place", async ({

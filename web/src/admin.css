@@ -36,18 +36,72 @@
     scroll-margin-top: var(--space-5);
   }
 
+  .admin-section > p,
+  .admin-help {
+    max-width: 76ch;
+  }
+
+  .admin-help summary,
+  .admin .reviewed .link {
+    min-height: 44px;
+    padding-block: 10px;
+    cursor: pointer;
+    font-weight: 700;
+  }
+
+  .admin-help p {
+    margin-bottom: var(--space-3);
+  }
+
+  .admin-find {
+    display: flex;
+    align-items: end;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    max-width: 36rem;
+  }
+
+  .admin-find .field {
+    flex: 1 1 13rem;
+    min-width: 0;
+  }
+
+  .admin-players form[action$="/suspend"] button {
+    color: var(--danger);
+  }
+
   .admin-nav {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1) var(--space-4);
-    font-weight: 600;
+    gap: var(--space-1);
+    font-weight: 700;
   }
 
-  .admin-nav a[aria-current] {
+  .admin-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: var(--space-3);
+    border-radius: var(--r-2);
+    text-underline-offset: 4px;
+  }
+
+  .admin-nav a[aria-current],
+  .admin:has(#days:target) a[href="/admin#days"],
+  .admin:has(#players:target) a[href="/admin#players"] {
+    background: var(--surface);
     color: var(--ink);
+    text-decoration: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .admin-nav a:hover {
+      background: var(--surface-2);
+    }
   }
 
   .table-scroll {
+    min-width: 0;
     overflow-x: auto;
     background:
       linear-gradient(to right, var(--bg) 30%, transparent) left / 2rem 100% no-repeat local,
@@ -60,7 +114,7 @@
 
   .admin-table {
     width: 100%;
-    border-collapse: collapse;
+    border-spacing: 0;
     font-size: 0.875rem;
     line-height: 1.25rem;
   }
@@ -75,13 +129,58 @@
 
   .admin-table th {
     color: var(--ink-3);
-    font-weight: 600;
+    font-weight: 700;
   }
 
   .admin-table .num {
+    font-family: var(--font-sans);
     text-align: right;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+
+  .admin-table td.num {
+    font-weight: 600;
+  }
+
+  /* Keep the day and the column names with the counts, even at the far end of the table. */
+  #days .table-scroll {
+    max-height: min(65svh, 36rem);
+    background: var(--surface);
+    border-radius: var(--r-2);
+  }
+
+  #days th,
+  #days td {
+    padding: var(--space-3);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #days th,
+  #days td:first-child {
+    position: sticky;
+    background: var(--surface);
+    z-index: 1;
+  }
+
+  #days th {
+    top: 0;
+    background: var(--surface-2);
+    color: var(--ink-2);
+  }
+
+  #days tr > :first-child {
+    left: 0;
+    border-right: 1px solid var(--line);
+  }
+
+  #days th:first-child {
+    z-index: 2;
+  }
+
+  #days tr:has(strong) td {
+    background: var(--bg);
   }
 
   /* /admin/questions: the reports, then the hardest and easiest side by side. */

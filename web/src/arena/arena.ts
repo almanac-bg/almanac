@@ -15,6 +15,8 @@
 // art.ts's.
 
 import { reportErrors } from "../lib/errors.ts";
+import { ordinal } from "../lib/ordinal.ts";
+import { tabKey } from "../lib/tabs.ts";
 import { icons } from "./art.ts";
 import { drawFace, faceCount, faceSpec } from "./avatar.ts";
 import {
@@ -61,6 +63,7 @@ function add(el: Node, kids: Kid[]): void {
 
 /** The game's speed: one, as it is played (a mockup's `?fast` is gone: the server's clock is the clock). */
 const pace = 1;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const wait = (ms: number) => sleep(ms / pace);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -74,32 +77,8 @@ const shuffle = <T>(xs: T[]): T[] => {
   return a;
 };
 const fmt = (n: number) => (Math.abs(n) >= 10000 ? n.toLocaleString("bg") : String(n));
-/** A place on its own, as a rank is said: „1-ви“, „2-ри“, „212-и“, „100-тен“ („212-о“ alone reads oddly). */
-const ordinal = (n: number) => {
-  const t = n % 100;
-  const e =
-    n % 1000 === 0
-      ? "ен"
-      : t === 0
-        ? "тен"
-        : t >= 11 && t <= 19
-          ? "и"
-          : (["и", "ви", "ри", "ти", "ти", "и", "и", "и", "и", "и"][n % 10] ?? "и");
-  return `${n}‑${e}`;
-};
 /** A place with „място“ after it: „1-во място“, „20-о място“, „100-тно място“. */
-const ordinalPlace = (n: number) => {
-  const t = n % 100;
-  const e =
-    n % 1000 === 0
-      ? "но"
-      : t === 0
-        ? "тно"
-        : t >= 11 && t <= 19
-          ? "о"
-          : (["о", "во", "ро", "то", "то", "о", "о", "о", "о", "о"][n % 10] ?? "о");
-  return `${n}‑${e}`;
-};
+const ordinalPlace = (n: number) => ordinal(n, "n");
 const signed = (n: number) => (n >= 0 ? `+${n}` : `−${-n}`);
 const secs = (s: number) => `${s.toFixed(1).replace(".", ",")} с`;
 const friendsN = (n: number) => (n === 1 ? "1 приятел" : `${n} приятели`);
@@ -354,9 +333,11 @@ function soundButton(): HTMLElement {
     {
       class: "icon-btn",
       "aria-label": "Звук",
+      "aria-pressed": String(soundOn()),
       onclick: () => {
         wake();
         setSound(!soundOn());
+        b.setAttribute("aria-pressed", String(soundOn()));
         b.classList.toggle("muted", !soundOn());
         sfx.tap();
       },
@@ -380,10 +361,17 @@ function top(): HTMLElement {
           sfx.tap();
           mePage();
         },
-        "aria-label": "Ти",
+        "aria-labelledby": "arena-you arena-name",
       },
+      h("span", { id: "arena-you", hidden: true }, "Ти"),
       myFace(48),
-      h("span", { class: "me-lines" }, h("b", null, me.name), h("small", null, `${fmt(me.exp)} опит`)),
+      h(
+        "span",
+        { class: "me-lines", id: "arena-name" },
+        h("b", null, me.name),
+        " ",
+        h("small", null, `${fmt(me.exp)} опит`),
+      ),
     ),
     h(
       "div",
@@ -397,7 +385,7 @@ function top(): HTMLElement {
             sfx.tap();
             boards();
           },
-          "aria-label": "Класация",
+          "aria-label": `Класация, ${placeOf(me.place)} в България`,
         },
         icon("trophy", 30),
         h("span", null, h("b", null, placeOf(me.place)), h("small", null, "в България")),
@@ -625,12 +613,12 @@ function lobby(): void {
     "lobby",
     top(),
     h(
-      "div",
+      "main",
       { class: "front" },
       h(
         "section",
         { class: "hero" },
-        h("h1", { class: "brand", "data-t": "АРЕНА" }, "АРЕНА"),
+        h("h1", { class: "brand", "aria-label": "АРЕНА" }, "АРЕНА"),
         h("p", { class: "tagline" }, `${SEATS} влизат · 1 остава`),
         h(
           "ol",
@@ -722,6 +710,7 @@ addEventListener("popstate", () => {
   inGameBack?.();
 });
 addEventListener("keydown", (e) => {
+  if (e.defaultPrevented || e.repeat) return;
   if (e.key === "Escape" && closePage) {
     unwant();
     closePage();
@@ -773,7 +762,7 @@ function page(cls: string, open: () => void, ...kids: Kid[]): HTMLElement {
   };
   const el = h(
     "div",
-    { class: `page ${cls}` },
+    { class: `page ${cls}`, role: "dialog", "aria-modal": "true", "aria-label": cls === "boards" ? "Класация" : "Ти" },
     h(
       "div",
       { class: "page-top" },
@@ -840,7 +829,13 @@ function tabBar(key: string, here: string, items: [string, string, () => void][]
   lastTab[key] = i;
   return h(
     "div",
-    { class: "tabs", style: `--n:${items.length};--i:${i};--from:${from}` },
+    {
+      class: "tabs",
+      role: "tablist",
+      "aria-label": "Класация",
+      onkeydown: tabKey,
+      style: `--n:${items.length};--i:${i};--from:${from}`,
+    },
     items.map(([id, label, go]) =>
       // the tab shown already does nothing: drawing the same page again would only flash it. Another: what it shows now
       // fades first, then the new comes in by its own fade (gone in one frame, the page stood empty for a moment)
@@ -848,17 +843,21 @@ function tabBar(key: string, here: string, items: [string, string, () => void][]
         "button",
         {
           class: id === here ? "tab here" : "tab",
+          role: "tab",
+          "aria-selected": String(id === here),
+          tabindex: id === here ? 0 : -1,
           onclick: (e: Event) => {
             if (id === here || switching) return;
             sfx.tap();
             const held = (e.currentTarget as HTMLElement).closest(".page")?.querySelector<HTMLElement>(".board-cols");
-            if (!held) return go();
+            if (!held || reduced.matches || (e as MouseEvent).detail === 0) return go();
             switching = true;
             held
               .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease-in", fill: "forwards" })
-              .finished.finally(() => {
+              .finished.catch(() => {})
+              .then(() => {
                 switching = false;
-                go();
+                if (held.closest(PAGE) && held.isConnected) go();
               });
           },
         },
@@ -870,7 +869,7 @@ function tabBar(key: string, here: string, items: [string, string, () => void][]
 
 /** Numbers count up from nought as a page opens: „23“, „5,2“, „67 %“, „4,3 с“. */
 function countStats(root: HTMLElement): void {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (reduced.matches) return;
   for (const el of root.querySelectorAll<HTMLElement>(".stat b")) {
     const m = /^(\d+)(?:,(\d))?(.*)$/s.exec(
       (el.textContent ?? "").replace(/^\d{1,3}(?:[\s\u00a0\u202f]\d{3})+/, (d) => d.replace(/\D/g, "")),
@@ -1169,10 +1168,11 @@ function when(at: number, hour = true): string {
   return hour ? `${date}, ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}` : date;
 }
 
-/** A chart's points that the pointer (a finger, sliding) picks: a note over the point picked, a guide down from it, the
+/** A chart's points, picked by pointer or keyboard: a note over the point picked, a guide down from it, the
  * point ringed; with nothing picked, the last. `svg` is drawn in W units; `at(i)` gives a point's place in them, and
  * `say(i)` its two lines. */
 function pickable(
+  label: string,
   svg: string,
   W: number,
   n: number,
@@ -1183,8 +1183,19 @@ function pickable(
   const tipWhen = h("small");
   const tipWhat = h("b");
   // the note rides over its point, and stays inside: at a share f of the width, moved back by f of its own
-  const tip = h("p", { class: "chart-tip", "aria-live": "polite" }, tipWhen, tipWhat);
-  const plot = h("div", { class: "chart-plot" }, tip);
+  const tip = h("p", { class: "chart-tip" }, tipWhen, tipWhat);
+  const plot = h(
+    "div",
+    {
+      class: "chart-plot",
+      role: "slider",
+      tabindex: 0,
+      "aria-label": label,
+      "aria-valuemin": 1,
+      "aria-valuemax": n,
+    },
+    tip,
+  );
   plot.insertAdjacentHTML("beforeend", svg);
   const out = plot.querySelector("svg") as SVGSVGElement;
   out.insertAdjacentHTML("beforeend", `<line class="guide" y2="${bottom}"/><circle r="6" class="pick"/>`);
@@ -1204,7 +1215,10 @@ function pickable(
       [ring, "cy", py],
     ] as const)
       el.setAttribute(k, v.toFixed(1));
-    [tipWhen.textContent, tipWhat.textContent] = say(i);
+    const words = say(i);
+    [tipWhen.textContent, tipWhat.textContent] = words;
+    plot.setAttribute("aria-valuenow", String(i + 1));
+    plot.setAttribute("aria-valuetext", words.join(", "));
     const f = px / W;
     tip.style.left = `${(f * 100).toFixed(2)}%`;
     tip.style.translate = `${(-f * 100).toFixed(2)}% 0`;
@@ -1219,6 +1233,28 @@ function pickable(
   };
   plot.addEventListener("pointermove", pick);
   plot.addEventListener("pointerdown", pick);
+  plot.addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    switch (e.key) {
+      case "ArrowLeft":
+      case "ArrowDown":
+        show(Math.max(0, shown - 1));
+        break;
+      case "ArrowRight":
+      case "ArrowUp":
+        show(Math.min(last, shown + 1));
+        break;
+      case "Home":
+        show(0);
+        break;
+      case "End":
+        show(last);
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  });
   // a mouse that leaves gives the last back; a finger that lifts leaves its point to be read
   plot.addEventListener("pointerleave", (ev) => ev.pointerType === "mouse" && show(last));
   show(last);
@@ -1239,6 +1275,7 @@ function expChart(log: Played[]): HTMLElement {
   const pts = rs.map((r, i) => `${x(i).toFixed(1)},${y(r).toFixed(1)}`).join(" ");
   const last = n - 1;
   const plot = pickable(
+    "Опит след всеки мач",
     `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="8,${H} ${pts} ${x(last)},${H}" class="area"/><polyline points="${pts}" class="line"/></svg>`,
     W,
     n,
@@ -1326,65 +1363,87 @@ const boardRow = (n: number, r: { name: string; face: number; exp: number; you: 
 
 /** The boards as the server last gave them, drawn at once when opened again while it is asked anew. */
 let board: Board | null = null;
-let boardWhich: "bg" | "friends" = "bg";
 let boardAsk = 0;
 
 /** The boards: the country's and the friends'. Each answers where the player is and how far the next place is. Drawn
  * from what the server last said, if it has said, and again if it now says otherwise. */
 function boards(which: "bg" | "friends" = "bg"): void {
-  boardWhich = which;
   const tk = ++boardAsk;
   const screenNow = leaving;
   const shown = board !== null;
   if (board) drawBoards(which, board);
+  else {
+    const body = h("div", { class: "board-message" }, h("p", { role: "status" }, "Зареждаме класацията…"));
+    page("boards", () => boards(which), h("header", { class: "page-head" }, h("h1", null, "Класация")), body);
+  }
+  const current = () => tk === boardAsk && screenNow === leaving && document.querySelector(`${PAGE}.boards`);
   arena.board().then(
     (b) => {
-      if (tk !== boardAsk || screenNow !== leaving) return;
+      if (!current()) return;
       const same = JSON.stringify(b) === JSON.stringify(board);
       board = b;
-      if (!shown) drawBoards(which, b);
-      else if (!same && document.querySelector(`${PAGE}.boards`)) drawBoards(boardWhich, b);
+      if (!same) drawBoards(which, b);
     },
     (e: unknown) => {
-      // nothing to show: the front page says why, where it says what went wrong
-      if (shown || tk !== boardAsk || screenNow !== leaving) return;
-      trouble = e instanceof ArenaError ? e.message : "Нещо се обърка. Опитай пак.";
-      document.querySelector(".lobby .my-matches")?.replaceWith(myMatches());
+      const el = current();
+      if (!el || shown) return;
+      el.querySelector(".board-message")?.replaceChildren(
+        h("p", { role: "alert" }, e instanceof ArenaError ? e.message : "Нещо се обърка. Опитай пак."),
+        h("button", { class: "ghost-btn", onclick: () => boards(which) }, "Опитай пак"),
+      );
     },
   );
 }
 
 function drawBoards(which: "bg" | "friends", b: Board): void {
-  const rows: { place: number; name: string; face: number; exp: number; you: boolean }[] =
-    which === "bg" ? b.top : b.friends.map((r, i) => ({ ...r, place: i + 1 }));
+  // Equal experience shares a place, including the boundary between the podium and the list.
+  let place = 0;
+  const rows =
+    which === "bg"
+      ? b.top
+      : b.friends.map((r, i) => {
+          if (r.exp !== b.friends[i - 1]?.exp) place = i + 1;
+          return { ...r, place };
+        });
   const at = rows.findIndex((r) => r.you);
-  const podium = !rows.length
-    ? null
-    : h(
-        "div",
-        { class: "podium" },
-        [1, 0, 2].map((i) => {
-          const r = rows[i];
-          return r
-            ? h(
-                "div",
-                { class: `pod pod-${i + 1}${r.you ? " pod-you" : ""}` },
-                h(
-                  "span",
-                  { class: "pod-face" },
-                  r.you ? myFace(i === 0 ? 78 : 58) : faceN(r.face, r.name, i === 0 ? 78 : 58),
-                ),
-                h("b", null, r.you ? "Ти" : r.name),
-                h("span", null, fmt(r.exp)),
-                h("i", { class: "pod-step" }, i + 1),
-              )
-            : null;
-        }),
-      );
+  const alone = which === "friends" && rows.length === 1 && at === 0;
+  const podium =
+    !rows.length || alone
+      ? h(
+          "div",
+          { class: "board-message" },
+          which === "bg"
+            ? h("p", null, "Още няма класирани играчи. Изиграй един мач, за да влезеш в класацията.")
+            : [
+                h("p", null, "Тук ще видиш как се класираш сред приятелите си, които играят в Арената."),
+                h("a", { href: "/friends" }, "Към Приятели"),
+              ],
+        )
+      : h(
+          "div",
+          { class: "podium" },
+          (rows.length === 2 ? [0, 1] : [1, 0, 2]).map((i) => {
+            const r = rows[i];
+            return r
+              ? h(
+                  "div",
+                  { class: `pod pod-${r.place}${r.you ? " pod-you" : ""}` },
+                  h(
+                    "span",
+                    { class: "pod-face" },
+                    r.you ? myFace(r.place === 1 ? 78 : 58) : faceN(r.face, r.name, r.place === 1 ? 78 : 58),
+                  ),
+                  h("b", { title: r.name }, r.you ? "Ти" : r.name),
+                  h("span", null, fmt(r.exp)),
+                  h("i", { class: "pod-step" }, r.place),
+                )
+              : null;
+          }),
+        );
   const list = h(
     "ol",
     { class: "list" },
-    rows.slice(3).map((r, i) => boardRow(i + 4, r)),
+    rows.slice(3).map((r) => boardRow(r.place, r)),
   );
   // where the player is, when it is under the ten: two above, two under, and what the next places cost
   let around: HTMLElement | null = null;
@@ -1420,8 +1479,8 @@ function drawBoards(which: "bg" | "friends", b: Board): void {
   // friends: who is above, and how far
   let ahead: HTMLElement | null = null;
   if (which === "friends" && at >= 0 && rows.length > 1) {
-    const above = rows[at - 1];
     const me1 = rows[at] as (typeof rows)[number];
+    const above = rows[me1.place - 2];
     ahead = h(
       "p",
       { class: "next-up" },
@@ -1433,12 +1492,14 @@ function drawBoards(which: "bg" | "friends", b: Board): void {
             h("b", null, fmt(above.exp - me1.exp + 1)),
             ".",
           )
-        : h("span", null, h("b", null, "Водиш сред приятелите си."), " Запази преднината си."),
+        : rows[1]?.place === 1
+          ? h("span", null, "Делиш първото място.")
+          : h("span", null, h("b", null, "Водиш сред приятелите си."), " Запази преднината си."),
     );
   }
-  page(
+  const el = page(
     "boards",
-    () => boards(boardWhich),
+    () => boards(which),
     h(
       "header",
       { class: "page-head" },
@@ -1448,15 +1509,24 @@ function drawBoards(which: "bg" | "friends", b: Board): void {
         null,
         which === "bg"
           ? `по опит · ${b.players === 1 ? "1 играч" : `${fmt(b.players)} играчи`}`
-          : `по опит · ${friendsN(rows.length - (at >= 0 ? 1 : 0))}${at >= 0 ? " и ти" : ""}`,
+          : alone || !rows.length
+            ? "по опит сред приятели"
+            : `по опит · ${friendsN(rows.length - (at >= 0 ? 1 : 0))}${at >= 0 ? " и ти" : ""}`,
       ),
     ),
     tabBar("boards", which, [
       ["bg", "България", () => boards("bg")],
       ["friends", "Приятели", () => boards("friends")],
     ]),
-    h("div", { class: "board-cols" }, h("div", { class: "board-top" }, podium, list, ahead), around),
+    h(
+      "div",
+      { class: "board-cols", role: "tabpanel", "aria-label": which === "bg" ? "България" : "Приятели" },
+      h("div", { class: "board-top" }, podium, rows.length > 3 ? list : null, ahead),
+      around,
+    ),
   );
+  // Keep the tabs in place when switching. Allow space for a second column only when there is one to show.
+  el.classList.toggle("wide", !!b.me && b.around.length > 0 && !b.top.some((r) => r.you));
 }
 
 // ---------- the questions ----------
@@ -1559,7 +1629,7 @@ function topBar(g: Game, place = true): void {
       title,
       h(
         "span",
-        { class: "pips", "aria-label": `въпрос ${g.k + 1} от ${round.q}` },
+        { class: "pips", role: "img", "aria-label": `въпрос ${g.k + 1} от ${round.q}` },
         Array.from({ length: round.q }, (_, i) => h("i", { class: i < g.k ? "done" : i === g.k ? "now" : "" })),
       ),
     );
@@ -1607,6 +1677,10 @@ function row(p: Player): HTMLElement {
  *  curve (a curve that starts at full speed covers half the way in a tenth of a second, and reads as a jump), the ones
  *  going up passing over the ones going down. */
 function flip(g: Game, change: () => void): void {
+  if (reduced.matches) {
+    change();
+    return;
+  }
   const els = [...g.board.querySelectorAll<HTMLElement>(".row, .cut-row")];
   const before = new Map(els.map((el) => [el, el.getBoundingClientRect().top]));
   change();
@@ -1659,7 +1733,7 @@ function boardHead(g: Game, kicker: string, title: Kid, cls = "", sub: Kid = "")
 function countRows(g: Game, ps: Player[], ms: number): void {
   const t0 = performance.now();
   const step = () => {
-    const k = Math.min(1, (performance.now() - t0) / (ms / pace));
+    const k = reduced.matches ? 1 : Math.min(1, (performance.now() - t0) / (ms / pace));
     const e = 1 - (1 - k) ** 3;
     for (const p of ps) {
       const el = g.rows.get(p.id)?.querySelector(".r-pts");
@@ -1715,7 +1789,7 @@ async function startGame(seated: string[] = []): Promise<void> {
       "button",
       { class: "leave", onclick: () => leave(), "aria-label": "Напусни" },
       h("i", { class: "x-i" }),
-      h("span", null, "Напускаш ли?"),
+      h("span", { "aria-hidden": "true" }),
     ),
     h("span", { class: "mbar-l" }),
     h("span", { class: "mbar-r" }),
@@ -1754,12 +1828,16 @@ async function startGame(seated: string[] = []): Promise<void> {
       // the ask says what leaving comes to: the last place of those still in, and what that does to the experience
       const place = leavePlace(g);
       const move = Math.round(leaveRating(g)) - me.exp;
-      (b.querySelector("span") as HTMLElement).textContent =
-        `Напускаш ли? ${ordinalPlace(place)} място${move ? ` · ${signed(move)}` : ""}`;
+      const ask = `Напускаш ли? ${ordinalPlace(place)} място${move ? ` · ${signed(move)}` : ""}`;
+      (b.querySelector("span") as HTMLElement).textContent = ask;
+      b.setAttribute("aria-label", `Напусни. ${ask}`);
       b.classList.add("ask");
       askedAt = performance.now();
       clearTimeout(asking);
-      asking = window.setTimeout(() => b.classList.remove("ask"), 3000);
+      asking = window.setTimeout(() => {
+        b.classList.remove("ask");
+        b.setAttribute("aria-label", "Напусни");
+      }, 3000);
       return;
     }
     // a second tap that came with the first (a double tap, a key held) is not an answer to the ask
@@ -1769,7 +1847,7 @@ async function startGame(seated: string[] = []): Promise<void> {
   };
   const stage = h("main", { class: "mstage" });
   const board = h("aside", { class: "board" }, h("div", { class: "board-h" }), h("ol", { class: "rows" }));
-  const root = screen("match", bar, stage, board);
+  const root = screen("match", bar, stage, board, h("p", { class: "announcement", role: "status" }));
   const g: Game = {
     id: "",
     log: [],
@@ -1880,7 +1958,7 @@ async function queue(g: Game, live: () => boolean, seated: string[] = []): Promi
     {
       class: "link-btn start-now",
       onclick: () => {
-        if (go || !g.id) return;
+        if (go || !g.id || now.classList.contains("off")) return;
         go = true;
         now.setAttribute("disabled", "");
         arena.startNow(g.id).then(
@@ -1888,7 +1966,7 @@ async function queue(g: Game, live: () => boolean, seated: string[] = []): Promi
           // another person came in as it was tapped (or the line failed): the room goes on, and the button with it
           () => {
             go = false;
-            now.removeAttribute("disabled");
+            now.toggleAttribute("disabled", now.classList.contains("off"));
           },
         );
       },
@@ -1896,13 +1974,14 @@ async function queue(g: Game, live: () => boolean, seated: string[] = []): Promi
     "Почни веднага",
   );
   now.classList.add("off");
+  now.setAttribute("disabled", "");
   g.bar.querySelector(".mbar-l")?.replaceChildren(h("b", null, "Събираме играчи"));
   g.bar.querySelector(".mbar-r")?.replaceChildren();
   g.stage.replaceChildren(
     h(
       "div",
       { class: "lobby-head" },
-      h("p", { class: "lobby-count" }, count, h("span", null, `от ${SEATS}`)),
+      h("h1", { class: "lobby-count" }, count, h("span", null, `от ${SEATS}`)),
       h("div", { class: "lobby-marks", "aria-hidden": "true" }, marks),
       h("p", { class: "lobby-note" }),
     ),
@@ -1979,6 +2058,7 @@ async function queue(g: Game, live: () => boolean, seated: string[] = []): Promi
     roomLevel(g.players.length / SEATS);
     first = false;
     now.classList.toggle("off", !r.alone);
+    now.toggleAttribute("disabled", !r.alone || go);
   };
   const shown = seated.slice(0, SEATS - 1);
   const m = await arena.start(
@@ -2115,7 +2195,7 @@ async function cut(g: Game, live: () => boolean): Promise<void> {
           paddingBottom: "0px",
         },
       ],
-      { duration: 600, easing: "cubic-bezier(0.45, 0, 0.25, 1)", fill: "forwards" },
+      { duration: reduced.matches ? 0 : 600, easing: "cubic-bezier(0.45, 0, 0.25, 1)", fill: "forwards" },
     );
   }
   list.dataset.size = sizeFor(round.keep);
@@ -2154,6 +2234,7 @@ async function finalStart(g: Game, live: () => boolean): Promise<void> {
 /** What is on the screen leaves softly before the next thing comes (gone in one frame reads as a jump); the returned
  * function gives the places their look back once they hold the new things, which come in by their own fade. */
 async function fadeAway(...els: HTMLElement[]): Promise<() => void> {
+  if (reduced.matches) return () => {};
   const shown = els.filter((e) => e.childElementCount && e.offsetParent !== null);
   const fades = shown.map((e) =>
     e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220 / pace, easing: "ease-in", fill: "forwards" }),
@@ -2413,12 +2494,13 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
       "div",
       { class: "q" },
       h("p", { class: "q-cat" }, h("span", null, q.cat), round && !final ? h("small", null, which) : null),
-      h("p", { class: "q-text" }, q.text),
+      h("h1", { class: "q-text", tabindex: -1 }, q.text),
     ),
     opts,
     foot,
   );
   back();
+  g.stage.querySelector<HTMLElement>(".q-text")?.focus({ preventScroll: true });
   // the clock runs from the moment the server set for everyone: a page that came late finds it running already
   // (alone, from when the question shows, as it always was)
   started = n.startsIn ? startAt : Math.max(startAt, performance.now());
@@ -2517,6 +2599,11 @@ async function ask(g: Game, live: () => boolean): Promise<void> {
   if (!r) return skipToResult(g);
   takeReveal(g, r);
   const right = options[r.right] ?? "";
+  const announcement = g.root.querySelector(".announcement");
+  if (announcement) {
+    const verdict = !playing ? "" : chosen === null ? "Без отговор. " : chosen === r.right ? "Позна! " : "Не позна. ";
+    announcement.textContent = `${verdict}Верният отговор е ${right}.`;
+  }
   const picks = new Map(r.picks.map((x) => [x.seat, x]));
   for (const p of ps) {
     const x = picks.get(p.id);
@@ -2827,9 +2914,9 @@ function result(g: Game): void {
   screen(
     won ? "end win" : "end out",
     won ? h("div", { class: "rays", "aria-hidden": "true" }) : null,
-    won ? celebrate() : null,
+    won && !reduced.matches ? celebrate() : null,
     h(
-      "div",
+      "main",
       { class: "end-cols" },
       h(
         "section",
@@ -2929,6 +3016,10 @@ function countUp(): void {
   if (!el) return;
   const from = Number(el.dataset.from);
   const to = Number(el.dataset.to);
+  if (reduced.matches) {
+    el.textContent = fmt(to);
+    return;
+  }
   const t0 = performance.now() + 500 / pace;
   const step = (t: number) => {
     const k = Math.max(0, Math.min(1, ((t - t0) * pace) / 1200));
@@ -3050,6 +3141,7 @@ function placeChart(log: Turn[]): HTMLElement | null {
   // which question of its round each was, counted from one
   const nth = ts.map((t, i) => ts.slice(0, i + 1).filter((u) => u.round === t.round).length);
   const plot = pickable(
+    "Мястото ти след всеки въпрос",
     `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><text x="0" y="${y(1) + 4}" class="ax">1</text><text x="0" y="${y(SEATS) + 4}" class="ax">${SEATS}</text>${lines}<polyline points="${pts}" class="line"/>${dots}</svg>`,
     W,
     ts.length,

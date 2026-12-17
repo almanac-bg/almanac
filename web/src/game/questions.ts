@@ -271,11 +271,23 @@ export function picturesIn(view: View, ms: number): Promise<void> {
 /** What marks each answer, on every screen: a letter, so that everyone at a table (saying „Б“) names the same answer. */
 const letters = ["А", "Б", "В", "Г"];
 
-/** Keys 1–4 press the answer they mark, and so do its letter's keys, А–Г (a Bulgarian keyboard), while the question
- * waits for one (never in a field, never with a modifier). */
+/** Leave typing, text composition and browser shortcuts alone. */
+function shortcut(e: KeyboardEvent): boolean {
+  return !(
+    e.defaultPrevented ||
+    e.metaKey ||
+    e.ctrlKey ||
+    e.altKey ||
+    e.isComposing ||
+    e.target instanceof HTMLInputElement ||
+    e.target instanceof HTMLTextAreaElement
+  );
+}
+
+/** Keys 1–4 press the answer they mark, and so do its letter's keys, А–Г (a Bulgarian keyboard). */
 function answerKeys(buttons: HTMLElement[], locked: Signal<boolean>): void {
   listen(document, "keydown", (e: KeyboardEvent) => {
-    if (locked.peek() || e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.target instanceof HTMLInputElement) return;
+    if (locked.peek() || e.repeat || !shortcut(e)) return;
     const i = /^[1-4]$/.test(e.key) ? Number(e.key) - 1 : letters.indexOf(e.key.toUpperCase());
     if (i >= 0) buttons[i]?.click();
   });
@@ -444,7 +456,9 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
     return `${negative() ? "−" : ""}${w}${part === undefined ? "" : `,${part}`}`;
   };
   listen(document, "keydown", (e: KeyboardEvent) => {
-    if (locked.peek() || e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLTextAreaElement) return;
+    if (locked.peek() || !shortcut(e) || (e.repeat && e.key !== "Backspace")) return;
+    // Let Enter activate the focused digit, sign, submit button or way out.
+    if (e.key === "Enter" && (e.target as Element).closest?.("button:enabled, a")) return;
     if (/^[0-9]$/.test(e.key)) press(e.key);
     else if (e.key === "Backspace") press("⌫");
     else if (e.key === "," || e.key === ".") press(",");
@@ -953,7 +967,7 @@ function truefalse(
   const no = button(false);
   if (!display)
     listen(document, "keydown", (e: KeyboardEvent) => {
-      if (locked.peek() || e.metaKey || e.ctrlKey || e.target instanceof HTMLTextAreaElement) return;
+      if (locked.peek() || e.repeat || !shortcut(e)) return;
       if (e.key === "1") pick(true);
       else if (e.key === "2") pick(false);
     });
@@ -1281,7 +1295,7 @@ function split(view: SplitView, submit: (a: Answer) => void, locked: Signal<bool
   };
   if (!display)
     listen(document, "keydown", (e: KeyboardEvent) => {
-      if (locked.peek() || e.metaKey || e.ctrlKey || e.target instanceof HTMLTextAreaElement) return;
+      if (locked.peek() || !shortcut(e)) return;
       if (e.key === "ArrowLeft") send(0);
       else if (e.key === "ArrowRight") send(1);
       else if (e.key === "Backspace") back();

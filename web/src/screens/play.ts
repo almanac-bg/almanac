@@ -11,6 +11,7 @@ import { api, errorText } from "../lib/api.ts";
 import { type Child, h, lifetime, signal, slot } from "../lib/dom.ts";
 import { backOut, byTap, entry, hold, mark, title } from "../lib/router.ts";
 import { chapters, player, user } from "../state.ts";
+import { loading } from "../ui.ts";
 import { missing } from "./missing.ts";
 
 export function chapter([id = ""]: string[]) {
@@ -104,7 +105,7 @@ interface Run {
  * here shows its result again. The game this tab was playing, reloaded, goes on (tabRun): straight back to its
  * question, its time running, or, between two, where it stopped, with „Продължи“. Any other left is over. */
 function run(r: Run): Child {
-  const screen = slot(() => h("p", { class: "muted" }, "…"));
+  const screen = slot(() => loading());
   // What „Отказ“ on the count comes back to in a game opened from outside (its own entry held over Днес): the
   // screen's start, in place (router.ts, backOut).
   let startHere = async () => {};

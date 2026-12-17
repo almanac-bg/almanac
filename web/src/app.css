@@ -276,6 +276,28 @@
     color: var(--ink-3);
   }
 
+  .loading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .loading::before {
+    content: "";
+    width: 1em;
+    aspect-ratio: 1;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: loading 0.9s linear infinite;
+  }
+
+  @keyframes loading {
+    to {
+      rotate: 1turn;
+    }
+  }
+
   .bad {
     color: var(--danger);
     font-weight: 700;
@@ -1016,6 +1038,10 @@
   input:focus-visible,
   textarea:focus-visible {
     outline: none;
+  }
+
+  .field input[aria-invalid="true"] {
+    border-color: var(--danger);
   }
 
   input.code {
@@ -5472,7 +5498,7 @@
     display: block;
   }
 
-  .search .i {
+  .search > .i {
     position: absolute;
     top: 50%;
     left: 14px;
@@ -5480,10 +5506,36 @@
     height: 18px;
     color: var(--ink-3);
     translate: 0 -50%;
+    pointer-events: none;
   }
 
   .search input {
-    padding-left: 42px;
+    padding-inline: 42px 46px;
+  }
+
+  .search-clear {
+    appearance: none;
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .search-clear:hover {
+      color: var(--ink);
+      background: var(--surface-2);
+    }
   }
 
   .search input::-webkit-search-cancel-button {
@@ -5925,7 +5977,7 @@
     color: #16132b;
   }
 
-  /* Beside the issue (under it on a phone): its action, and on a big screen the issue's contents. */
+  /* Beside the issue (under it on a phone): its action and its contents. */
   .today-side {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -5946,9 +5998,34 @@
     margin-top: calc(-1 * var(--space-2));
   }
 
-  /* The issue's contents („В броя“), a big screen's: its ten chapters in their order, each with its glyph. */
-  .contents-issue {
+  .contents-issue .sect-head,
+  .contents-issue .contents-list {
     display: none;
+  }
+
+  .contents-toggle[aria-expanded="true"] ~ .contents-list {
+    display: block;
+  }
+
+  .contents-toggle .i {
+    rotate: 90deg;
+  }
+
+  .contents-toggle[aria-expanded="true"] .i {
+    rotate: -90deg;
+  }
+
+  .contents-row[aria-current] {
+    background: var(--surface);
+    border-radius: var(--r-2);
+    padding-inline: var(--space-2);
+    margin-inline: calc(-1 * var(--space-2));
+  }
+
+  @media (max-width: 24rem) {
+    .contents-hard {
+      display: none;
+    }
   }
 
   /* A book's table of contents, not rows to tap (nothing in it opens): on the page, no card, no lines between. */
@@ -6720,12 +6797,15 @@
       font-size: 2.25rem;
     }
 
-    .contents-issue {
-      display: grid;
+    .contents-issue .sect-head {
+      display: flex;
     }
 
-    /* A new visitor's line under „Започни“: what the ten are is „В броя“'s, under it. */
-    .issue-words-ten {
+    .contents-issue .contents-list {
+      display: block;
+    }
+
+    .contents-issue .contents-toggle {
       display: none;
     }
 
@@ -6881,13 +6961,15 @@
   }
 
   .board-empty,
-  .friends-none {
+  .friends-none,
+  .duels-none > p {
     padding: var(--space-2) 0;
     color: var(--ink-2);
     font: 600 1rem / 1.45 var(--font-sans);
   }
 
-  .friends-none {
+  .friends-none,
+  .duels-none > p {
     text-wrap: pretty;
   }
 
@@ -7014,9 +7096,21 @@
     padding-left: 1.75rem;
   }
 
+  .friends-add {
+    background: var(--surface);
+    padding: var(--space-4);
+    border-radius: var(--r-2);
+  }
+
   .add-friend {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
+  }
+
+  .own-tag b {
+    color: var(--ink);
+    overflow-wrap: anywhere;
   }
 
   /* On a narrow phone the button goes under the field, so the field keeps room for its hint. */

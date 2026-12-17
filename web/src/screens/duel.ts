@@ -13,7 +13,7 @@ import { type Child, effect, h, lifetime, slot } from "../lib/dom.ts";
 import { backOut, byTap, go, hold, title } from "../lib/router.ts";
 import { withWord } from "../lib/words.ts";
 import { player, user } from "../state.ts";
-import { avatar, failure, type Look } from "../ui.ts";
+import { avatar, failure, type Look, loading } from "../ui.ts";
 import { missing } from "./missing.ts";
 import { nameFirst } from "./name.ts";
 import { signIn } from "./signin.ts";
@@ -156,7 +156,7 @@ const duelName = (d: DuelView): string => `Дуел ${withWord(d.opponent?.name 
 export function duelOne(params: string[]) {
   title("Дуел");
   const id = Number(params[0]);
-  const screen = slot(() => h("p", { class: "muted" }, "…"));
+  const screen = slot(() => loading());
   // What comes back once the screen is gone (another page opened meanwhile) does nothing.
   const life = lifetime();
   const tap = byTap();
@@ -246,7 +246,7 @@ export function duelOne(params: string[]) {
           askAhead().then(() => {
             if (!life.aborted) go(cardHref(d.id), true);
           });
-          return h("p", { class: "muted" }, "…");
+          return loading();
         },
         duelName(d),
         d.opponent?.name ?? "",

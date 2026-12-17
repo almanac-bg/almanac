@@ -1,6 +1,55 @@
 import { answer, dayAs, givenUp, moveOn, openGame, playedFair, playRun, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
+test("the issue's topics can be read on a phone and stay open on a wide screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  const topics = page.getByRole("button", { name: "Темите в броя" });
+  const list = page.locator(".contents-list");
+  await expect(list).toBeHidden();
+  await topics.click();
+  await expect(topics).toHaveAttribute("aria-expanded", "true");
+  await expect(list).toBeVisible();
+  await expect(list.locator("li")).toHaveCount(10);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await topics.click();
+  await expect(list).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(topics).toBeHidden();
+  await expect(list).toBeVisible();
+});
+
+test("the day board has keyboard tabs and a failed review can be retried in place", async ({ page }) => {
+  await page.request.post("/api/guest", { data: {} });
+  const run = await (await page.request.post("/api/day", { data: {} })).json();
+  await givenUp(page, run.id);
+  // The result asks for the review once itself. The dialog's own first request fails too.
+  await page.route(
+    `**/api/runs/${run.id}/review`,
+    (r) => r.fulfill({ status: 503, json: { message: "Опитай отново." } }),
+    { times: 2 },
+  );
+  const initial = page.waitForResponse((r) => r.url().endsWith("/review"));
+  await page.goto("/");
+  await initial;
+  const board = page.locator(".day-board");
+  const everyone = board.getByRole("tab", { name: "Всички" });
+  const friends = board.getByRole("tab", { name: "Приятели" });
+  await everyone.press("End");
+  await expect(friends).toBeFocused();
+  await expect(friends).toHaveAttribute("aria-selected", "true");
+  await expect(everyone).toHaveAttribute("tabindex", "-1");
+  await friends.press("ArrowRight");
+  await expect(everyone).toBeFocused();
+  await expect(everyone).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Прегледай въпросите" }).click();
+  const dialog = page.getByRole("dialog", { name: "Въпросите" });
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await dialog.getByRole("button", { name: "Опитай пак" }).click();
+  await expect(dialog.locator(".reviewed")).toHaveCount(10);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+});
+
 test("the day: ten questions, the result, the review, and one try only", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/");

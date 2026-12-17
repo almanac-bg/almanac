@@ -48,6 +48,7 @@ import {
   formatNumber,
   glyph,
   leaf,
+  loading,
   scoreRow,
   segmented,
   sheet,
@@ -158,7 +159,7 @@ export function today() {
   // the address at once and taken here (takeHand), not in an app's browser (the one it came from, reloaded).
   const hand = handToken(location.hash);
   if (hand) history.replaceState(history.state, "", `${location.pathname}${location.search}`);
-  const screen = slot(() => h("p", { class: "muted" }, "…"));
+  const screen = slot(() => loading());
   // When yesterday's issue, offered first (lateView), can no longer be finished.
   let lateEnds: ReturnType<typeof setTimeout> | undefined;
   // How many times Днес has asked the day again since yesterday's time was over, and still had it (a question shown
@@ -368,7 +369,7 @@ export function today() {
     if (run?.done) return result(t, run, just, notices, load, shared?.day === t.day ? shared : null, sharerAsked);
     const first = !user.peek();
     const marks = run?.trail ?? [];
-    // Днес's budget: the issue and its action; on a big screen the issue's contents under them.
+    // The issue and its action come first. The contents fold away on a phone.
     return h(
       "section",
       { class: first ? "screen today first spread" : "screen today spread" },
@@ -379,8 +380,7 @@ export function today() {
         { class: "today-side page-2" },
         issueGo(start(t), marks.length, failed, first),
         first ? null : untold(t),
-        // On a big screen the issue's contents, a new visitor's too (their right page had „Започни“ and two lines).
-        contents(t),
+        contents(t, marks.length),
       ),
     );
   }
@@ -496,35 +496,41 @@ function issueGo(start: () => void, at: number, error: string, first: boolean): 
       ? h(
           "div",
           { class: "issue-words" },
-          h("h2", null, "Всеки ден по десет въпроса, едни и същи за цяла България."),
-          h(
-            "p",
-            { class: "deck" },
-            // Said by „В броя“ under it on a big screen: there, only „Без регистрация.“
-            h("span", { class: "issue-words-ten" }, "По един от всяка тема, от най-лесния до най-трудния. "),
-            "Без регистрация.",
-          ),
+          h("h2", null, "Едни и същи въпроси за цяла България."),
+          h("p", { class: "deck" }, "Всеки ден има нов брой с по един въпрос от всяка тема. Играй без регистрация."),
         )
       : null,
   ];
 }
 
-/** The issue's contents on a big screen („В броя“): its ten chapters in their order, each with its glyph, the tenth
- * named the hard number. */
-function contents(t: Today): Child {
+/** The issue's chapters in order. On a phone the names open under the action, on a wider screen they're always there. */
+function contents(t: Today, at: number): Child {
   const list = t.chapters ?? [];
   if (list.length < 2) return null;
+  const open = signal(false);
   return h(
     "section",
     { class: "sect contents-issue" },
+    h(
+      "button",
+      {
+        type: "button",
+        class: "more contents-toggle",
+        "aria-controls": "issue-topics",
+        "aria-expanded": open,
+        onclick: () => open.update((v) => !v),
+      },
+      "Темите в броя",
+      h("span", { class: "i i-right", "aria-hidden": "true" }),
+    ),
     h("div", { class: "sect-head" }, h("h2", null, "В броя"), h("span", { class: "sect-note" }, "от лесни към трудни")),
     h(
       "ol",
-      { class: "contents-list" },
+      { class: "contents-list", id: "issue-topics" },
       list.map((id, i) =>
         h(
           "li",
-          { class: "contents-row" },
+          { class: "contents-row", "aria-current": at && i === at ? "step" : null },
           h("span", { class: "contents-n" }, String(i + 1)),
           glyph(id, 30),
           h("span", { class: "contents-name" }, chapterName(id)),

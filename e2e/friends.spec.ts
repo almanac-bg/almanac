@@ -172,6 +172,8 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await b.getByLabel("Потребителско име или имейл на приятел").fill(`@${tag}`);
   await b.getByRole("button", { name: "Добави", exact: true }).click();
   await expect(b.getByText("Завърши една игра, за да можеш да добавяш приятели.")).toBeVisible();
+  await expect(b.locator(".add-friend").getByRole("link", { name: "Към днешния брой" })).toHaveAttribute("href", "/");
+  await expect(b.locator(".add-friend").getByRole("link", { name: "Влез с имейл" })).toHaveAttribute("href", "/signin");
   await playedBefore(b, 1);
   await b.getByLabel("Потребителско име или имейл на приятел").fill("@nosuch_player_here");
   await b.getByRole("button", { name: "Добави", exact: true }).click();
@@ -420,7 +422,7 @@ test("a day isn't rubbed in: a place on the board of all България only i
   }
 });
 
-// The first open on a slow line (a notification's tap, cold): „…“ until the lists come, then the page whole, never the
+// The first open on a slow line (a notification's tap, cold): „Зареждане…“ until the lists come, then the page whole, never the
 // friends' heading alone, pushed down as the requests and duels come above it. A new visitor's page is there at once.
 test("Приятели's first open waits for its lists whole; a new visitor's page is there at once", async ({ page }) => {
   await page.goto("/friends");
@@ -439,12 +441,12 @@ test("Приятели's first open waits for its lists whole; a new visitor's p
     await route.continue();
   });
   await page.reload();
-  await expect(page.locator(".screen").getByText("…", { exact: true })).toBeVisible();
+  await expect(page.locator(".screen").getByText("Зареждане…", { exact: true })).toBeVisible();
   await expect(page.locator(".sect")).toHaveCount(0);
   come();
   await expect(page.locator(".sect.friends h2")).toHaveText("Приятели");
   await expect(page.getByLabel("Потребителско име или имейл на приятел")).toBeVisible();
-  await expect(page.locator(".screen").getByText("…", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".screen").getByText("Зареждане…", { exact: true })).toHaveCount(0);
 });
 
 test.describe("on a 320 × 568 phone", () => {

@@ -8,7 +8,7 @@
 // as others see it (/players/<tag>, which opens this page for one's own tag): it is this one without what's one's own
 // (the avatar's pencil, Настройки).
 
-import { api, lastOf, setIfNew } from "../lib/api.ts";
+import { api, lastOf, passing, setIfNew } from "../lib/api.ts";
 import { type Child, effect, h, signal, untracked, when } from "../lib/dom.ts";
 import { go, title } from "../lib/router.ts";
 import { look, notice, user } from "../state.ts";
@@ -36,6 +36,7 @@ export function me() {
         // Come back to, Профил as it was last shown, at once, and anew in place where it has changed (api.ts, lastOf).
         const data = signal<Stats | null>(lastOf<Stats>("/api/me/stats") ?? null);
         const ranks = signal<ChapterRank[] | null>(null);
+        const ranksFailed = signal<unknown>(null);
         // Профил that couldn't load (no line): said, with the way to try again (the whole page, afresh).
         const failed = signal<unknown>(null);
         loadStats().then(
@@ -53,13 +54,16 @@ export function me() {
           const tag = user()?.tag;
           untracked(() => {
             const n = ++asked;
+            ranksFailed.set(null);
             if (!tag) return ranks.set([]);
             const theirs = `/api/players/${encodeURIComponent(tag)}`;
             const had = lastOf<{ ranks?: ChapterRank[] }>(theirs)?.ranks;
             if (had) setIfNew(ranks, had);
             api<{ ranks?: ChapterRank[] }>("GET", theirs).then(
               (p) => n === asked && setIfNew(ranks, p.ranks ?? []),
-              () => {},
+              (err) => {
+                if (n === asked && !ranks.peek() && passing(err)) ranksFailed.set(err);
+              },
             );
           });
         });
@@ -69,7 +73,10 @@ export function me() {
             { class: "me-intro" },
             said ? h("p", { class: "muted", role: "status" }, said) : null,
             head(pickAvatar),
-            () => (failed() && !data() ? failure(failed(), () => go("/me", true)) : null),
+            () => {
+              const err = failed() || ranksFailed();
+              return err ? failure(err, () => go("/me", true), null) : null;
+            },
             // A guest keeps their game with an email, or signs in to a profile they have elsewhere: one line of ways
             // (not loose ones before anything else). Either way in, Профил again, as the profile has it.
             () => (user()?.email ? null : keepGame(() => go("/me", true))),

@@ -6,6 +6,7 @@ import type { Credit, Score } from "./game/types.ts";
 import { errorText, passing } from "./lib/api.ts";
 import { append, type Child, h, listen, scope } from "./lib/dom.ts";
 import { calm } from "./lib/prefs.ts";
+import { tabKey } from "./lib/tabs.ts";
 import { count, formatNumber, formatValue, found, hyphenate, keepNumbers, keepShort } from "./lib/words.ts";
 import { glyphBox, rankName, rankNames, sealParts } from "./seal.ts";
 import { chapters, chaptersAndMix, starters, user } from "./state.ts";
@@ -50,13 +51,14 @@ export function verdict(kind: VerdictKind, words = verdictWords[kind], points = 
 export function segmented<T>(label: string, options: [T, Child][], now: () => T, choose: (v: T) => void): Child {
   return h(
     "div",
-    { class: "segmented", role: "tablist", "aria-label": label },
+    { class: "segmented", role: "tablist", "aria-label": label, onkeydown: tabKey },
     options.map(([id, text]) =>
       h(
         "button",
         {
           type: "button",
           role: "tab",
+          tabindex: () => (now() === id ? 0 : -1),
           "aria-selected": () => now() === id,
           onclick: () => choose(id),
         },
@@ -660,6 +662,11 @@ export const scoreRow = (s: Score, place: number | null, gap = false) =>
     [h("span", { class: "rank-score" }, pointsOf(s.points)), s.trail?.length ? mini(s.trail) : null],
     place === null ? null : h("span", { class: "rank-place" }, String(place)),
   );
+
+/** A wait long enough to notice, named for sight and for screen readers. */
+export function loading(words = "Зареждане…"): HTMLElement {
+  return h("p", { class: "muted loading", role: "status" }, words);
+}
 
 /** A screen that couldn't load, never a dead end: what went wrong (lib/api.ts, errorText); „Опитай пак“ where trying
  * again can help, and the same by itself as the line comes back; and a way on (`way`: Днес, unless the screen is

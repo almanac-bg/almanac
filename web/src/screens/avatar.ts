@@ -6,7 +6,7 @@
 import { api, errorText } from "../lib/api.ts";
 import { h, signal } from "../lib/dom.ts";
 import { look, setLook } from "../state.ts";
-import { avatar, shapeNames, sheet } from "../ui.ts";
+import { avatar, inSight, shapeNames, sheet } from "../ui.ts";
 
 /** The avatars on a sheet over Профил. A tap wears one at once (the bar's and Профил's with
  * it: state.ts, look) and, once the server has kept it, puts the sheet away; refused, the one worn before is back and
@@ -15,7 +15,10 @@ export function pickAvatar(): void {
   const worn = (s: string) => s === (look() || "fox");
   const box = sheet({ class: "avatar-sheet", title: "Аватар" }, (close) => {
     const error = signal("");
+    const busy = signal(false);
     const wear = async (id: string) => {
+      if (busy.peek()) return;
+      busy.set(true);
       error.set("");
       const was = look();
       setLook(id); // at once: the server says no only to what isn't one
@@ -26,6 +29,8 @@ export function pickAvatar(): void {
       } catch (err) {
         setLook(was);
         error.set(errorText(err));
+      } finally {
+        busy.set(false);
       }
     };
     return [
@@ -38,14 +43,14 @@ export function pickAvatar(): void {
             null,
             h(
               "button",
-              { class: "pick", type: "button", "aria-pressed": () => worn(s), onclick: () => wear(s) },
+              { class: "pick", type: "button", disabled: busy, "aria-pressed": () => worn(s), onclick: () => wear(s) },
               avatar(s),
               h("span", { class: "pick-name" }, shapeNames[s]),
             ),
           ),
         ),
       ),
-      () => error() && h("p", { class: "bad", role: "alert" }, error()),
+      () => error() && h("p", { class: "bad", role: "alert", ref: inSight }, error()),
     ];
   });
   // The one worn in sight, on a sheet that scrolls (a small phone, large text); the focus stays on „Затвори“, the
