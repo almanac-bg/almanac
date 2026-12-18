@@ -149,6 +149,10 @@ type lintBank struct {
 	// spare are the waived questions a rule that counts questions together left out of its count (spared), by
 	// question and rule.
 	spare map[[2]string]bool
+	// giveaway and given are what ruleGiveaway finds, and every value it finds shown between two questions, once
+	// found (giveaways).
+	giveaway []finding
+	given    map[givenValue]bool
 }
 
 // spared is whether a question is waived for a rule that counts questions together (number-rank, split-sizes: a

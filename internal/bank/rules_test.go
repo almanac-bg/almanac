@@ -452,6 +452,41 @@ func TestItemGiveaway(t *testing.T) {
 	if got := found(bankOf(hosts, shows("Олимпийска шампионка е от игрите в Сеул (1988).")), Waiver{ID: "spo-1", Rule: "item-giveaway", With: []string{"spo-2"}, Why: "the year is what the fact is about"}); len(got) != 0 {
 		t.Errorf("waived: found %v", got)
 	}
+	// A name rare enough for ruleGiveaway to weigh is that rule's only where it finds the value: it reads a split's
+	// item without its group, and a line a sentence at a time, so a name under a group that is its value, or beside
+	// its value past a sentence's end, is found here; a value it does find is told once, by it; and another item of
+	// the order beside its value in the same question is still found here.
+	rare := &Order{Head: Head{ID: "his-1", Type: "order", Text: "Кога са завършени тези сгради? Подреди от най-ранната:"}, Direction: "asc",
+		Items: []OrderItem{{"Долен Щюрхенбург", 1988}, {"Кулата", 1890}, {"Операта", 1973}, {"Гарата", 1902}}, Tail: Tail{Added: "2026-11-01"}}
+	sorts := &Split{Head: Head{ID: "his-2", Type: "split", Text: "Кога е завършена сградата?"}, Groups: [2]string{"1988 г.", "1992 г."},
+		Items: []SplitItem{{"Долен Щюрхенбург", 0}, {"Първата", 0}, {"Втората", 0}, {"Третата", 1}, {"Четвъртата", 1}, {"Петата", 1}},
+		Tail:  Tail{Added: "2026-11-01"}}
+	either := func(qs ...Question) []string {
+		var out []string
+		for _, f := range found(bankOf(qs...)) {
+			if strings.HasPrefix(f, "item-giveaway") || strings.HasPrefix(f, "giveaway") {
+				out = append(out, f)
+			}
+		}
+		return out
+	}
+	shows = func(fact string) Question {
+		q := choice("his-3", "Кой е архитектът?", "Първият", "Вторият", "Третият", "Четвъртият")
+		q.Fact = fact
+		return q
+	}
+	if got := either(rare, sorts); !slices.Equal(got, []string{"item-giveaway his-2"}) {
+		t.Errorf("a rare name under a split's group that is its value: found %v", got)
+	}
+	if got := either(rare, shows("Пожарът е от 1988. Долен Щюрхенбург е възстановен после.")); !slices.Equal(got, []string{"item-giveaway his-3"}) {
+		t.Errorf("a rare name beside its value past a sentence's end: found %v", got)
+	}
+	if got := either(rare, shows("Долен Щюрхенбург е завършен през 1988 г. от местни майстори.")); !slices.Equal(got, []string{"giveaway his-3"}) {
+		t.Errorf("a value ruleGiveaway finds: found %v", got)
+	}
+	if got := either(rare, shows("Долен Щюрхенбург е завършен през 1988 г. от майстори. Кулата (1890) е по-стара.")); !slices.Equal(got, []string{"giveaway his-3", "item-giveaway his-3"}) {
+		t.Errorf("a value ruleGiveaway finds, and another item beside its value: found %v", got)
+	}
 	for _, c := range []struct {
 		item, word string
 		same       bool

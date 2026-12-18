@@ -56,6 +56,11 @@ const WaiversFile = "waivers.json"
 // A rule that counts questions together (number-rank, split-sizes: a share of the bank's or a category's) names many
 // questions in one finding. Its waiver takes its question out of the count (lintBank.spared), never the finding off
 // the others it names.
+//
+// A program from before With refuses a bank whose waivers have it, as every program refuses a bank's field it doesn't
+// know: the files are read strictly, so that a bank is played only by a program that reads all of it, and a server
+// gone back to an older program starts on the newest bank it kept that it can still read (cmd/almanac/banks.go). So a
+// field added here is live in the program first, and only then in a bank: the release, then almanac-bank.
 type Waiver struct {
 	ID   string   `json:"id"`
 	Rule string   `json:"rule"`

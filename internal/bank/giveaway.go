@@ -136,14 +136,29 @@ const PlainGiveawayFrom = 10.0
 // says what it is by itself; a small or round one (28) only with its unit („28 килограма“ for an answer in кг), for
 // numbers like it come up everywhere.
 func ruleGiveaway(l *lintBank) []finding {
+	found, _ := l.giveaways()
+	return found
+}
+
+// givenValue is a value ruleGiveaway finds shown between two questions (pairOf).
+type givenValue struct {
+	pair  [2]string
+	value float64
+}
+
+// giveaways is what ruleGiveaway finds, and every value it finds shown between two questions, waived or not (it says
+// one a pair: the others are found all the same): found once for a lint, for ruleItemGiveaway leaves those to it.
+func (l *lintBank) giveaways() ([]finding, map[givenValue]bool) {
+	if l.given != nil {
+		return l.giveaway, l.given
+	}
 	shows := map[float64][]exposure{}
 	for _, q := range l.live {
 		for _, e := range exposuresOf(q) {
 			shows[e.value] = append(shows[e.value], e)
 		}
 	}
-	type pair struct{ a, b string }
-	done := map[pair]bool{}
+	done, given := map[[2]string]bool{}, map[givenValue]bool{}
 	var out []finding
 	for _, q := range l.live {
 		for _, s := range secretsOf(q) {
@@ -156,8 +171,12 @@ func ruleGiveaway(l *lintBank) []finding {
 					continue
 				}
 				shared, w := l.common(s.subject, e.context, kindStems)
-				k := pair{min(q.Base().ID, e.q.Base().ID), max(q.Base().ID, e.q.Base().ID)} // once a pair, whichever gives which away
-				if w < GiveawayFrom || (plain && w < PlainGiveawayFrom) || done[k] {
+				if w < GiveawayFrom || (plain && w < PlainGiveawayFrom) {
+					continue
+				}
+				k := pairOf(q.Base().ID, e.q.Base().ID) // once a pair, whichever gives which away
+				given[givenValue{k, s.value}] = true
+				if done[k] {
 					continue
 				}
 				done[k] = true
@@ -168,8 +187,12 @@ func ruleGiveaway(l *lintBank) []finding {
 			}
 		}
 	}
-	return out
+	l.giveaway, l.given = out, given
+	return out, given
 }
+
+// pairOf is two questions as one pair, whichever is named first.
+func pairOf(a, b string) [2]string { return [2]string{min(a, b), max(a, b)} }
 
 // ItemWindow is how close an order's item stands to the value the order asks of it, in another question's line, to be
 // told there: within this many words („…игрите в Сеул (1988)“, „Нептун е открит през 1846 г.“). Measured on the real
@@ -192,7 +215,10 @@ func sameName(item, word string) bool {
 // as the answer another question asks of it („През коя година е създаден НАТО?“ for the order's НАТО, 1949). An item
 // is a name alone (Сеул, Плутон, НАТО), which says too little for ruleGiveaway to weigh (a name most questions of its
 // kind share), so this looks at where it stands instead: the name and the value side by side tell the one of the
-// other. What ruleGiveaway finds is left to it.
+// other. A value ruleGiveaway finds shown between the two questions is left to it (giveaways): told once, and waived
+// once. Only that, never a name for being rare enough for that rule to weigh: it reads a line a sentence at a time and
+// a split's item without its group, so a rare name beside its value past a sentence's end („…от 1988. Щюрхенбург
+// е…“), or under a group that is the value, is this rule's to find.
 func ruleItemGiveaway(l *lintBank) []finding {
 	type shown struct {
 		q      Question
@@ -262,6 +288,7 @@ func ruleItemGiveaway(l *lintBank) []finding {
 		}
 		return true
 	}
+	_, given := l.giveaways()
 	var out []finding
 	for _, q := range l.live {
 		o, ok := q.(*Order)
@@ -274,13 +301,9 @@ func ruleItemGiveaway(l *lintBank) []finding {
 			if !distinctive(it.Value) || len(name) == 0 {
 				continue
 			}
-			// A name that says enough by itself is ruleGiveaway's, wherever it stands in the line.
-			if _, w := l.common(stemSet(it.Text), stemSet(it.Text), kindStems); w >= GiveawayFrom {
-				continue
-			}
 			for _, e := range shows[it.Value] {
 				id := e.q.Base().ID
-				if e.q == q || seen[id] || !beside(e, name) {
+				if e.q == q || seen[id] || given[givenValue{pairOf(o.ID, id), it.Value}] || !beside(e, name) {
 					continue
 				}
 				seen[id] = true
