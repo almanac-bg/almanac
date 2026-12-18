@@ -41,8 +41,8 @@ for c in json.load(open(f"{a.bank}/categories.json")):
 def live():
     if a.src:
         for f in sorted(glob.glob(f"{a.src}/*/*.json")):
-            if os.path.basename(f) == "retire.json":
-                continue
+            if os.path.basename(f) in ("retire.json", "waivers.json"):
+                continue  # what a batch may hold beside its questions (bank add: RetireFile, WaiversFile)
             for q in json.load(open(f)):
                 IMAGES[q["id"]] = f"{os.path.dirname(f)}/images"
                 yield q

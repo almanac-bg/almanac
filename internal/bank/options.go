@@ -272,12 +272,13 @@ func numberRank(q Question) int {
 // each of the four ranks. Writers put the right number between plausible ones, so it ends up second or third, and a
 // player who picks a middle number wins. A group is skewed when a rank's share is off a quarter by more than three
 // standard deviations of chance; the finding names the questions at the rank that has the most, the newest first:
-// the ones whose wrong options to move.
+// the ones whose wrong options to move. A waived one (its wrong numbers can only stand on one side) is out of the
+// count (lintBank.spared).
 func ruleNumberRank(l *lintBank) []finding {
 	groups := map[string][]Question{}
 	categories := []string{""}
 	for _, q := range l.live {
-		if numberRank(q) == 0 {
+		if numberRank(q) == 0 || l.spared("number-rank", q.Base().ID) {
 			continue
 		}
 		c := q.Base().Category
@@ -331,3 +332,94 @@ func ruleNumberRank(l *lintBank) []finding {
 }
 
 var rankName = [ChoiceOptions]string{"smallest", "second", "third", "largest"}
+
+// SplitSizesAt is how many splits the sizes rule judges at the least (ruleSplitSizes), in the bank or a category:
+// fewer say nothing about how their groups go.
+const SplitSizesAt = 30
+
+// SplitEvenMost is the share of the splits, across the bank or a category, that may have three items in each group.
+const SplitEvenMost = 0.5
+
+// splitSizes is how many of a split's items belong to its left group: SplitLeast to SplitItems − SplitLeast.
+func splitSizes(q *Split) int {
+	left := 0
+	for _, it := range q.Items {
+		left += b2i(it.Group == 0)
+	}
+	return left
+}
+
+// ruleSplitSizes: across the bank, and within a category, the splits aren't mostly three and three, nor the uneven
+// ones mostly larger on one side. A split's six items may go two and four, three and three or four and two
+// (SplitLeast), and writers left alone make nearly every one three and three: then whoever has sent three cards to one
+// group knows the rest are the other's, the sixth card is told by the five before it, and six cards sent one way are
+// three in place every time. A group of splits is skewed when the three-and-three ones are over SplitEvenMost of it
+// by more than three standard deviations of chance (the finding names them, the newest first: the ones to give a
+// group of four, an item changed for one of the other group), or when its uneven ones have the larger group on one
+// side that far past half of the time (the finding names those). A waived one (its subject gives only three and
+// three) is out of the count (lintBank.spared).
+func ruleSplitSizes(l *lintBank) []finding {
+	groups := map[string][]*Split{}
+	categories := []string{""}
+	for _, q := range l.live {
+		s, ok := q.(*Split)
+		if !ok || len(s.Items) != SplitItems || l.spared("split-sizes", s.ID) {
+			continue
+		}
+		c := s.Category
+		if _, ok := groups[c]; !ok {
+			categories = append(categories, c)
+		}
+		groups[""] = append(groups[""], s)
+		groups[c] = append(groups[c], s)
+	}
+	newestFirst := func(qs []*Split) []string {
+		slices.SortFunc(qs, func(a, b *Split) int {
+			return cmp.Or(strings.Compare(b.Added, a.Added), strings.Compare(b.ID, a.ID))
+		})
+		ids := make([]string, len(qs))
+		for i, q := range qs {
+			ids[i] = q.ID
+		}
+		return ids
+	}
+	var out []finding
+	for _, g := range categories {
+		qs := groups[g]
+		if len(qs) < SplitSizesAt {
+			continue
+		}
+		where := "the bank"
+		if g != "" {
+			where = g
+		}
+		var even, left, right []*Split // three and three; the larger group left; the larger group right
+		for _, q := range qs {
+			switch n := splitSizes(q); {
+			case 2*n == SplitItems:
+				even = append(even, q)
+			case 2*n > SplitItems:
+				left = append(left, q)
+			default:
+				right = append(right, q)
+			}
+		}
+		n := float64(len(qs))
+		if margin := 3 * math.Sqrt(SplitEvenMost*(1-SplitEvenMost)/n); float64(len(even))/n > SplitEvenMost+margin {
+			out = append(out, finding{ids: newestFirst(even), msg: fmt.Sprintf("%d of the %d splits in %s have three items in each group (%.0f%%; at most %.0f ± %.0f): whoever counts has the last cards for nothing, so give some of them a group of four, on either side",
+				len(even), len(qs), where, 100*float64(len(even))/n, 100*SplitEvenMost, 100*margin)})
+		}
+		if uneven := float64(len(left) + len(right)); uneven >= SplitSizesAt {
+			margin := 3 * math.Sqrt(0.25/uneven)
+			most, side := left, "left"
+			if len(right) > len(left) {
+				most, side = right, "right"
+			}
+			if float64(len(most))/uneven > 0.5+margin {
+				out = append(out, finding{ids: newestFirst(most), msg: fmt.Sprintf("%d of the %d uneven splits in %s have their larger group on the %s (%.0f%%; 50 ± %.0f by chance): the side tells, so turn some of them round",
+					len(most), len(left)+len(right), where, side, 100*float64(len(most))/uneven, 100*margin)})
+			}
+		}
+	}
+	return out
+}

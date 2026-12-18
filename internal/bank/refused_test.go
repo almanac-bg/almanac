@@ -21,7 +21,7 @@ import (
 // alone. TODAY in a fixture is the day the test runs.
 func TestRefused(t *testing.T) {
 	const root = "testdata/refused"
-	today := time.Now().Format(time.DateOnly)
+	today := today()
 	cases, err := os.ReadDir(root)
 	if err != nil {
 		t.Fatal(err)

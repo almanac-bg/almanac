@@ -12,7 +12,7 @@ import (
 // place counts only the questions that fit it just so and that a day can still take:
 //
 //   - none a day has had already (Used: the days played and those drawn ahead, from production's days table through
-//     `almanac bank used`, which gives question ids and nothing else);
+//     `almanac bank used`, which gives question ids, and of today's the versions, nothing of a player's);
 //   - none that belongs to a date („На този ден“): it can go on its own date only, and a day takes one at most;
 //   - none due for review by the first day still to draw (overdue: no game deals it);
 //   - for the number, estimates only (bank.Bank.Estimate: a unit, more than 20, no count of a list unless waived): the
@@ -34,7 +34,16 @@ import (
 type Used struct {
 	IDs     map[string]bool
 	Through string
+	// Today are the questions of the day being played when the days were read (Day, in Bulgaria), those that still
+	// count, each as the day keeps it (Held): a bank that has one as another version, or takes it out as untrue, voids
+	// it for everyone who plays that day (voidDay), so `bank check` names them while it is still that day.
+	Day   string
+	Today []Held
 }
+
+// Held is a question of the day being played and the version of it the day keeps (pinDay: as the bank in play had it
+// when the day began; none until the day is first kept on its own date).
+type Held struct{ ID, V string }
 
 // Supply is how many questions the bank is written with, place by place, for each one the day takes (Cover): one and
 // a half.

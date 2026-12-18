@@ -57,6 +57,19 @@ type Bank struct {
 	where map[string]Problem
 }
 
+// bulgaria is where the game's days begin and end (play.Bulgaria): a question is added, changed and due for review
+// by that day, whatever the zone of the machine that reads the bank (a keeper's away from home, the server's).
+var bulgaria, _ = time.LoadLocation("Europe/Sofia")
+
+// today is the game's day now.
+func today() string {
+	now := time.Now()
+	if bulgaria != nil {
+		now = now.In(bulgaria)
+	}
+	return now.Format(time.DateOnly)
+}
+
 // Of is a bank of these questions as they are (read with Decode), unchecked: a fixture a test builds in code, where
 // Load would want every rule of a real bank met (pictures on disk, sources, facts).
 func Of(categories []Category, questions []Question) *Bank {
@@ -170,7 +183,7 @@ func Load(dir string) (*Bank, []Problem) {
 		}
 	}
 
-	today := time.Now().Format(time.DateOnly)
+	today := today()
 	keys := map[string]string{}
 	where := map[string]Problem{}
 	for _, c := range b.Categories {

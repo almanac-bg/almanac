@@ -71,7 +71,11 @@ if a.reports:
 for row in lines(a.suspects):
     if len(row) >= 3:
         add(row[0], "suspect", f"of {row[1]} players' answers, {row[2]}")
-today = datetime.date.today().isoformat()
+try:  # the game's day: Bulgaria's, whatever the zone of the machine
+    import zoneinfo
+    today = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Sofia")).date().isoformat()
+except Exception:
+    today = datetime.date.today().isoformat()
 for i, q in live.items():
     if q.get("reviewBy") and q["reviewBy"] <= today:
         add(i, "review", f"due for review since {q['reviewBy']}")

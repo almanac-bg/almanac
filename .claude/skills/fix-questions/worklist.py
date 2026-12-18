@@ -6,7 +6,11 @@ judge, by question, in chunks of a category, each with free ids for its replacem
 --rules: only these lint rules (default: all); --judge: false-fact, easy-picture, clues (every live „Подсказки“ question,
 checked whole as a new one is: they were off from 2026-11-23 to 2026-12-11 and missed the passes of that time), sourcing (every live question dealt today without sources: the sourcing pass,
 the questions --used lists first), blind (what blind.py compare
-found), signals (what upkeep.py gathered, or an audit put in <work>/signals.json: {id: {"signals": [...]}}); default: none; --size: items a chunk (default 40). Writes
+found), signals (what upkeep.py gathered, or an audit put in <work>/signals.json: {id: {"signals": [...]}}), split-sizes
+(two of three of the live splits with three items in each group, the same ones every run, each told which group to
+make four: half the left, half the right, so the bank's splits end about a third each way: the `split-sizes` hint; one
+the bank waives for that rule, its subject giving only three and three, is left alone);
+default: none; --size: items a chunk (default 40). Writes
 <work>/chunks/<category>-<n>.json, and <work>/owners.json (each listed id: its chunk, so a fixer leaves another chunk's
 questions alone), and prints the chunk names, one a line. A question judged earlier in this pass (<work>/judged.json,
 kept by merge.py) isn't judged again. Make the list again after each run is in the bank: the lint, and the free ids,
@@ -19,6 +23,7 @@ import os
 import re
 import shutil
 import subprocess
+import zlib
 
 p = argparse.ArgumentParser()
 p.add_argument("repo")
@@ -71,6 +76,20 @@ for i, (c, q) in qs.items():
         item(i)["judge"].append("false-fact: the fact starts with what is true")
     if "easy-picture" in judge and "easy-picture" not in judged.get(i, []) and q["type"] == "choice" and q["difficulty"] == "easy" and (q.get("image") or q.get("pictures")):
         item(i)["judge"].append("easy-picture: the picture is the question, and a quarter of adults miss it")
+
+if "split-sizes" in judge:
+    # Chosen by the id alone (its checksum), so every run of a pass, and every pass, picks the same splits and sides.
+    # A split the bank waives for the rule is out of its count, and of this list.
+    waivers = f"{a.bank}/waivers.json"
+    waived = {w["id"] for w in json.load(open(waivers)) if w.get("rule") == "split-sizes"} if os.path.exists(waivers) else set()
+    for i, (c, q) in qs.items():
+        if q["type"] != "split" or "split-sizes" in judged.get(i, []) or i in waived:
+            continue
+        if sum(1 for it in q["items"] if it["group"] == 0) * 2 != len(q["items"]):
+            continue
+        side = [None, "left", "right"][zlib.crc32(i.encode()) % 3]
+        if side:
+            item(i)["judge"].append(f"split-sizes: {side}: give the {side} group ({q['groups'][side == 'right']}) four of the six items")
 
 if "clues" in judge:
     for i, (c, q) in qs.items():

@@ -667,11 +667,13 @@ function question(
     after.querySelector(".up-next-go")?.setAttribute("aria-disabled", "true");
     go();
   };
-  // On by itself, unless the player has taken hold of the answer (a touch, a scroll of its panel): then it waits for
-  // „Напред“.
+  // On by itself, once the answer has shown for its while (ripe), unless the player has taken hold of the answer (a
+  // touch, a scroll of its panel): then it waits for „Напред“. A page come back into view goes on only if that while
+  // is over: left a second after the answer and come back to, it still shows the answer, to be read.
   let waits = false;
+  let ripe = false;
   const onItsOwn = () => {
-    if (!waits) moveOn();
+    if (!waits && ripe) moveOn();
   };
   document.addEventListener("visibilitychange", onItsOwn);
   onCleanup(() => {
@@ -813,7 +815,10 @@ function question(
         ans.heading.dispatchEvent(new Event("refit"));
       });
       say(spokenVerdict(kind, q.view, res.reveal));
-      advance = window.setTimeout(onItsOwn, lasts);
+      advance = window.setTimeout(() => {
+        ripe = true;
+        onItsOwn();
+      }, lasts);
       // The first touch or scroll of the panel (but „Напред“'s own) holds it: the line stops, and says the way on.
       const holdIt = (e: Event) => {
         if ((e.target as Element | null)?.closest?.(".up-next-go")) return;

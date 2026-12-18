@@ -77,8 +77,11 @@ export async function answer(page: Page): Promise<void> {
       await page.mouse.move(box.x + box.width / 2 - 120, box.y + box.height / 2, { steps: 6 });
       await page.mouse.up();
     }
-    await expect(q.locator(".split-pips b.done")).toHaveCount(1);
-    for (let i = 1; i < 6; i++) await q.locator(".split-side").first().click();
+    // Each as its card comes up: nothing is sent while the card before is still leaving (questions.ts, send).
+    for (let i = 1; i < 6; i++) {
+      await expect(q.locator(".split-pips b.done")).toHaveCount(i);
+      await q.locator(".split-side").first().click();
+    }
   } else if (await q.locator(".tf-options").count()) {
     const asked = plain(await q.locator(".ask").textContent());
     const tf = trueOrNot().find((b) => plain(b.text) === asked);

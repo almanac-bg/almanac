@@ -36,12 +36,13 @@ import (
 // order, its wording), and regraded it would say what the player never chose. A change to a day's question that isn't
 // a fix (a typo) voids it all the same: the program can't tell a fix from a polish, and a day one question short
 // is a far smaller harm than a day graded on two keys. A question is voided on its day only, as the day is kept up
-// with each bank (EnsureDays); the days ahead are drawn again instead (ahead.go). More than maxVoid of a day at once
+// with each bank (EnsureDays); the days ahead are drawn again instead (ahead.go). More than MaxVoid of a day at once
 // is not a fix but a mistake (a version that moved for every question, say): then none is voided, and the log says
 // so.
 
-// maxVoid is the most of a day's questions that a bank may void at once; more, and it's taken as a mistake.
-const maxVoid = Length / 2
+// MaxVoid is the most of a day's questions that a bank may void at once; more, and it's taken as a mistake (`bank
+// check -used` says so of a bank before it is taken).
+const MaxVoid = Length / 2
 
 // pinDay keeps a day's questions as they are now, on the day itself (today): the version and the difficulty of each
 // that has none yet (those drawn ahead, or a day drawn this moment), in the day's questions, for every run of the day
@@ -102,7 +103,7 @@ func (g *Game) voidDay(tx *sql.Tx, day string, b *bank.Bank) error {
 	if len(void) == 0 {
 		return nil
 	}
-	if already+len(void) > maxVoid {
+	if already+len(void) > MaxVoid {
 		slog.Error("the bank would void more of the day's questions than a fix does: none voided", "day", day,
 			"void", already, "more", len(void))
 		return nil

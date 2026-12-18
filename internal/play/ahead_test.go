@@ -285,6 +285,24 @@ func TestNoGameDealsAQuestionDueForReview(t *testing.T) {
 	if used.Through != last || len(used.IDs) != n {
 		t.Fatalf("DaysUsed: %d through %s, want %d through %s", len(used.IDs), used.Through, n, last)
 	}
+	// And which of them are today's: the ten of the day being played, in their order, what a bank taken today must
+	// not change; one that counts for nobody already is none of them.
+	var todays []Held
+	for _, p := range days[today] {
+		if p.V == "" {
+			t.Fatalf("%s of today has no version kept: %+v", p.ID, days[today])
+		}
+		todays = append(todays, Held{ID: p.ID, V: p.V})
+	}
+	if used.Day != today || len(todays) != Length || !slices.Equal(used.Today, todays) {
+		t.Fatalf("DaysUsed: today %s %v, want %s %v", used.Day, used.Today, today, todays)
+	}
+	if err := w.g.DB.Tx(ctx, func(tx *sql.Tx) error { return w.g.voidQuestion(tx, today, 2) }); err != nil {
+		t.Fatal(err)
+	}
+	if voided, err := w.g.DaysUsed(ctx); err != nil || !slices.Equal(voided.Today, slices.Delete(slices.Clone(todays), 2, 3)) {
+		t.Fatalf("DaysUsed after the third is voided: %v, %v", voided.Today, err)
+	}
 	// A question of the third day ahead is due for review on its day, and one no day has today. The third day is drawn
 	// again without it (or, the sample being short of estimates by then, left to its morning).
 	d, _ := time.Parse(time.DateOnly, today)

@@ -169,10 +169,17 @@ export async function answerAs(page: Page, q: Q, how: How): Promise<void> {
         const item = items.find((x) => x.text === text);
         const group = item?.group ?? 0;
         const ok = how === "right" || (how === "close" && i < items.length / 2);
-        await ask
-          .locator(".split-side")
-          .nth(ok ? group : 1 - group)
-          .dispatchEvent("click");
+        const side = ask.locator(".split-side").nth(ok ? group : 1 - group);
+        // The first card is tapped twice in the same moment (a double tap): the second tap sends nothing, the next
+        // card not up yet (it would go unseen). Both in one task of the page: two calls from here can come further
+        // apart, on a slow machine, than the card takes to leave, and the second would then send the next card. The
+        // count above holds every tap to one card.
+        if (i === 0)
+          await side.evaluate((el: HTMLElement) => {
+            el.click();
+            el.click();
+          });
+        else await side.dispatchEvent("click");
       }
       // The last card sent says so at once, the groups done with, nothing left to undo, while the answer goes.
       await expect(ask.locator(".split-sent")).toHaveCount(1);

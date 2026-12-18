@@ -94,12 +94,12 @@ func chapterRank(chapter string, k keptRank) ChapterRank {
 		Ink: k.ink, Next: RankName(k.level + 1), NextAt: RankFrom(k.level + 1)}
 }
 
-// rightChance is the chance a guess at a question of each kind is right: one of four options; one of two; an order of
-// four, one of 24; four pairs, one of 24; a split of four or five, about one of 16; a number typed blind, next to
-// none. How hard a question is (countHardness, Calibrate) and how well a player knows a chapter (ability.learn) count
-// the guesses so.
-var rightChance = map[string]float64{"choice": 0.25, "clues": 0.25, "truefalse": 0.5, "order": 1.0 / 24,
-	"match": 1.0 / 24, "split": 1.0 / 16, "number": 0.02}
+// rightChance is the chance a guess at a question of each kind is right, all of it: one of four options; one of two;
+// an order of four, one of 24; four lefts joined to four of five rights (the decoy among them), one of 120; a split's
+// six items sent each to one of two groups, one of 64; a number typed blind, next to none. How hard a question is
+// (countHardness, Calibrate) and how well a player knows a chapter (ability.learn) count the guesses so.
+var rightChance = map[string]float64{"choice": 1.0 / bank.ChoiceOptions, "clues": 1.0 / bank.ChoiceOptions,
+	"truefalse": 0.5, "order": 1.0 / 24, "match": 1.0 / 120, "split": 1.0 / 64, "number": 0.02}
 
 // keptRank is a chapter's rank as the ranks table keeps it.
 type keptRank struct {

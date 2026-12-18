@@ -412,8 +412,9 @@ func waiting(q bank.Question, today string) bool {
 	return false
 }
 
-// DaysUsed are the questions the days have had (Used): every day stored, played or drawn ahead. `almanac bank used`
-// prints them for the day's runway; they are question ids and days, nothing of a player's.
+// DaysUsed are the questions the days have had (Used): every day stored, played or drawn ahead, and which of them are
+// today's, each with the version the day keeps it as. `almanac bank used` prints them for the day's runway; they are
+// question ids, versions and days, nothing of a player's.
 func (g *Game) DaysUsed(ctx context.Context) (Used, error) {
 	tx, err := g.DB.Read.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -421,11 +422,14 @@ func (g *Game) DaysUsed(ctx context.Context) (Used, error) {
 	}
 	defer tx.Rollback() //nolint:errcheck // a read: nothing to keep
 	days, err := storedDays(tx, "")
-	used := Used{IDs: map[string]bool{}}
+	used := Used{IDs: map[string]bool{}, Day: g.Today()}
 	for day, picks := range days {
 		used.Through = max(used.Through, day)
 		for _, p := range picks {
 			used.IDs[p.ID] = true
+			if day == used.Day && !p.Void {
+				used.Today = append(used.Today, Held{ID: p.ID, V: p.V})
+			}
 		}
 	}
 	return used, err

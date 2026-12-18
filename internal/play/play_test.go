@@ -1104,6 +1104,78 @@ func TestCalibrate(t *testing.T) {
 	}
 }
 
+// TestCalibratePooled: while no question has answers enough of its own (a day with a few players), the answers of
+// all the questions of a label, together, still say how the label goes.
+func TestCalibratePooled(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	// The day after the sample's questions last changed what they ask: an answer from before then was to another
+	// question, and doesn't count (changedMs).
+	var latest time.Time
+	for _, q := range w.b.Questions {
+		if d, err := time.ParseInLocation(time.DateOnly, q.Extra().AskedSince(), Bulgaria); err == nil && d.After(latest) {
+			latest = d
+		}
+	}
+	w.clock.set(latest.AddDate(0, 0, 1).Add(10 * time.Hour))
+	// Four players play the day: two get everything right, two everything wrong.
+	const players = 4
+	var day []Pick
+	for i := range players {
+		p := w.user()
+		s, _ := w.g.StartDay(ctx, p)
+		day = w.picks(s.ID)
+		if i%2 == 0 {
+			w.play(p, s.ID, repeat(w.right, Length)...)
+		} else {
+			w.play(p, s.ID, repeat(w.wrong, Length)...)
+		}
+	}
+	if list, err := w.g.Calibrate(ctx); err != nil || len(list) != 0 {
+		t.Fatalf("no question has %d answers yet: %+v %v", CalibrateFrom, list, err)
+	}
+	pooled, err := w.g.CalibratePooled(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What the day dealt, by label and kind.
+	type cell struct {
+		label bank.Difficulty
+		kind  string
+	}
+	want := map[cell]int{}
+	for _, p := range day {
+		h := mustQuestion(t, w, p.ID).Base()
+		want[cell{h.Difficulty, h.Type}]++
+		want[cell{h.Difficulty, ""}]++
+	}
+	if len(pooled) != len(want) {
+		t.Fatalf("a row for each label, and each of its kinds, with an answer: %d rows for %d: %+v", len(pooled), len(want), pooled)
+	}
+	label := bank.Difficulty("")
+	for _, p := range pooled {
+		n := want[cell{p.Labelled, p.Type}]
+		if n == 0 || p.Questions != n || p.Answers != players*n || p.Right != 0.5 {
+			t.Fatalf("half of %d players right at %d questions: %+v", players, n, p)
+		}
+		if first := p.Labelled != label; first != (p.Type == "") {
+			t.Fatalf("each label's every kind together first, then its kinds: %+v", pooled)
+		}
+		label = p.Labelled
+		// Half right is a third known above the chance of one in four, none above a true-or-not's one in two.
+		switch p.Type {
+		case "choice":
+			if math.Abs(p.Known-1.0/3) > 1e-9 || p.Observed != bank.Hard {
+				t.Fatalf("a choice half get right: %+v", p)
+			}
+		case "truefalse":
+			if p.Known != 0 || p.Observed != bank.Hard {
+				t.Fatalf("a true-or-not half get right: %+v", p)
+			}
+		}
+	}
+}
+
 func TestCrowds(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
