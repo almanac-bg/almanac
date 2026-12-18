@@ -34,9 +34,14 @@ never edit it), `<work>` (this pass's folder) and your chunk's name.
   **choice** about the same subject, in the same difficulty. A question never changes its kind in a fix (`bank add`
   refuses it). Clues („Подсказки“) are dealt again since 2026-12-11 (the day has one medium clue question): a finding
   on one is fixed in place like any other's, and one without a `theme` gets one. An order keeps four items: a game deals all four.
-- **waive** a hint's false alarm: `answer-giveaway`, `pair-giveaway`, `clue-option`, `own-pair` and `long-answer` are
+- **waive** a hint's false alarm: `answer-giveaway`, `item-giveaway`, `pair-giveaway`, `clue-option`, `own-pair` and `long-answer` are
   hints, found by the words alone; when the other question is about something else (the answer is only named, not told for that subject), waive
-  it and say what each asks. Never to keep a real give-away.
+  it and say what each asks. Never to keep a real give-away. On a rule over two questions (every give-away,
+  `shared-items`, `twin`, `same-identity`, `retold`, `near`) the waiver **names the other question in `with`**
+  (`{"id": "geo-412", "rule": "answer-giveaway", "with": ["gen-318"], "why": "…"}`): it lifts that pair only, and the
+  next pair the rule finds on the question is still found. Never leave `with` out there: a waiver of everything the
+  rule finds on a question hides the real give-away that comes later. One waiver per pair judged; several ids in one
+  `with` only when one reason covers them all.
 - **waive**: only a true exception to a rule (a question about a word itself, a proverb to finish, a temperature
   below zero). Say why in a sentence. Never to keep a weak question.
 - **keep**: only for a `judge` item that passes the rule as it is. A `problems` item is never kept unchanged: fix it,
@@ -47,6 +52,20 @@ What the rules ask (the questions skill has the details):
 - **giveaway, pair-giveaway, shared-items, answer-word, options, long-answer**: remove the leak or the tell with the
   smallest change: drop a year from a fact, change an option or an item, reword. The question named on the other side
   may be the one to change; change whichever loses least, and only one of the two.
+- **item-giveaway** (an order's item right beside the value the order asks of it, in another question's line): drop
+  the value there („…шампионка от игрите в Сеул (1988)“ → „…от игрите в Сеул“) unless that line needs it to say what
+  it says; never touch the order for it. When another question *asks* the item's value (a number: „През коя година е
+  създаден НАТО?“ beside an order with НАТО), one of the two gives the other away whole: change the order's item for
+  another, or replace the weaker question (`why`: giveaway). The same value by coincidence (a club's first cup in
+  1992, its city's Olympics the same year) is waived, on the order, `with` every question that shows it so. A value
+  everyone knows (1878 for the Liberation) is waived too: nothing is told that wasn't known.
+- **answer-giveaway**: the line shows the answer beside what the other question asks: its whole name, a short one
+  (Рим), a person's surname alone, or as the answer of a question asked the other way round („Кой е този голфър?“ →
+  Тайгър Уудс, for „С кой спорт е свързано името на Тайгър Уудс?“). Reword the line so that it doesn't say it, or
+  tell another fact; two questions that ask one link from both ends are a pair to choose from: keep the better one
+  and ask another thing with the other. The rule reports a pair once, one way round: before you waive it, read it
+  the other way too (this question's lines against the other one's answer) and judge the pair whole, since the
+  waiver lifts both.
 - **own-pair**: a pair (or a split's item) that joins by a word its two sides share gives its points for nothing:
   reword the right (or the item) so that knowing joins it, not the word (Германий — „Наречен на родината на
   откривателя си“ is still a giveaway; Германий — a fact of the element itself is not), or change the pair. When every
@@ -73,6 +92,13 @@ What the rules ask (the questions skill has the details):
 - **number-rank** (the answer of a choice of numbers mostly second or third): move the wrong options, not the
   answer, so the answer becomes the smallest or the largest of the four where the bank lacks those; each new wrong
   number plausible and wrong under every source, never another question's value next to the same subject.
+- **split-sizes** (nearly every split three and three, so counting the cards tells the last ones; `judge:
+  split-sizes` names the group to make four, `left` or `right`, half the splits each way; a lint finding alone: the
+  side the bank's uneven splits have fewer of): change one item of the other group for a new item of that group,
+  sourced and checked like any item (it belongs to its group under every source, and to only that one; it is no other
+  question's answer, and shares no word with its group's name). Keep the items that make the split worth asking;
+  change the weakest. It still asks the same thing: a change, never a replacement. If the subject truly has no fourth
+  item worth asking on that side, try the other side; if neither, keep it and say why.
 - **stale**: pin it to a date („към 2026 г.“) and add `reviewBy`, or reword to what doesn't change.
 - **dated**: write the `day` line (what happened on that day, naming it: „На 16 декември 1982 г. умира Колин
   Чапман.“). Take the date out of the text unless the date is what's asked. If the fact only repeated the date, write a
@@ -168,6 +194,27 @@ against the questions most like them: `cd <repo> && go run ./cmd/almanac bank re
 (each with the ten that share the most rare words, their text, answer and fact): none may give another away, or tell
 the fact another tells (the `retold` rule).
 
+What the checkers of the first chunks of 15 Dec 2026 (a new fourth item for the splits, and the give-aways) caught, in
+fixes that passed `bank add -check`:
+
+- **a new item that another question asks, or reads like its answer:** Нидерландия under „Никога шампион“, where a
+  true-or-not states „Нидерландия е била световен шампион по футбол.“; Яворов's „Песента на човека“, where a choice
+  asks Вапцаров's „Песен за човека“. No check reads a split's item against a statement, or a title against one like
+  it: grep each new item's name by itself and read what comes up, the true-or-nots too.
+- **an item put back behind a waiver:** a waiver the bank has between your question and another lifts whatever its
+  rule finds between the two, so no check says a word when you add what a pass before took out („Белият заек“ under
+  „Алиса“, once removed because another question asks which girl follows him). `bank add -check` names each such
+  pair of a question you change („… is waived between it and … for what they said before this change“): a prompt,
+  not a fault. Read that question against everything you add, and say in your notes that you did.
+- **a replacement written less carefully than a new question:** the answer the only option of its form (the one
+  woman's name, for a women's cup), a name transliterated instead of taken from a Bulgarian source. A new question
+  is held to all of `<repo>/.claude/skills/new-questions/WRITE.md`.
+- **a line reworded to drop a leak that says more than it did:** a span of years, a town's name, „от началото на“ a
+  century: each a new claim, and the ones sources differ on. Take out what leaks and add nothing the line doesn't
+  need; what you do add, confirm on a page.
+- **sources that don't follow the items:** every new item has its page in `sources`; an item taken out takes only
+  its own page with it, never one another item still rests on.
+
 Before you change anything, **grep the bank** for the subject, the answer and the key names and numbers (no new
 give-away, no near-duplicate), and **confirm every claim from a page you read in this session** (bg/en Wikipedia,
 Britannica, official sites; WebFetch the page itself; WebSearch is rate-limited). Never send personal data anywhere.
@@ -182,15 +229,21 @@ In `<work>/fix/<chunk>/` (nothing else in it):
   `bank add -checked-by` sets them); a new question carries today and `fix-questions opus-5.5` (a new one is refused
   without them).
 - `retire.json` if you replace any: `[{"id": "<old>", "why": "<why>", "by": "<new id>"}]`.
+- `waivers.json` if you waive any: `[{"id", "rule", "why"}]`, with `"with": ["<the other question>"]` on a rule over
+  two questions (above): `bank add` refuses one of those without it, and one with it on a rule about one question.
 - `images/` only if you made pictures.
 
-And `<work>/fix/<chunk>.md`: one line per item: id, change / replace / waive / keep, what and why, the source. And
-`<work>/fix/<chunk>.waivers.json` if you waive any: `[{"id", "rule", "why"}]`.
+And `<work>/fix/<chunk>.md`: one line per item: id, change / replace / waive / keep, what and why, the source.
 
-Check it against the real bank before you finish, and fix what it reports for your ids:
+Check it against the real bank before you finish, and fix what it reports for your ids and your waivers (a waiver it
+says waives nothing: the rule doesn't find what you waived, or finds it with another question than the one named).
+`-waivers` lets the folder bring its `waivers.json`: without it `bank add` refuses a batch that has one.
 
 ```bash
-cd <repo> && go run ./cmd/almanac bank add -check <work>/fix/<chunk> <bank>
+cd <repo> && go run ./cmd/almanac bank add -check -waivers <work>/fix/<chunk> <bank>
 ```
+
+If you kept every item, there is nothing to deliver and nothing to check (`bank add` refuses a folder that brings
+nothing): no folder, and your notes say so.
 
 Your final answer (structured): the counts per decision, and anything you couldn't fix and why.

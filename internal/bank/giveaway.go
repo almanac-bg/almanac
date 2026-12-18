@@ -5,11 +5,13 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
-// Give-aways across the bank: games mix chapters, so one question's words can answer another's. Four rules look for
+// Give-aways across the bank: games mix chapters, so one question's words can answer another's. Five rules look for
 // it: a value asked (a number's answer, a year a choice asks, an order's values) that another question shows next to
-// the same subject (ruleGiveaway); a choice's answer that another shows as true next to its subject
+// the same subject (ruleGiveaway); an order's item, a name alone, right beside its value in another question
+// (ruleItemGiveaway); a choice's answer that another shows as true next to its subject
 // (ruleAnswerGiveaway); both sides of a match's pair shown together by another question
 // (rulePairGiveaway); two orders with items in common (ruleSharedItems).
 
@@ -169,6 +171,127 @@ func ruleGiveaway(l *lintBank) []finding {
 	return out
 }
 
+// ItemWindow is how close an order's item stands to the value the order asks of it, in another question's line, to be
+// told there: within this many words („…игрите в Сеул (1988)“, „Нептун е открит през 1846 г.“). Measured on the real
+// bank (15 Dec 2026), 99 pairs of an item's name and its value in one question read by hand: within 2 words 16 real
+// and 2 false, within 3 17 and 6, within 4 19 and 8. With whole words for stems (sameName) the rule finds 39 there:
+// 21 real, 8 false (the city Чикаго for the film, Greece's Eurovision of 2001 for its euro), and the ten of one
+// coincidence (a club's first cup in 1992, the year of its city's Olympics), which one waiver on the order lifts.
+const ItemWindow = 3
+
+// sameName is whether a word of a line is a form of an item's word: stems alone take „Световното“ for „Световъртеж“
+// and „италианската“ for „Италия“, so the two agree in their first seven letters (or all of the shorter) and differ by
+// an ending at most (three letters: Километър, километърът; not Футбол, футболисти).
+func sameName(item, word string) bool {
+	a, b := []rune(strings.ToLower(item)), []rune(strings.ToLower(word))
+	n := min(7, len(a), len(b))
+	return string(a[:n]) == string(b[:n]) && abs(len(a)-len(b)) <= 3
+}
+
+// ruleItemGiveaway: an order's item right beside the value the order asks of it, in a line of another question, or
+// as the answer another question asks of it („През коя година е създаден НАТО?“ for the order's НАТО, 1949). An item
+// is a name alone (Сеул, Плутон, НАТО), which says too little for ruleGiveaway to weigh (a name most questions of its
+// kind share), so this looks at where it stands instead: the name and the value side by side tell the one of the
+// other. What ruleGiveaway finds is left to it.
+func ruleItemGiveaway(l *lintBank) []finding {
+	type shown struct {
+		q      Question
+		line   string
+		where  string
+		words  []string
+		at     map[string][]int
+		before int // the words before the value; -1 for a question's own answer, which its whole text tells
+	}
+	shows := map[float64][]shown{}
+	for _, q := range l.live {
+		// Each line whole: a fact isn't cut into sentences (shownLines cuts one at „г. “, between a year and what it
+		// is the year of); the few words around the value are all that is read of it.
+		line := func(line, where string) {
+			var words []string
+			var at map[string][]int
+			for _, n := range numbersIn(line) {
+				if !distinctive(n.value) {
+					continue
+				}
+				if at == nil {
+					words, at = letterWords(line), wordPlaces(line)
+				}
+				shows[n.value] = append(shows[n.value], shown{q, line, where, words, at, len(letterWords(line[:n.start]))})
+			}
+		}
+		if tf, ok := q.(*TrueFalse); !ok || tf.Answer {
+			line(q.Base().Text, "text")
+		}
+		line(q.Extra().Fact, "fact")
+		line(q.Extra().Day, "day's line")
+		switch q := q.(type) {
+		case *Clues:
+			for _, c := range q.Clues {
+				line(c, "clue")
+			}
+		case *Match:
+			for _, p := range q.Pairs {
+				line(p.Left+" — "+p.Right, "pair")
+			}
+		case *Split:
+			for _, it := range q.Items {
+				line(it.Text+" — "+q.Groups[it.Group], "item")
+			}
+		}
+		var asked float64
+		ok := false
+		switch c := q.(type) {
+		case *Number:
+			asked, ok = c.Answer, true
+		case *Choice:
+			asked, ok = numericAnswer(c.Answer)
+		}
+		if text := q.Base().Text; ok && distinctive(asked) {
+			shows[asked] = append(shows[asked], shown{q, text, "answer", letterWords(text), wordPlaces(text), -1})
+		}
+	}
+	// beside: every word of the item's name stands, in some form, within ItemWindow words of the value.
+	beside := func(e shown, name []string) bool {
+		for _, w := range name {
+			if !slices.ContainsFunc(e.at[nameStem(w)], func(p int) bool {
+				near := e.before < 0 || (p < e.before && e.before-1-p <= ItemWindow) || (p >= e.before && p-e.before <= ItemWindow)
+				return near && sameName(w, e.words[p])
+			}) {
+				return false
+			}
+		}
+		return true
+	}
+	var out []finding
+	for _, q := range l.live {
+		o, ok := q.(*Order)
+		if !ok {
+			continue
+		}
+		seen := map[string]bool{}
+		for _, it := range o.Items {
+			name := slices.DeleteFunc(letterWords(it.Text), func(w string) bool { return nameStem(w) == "" })
+			if !distinctive(it.Value) || len(name) == 0 {
+				continue
+			}
+			// A name that says enough by itself is ruleGiveaway's, wherever it stands in the line.
+			if _, w := l.common(stemSet(it.Text), stemSet(it.Text), kindStems); w >= GiveawayFrom {
+				continue
+			}
+			for _, e := range shows[it.Value] {
+				id := e.q.Base().ID
+				if e.q == q || seen[id] || !beside(e, name) {
+					continue
+				}
+				seen[id] = true
+				out = append(out, finding{ids: l.newer(q, e.q), msg: fmt.Sprintf("%s's item %s (%s) shows beside its value in %s's %s: %s",
+					o.ID, strings.Trim(it.Text, "„“"), say(it.Value), id, e.where, e.line)})
+			}
+		}
+	}
+	return out
+}
+
 // unitAfter is the word a number at end of s shows with („28 килограма“: „килограма“; „5,5 м“: „м“), or "".
 func unitAfter(s string, end int) string {
 	rest := strings.TrimLeft(s[end:], " \u00a0")
@@ -248,6 +371,18 @@ func rulePairGiveaway(l *lintBank) []finding {
 		if d := q.Extra().Day; d != "" {
 			lines = append(lines, line{q, places(d), "its day's line: " + d})
 		}
+		// Another match's pair, a split's item with its group: joined, as their answers show them. (The same pair word
+		// for word in two matches is shared-items': hasPair.)
+		switch q := q.(type) {
+		case *Match:
+			for _, p := range q.Pairs {
+				lines = append(lines, line{q, places(p.Left + " — " + p.Right), "its pair: " + p.Left + " — " + p.Right})
+			}
+		case *Split:
+			for _, it := range q.Items {
+				lines = append(lines, line{q, places(it.Text + " — " + q.Groups[it.Group]), "its item: " + it.Text + " — " + q.Groups[it.Group]})
+			}
+		}
 	}
 	byStem := map[string][]int{}
 	for i, ln := range lines {
@@ -286,12 +421,183 @@ func rulePairGiveaway(l *lintBank) []finding {
 	return out
 }
 
-// wordPlaces is each stem's word places in s. It keeps a longer word under its first four letters too, so that a word
-// of four (Куче) finds its longer forms (Кучето).
+// shortName is a name of three letters (Рим, Нил, Хан: the first a capital), which stem drops with every short word;
+// "" for any other word, for a word that frames a question (Кой, Как: nearStop), and for an abbreviation (ПЕТ, МОК:
+// capitals only), which has a stem. It keeps its capital, the rest in lowercase, so that it is no stem's twin: ПЕТ
+// is „пет“ and „Пет“ at a sentence's start „Пет“, two words that weigh each by its own count (lintBank.weight). The
+// near rule keeps short names its own way (nearToken).
+func shortName(w string) string {
+	r, n := utf8.DecodeRuneInString(w)
+	if utf8.RuneCountInString(w) != 3 || !unicode.IsUpper(r) || strings.ToUpper(w) == w || nearStop[strings.ToLower(w)] {
+		return ""
+	}
+	return w[:n] + strings.ToLower(w[n:])
+}
+
+// nameStem is a word's stem, or a short name (shortName): what an answer is found shown by, and what says whose
+// answer it is („Шир Хан“, „Тур дьо Франс“, „Ани Хол“ have no other).
+func nameStem(w string) string {
+	if st := stem(w); st != "" {
+		return st
+	}
+	return shortName(w)
+}
+
+// nameStemSet is stemSet with the texts' short names.
+func nameStemSet(texts ...string) map[string]bool {
+	set := stemSet(texts...)
+	for _, t := range texts {
+		for _, w := range letterWords(t) {
+			if n := shortName(w); n != "" {
+				set[n] = true
+			}
+		}
+	}
+	return set
+}
+
+// nameStems are the nameStems of a text's words, each once, in the order they come.
+func nameStems(s string) []string {
+	var out []string
+	for _, w := range letterWords(s) {
+		if st := nameStem(w); st != "" && !slices.Contains(out, st) {
+			out = append(out, st)
+		}
+	}
+	return out
+}
+
+// surname is the last name of an answer that is a name of two words or more (Стефан Стамболов: Стамболов), when it is
+// long enough to stand for the whole (five letters): a line says the surname alone as often as the name. A name is
+// words with a capital each, but for the small ones between (фон, да, де); „Луната закрива Слънцето“ is a sentence.
+// A place told from its namesake by a word before it has none (apart): without the word it is the other place.
+func surname(answer string) string {
+	var names []string
+	for _, w := range letterWords(answer) {
+		if r, _ := utf8.DecodeRuneInString(w); unicode.IsUpper(r) {
+			names = append(names, w)
+		} else if utf8.RuneCountInString(w) > 3 {
+			return ""
+		}
+	}
+	if len(names) < 2 || utf8.RuneCountInString(names[len(names)-1]) < stemLen || bynames[strings.ToLower(names[len(names)-1])] {
+		return ""
+	}
+	for _, w := range names[:len(names)-1] {
+		if apart[strings.ToLower(w)] {
+			return ""
+		}
+	}
+	return names[len(names)-1]
+}
+
+// apart are the words that tell a place from another of its name: where it lies, an age, a size (Южна Америка,
+// Средна Азия, Нова Зеландия, Малко Търново, Ню Йорк). The name alone is then the other place (Америка, Азия,
+// Зеландия, Търново, Йорк), never this one, so such an answer has no surname.
+var apart = map[string]bool{
+	"южен": true, "южна": true, "южно": true, "южни": true,
+	"северен": true, "северна": true, "северно": true, "северни": true,
+	"източен": true, "източна": true, "източно": true, "източни": true,
+	"западен": true, "западна": true, "западно": true, "западни": true,
+	"централен": true, "централна": true, "централно": true, "централни": true,
+	"среден": true, "средна": true, "средно": true, "средни": true,
+	"нов": true, "нова": true, "ново": true, "нови": true, "ню": true,
+	"стар": true, "стара": true, "старо": true, "стари": true,
+	"горен": true, "горна": true, "горно": true, "горни": true,
+	"долен": true, "долна": true, "долно": true, "долни": true,
+	"малък": true, "малка": true, "малко": true, "малки": true,
+	"голям": true, "голяма": true, "голямо": true, "големи": true,
+}
+
+// bynames end a ruler's or a saint's name (Карл Велики, Иван Грозни, Петър Първи): no surname, and a word a line may
+// have of anyone („Наричан е Велики…“ of Симеон).
+var bynames = map[string]bool{"велики": true, "велика": true, "великолепни": true, "грозни": true, "храбри": true,
+	"мъдри": true, "красиви": true, "справедливи": true, "благочестиви": true, "смели": true, "страшни": true,
+	"блажени": true, "стари": true, "млади": true, "завоевателя": true, "кръстител": true, "покръстител": true,
+	"богослов": true, "първи": true, "втори": true, "трети": true, "четвърти": true, "пети": true}
+
+// namedAlone is whether a line names a person by the surname alone (last). The word is the surname itself, with its
+// capital and at most an ending of its own forms (Ботев, Ботевата чета: surnameEndings): by the stem alone „стане“ is
+// Станев, and Димитър and Димитровград are Димитров. And no name of another's stands right before it or after it:
+// Винъс Уилямс isn't Серина, nor Михаил VIII Палеолог Константин XI, nor is „Александър Македонски“ Иван Александър
+// or „Ботев Пловдив“ the poet (own: the answer's words, in lowercase). A title cut short isn't a name („Св. Никола“),
+// nor is a sentence's first word that the bank writes small elsewhere („Поетът Вазов…“, „Според Вазов…“: its capital
+// is its place's), nor a place after „в“ („В Одеса Вазов…“).
+func (l *lintBank) namedAlone(line, last string, own map[string]bool) bool {
+	capital := func(w string) bool {
+		r, _ := utf8.DecodeRuneInString(w)
+		return unicode.IsUpper(r)
+	}
+	// The line's words with where each begins and ends, to see what stands between two of them.
+	var spans [][2]int
+	from := -1
+	for i, r := range line {
+		if unicode.IsLetter(r) {
+			if from < 0 {
+				from = i
+			}
+		} else if from >= 0 {
+			spans, from = append(spans, [2]int{from, i}), -1
+		}
+	}
+	if from >= 0 {
+		spans = append(spans, [2]int{from, len(line)})
+	}
+	word := func(j int) string { return line[spans[j][0]:spans[j][1]] }
+	// gap is what stands between the word at j and the one before it.
+	gap := func(j int) string { return line[spans[j-1][1]:spans[j][0]] }
+	// named is whether the word at j, a space away from the surname (between), is a name that isn't the answer's own.
+	named := func(j int, between string) bool {
+		w := word(j)
+		return (between == " " || between == "\u00a0") && capital(w) && utf8.RuneCountInString(w) >= 3 && !own[strings.ToLower(w)]
+	}
+	// before is whether the word at j, right before the surname, is another's name: not a word like any other with
+	// a sentence's capital (the line's first, or after the end of a sentence), nor a place, of one name or more,
+	// after „в“: where the person is, not who.
+	before := func(j int) bool {
+		if !named(j, line[spans[j][1]:spans[j+1][0]]) {
+			return false
+		}
+		if (j == 0 || strings.ContainsAny(gap(j), ".!?…")) && l.small[strings.ToLower(word(j))] {
+			return false
+		}
+		for ; j > 0 && capital(word(j)) && gap(j) == " "; j-- {
+			if at := strings.ToLower(word(j - 1)); at == "в" || at == "във" {
+				return false
+			}
+		}
+		return true
+	}
+	name := strings.ToLower(last)
+	for i, sp := range spans {
+		w := line[sp[0]:sp[1]]
+		if !capital(w) || !strings.HasPrefix(strings.ToLower(w), name) || !surnameEndings[strings.ToLower(w)[len(name):]] {
+			continue
+		}
+		if i > 0 && before(i-1) {
+			continue
+		}
+		if i+1 < len(spans) && named(i+1, line[sp[1]:spans[i+1][0]]) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// surnameEndings are what a line's word may add to a surname and still name its bearer: nothing, or the ending of a
+// form of it (Ботева, Ботевата чета, Вазовото стихотворение, Шекспирова, Левския). Not Ботевград, nor Американец for
+// a name that is Америка.
+var surnameEndings = map[string]bool{"": true, "а": true, "о": true, "и": true, "я": true, "ят": true, "ия": true,
+	"ият": true, "ата": true, "ото": true, "ите": true, "ов": true, "ова": true, "ово": true, "ови": true, "ев": true,
+	"ева": true, "ево": true, "еви": true}
+
+// wordPlaces is each stem's word places in s (a short name's too: nameStem). It keeps a longer word under its first
+// four letters too, so that a word of four (Куче) finds its longer forms (Кучето).
 func wordPlaces(s string) map[string][]int {
 	at := map[string][]int{}
 	for i, w := range letterWords(s) {
-		if st := stem(w); st != "" {
+		if st := nameStem(w); st != "" {
 			at[st] = append(at[st], i)
 			if r := []rune(st); len(r) == stemLen {
 				at[string(r[:stemLen-1])] = append(at[string(r[:stemLen-1])], i)
@@ -303,12 +609,22 @@ func wordPlaces(s string) map[string][]int {
 
 // shownLines are the lines a question shows a player as true, each with the words around it: its text (unless it
 // is a false statement), its clues, its fact's sentences, its day's line, an order's items, a match's pairs, a split's
-// items. Not a choice's options: a name among four says nothing.
+// items. Not a choice's options: a name among four says nothing. The words around a line are its question's text and,
+// for a choice or clues, its answer: answered, the question says its text of its answer, so that a question asked the
+// other way round („Коя песен е по музика на Кирил Маричков?“ → „Вчера“, for „Кой композира музиката към „Вчера“?“)
+// shows the one answer beside the other.
 func shownLines(q Question) []shownLine {
 	text := q.Base().Text
+	own := ""
+	switch c := q.(type) {
+	case *Choice:
+		own = c.Answer
+	case *Clues:
+		own = c.Answer
+	}
 	var out []shownLine
 	add := func(line, where string) {
-		out = append(out, shownLine{q: q, line: line, where: where, context: stemSet(line, text), at: wordPlaces(line)})
+		out = append(out, shownLine{q: q, line: line, where: where, context: nameStemSet(line, text, own), at: wordPlaces(line)})
 	}
 	if tf, ok := q.(*TrueFalse); !ok || tf.Answer {
 		add(text, "text")
@@ -364,9 +680,18 @@ func (l *lintBank) rarest(stems []string) float64 {
 
 // ruleAnswerGiveaway: a choice's or clues' answer that another question shows, as true, next to the asked answer's
 // subject: „Кой композира музиката към филма „Вчера“?“ → Кирил Маричков, given away by a fact that says „…песента от
-// филма „Вчера“, по музика на Кирил Маричков“. The answer's words stand together in one line of the other question,
-// and that line and its question's text share with the asking question's text what GiveawayFrom asks of a value's
-// subject. A number answer is ruleGiveaway's.
+// филма „Вчера“, по музика на Кирил Маричков“. The answer's words stand together in one line of the other question
+// (a short name counts for a word: Рим, Нил; of a person's name the surname alone is enough: „…Стамболов е посечен…“),
+// and that line, its question's text and its question's answer share with the asking question's text what
+// GiveawayFrom asks of a value's subject. A number answer is ruleGiveaway's.
+//
+// Measured on the real bank (15 Dec 2026): the showing question's answer among the words around a line, short names
+// and surnames find 31 of the 63 real give-aways a hand count of the 185 likeliest pairs had found the rule missing,
+// for 86 findings more than the 234 before. Read one by one: 44 real, 20 real in part (one clue of three, one of two
+// names), 22 false. Eleven of the false ones were a surname that wasn't the person: another's (Винъс for Серина
+// Уилямс, Александър Македонски for Иван Александър), a byname (Карл Велики), another word of the stem („стане“ for
+// Станев): namedAlone and bynames leave those out, for 75 more than before; what stays false is a word of the answer
+// in another sense.
 func ruleAnswerGiveaway(l *lintBank) []finding {
 	byStem := map[string][]shownLine{}
 	for _, q := range l.live {
@@ -387,35 +712,55 @@ func ruleAnswerGiveaway(l *lintBank) []finding {
 			if len(c.Pictures) > 0 {
 				continue // the options are pictures: a name shown elsewhere doesn't pick one
 			}
-			answer, subject = c.Answer, stemSet(c.Text)
+			answer, subject = c.Answer, nameStemSet(c.Text)
 		case *Clues:
-			answer, subject = c.Answer, stemSet(append(c.Clues, c.Text)...)
+			answer, subject = c.Answer, nameStemSet(append(c.Clues, c.Text)...)
 		default:
 			continue
 		}
 		if strings.ContainsAny(answer, "0123456789") {
 			continue // a number, an amount, a share: ruleGiveaway's
 		}
+		// The answer's words; of one with none long enough to have a stem (Рим, Шир Хан), its short names, if they are
+		// all of it (of Хо Ши Мин they'd be Мин alone, which is many people).
 		words := stems(answer)
+		if names := nameStems(answer); len(words) == 0 && len(names) == len(letterWords(answer)) {
+			words = names
+		}
 		if len(words) == 0 {
 			continue
 		}
-		for _, w := range words {
+		for _, w := range nameStems(answer) {
 			delete(subject, w)
 		}
-		for _, e := range byStem[words[0]] {
-			k := pair{min(q.Base().ID, e.q.Base().ID), max(q.Base().ID, e.q.Base().ID)}
-			if e.q == q || done[k] || !together(e.at, words) {
-				continue
+		// The answer whole, then its surname alone.
+		shows := [][]string{words}
+		last := surname(answer)
+		if st := stem(last); st != "" && len(words) > 1 {
+			shows = append(shows, []string{st})
+		}
+		own := map[string]bool{}
+		for _, w := range letterWords(answer) {
+			own[strings.ToLower(w)] = true
+		}
+		for i, words := range shows {
+			for _, e := range byStem[words[0]] {
+				k := pair{min(q.Base().ID, e.q.Base().ID), max(q.Base().ID, e.q.Base().ID)}
+				if e.q == q || done[k] || !together(e.at, words) {
+					continue
+				}
+				if i > 0 && !l.namedAlone(e.line, last, own) {
+					continue // the surname's stem, but not the person: another word, or another of the name
+				}
+				shared, w := l.common(subject, e.context, kindStems)
+				if w < AnswerGiveawayFrom || l.rarest(shared) < AnswerGiveawayRare {
+					continue
+				}
+				done[k] = true
+				slices.Sort(shared)
+				out = append(out, finding{ids: l.newer(q, e.q), msg: fmt.Sprintf("%s's answer %s shows in %s's %s (shared: %s): %s",
+					q.Base().ID, answer, e.q.Base().ID, e.where, strings.Join(shared, ", "), e.line)})
 			}
-			shared, w := l.common(subject, e.context, kindStems)
-			if w < AnswerGiveawayFrom || l.rarest(shared) < AnswerGiveawayRare {
-				continue
-			}
-			done[k] = true
-			slices.Sort(shared)
-			out = append(out, finding{ids: l.newer(q, e.q), msg: fmt.Sprintf("%s's answer %s shows in %s's %s (shared: %s): %s",
-				q.Base().ID, answer, e.q.Base().ID, e.where, strings.Join(shared, ", "), e.line)})
 		}
 	}
 	return out

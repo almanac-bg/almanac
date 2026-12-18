@@ -87,7 +87,10 @@ Politics and recent history: facts only, nothing that reads as a judgement. Neve
 
 A spare that passes stays in the file like any other question (the cross-check cuts to size). Leave `checked` and
 `checkedBy` out (the final `bank add` sets them) and the typography to `bank fmt`; no `images/` folder if nothing
-has a picture.
+has a picture. **No `waivers.json`:** only the owner's session waives a rule, and `bank add` refuses a batch that brings one (it
+takes waivers only when told to, `-waivers`, which no command of this skill passes).
+A question a rule is truly wrong for (a true exception, as the questions skill says of waivers) is a DROP here, its
+line naming the rule and why the exception is true, so that the owner's session can add it with its waiver.
 
 Check it against the real bank, and fix what it reports. One line with no warnings above it is a clean pass, but only
 of what code can judge: it doesn't find an author, a place or a fact another question asks, given away by this one's

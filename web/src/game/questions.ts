@@ -1183,9 +1183,13 @@ function split(view: SplitView, submit: (a: Answer) => void, locked: Signal<bool
     { class: "split-pips", "aria-hidden": "true" },
     view.items.map(() => h("b")),
   );
+  // A card sent is on its way off the deck until the next one is laid (lay).
+  let leaving = false;
   const send = (side: number) => {
     const at = sides.peek().length;
-    if (locked.peek() || at >= n) return;
+    // Nothing goes while the card before is still leaving: the next isn't up yet, and a second tap, key or swipe in
+    // that moment (a double tap, most of all) would send it unseen, the last one with the answer and no way back.
+    if (locked.peek() || leaving || at >= n) return;
     const card = deck.querySelector<HTMLElement>(".split-card.top");
     if (card) {
       card.classList.add("gone", side === 0 ? "went-left" : "went-right");
@@ -1203,7 +1207,10 @@ function split(view: SplitView, submit: (a: Answer) => void, locked: Signal<bool
       deck.parentElement?.classList.add("sent");
       deck.append(sent);
       submit({ sides: [...sides.peek()] });
-    } else window.setTimeout(lay, 180);
+    } else {
+      leaving = true;
+      window.setTimeout(lay, 180);
+    }
   };
   const sent = h("p", { class: "split-sent", role: "status" }, "Отговорът е изпратен.");
   // Refused (the options free again, the question still open): the last one can be taken back again.
@@ -1238,6 +1245,7 @@ function split(view: SplitView, submit: (a: Answer) => void, locked: Signal<bool
   const undo = h("button", { class: "link split-back", type: "button", onclick: back }, "Върни последната карта");
   // Lays the deck: the next thing on top, the one after it under it.
   const lay = () => {
+    leaving = false;
     const at = sides.peek().length;
     for (const [i, p] of [...pips.children].entries()) p.classList.toggle("done", i < at);
     undo.hidden = at === 0 || at >= n;
@@ -1295,7 +1303,9 @@ function split(view: SplitView, submit: (a: Answer) => void, locked: Signal<bool
   };
   if (!display)
     listen(document, "keydown", (e: KeyboardEvent) => {
-      if (locked.peek() || !shortcut(e)) return;
+      // A key held down sends one card, not the deck: its repeats would send the cards to come unseen, the last one
+      // with the answer.
+      if (locked.peek() || e.repeat || !shortcut(e)) return;
       if (e.key === "ArrowLeft") send(0);
       else if (e.key === "ArrowRight") send(1);
       else if (e.key === "Backspace") back();

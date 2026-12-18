@@ -185,7 +185,7 @@ func TestCopyKeepsGonePictures(t *testing.T) {
 			t.Fatalf("%s isn't kept in the next copy: %v", f, err)
 		}
 	}
-	today := time.Now().Format(time.DateOnly)
+	today := time.Now().Format(time.DateOnly) // the copy's own clock (Copy), not the bank's day
 	if left := Gone(second); len(left) != 2 || left[gone.File] != today || left[gone.Small()] != today {
 		t.Fatalf("gone: %v", left)
 	}

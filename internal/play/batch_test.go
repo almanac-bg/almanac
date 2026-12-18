@@ -24,7 +24,7 @@ func TestABatchGoesThroughToTheDays(t *testing.T) {
 	if err := os.CopyFS(dir, os.DirFS("../../bank/sample")); err != nil {
 		t.Fatal(err)
 	}
-	today := time.Now().Format(time.DateOnly)
+	today := time.Now().In(Bulgaria).Format(time.DateOnly) // the bank's day, as bank.Add takes it
 	files, _ := filepath.Glob("testdata/batch/*.json")
 	for _, f := range files {
 		data, err := os.ReadFile(f)

@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 )
 
 // sampleCopy copies the public sample to a scratch bank a test may change.
@@ -25,7 +25,7 @@ func TestAddPutsABatchIn(t *testing.T) {
 	b := loadSample(t)
 	_, next := b.NextID("general")
 	old := b.Live("general", "choice")[0].Base().ID
-	today := time.Now().Format(time.DateOnly)
+	today := today()
 	batch := t.TempDir()
 	id := "gen-" + strconv.Itoa(next)
 	write(t, filepath.Join(batch, "general.json"), `[
@@ -124,7 +124,7 @@ func TestAddRetiresByALiveReplacement(t *testing.T) {
 func TestAddWritesNothingUnlessAllOfItHolds(t *testing.T) {
 	b := loadSample(t)
 	_, next := b.NextID("general")
-	today := time.Now().Format(time.DateOnly)
+	today := today()
 	question := func(id, wrong string) string {
 		return `{"id": "` + id + `", "type": "choice", "difficulty": "easy", "text": "Кое?", "answer": "А",
 		"wrong": [` + wrong + `], "fact": "Факт.", "added": "` + today + `", "updated": "` + today + `"}`
@@ -181,7 +181,7 @@ func edited(t *testing.T, b *Bank, id string, edit func(m map[string]any)) strin
 func TestAddChangesQuestions(t *testing.T) {
 	dir := sampleCopy(t)
 	b := loadSample(t)
-	today := time.Now().Format(time.DateOnly)
+	today := today()
 	_, next := b.NextID("general")
 	added := "gen-" + strconv.Itoa(next)
 	first, second := edited(t, b, "gen-001", func(m map[string]any) {
@@ -236,7 +236,7 @@ func TestAddChangesQuestions(t *testing.T) {
 
 func TestAddChangesOnlyByTheRules(t *testing.T) {
 	b := loadSample(t)
-	today := time.Now().Format(time.DateOnly)
+	today := today()
 	dated := func(m map[string]any) { m["updated"] = today }
 	for name, c := range map[string]struct {
 		files map[string]string
@@ -363,5 +363,226 @@ func write(t *testing.T, path, body string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A batch brings its waivers: a new question that breaks a rule for a reason goes in with the waiver that says it,
+// which neither goes in alone (the question is refused without the waiver, the waiver errs without the question).
+func TestAddTakesABatchsWaivers(t *testing.T) {
+	b := loadSample(t)
+	_, next := b.NextID("general")
+	id := "gen-" + strconv.Itoa(next)
+	today := today()
+	// A proverb to finish: no „?“ at its end, by design.
+	question := `[{"id": "` + id + `", "type": "choice", "difficulty": "easy", "text": "Довърши поговорката: „Капка по капка…“",
+  "answer": "вир става", "wrong": ["море става", "река става", "дъжд става"], "fact": "Поговорката учи на търпение и пестеливост.",
+  "added": "` + today + `", "updated": "` + today + `", "bg": true, "theme": "other", "sources": ["https://bg.wikipedia.org/wiki/Поговорка"],
+  "checked": "` + today + `", "checkedBy": "t"}]`
+	waiver := `[{"id": "` + id + `", "rule": "ending", "why": "a proverb to finish: <the player> ends it & the text doesn't"}]`
+
+	dir := sampleCopy(t)
+	batch := t.TempDir()
+	write(t, filepath.Join(batch, "general.json"), question)
+	if _, err := Add(dir, batch, "", false); err == nil || !strings.Contains(err.Error(), "[ending]") {
+		t.Fatalf("without its waiver the question is refused by the ending rule: %v", err)
+	}
+	write(t, filepath.Join(batch, WaiversFile), waiver)
+	res, err := Add(dir, batch, "", true)
+	if err != nil || res.Added != 1 || res.Waived != 1 {
+		t.Fatalf("a dry run: %+v, %v", res, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, WaiversFile)); err == nil {
+		t.Fatal("a dry run wrote the bank's waivers")
+	}
+	if res, err := Add(dir, batch, "", false); err != nil || res.Added != 1 || res.Waived != 1 || len(res.Warnings) != 0 {
+		t.Fatalf("added: %+v, %v", res, err)
+	}
+	after, problems := Check(dir)
+	if after == nil {
+		t.Fatalf("the bank doesn't check after the batch: %v", problems)
+	}
+	if len(after.waivers) != 1 || after.waivers[0].ID != id || after.waivers[0].Rule != "ending" {
+		t.Errorf("the bank's waivers: %+v", after.waivers)
+	}
+	// As the bank's file keeps them: a space a level, its signs as written, a newline at its end.
+	data, _ := os.ReadFile(filepath.Join(dir, WaiversFile))
+	if want := "[\n {\n  \"id\": \"" + id + "\",\n  \"rule\": \"ending\",\n  \"why\": \"a proverb to finish: <the player> ends it & the text doesn't\"\n }\n]\n"; string(data) != want {
+		t.Errorf("the waivers' file:\n%s\nwant:\n%s", data, want)
+	}
+
+	// A second batch's waiver joins the first, which stays as it was; one that waives nothing is warned of.
+	other := b.Live("general", "choice")[0].Base().ID
+	batch = t.TempDir()
+	write(t, filepath.Join(batch, WaiversFile), `[{"id": "`+other+`", "rule": "ending", "why": "nothing to waive here"}]`)
+	res, err = Add(dir, batch, "", false)
+	if err != nil || res.Waived != 1 || len(res.Warnings) != 1 || res.Warnings[0].Rule != RuleWaiver {
+		t.Fatalf("a waiver that waives nothing is warned of: %+v, %v", res, err)
+	}
+	if ws, _ := readWaivers(dir); len(ws) != 2 || ws[0].ID != id || ws[1].ID != other {
+		t.Errorf("the bank's waivers after the second batch: %+v", ws)
+	}
+}
+
+// A batch's waivers are held to what the bank's own are, and to the batch: none the bank has, none twice, none for a
+// question the batch retires, each for a question and a rule there are, with its reason; and one of a rule over two
+// questions names the other one, as none of a rule about one question does.
+func TestAddRefusesWaiversThatDontHold(t *testing.T) {
+	b := loadSample(t)
+	live := b.Live("general", "choice")
+	one, two := live[0].Base().ID, live[1].Base().ID
+	w := func(id, rule, why string) string {
+		return `{"id": "` + id + `", "rule": "` + rule + `", "why": "` + why + `"}`
+	}
+	with := func(id, rule, other string) string {
+		return `{"id": "` + id + `", "rule": "` + rule + `", "with": ["` + other + `"], "why": "two things"}`
+	}
+	for name, c := range map[string]struct {
+		bank  string // the bank's waivers before the batch
+		files map[string]string
+		want  string
+	}{
+		"one the bank has":                            {"[" + w(one, "ending", "said") + "]", map[string]string{WaiversFile: "[" + w(one, "ending", "said again") + "]"}, "the bank has a waiver of ending for it already"},
+		"one twice":                                   {"", map[string]string{WaiversFile: "[" + w(one, "ending", "a") + "," + w(one, "ending", "b") + "]"}, "ending twice in the batch"},
+		"for a question it retires":                   {"", map[string]string{WaiversFile: "[" + w(one, "ending", "a") + "]", RetireFile: `[{"id": "` + one + `", "why": "weak"}]`}, "the batch retires it"},
+		"for a question there isn't":                  {"", map[string]string{WaiversFile: "[" + w("gen-99999", "ending", "a") + "]"}, "gen-99999: no such question"},
+		"for a rule there isn't":                      {"", map[string]string{WaiversFile: "[" + w(two, "endings", "a") + "]"}, "no such rule: endings"},
+		"without a reason":                            {"", map[string]string{WaiversFile: "[" + w(two, "ending", "") + "]"}, "a waiver says why"},
+		"with a field it doesn't have":                {"", map[string]string{WaiversFile: `[{"id": "` + two + `", "rule": "ending", "why": "a", "note": "x"}]`}, "unknown field"},
+		"with a question the bank's is with":          {"[" + with(one, "near", two) + "]", map[string]string{WaiversFile: "[" + with(one, "near", two) + "]"}, "the bank has a waiver of near for it with " + two + " already"},
+		"of all, of a rule over two questions":        {"", map[string]string{WaiversFile: "[" + w(one, "twin", "a") + "]"}, "twin is a rule over two questions: its waiver names the other one (with)"},
+		"of all, where the bank's names whom":         {"[" + with(one, "near", two) + "]", map[string]string{WaiversFile: "[" + w(one, "near", "a") + "]"}, "near is a rule over two questions: its waiver names the other one (with)"},
+		"with a question, of a rule about one":        {"", map[string]string{WaiversFile: "[" + with(one, "ending", two) + "]"}, "ending is a rule about one question: its waiver names no other (with)"},
+		"with a question, where the bank's is of all": {"[" + w(one, "near", "said") + "]", map[string]string{WaiversFile: "[" + with(one, "near", two) + "]"}, "the bank has a waiver of near for it already"},
+		"with one question twice":                     {"", map[string]string{WaiversFile: "[" + with(one, "near", two) + "," + with(one, "near", two) + "]"}, "near twice in the batch"},
+		"with a question there isn't":                 {"", map[string]string{WaiversFile: "[" + with(two, "near", "gen-99999") + "]"}, "with: no such question: gen-99999"},
+		"with its own question":                       {"", map[string]string{WaiversFile: "[" + with(two, "near", two) + "]"}, "names the other question, not its own"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := sampleCopy(t)
+			if c.bank != "" {
+				write(t, filepath.Join(dir, WaiversFile), c.bank)
+			}
+			before, _ := os.ReadFile(filepath.Join(dir, WaiversFile))
+			batch := t.TempDir()
+			for f, body := range c.files {
+				write(t, filepath.Join(batch, f), body)
+			}
+			if _, err := Add(dir, batch, "", false); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("want an error with %q, got %v", c.want, err)
+			}
+			if after, _ := os.ReadFile(filepath.Join(dir, WaiversFile)); string(after) != string(before) {
+				t.Error("a failed batch changed the bank's waivers")
+			}
+		})
+	}
+}
+
+// A change to a question that a waiver of the bank joins with another is told to read that one again: the waiver
+// lifts whatever its rule finds between the two, what the change brings too. From either side of the pair; never for
+// a label's change, which says nothing new, nor for a waiver of a rule about one question.
+func TestAddNamesTheWaivedPairsAChangeTouches(t *testing.T) {
+	b := loadSample(t)
+	today := today()
+	fact := func(m map[string]any) { m["fact"] = "Празникът е официален от 1990 г." }
+	label := func(m map[string]any) { m["difficulty"] = "hard" }
+	near := func(with string) string {
+		return `[{"id": "gen-001", "rule": "near", "with": [` + with + `], "why": "two things"}]`
+	}
+	for name, c := range map[string]struct {
+		waivers string
+		id      string
+		edit    func(m map[string]any)
+		want    []string
+	}{
+		"its own waiver":                   {near(`"gen-002"`), "gen-001", fact, []string{"gen-001: near is waived between it and gen-002 for"}},
+		"the other question's waiver":      {near(`"gen-002"`), "gen-002", fact, []string{"gen-002: near is waived between it and gen-001 for"}},
+		"with several":                     {near(`"gen-002", "gen-003"`), "gen-001", fact, []string{"gen-001: near is waived between it and gen-002, gen-003 for"}},
+		"one of several":                   {near(`"gen-002", "gen-003"`), "gen-003", fact, []string{"gen-003: near is waived between it and gen-001 for"}},
+		"a question no waiver names":       {near(`"gen-002"`), "gen-003", fact, nil},
+		"a label's change":                 {near(`"gen-002"`), "gen-001", label, nil},
+		"a waiver of a rule about one":     {`[{"id": "gen-001", "rule": "ending", "why": "a proverb"}]`, "gen-001", fact, nil},
+		"a waiver that names no other one": {`[{"id": "gen-001", "rule": "near", "why": "two things"}]`, "gen-001", fact, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := sampleCopy(t)
+			write(t, filepath.Join(dir, WaiversFile), c.waivers)
+			batch := t.TempDir()
+			write(t, filepath.Join(batch, "general.json"), edited(t, b, c.id, func(m map[string]any) {
+				m["updated"], m["sources"] = today, []string{"https://bg.wikipedia.org/wiki/Мартеница"}
+				c.edit(m)
+			}))
+			res, err := Add(dir, batch, "a test", true) // a change says who checked it (TouchedFrom)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, p := range res.Warnings {
+				if before, _, ok := strings.Cut(p.Msg, " what they said before this change"); ok && p.Rule == RuleWaiver && p.File == WaiversFile {
+					got = append(got, p.ID+": "+before)
+				}
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("told %q, want %q (all of it: %v)", got, c.want, res.Warnings)
+			}
+		})
+	}
+}
+
+// A batch that holds nothing is refused, not reported as done: a directory mistyped, or empty, or with pictures only.
+func TestAddRefusesABatchOfNothing(t *testing.T) {
+	dir := sampleCopy(t)
+	if _, err := Add(dir, filepath.Join(t.TempDir(), "no-such-batch"), "", false); err == nil || !strings.Contains(err.Error(), "no such batch") {
+		t.Errorf("a directory that isn't there: %v", err)
+	}
+	file := filepath.Join(t.TempDir(), "general.json")
+	write(t, file, "[]")
+	if _, err := Add(dir, file, "", false); err == nil || !strings.Contains(err.Error(), "a batch is a directory") {
+		t.Errorf("a file for a batch: %v", err)
+	}
+	empty := t.TempDir()
+	if _, err := Add(dir, empty, "", true); err == nil || !strings.Contains(err.Error(), "holds no batch") {
+		t.Errorf("an empty directory: %v", err)
+	}
+	write(t, filepath.Join(empty, "general.json"), "[]")
+	if _, err := Add(dir, empty, "", true); err == nil || !strings.Contains(err.Error(), "holds no batch") {
+		t.Errorf("a category's file with no question: %v", err)
+	}
+}
+
+// A bank that doesn't check says what is wrong with it, not only that something is.
+func TestAddSaysWhatABankHasWrongAlready(t *testing.T) {
+	dir := sampleCopy(t)
+	write(t, filepath.Join(dir, WaiversFile), `[{"id": "gen-99999", "rule": "ending", "why": "a"}]`)
+	batch := t.TempDir()
+	write(t, filepath.Join(batch, RetireFile), `[{"id": "gen-001", "why": "weak"}]`)
+	_, err := Add(dir, batch, "", true)
+	if err == nil || !strings.Contains(err.Error(), "the bank has errors already") || !strings.Contains(err.Error(), "gen-99999: no such question") {
+		t.Fatalf("want the bank's own error named, got %v", err)
+	}
+}
+
+// What isn't a picture in a batch's pictures never reaches the bank's: a keeper's file (.DS_Store) is passed over, a
+// folder refused before anything is written.
+func TestAddTakesOnlyPicturesFromABatchsPictures(t *testing.T) {
+	b := loadSample(t)
+	old := b.Live("general", "choice")[0].Base().ID
+	dir := sampleCopy(t)
+	batch := t.TempDir()
+	write(t, filepath.Join(batch, RetireFile), `[{"id": "`+old+`", "why": "weak"}]`)
+	if err := os.MkdirAll(filepath.Join(batch, ImagesDir, "stray"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(batch, ImagesDir, ".DS_Store"), "x")
+	if _, err := Add(dir, batch, "", false); err == nil || !strings.Contains(err.Error(), "images/stray: not a picture's file") {
+		t.Fatalf("a folder among the pictures: %v", err)
+	}
+	if err := os.Remove(filepath.Join(batch, ImagesDir, "stray")); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := Add(dir, batch, "", false); err != nil || res.Retired != 1 {
+		t.Fatalf("with a keeper's file only: %+v, %v", res, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ImagesDir, ".DS_Store")); err == nil {
+		t.Error("the keeper's file went into the bank's pictures")
 	}
 }

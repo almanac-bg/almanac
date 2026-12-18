@@ -19,7 +19,10 @@ import (
 // Batch files: a batch is a directory with <category>.json for each category it adds to or changes (a JSON array, as
 // in the bank: a question whose id the bank has is that question changed, whole; any other is new), and maybe
 // RetireFile (the questions it retires: [{"id", "why", "by"}], why one of RetiredWhys, by the question that takes its
-// place, if one does: one of the batch, or one live in the bank already) and ImagesDir (its pictures).
+// place, if one does: one of the batch, or one live in the bank already), WaiversFile (the true exceptions it brings,
+// as the bank's own: [{"id", "rule", "why"}], with the other question of a pair in "with"; they join the bank's with
+// the batch, so a new question that needs one goes in with it, which no other way lets it) and ImagesDir (its
+// pictures).
 const RetireFile = "retire.json"
 
 // Retirement is a question a batch retires (RetireFile).
@@ -29,12 +32,24 @@ type Retirement struct {
 	By  string `json:"by,omitempty"`
 }
 
-// Added is what a batch did, or would do: how many questions it added, changed and retired, the live size of each
-// category after it, and the warnings about its own questions (the new and the changed).
+// Added is what a batch did, or would do: how many questions it added, changed and retired, how many waivers it
+// brought, the live size of each category after it, and the warnings about its own questions (the new and the changed)
+// and its own waivers (one that waives nothing), and of each pair the bank waives that one of its changes touches.
 type Added struct {
-	Added, Changed, Retired int
-	Sizes                   []CategoryCount
-	Warnings                []Problem
+	Added, Changed, Retired, Waived int
+	Sizes                           []CategoryCount
+	Warnings                        []Problem
+}
+
+// errorLines are the errors among problems, a line each: what a refusal says of a bank that doesn't check.
+func errorLines(problems []Problem) string {
+	var lines []string
+	for _, p := range problems {
+		if !p.Warning {
+			lines = append(lines, p.String())
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 // Add puts a batch (from) into the bank in dir: its new questions at the end of their categories' files, its changed
@@ -44,12 +59,19 @@ type Added struct {
 // already holds it in a place of its kind), keeps its added, is updated today, and is changed today if and only if
 // what it asks changed (askedChanges); and the bank with the batch in it passes Check (its rules too) with no errors. The files are written in the bank's
 // format. checkedBy, if set, marks every new or changed question checked today by it (Tail.Checked, CheckedBy) where the batch doesn't say (a changed one: says no other than the bank).
+// The batch's waivers (WaiversFile) are judged with it, as the bank's own would be (Lint), and written after its
+// questions. A batch that holds nothing (a directory mistyped, or empty) is refused: it would say all went well.
 // dry checks only: the bank stays as it is.
 func Add(dir, from, checkedBy string, dry bool) (Added, error) {
-	today := time.Now().Format(time.DateOnly)
+	today := today()
+	if st, err := os.Stat(from); err != nil {
+		return Added{}, fmt.Errorf("nothing added: %s: no such batch", from)
+	} else if !st.IsDir() {
+		return Added{}, fmt.Errorf("nothing added: %s: a batch is a directory", from)
+	}
 	b, problems := Check(dir)
 	if b == nil {
-		return Added{Warnings: problems}, errors.New(dir + ": the bank has errors already: fix them first")
+		return Added{Warnings: problems}, errors.New(dir + ": the bank has errors already: fix them first:\n" + errorLines(problems))
 	}
 	var faults []string
 	fault := func(format string, a ...any) { faults = append(faults, fmt.Sprintf(format, a...)) }
@@ -111,7 +133,7 @@ func Add(dir, from, checkedBy string, dry bool) (Added, error) {
 		}
 	}
 	if extra, _ := filepath.Glob(filepath.Join(from, "*.json")); len(extra) > 0 {
-		known := map[string]bool{RetireFile: true}
+		known := map[string]bool{RetireFile: true, WaiversFile: true}
 		for _, c := range b.Categories {
 			known[c.ID+".json"] = true
 		}
@@ -156,12 +178,71 @@ func Add(dir, from, checkedBy string, dry bool) (Added, error) {
 		}
 	}
 
+	// Its waivers: none the bank has, none twice, none for a question it retires. One with another question (With),
+	// as every one of a rule over two questions is (Rule.Pairs) and none of a rule about one,
+	// stands beside the others of its question and rule that name other ones; one of all the rule finds stands alone.
+	// Whether each names a question and a rule, and says why, is the bank's to judge with the batch in it (Lint), as
+	// it judges its own.
+	var waive []Waiver
+	if data, err := os.ReadFile(filepath.Join(from, WaiversFile)); err == nil {
+		if err := strictJSON(data, &waive); err != nil {
+			fault("%s: %v", WaiversFile, err)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return Added{}, err
+	}
+	has, brings := map[[2]string][]Waiver{}, map[[2]string][]Waiver{}
+	for _, w := range b.waivers {
+		has[[2]string{w.ID, w.Rule}] = append(has[[2]string{w.ID, w.Rule}], w)
+	}
+	// again is how w says again what one of there (the waivers of its question and rule) says, or "": there is one of
+	// all the rule finds, or one with the same other question.
+	again := func(there []Waiver, w Waiver) string {
+		for _, h := range there {
+			if h.whole() {
+				return "already"
+			}
+			for _, other := range w.With {
+				if slices.Contains(h.With, other) {
+					return "with " + other + " already"
+				}
+			}
+		}
+		return ""
+	}
+	for _, w := range waive {
+		k := [2]string{w.ID, w.Rule}
+		// A pair's waiver names its pair, and only a pair's does (a rule there isn't is Lint's to say).
+		r, known := RuleNamed(w.Rule)
+		switch how := again(has[k], w); {
+		case known && r.Pairs && w.whole():
+			fault("%s: %s: %s is a rule over two questions: its waiver names the other one (with)", WaiversFile, w.ID, w.Rule)
+		case known && !r.Pairs && !w.whole():
+			fault("%s: %s: %s is a rule about one question: its waiver names no other (with)", WaiversFile, w.ID, w.Rule)
+		case how != "":
+			fault("%s: %s: the bank has a waiver of %s for it %s", WaiversFile, w.ID, w.Rule, how)
+		case again(brings[k], w) != "":
+			fault("%s: %s: %s twice in the batch", WaiversFile, w.ID, w.Rule)
+		case retiring[w.ID]:
+			fault("%s: %s: the batch retires it: a retired question needs no waiver", WaiversFile, w.ID)
+		}
+		brings[k] = append(brings[k], w)
+	}
+	if len(news) == 0 && len(changes) == 0 && len(retire) == 0 && len(waive) == 0 && len(faults) == 0 {
+		return Added{}, fmt.Errorf("nothing added: %s holds no batch: no category's file (<category>.json), %s or %s",
+			from, RetireFile, WaiversFile)
+	}
+
 	pictures, err := os.ReadDir(filepath.Join(from, ImagesDir))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Added{}, err
 	}
+	// What a folder's keeper leaves in it (.DS_Store) is no picture of the batch's; anything else is, and is a file.
+	pictures = slices.DeleteFunc(pictures, func(p os.DirEntry) bool { return strings.HasPrefix(p.Name(), ".") })
 	for _, p := range pictures {
-		if _, err := os.Stat(filepath.Join(dir, ImagesDir, p.Name())); err == nil {
+		if !p.Type().IsRegular() {
+			fault("%s/%s: not a picture's file", ImagesDir, p.Name())
+		} else if _, err := os.Stat(filepath.Join(dir, ImagesDir, p.Name())); err == nil {
 			fault("%s/%s: the bank has a picture of that name already", ImagesDir, p.Name())
 		}
 	}
@@ -181,6 +262,12 @@ func Add(dir, from, checkedBy string, dry bool) (Added, error) {
 	if err := copyBeside(dir, tmp); err != nil {
 		return Added{}, err
 	}
+	waivers := append(slices.Clone(b.waivers), waive...)
+	if len(waive) > 0 {
+		if err := writeWaivers(tmp, waivers); err != nil {
+			return Added{}, err
+		}
+	}
 	for _, c := range b.Categories {
 		qs := b.InCategory(c.ID)
 		for i, q := range qs {
@@ -195,8 +282,8 @@ func Add(dir, from, checkedBy string, dry bool) (Added, error) {
 	if err := os.MkdirAll(filepath.Join(tmp, ImagesDir), 0o755); err != nil {
 		return Added{}, err
 	}
-	for _, src := range []string{filepath.Join(dir, ImagesDir), filepath.Join(from, ImagesDir)} {
-		files, _ := os.ReadDir(src)
+	had, _ := os.ReadDir(filepath.Join(dir, ImagesDir))
+	for src, files := range map[string][]os.DirEntry{filepath.Join(dir, ImagesDir): had, filepath.Join(from, ImagesDir): pictures} {
 		for _, f := range files {
 			abs, _ := filepath.Abs(filepath.Join(src, f.Name()))
 			if err := os.Symlink(abs, filepath.Join(tmp, ImagesDir, f.Name())); err != nil {
@@ -206,16 +293,10 @@ func Add(dir, from, checkedBy string, dry bool) (Added, error) {
 	}
 	after, problems := Check(tmp)
 	if after == nil {
-		var lines []string
-		for _, p := range problems {
-			if !p.Warning {
-				lines = append(lines, p.String())
-			}
-		}
-		return Added{}, errors.New("nothing added: the bank with the batch in it has errors:\n" + strings.Join(lines, "\n"))
+		return Added{}, errors.New("nothing added: the bank with the batch in it has errors:\n" + errorLines(problems))
 	}
 
-	res := Added{Changed: len(changes), Retired: len(retire)}
+	res := Added{Changed: len(changes), Retired: len(retire), Waived: len(waive)}
 	mine := map[string]bool{}
 	for id := range changes {
 		mine[id] = true
@@ -227,9 +308,43 @@ func Add(dir, from, checkedBy string, dry bool) (Added, error) {
 			mine[q.Base().ID] = true
 		}
 	}
+	waiving := map[string]bool{}
+	for _, w := range waive {
+		waiving[w.ID] = true
+	}
 	for _, p := range problems {
-		if mine[p.ID] {
+		if mine[p.ID] || (p.File == WaiversFile && waiving[p.ID]) {
 			res.Warnings = append(res.Warnings, p)
+		}
+	}
+	// A change to a question that a waiver of the bank joins with another: the waiver was judged for what the two
+	// said before, and it lifts whatever its rule finds between them, what this change brings too (an item a pass
+	// took out for giving the other away, put back, shows in no check). So the batch is told which to read again.
+	// One that names no other is Lint's to say (it is told to name it).
+	for _, id := range slices.Sorted(maps.Keys(changes)) {
+		if old, _ := b.Get(id); !saysElse(old, changes[id]) {
+			continue
+		}
+		for _, w := range b.waivers {
+			others := w.With
+			if r, _ := RuleNamed(w.Rule); !r.Pairs {
+				continue
+			} else if w.ID != id {
+				if !slices.Contains(w.With, id) {
+					continue
+				}
+				others = []string{w.ID}
+			}
+			others = slices.DeleteFunc(slices.Clone(others), func(other string) bool {
+				q, ok := after.Get(other)
+				return !ok || q.Extra().Retired
+			})
+			if len(others) == 0 {
+				continue
+			}
+			res.Warnings = append(res.Warnings, Problem{File: WaiversFile, ID: id, Rule: RuleWaiver, Warning: true, Msg: fmt.Sprintf(
+				"%s is waived between it and %s for what they said before this change: what the change brings between them shows in no check, so read %s against it",
+				w.Rule, strings.Join(others, ", "), strings.Join(others, ", "))})
 		}
 	}
 	if dry {
@@ -243,6 +358,12 @@ func Add(dir, from, checkedBy string, dry bool) (Added, error) {
 	}
 	for _, c := range b.Categories {
 		if err := WriteCategory(dir, c.ID, after.InCategory(c.ID)); err != nil {
+			return Added{}, err
+		}
+	}
+	// The waivers last: each names a question the bank now has.
+	if len(waive) > 0 {
+		if err := writeWaivers(dir, waivers); err != nil {
 			return Added{}, err
 		}
 	}
@@ -356,6 +477,14 @@ func askedChanges(a, b Question) []string {
 		}
 	}
 	return out
+}
+
+// saysElse is whether a change says other words than the bank's question does: in what it asks (askedChanges), its
+// fact or its day's line, all that another question can be given away by. A label alone (the difficulty, the theme,
+// the sources) says nothing new.
+func saysElse(old, q Question) bool {
+	was, is := fieldsOf(old), fieldsOf(q)
+	return len(askedChanges(old, q)) > 0 || was["fact"] != is["fact"] || was["day"] != is["day"]
 }
 
 // sameQuestion is whether two versions of a question are the same but for the day they were updated.

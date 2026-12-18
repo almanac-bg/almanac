@@ -34,6 +34,11 @@ never edit it), `<batch>` (this batch's folder) and your category.
     „около“ and a round answer where sources differ (or names its source), never „закръглено до…“ or „с точност
     до…“ (closeness scores whatever is typed).
   - An easy `truefalse` is a common misconception put plainly, never a truism nobody can miss.
+  - A `split` isn't always three and three: of the splits you write, about a third have two items in the left
+    group and four in the right, a third three and three, a third four and two (the `split-sizes` hint: the bank's
+    are nearly all three and three, so a player who counts the cards sent knows where the last ones go). Choose the
+    sizes before you look for the items, never by which items were easiest to find. While the check below warns of
+    `split-sizes` on a split of yours, the bank still has too many three and three: make that one uneven.
   - `picture`: an easy choice with a picture (see Pictures).
   - **`dated`**: one question for each of your `dates`, in order (the first `count`, the spares on the rest), each with
     `"on": ["MM-DD"]`. A dated question is a choice without a picture (any difficulty), an easy true-or-not, or a hard

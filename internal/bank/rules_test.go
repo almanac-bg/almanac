@@ -412,6 +412,58 @@ func TestGiveawayOfASmallNumber(t *testing.T) {
 	}
 }
 
+// An order's item right beside the value the order asks of it, in another question's line, or asked of it by another
+// question, is told there, however well known the name; far from the value, or another word that begins alike, isn't.
+func TestItemGiveaway(t *testing.T) {
+	hosts := &Order{Head: Head{ID: "spo-1", Type: "order", Text: "Кога тези градове са домакини на игрите? Подреди от най-ранните:"}, Direction: "asc",
+		Items: []OrderItem{{"Москва", 1980}, {"Сеул", 1988}, {"Атланта", 1996}, {"Пекин", 2008}}, Tail: Tail{Added: "2026-11-01"}}
+	shows := func(fact string) Question {
+		q := choice("spo-2", "В кой спорт е шампионката?", "Кану-каяк", "Гребане", "Плуване", "Ветроходство")
+		q.Fact = fact
+		return q
+	}
+	item := func(qs ...Question) []string {
+		var out []string
+		for _, f := range found(bankOf(qs...)) {
+			if strings.HasPrefix(f, "item-giveaway") {
+				out = append(out, f)
+			}
+		}
+		return out
+	}
+	for fact, want := range map[string]bool{
+		"Олимпийска шампионка е от игрите в Сеул (1988).":                           true,
+		"През 1988 г. в Сеул печели злато на 500 метра.":                            true,
+		"Сеул е град, в който тя се състезава много години преди успеха от 1988 г.": false, // far from the value
+		"През 1988 г. печели злато, а после живее в Сеулската област.":              false, // another word
+		"Олимпийска шампионка е от игрите в Сеул.":                                  false,
+	} {
+		if got := item(hosts, shows(fact)); (len(got) == 1) != want {
+			t.Errorf("%q: found %v", fact, got)
+		}
+	}
+	// Another question asks the value of the item: its whole text tells it, and the order's answer tells its.
+	if got := item(hosts, number("spo-3", "През коя година Пекин приема летните олимпийски игри?", 2008, 8, "")); len(got) != 1 {
+		t.Errorf("a number that asks the item's value: found %v", got)
+	}
+	if got := item(hosts, number("spo-3", "През коя година Пекин приема зимните олимпийски игри?", 2022, 5, "")); len(got) != 0 {
+		t.Errorf("a number that asks another value of the item: found %v", got)
+	}
+	if got := found(bankOf(hosts, shows("Олимпийска шампионка е от игрите в Сеул (1988).")), Waiver{ID: "spo-1", Rule: "item-giveaway", With: []string{"spo-2"}, Why: "the year is what the fact is about"}); len(got) != 0 {
+		t.Errorf("waived: found %v", got)
+	}
+	for _, c := range []struct {
+		item, word string
+		same       bool
+	}{{"Сеул", "Сеул", true}, {"Километър", "километърът", true}, {"Освобождението", "освобождението", true},
+		{"Световъртеж", "Световното", false}, {"Италия", "италианската", false}, {"Футбол", "футболисти", false},
+		{"Великобритания", "Великденския", false}, {"Марс", "Марсилия", false}} {
+		if sameName(c.item, c.word) != c.same {
+			t.Errorf("sameName(%q, %q) = %v", c.item, c.word, !c.same)
+		}
+	}
+}
+
 func TestAnswerGiveaway(t *testing.T) {
 	asks := choice("mov-1", "Как се казва малката русалка в анимацията на „Дисни“?", "Ариел", "Жасмин", "Бел", "Аврора")
 	shows := choice("mov-2", "Как се казва бащата на русалката Ариел в анимацията на „Дисни“?", "Тритон", "Посейдон", "Нептун", "Атлас")
@@ -437,6 +489,131 @@ func TestAnswerGiveaway(t *testing.T) {
 	if got := with(asks, shows); len(got) != 0 {
 		t.Errorf("found %v", got)
 	}
+
+	fact := func(q *Choice, fact string) *Choice {
+		q.Fact = fact
+		return q
+	}
+	for name, c := range map[string]struct {
+		asks, shows Question
+		want        bool
+	}{
+		// Asked the other way round: answered, the second says its text of its answer, the first one's subject.
+		"the question the other way round": {
+			choice("spo-1", "С кой спорт е свързано името на Тайгър Уудс?", "Голф", "Тенис", "Снукър", "Крикет"),
+			choice("spo-2", "Кой е този голфър с 15 големи титли?", "Тайгър Уудс", "Джак Никлаус", "Фил Микелсън", "Рори Макилрой"), true},
+		// An answer of one short name, which has no stem, is looked for by the name.
+		"a short name for an answer": {
+			choice("geo-1", "Коя столица на Италия наричат Вечния град?", "Рим", "Атина", "Мадрид", "Виена"),
+			fact(choice("his-1", "Кой амфитеатър побира 50 000 зрители?", "Колизеумът", "Арената", "Одеонът", "Форумът"),
+				"Вечния град наричат Рим, столица на Италия от 1871 г."), true},
+		"a short name that is a part of the answer": {
+			choice("his-2", "Кой обявява в Ханой независимостта на Виетнам?", "Хо Ши Мин", "Пол Пот", "Мао Дзедун", "Ким Ир Сен"),
+			fact(choice("geo-2", "На коя река е столицата Ханой?", "Червената река", "Меконг", "Яндзъ", "Ганг"),
+				"Името Ханой дава през 1831 г. император Мин Манг, много преди независимостта на Виетнам."), false},
+		// A subject that is short names only („Шир Хан“) is a subject all the same.
+		"short names for a subject": {
+			choice("nat-1", "Какво животно е Шир Хан?", "Тигър", "Лъв", "Леопард", "Вълк"),
+			&TrueFalse{Head: Head{ID: "lit-1", Type: "truefalse", Text: "Шир Хан е тигър."}, Answer: true, Tail: Tail{Fact: "Факт.", Added: "2026-11-01"}}, true},
+		// Of a person's name the surname alone shows the answer; of a sentence its last word doesn't.
+		"a surname alone": {
+			choice("his-3", "Кой бивш премиер е посечен в центъра на София?", "Стефан Стамболов", "Драган Цанков", "Петко Каравелов", "Васил Радославов"),
+			fact(choice("his-4", "Кое събитие от 1895 г. разтърсва княжеството?", "Едно убийство", "Един бунт", "Една война", "Един пожар"),
+				"Стамболов е посечен в центъра на София и умира три дни по-късно."), true},
+		"the last word of a sentence": {
+			choice("sci-1", "Какво се случва при пълно слънчево затъмнение?", "Луната закрива Слънцето", "Земята закрива Луната", "Слънцето угасва", "Звездите изчезват"),
+			choice("sci-2", "Каква част от Слънцето се вижда при пълно слънчево затъмнение?", "Короната", "Ядрото", "Петната", "Вятърът"), false},
+		// The surname names the person only as a name of its own: not another's of the family, not another word of its
+		// stem, not a byname anyone may have; a title cut short before it is no other's name.
+		"the surname with another's name": {
+			choice("spo-3", "Коя тенисистка отстранява Цветана Пиронкова на четвъртфинал в Лондон?", "Серина Уилямс", "Мария Шарапова", "Ким Клайстерс", "Жюстин Енен"),
+			fact(choice("spo-4", "До кой кръг в Лондон стига Цветана Пиронкова?", "Полуфинал", "Финал", "Осминафинал", "Втори кръг"),
+				"На четвъртфинала Пиронкова отстранява Винъс Уилямс, петкратна шампионка в Лондон."), false},
+		"another word of the surname's stem": {
+			choice("lit-2", "Кой писател от Търново пише за крадеца на праскови?", "Емилиян Станев", "Йордан Радичков", "Димитър Талев", "Павел Вежинов"),
+			fact(choice("mov-3", "Кой снима филма за крадеца на праскови?", "Въло Радев", "Рангел Вълчанов", "Бинка Желязкова", "Христо Христов"),
+				"Преди да стане режисьор в Търново, той е оператор; за крадеца на праскови печели награда."), false},
+		"a byname": {
+			choice("his-5", "Кой франкски владетел воюва с аварите и е коронясан за император в Рим?", "Карл Велики", "Пипин Къси", "Хлодвиг", "Карл Мартел"),
+			fact(choice("his-6", "Кой български владетел иска императорска корона?", "Симеон", "Борис", "Крум", "Омуртаг"),
+				"Наричан е Велики, воюва с аварите и маджарите и е коронясан за император на българите."), false},
+		"a title cut short before the name": {
+			choice("gen-1", "Кой светец е покровител на рибарите и моряците у нас?", "Свети Никола", "Свети Георги", "Свети Димитър", "Свети Иван"),
+			fact(choice("gen-2", "Кога е празникът на рибарите у нас?", "На 6 декември", "На 6 май", "На 26 октомври", "На 24 юни"),
+				"Св. Никола е покровител на рибарите и моряците, и на трапезата му има риба."), true},
+		// The word is the surname itself, in a form of its own at most: not a first name or a town of its stem.
+		"a form of the surname": {
+			choice("lit-3", "Кой поет води чета, която слиза от кораба „Радецки“ край Козлодуй?", "Христо Ботев", "Иван Вазов", "Любен Каравелов", "Георги Раковски"),
+			fact(choice("his-7", "Кой кораб акостира насила край Козлодуй през 1876 г.?", "„Радецки“", "„Виена“", "„Германия“", "„София“"),
+				"Ботевата чета слиза от кораба „Радецки“ край Козлодуй и поема към Балкана."), true},
+		"a first name of the surname's stem": {
+			choice("his-8", "Кой български политик е съден на Лайпцигския процес за подпалването на Райхстага?", "Георги Димитров", "Васил Коларов", "Трайчо Костов", "Антон Югов"),
+			fact(choice("his-9", "Кой основава социалистическата партия у нас?", "Един учител", "Един офицер", "Един лекар", "Един печатар"),
+				"Димитър Благоев не доживява Лайпцигския процес за подпалването на Райхстага."), false},
+		"a town of the surname's stem": {
+			choice("his-8", "Кой български политик е съден на Лайпцигския процес за подпалването на Райхстага?", "Георги Димитров", "Васил Коларов", "Трайчо Костов", "Антон Югов"),
+			fact(choice("geo-3", "Кой град е построен от бригадири?", "Един нов град", "Едно село", "Един квартал", "Едно пристанище"),
+				"Димитровград е основан 14 години след Лайпцигския процес за подпалването на Райхстага."), false},
+		// Nor is it the person with another's name right after it.
+		"the surname as another's first name": {
+			choice("his-10", "Кой български цар поръчва Лондонското четвероевангелие?", "Иван Александър", "Иван Шишман", "Иван Асен", "Иван Срацимир"),
+			fact(choice("his-11", "Кой завоевател стига до Индия?", "Един македонец", "Един римлянин", "Един перс", "Един грък"),
+				"Александър Македонски не е български цар и не е виждал Лондонското четвероевангелие."), false},
+		// A sentence's first word has its capital from its place: it is another's name only if the bank never writes it
+		// small. A place after „в“ is where the person is, not who.
+		"the surname after a sentence's first word": {
+			choice("lit-4", "Кой е поетът, написал в Одеса първия български роман?", "Иван Вазов", "Алеко Константинов", "Захари Стоянов", "Любен Каравелов"),
+			fact(choice("geo-6", "В кой черноморски град е писан първият български роман?", "В един руски град", "В Истанбул", "В Солун", "В Атина"),
+				"Първият български роман излиза след завръщането. Поетът Вазов го пише в Одеса за две години."), true},
+		"another's first name at a sentence's start": {
+			choice("spo-3", "Коя тенисистка отстранява Цветана Пиронкова на четвъртфинал в Лондон?", "Серина Уилямс", "Мария Шарапова", "Ким Клайстерс", "Жюстин Енен"),
+			fact(choice("spo-4", "До кой кръг в Лондон стига Цветана Пиронкова?", "Полуфинал", "Финал", "Осминафинал", "Втори кръг"),
+				"Винъс Уилямс губи от Цветана Пиронкова на четвъртфинал в Лондон през 2010 г."), false},
+		"the surname after a place": {
+			choice("lit-4", "Кой е поетът, написал в Одеса първия български роман?", "Иван Вазов", "Алеко Константинов", "Захари Стоянов", "Любен Каравелов"),
+			fact(choice("geo-6", "В кой черноморски град е писан първият български роман?", "В един руски град", "В Истанбул", "В Солун", "В Атина"),
+				"В Одеса Вазов пише първия български роман за две години, далеч от родината."), true},
+		"a club of the surname's name after „в“": {
+			choice("lit-3", "Кой поет води чета, която слиза от кораба „Радецки“ край Козлодуй?", "Христо Ботев", "Иван Вазов", "Любен Каравелов", "Георги Раковски"),
+			fact(choice("spo-5", "Кой отбор носи името на кораба „Радецки“?", "Един дунавски отбор", "Един морски отбор", "Един столичен отбор", "Един планински отбор"),
+				"Нападателят играе в Ботев Пловдив, преди да премине в отбора от Козлодуй, кръстен на кораба „Радецки“."), false},
+		// A place told apart by a word before it has no surname: without the word it is another place, or no place.
+		"a place with a word that tells it apart": {
+			choice("geo-4", "На кой континент е пустинята Атакама, най-сухата на Земята?", "Южна Америка", "Африка", "Азия", "Австралия"),
+			fact(choice("sci-3", "Къде изпитват марсоходи?", "В пустиня", "В гора", "В тундра", "В степ"),
+				"В Америка смятат пустинята Атакама, най-сухата на Земята, за най-близка до Марс."), false},
+		"an adjective of a place's name": {
+			choice("geo-5", "В кой регион е пустинята Атакама, най-сухата на Земята?", "Латинска Америка", "Близкият изток", "Средна Азия", "Южна Африка"),
+			fact(choice("sci-3", "Къде изпитват марсоходи?", "В пустиня", "В гора", "В тундра", "В степ"),
+				"Американски учени изпитват марсоходи в пустинята Атакама, най-сухата на Земята."), false},
+	} {
+		if got := with(c.asks, c.shows); (len(got) == 1) != c.want {
+			t.Errorf("%s: found %v", name, got)
+		}
+	}
+
+	// A short word at a sentence's start weighs by the questions that have the word: letters that one question
+	// writes as an abbreviation (ПЕТ, the plastic) don't make „Пет“ a rare name. Without it these two share only
+	// common words, in a bank where знаме and стадион are common.
+	var common, five []Question
+	for i := range 20 {
+		common = append(common, choice(fmt.Sprintf("geo-%d", i+10), fmt.Sprintf("Въпрос номер %d за знаме над стадион?", i), "Едно", "Друго", "Трето", "Четвърто"))
+	}
+	for i := range 200 {
+		five = append(five, choice(fmt.Sprintf("sci-%d", i+10), fmt.Sprintf("Въпрос номер %d за пет неща?", i), "Едно", "Друго", "Трето", "Четвърто"))
+	}
+	common = append(common,
+		choice("spo-6", "Пет кръга на знамето над стадиона: на кои игри са символ?", "Олимпийските", "Балканските", "Азиатските", "Африканските"),
+		fact(choice("his-12", "Пет знамена висят над кой стадион?", "„Панатинаико“", "„Уембли“", "„Маракана“", "„Камп Ноу“"),
+			"На този стадион през 1896 г. са първите съвременни Олимпийски състезания."),
+		choice("tec-9", "Коя пластмаса означават със съкращението ПЕТ?", "Полиетилентерефталат", "Полипропилен", "Полистирен", "Поливинилхлорид"))
+	if got := with(append(five, common...)...); len(got) != 0 {
+		t.Errorf("a short word that is an abbreviation elsewhere: found %v", got)
+	}
+	// Where the word is rare (no two hundred questions with „пет“), it is the name it looks like, and tells.
+	if got := with(common...); len(got) != 1 {
+		t.Errorf("a short name the bank seldom has: found %v", got)
+	}
 }
 
 func TestPairsAndSharedItems(t *testing.T) {
@@ -448,6 +625,29 @@ func TestPairsAndSharedItems(t *testing.T) {
 		Tail:  Tail{Added: "2026-11-01"}}
 	if got := found(bankOf(match, order)); !slices.Equal(got, []string{"pair-giveaway nat-2"}) && !slices.Equal(got, []string{"pair-giveaway nat-1"}) {
 		t.Errorf("found %v", got)
+	}
+	// Another match shows the pair in other words, a split as an item under its group: joined, they tell it. The same
+	// pair word for word in two matches is shared-items' to say, once.
+	cities := func(id string, d Difficulty, miami string) *Match {
+		return &Match{Head: Head{ID: id, Type: "match", Difficulty: d, Text: "Свържи града с щата му:"}, Decoy: "Невада",
+			Pairs: []MatchPair{{"Маями", miami}, {"Хюстън", "Тексас"}, {"Чикаго", "Илинойс"}, {"Сиатъл", "Вашингтон"}},
+			Tail:  Tail{Added: "2026-11-01"}}
+	}
+	other := cities("geo-2", Easy, "Полуостров Флорида")
+	other.Pairs = other.Pairs[:1]
+	if got := found(bankOf(cities("geo-1", Medium, "Флорида"), other)); !slices.Equal(got, []string{"pair-giveaway geo-2"}) {
+		t.Errorf("a pair in another match's words: found %v", got)
+	}
+	split := &Split{Head: Head{ID: "geo-3", Type: "split", Text: "В кой щат е градът?"}, Groups: [2]string{"Флорида", "Тексас"},
+		Items: []SplitItem{{"Маями", 0}, {"Орландо", 0}, {"Тампа", 0}, {"Далас", 1}, {"Остин", 1}, {"Ел Пасо", 1}},
+		Tail:  Tail{Added: "2026-11-01"}}
+	if got := found(bankOf(cities("geo-1", Medium, "Флорида"), split)); !slices.Equal(got, []string{"pair-giveaway geo-3"}) {
+		t.Errorf("a pair as a split's item and group: found %v", got)
+	}
+	same := cities("geo-2", Medium, "Флорида")
+	same.Pairs = same.Pairs[:1]
+	if got := found(bankOf(cities("geo-1", Medium, "Флорида"), same)); len(got) != 1 || !strings.HasPrefix(got[0], "shared-items") {
+		t.Errorf("the same pair in two matches: found %v", got)
 	}
 	planes := func(id, text, fourth string, values ...float64) *Order {
 		return &Order{Head: Head{ID: id, Type: "order", Text: text}, Direction: "asc", Unit: "т", Tail: Tail{Added: "2026-11-01"},
@@ -472,13 +672,89 @@ func TestStrictness(t *testing.T) {
 	if got := found(b); !slices.Equal(got, []string{"ending gen-1", "!ending gen-2", "long-answer gen-3"}) {
 		t.Errorf("found %v", got)
 	}
-	got := found(b, Waiver{"gen-2", "ending", "поговорка"}, Waiver{"gen-1", "stale", "без причина"})
+	got := found(b, Waiver{ID: "gen-2", Rule: "ending", Why: "поговорка"}, Waiver{ID: "gen-1", Rule: "stale", Why: "без причина"})
 	if !slices.Equal(got, []string{"ending gen-1", "long-answer gen-3", "waiver gen-1"}) {
 		t.Errorf("with waivers: %v", got)
 	}
-	got = found(b, Waiver{"gen-9", "ending", "няма го"}, Waiver{"gen-1", "nosuch", "?"}, Waiver{"gen-1", "ending", ""})
+	got = found(b, Waiver{ID: "gen-9", Rule: "ending", Why: "няма го"}, Waiver{ID: "gen-1", Rule: "nosuch", Why: "?"}, Waiver{ID: "gen-1", Rule: "ending", Why: ""})
 	if n := len(slices.DeleteFunc(got, func(s string) bool { return !strings.HasPrefix(s, "! ") })); n != 3 {
-		t.Errorf("bad waivers make %d errors: %v", n, found(b, Waiver{"gen-9", "ending", "няма го"}))
+		t.Errorf("bad waivers make %d errors: %v", n, found(b, Waiver{ID: "gen-9", Rule: "ending", Why: "няма го"}))
+	}
+}
+
+// A waiver with another question lifts what its rule finds between the two, and nothing else the rule finds on its
+// question: the next pair is still found. From either side, by both at once; a question it names for nothing is told.
+func TestWaiverWithAnotherQuestion(t *testing.T) {
+	asks := number("his-1", "През коя година започва Втората световна война?", 1939, 13, "")
+	shows := choice("geo-1", "В коя държава е Гданск?", "Полша", "Германия", "Литва", "Латвия")
+	shows.Fact = "Обстрелът на Вестерплате на 1 септември 1939\u00a0г. се смята за началото на Втората световна война."
+	too := choice("spo-1", "Кои олимпийски игри са отменени заради война?", "Токио 1940", "Берлин 1936", "Лондон 1948", "Рим 1960")
+	too.Fact = "Японската столица се отказва от домакинството още преди избухването на Втората световна война през 1939\u00a0г. в Европа."
+	other := choice("mus-1", "Кой пее „Over the Rainbow“?", "Джуди Гарланд", "Мадона", "Шер", "Пинк")
+	b := bankOf(asks, shows, too, other)
+	sorted := func(ws ...Waiver) []string {
+		got := found(b, ws...)
+		slices.Sort(got)
+		return got
+	}
+	if got := sorted(); !slices.Equal(got, []string{"giveaway his-1", "giveaway spo-1"}) {
+		t.Fatalf("the two pairs: %v", got)
+	}
+	with := func(id string, others ...string) Waiver {
+		return Waiver{ID: id, Rule: "giveaway", With: others, Why: "the year is what the fact is about"}
+	}
+	for name, c := range map[string]struct {
+		waivers []Waiver
+		want    []string
+	}{
+		"of all the rule finds on the question":   {[]Waiver{with("his-1")}, []string{"waiver his-1"}},
+		"with one: the other pair stays":          {[]Waiver{with("his-1", "geo-1")}, []string{"giveaway spo-1"}},
+		"from the other side":                     {[]Waiver{with("geo-1", "his-1")}, []string{"giveaway spo-1"}},
+		"from both sides, neither for nothing":    {[]Waiver{with("his-1", "geo-1"), with("geo-1", "his-1")}, []string{"giveaway spo-1"}},
+		"with both":                               {[]Waiver{with("his-1", "geo-1", "spo-1")}, nil},
+		"two waivers, one for each":               {[]Waiver{with("his-1", "geo-1"), with("his-1", "spo-1")}, nil},
+		"with one more, which it finds none with": {[]Waiver{with("his-1", "geo-1", "mus-1")}, []string{"giveaway spo-1", "waiver his-1"}},
+		"with one it finds none with":             {[]Waiver{with("his-1", "mus-1")}, []string{"giveaway his-1", "giveaway spo-1", "waiver his-1"}},
+		"with a question there isn't":             {[]Waiver{with("his-1", "geo-9")}, []string{"! his-1", "giveaway his-1", "giveaway spo-1", "waiver his-1"}},
+		"with itself":                             {[]Waiver{with("his-1", "his-1")}, []string{"! his-1", "giveaway his-1", "giveaway spo-1", "waiver his-1"}},
+	} {
+		if got := sorted(c.waivers...); !slices.Equal(got, c.want) {
+			t.Errorf("%s: found %v, want %v", name, got, c.want)
+		}
+	}
+	// What it says of a question named for nothing: which, and whether the waiver goes or only that question.
+	said := func(ws ...Waiver) string {
+		for _, p := range b.lint(ws, map[string]Problem{}) {
+			if p.Rule == RuleWaiver {
+				return p.Msg
+			}
+		}
+		return ""
+	}
+	if got := said(with("his-1", "geo-1", "mus-1")); got != "the giveaway rule finds nothing with mus-1 to waive: it can go from the waiver's with" {
+		t.Errorf("one of two named for nothing: %q", got)
+	}
+	if got := said(with("his-1", "mus-1")); got != "the giveaway rule finds nothing with mus-1 to waive: the waiver can go" {
+		t.Errorf("the one named for nothing: %q", got)
+	}
+	// One that names nobody lifts both pairs, and the next one too: it is told to name whom it is with.
+	if got := said(with("his-1")); !strings.Contains(got, "the giveaway rule is over two questions: the waiver names the other one (with)") {
+		t.Errorf("of all a rule over two questions finds: %q", got)
+	}
+	if got := said(Waiver{ID: "mus-1", Rule: "giveaway", Why: "nothing"}); got != "the giveaway rule finds nothing to waive: the waiver can go" {
+		t.Errorf("of all, for nothing: %q", got)
+	}
+	// A rule about one question isn't lifted by a waiver with another, which is an error: a count stays a count
+	// (Bank.Estimate).
+	operas := number("gen-1", "Колко опери пише Джоакино Росини?", 39, 12, "опери")
+	counts := bankOf(operas, other)
+	one := Waiver{ID: "gen-1", Rule: "countable", With: []string{"mus-1"}, Why: "известен сбор"}
+	got := found(counts, one)
+	if !slices.Equal(got, []string{"! gen-1", "countable gen-1"}) || counts.Estimate(operas) {
+		t.Errorf("a waiver with another question lifted a rule about one: %v, an estimate: %v", got, counts.Estimate(operas))
+	}
+	if p := counts.lint([]Waiver{one}, map[string]Problem{})[0]; p.Msg != "countable is a rule about one question: its waiver names no other (with)" {
+		t.Errorf("what it says of it: %q", p.Msg)
 	}
 }
 
@@ -502,7 +778,7 @@ func TestEstimateOfACount(t *testing.T) {
 	height := number("gen-3", "Колко метра е висок Мусала?", 2925, 880, "м")
 	year := number("gen-4", "През коя година е Освобождението?", 1878, 16, "")
 	b := bankOf(operas, books, height, year)
-	got := found(b, Waiver{"gen-2", "countable", "известен сбор: 39 книги в Стария и 27 в Новия завет"})
+	got := found(b, Waiver{ID: "gen-2", Rule: "countable", Why: "известен сбор: 39 книги в Стария и 27 в Новия завет"})
 	if !slices.Equal(got, []string{"countable gen-1"}) {
 		t.Errorf("found %v", got)
 	}
@@ -596,7 +872,7 @@ func TestNear(t *testing.T) {
 	if got := near(nil, a, b); !slices.Equal(got, []string{"near spo-2"}) {
 		t.Errorf("a new question: %v", got)
 	}
-	if got := near([]Waiver{{ID: "spo-2", Rule: "near", Why: "пита друго"}}, a, b); len(got) != 0 {
+	if got := near([]Waiver{{ID: "spo-2", Rule: "near", With: []string{"spo-1"}, Why: "пита друго"}}, a, b); len(got) != 0 {
 		t.Errorf("waived: %v", got)
 	}
 }
@@ -640,6 +916,117 @@ func TestNumberRank(t *testing.T) {
 	}
 }
 
+// A rule that counts questions together (number-rank, split-sizes) names many in one finding: a waiver takes its
+// question out of the count, and the finding stays for the others it names.
+func TestWaiverOfACountingRule(t *testing.T) {
+	var qs []Question
+	for i := range 2 * SplitSizesAt {
+		q := &Split{Head: Head{ID: fmt.Sprintf("gen-%d", i), Type: "split", Difficulty: Medium, Text: fmt.Sprintf("Кое е %d?", i)},
+			Groups: [2]string{"Едно", "Друго"}, Tail: Tail{Added: fmt.Sprintf("2026-10-%02d", 1+i/3)}}
+		for k := range SplitItems {
+			q.Items = append(q.Items, SplitItem{Text: fmt.Sprintf("нещо %d от %d", k, i), Group: b2i(k >= 3)})
+		}
+		qs = append(qs, q)
+	}
+	for i := range 2 * NumberRankAt {
+		q := choice(fmt.Sprintf("gen-%d", 1000+i), fmt.Sprintf("Колко %d?", i), "20", "10", "30", "40")
+		q.Added = fmt.Sprintf("2026-10-%02d", 1+i/4)
+		qs = append(qs, q)
+	}
+	other := choice("gen-5000", "Кой пее „Over the Rainbow“?", "Джуди Гарланд", "Мадона", "Шер", "Пинк")
+	b := bankOf(append(qs, other)...)
+	of := func(rule string, ws ...Waiver) (at []string, msg string) {
+		for _, p := range b.lint(ws, map[string]Problem{}) {
+			if p.Rule == rule || p.File == WaiversFile {
+				mark := ""
+				if !p.Warning {
+					mark = "!"
+				}
+				at = append(at, mark+p.Rule+" "+p.ID)
+				if p.Rule == rule {
+					msg = p.Msg
+				}
+			}
+		}
+		return at, msg
+	}
+	for _, c := range []struct {
+		rule, newest, next, counted string
+		all                         int
+	}{
+		{"split-sizes", fmt.Sprintf("gen-%d", 2*SplitSizesAt-1), fmt.Sprintf("gen-%d", 2*SplitSizesAt-2), "%d of the %d splits", 2 * SplitSizesAt},
+		{"number-rank", fmt.Sprintf("gen-%d", 1000+2*NumberRankAt-1), fmt.Sprintf("gen-%d", 1000+2*NumberRankAt-2), "give some of the %[1]d at the second", 2 * NumberRankAt},
+	} {
+		// The bank and its one category, both skewed: a warning each, at the newest question.
+		at, msg := of(c.rule)
+		if want := []string{c.rule + " " + c.newest, c.rule + " " + c.newest}; !slices.Equal(at, want) || !strings.Contains(msg, fmt.Sprintf(c.counted, c.all, c.all)) {
+			t.Fatalf("%s, none waived: %v %q", c.rule, at, msg)
+		}
+		// The newest waived: the finding stays, at the next one, of one question fewer; the waiver holds (not idle).
+		waived := Waiver{ID: c.newest, Rule: c.rule, Why: "темата дава само толкова"}
+		at, msg = of(c.rule, waived)
+		if want := []string{c.rule + " " + c.next, c.rule + " " + c.next}; !slices.Equal(at, want) || !strings.Contains(msg, fmt.Sprintf(c.counted, c.all-1, c.all-1)) {
+			t.Errorf("%s, the newest waived: %v %q", c.rule, at, msg)
+		}
+		// A waiver on a question the rule doesn't count waives nothing; one with another question is no waiver of it.
+		if at, _ := of(c.rule, Waiver{ID: "gen-5000", Rule: c.rule, Why: "нищо"}); !slices.Contains(at, "waiver gen-5000") || len(at) != 3 {
+			t.Errorf("%s, a waiver on a question it doesn't count: %v", c.rule, at)
+		}
+		pair := Waiver{ID: c.newest, Rule: c.rule, With: []string{c.next}, Why: "двата заедно"}
+		if at, _ := of(c.rule, pair); !slices.Equal(at, []string{"! " + c.newest, c.rule + " " + c.newest, c.rule + " " + c.newest}) {
+			t.Errorf("%s, a waiver with another question: %v", c.rule, at)
+		}
+	}
+	// Waived down to fewer than the rule judges, it says nothing, and each waiver still holds.
+	var most []Waiver
+	for i := SplitSizesAt - 1; i < 2*SplitSizesAt; i++ {
+		most = append(most, Waiver{ID: fmt.Sprintf("gen-%d", i), Rule: "split-sizes", Why: "темата дава само три и три"})
+	}
+	if at, _ := of("split-sizes", most...); len(at) != 0 {
+		t.Errorf("waived down to too few to judge: %v", at)
+	}
+}
+
+// The splits' groups aren't mostly three and three, nor the uneven ones mostly larger on one side, or the rule says
+// which to change.
+func TestSplitSizes(t *testing.T) {
+	sized := func(lefts ...int) []string {
+		var qs []Question
+		for i, left := range lefts {
+			q := &Split{Head: Head{ID: fmt.Sprintf("gen-%d", i), Type: "split", Difficulty: Medium, Text: fmt.Sprintf("Кое е %d?", i)},
+				Groups: [2]string{"Едно", "Друго"}}
+			for k := range SplitItems {
+				q.Items = append(q.Items, SplitItem{Text: fmt.Sprintf("нещо %d от %d", k, i), Group: b2i(k >= left)})
+			}
+			q.Added = fmt.Sprintf("2026-10-%02d", 1+i*30/len(lefts))
+			if splitSizes(q) != left {
+				t.Fatalf("a split of %d on the left counts %d", left, splitSizes(q))
+			}
+			qs = append(qs, q)
+		}
+		return slices.DeleteFunc(found(bankOf(qs...)), func(s string) bool { return !strings.HasPrefix(s, "split-sizes") })
+	}
+	var mixed, even, lopsided []int
+	for i := range 90 {
+		mixed, even = append(mixed, 2+i%3), append(even, 3)
+		lopsided = append(lopsided, 3+b2i(i%2 == 0)) // half three and three, the others all larger on the left
+	}
+	if got := sized(mixed...); len(got) != 0 {
+		t.Errorf("a third each way: %v", got)
+	}
+	// The bank and its one category, both skewed: a warning each, at the newest of the three-and-three ones.
+	if got := sized(even...); len(got) != 2 || got[0] != "split-sizes gen-89" {
+		t.Errorf("all three and three: %v", got)
+	}
+	if got := sized(even[:SplitSizesAt-1]...); len(got) != 0 {
+		t.Errorf("too few to judge: %v", got)
+	}
+	// Half three and three passes; the other half all larger on the left doesn't: at the newest of those.
+	if got := sized(lopsided...); len(got) != 2 || got[0] != "split-sizes gen-88" {
+		t.Errorf("every uneven one larger on the left: %v", got)
+	}
+}
+
 // A bank's waivers file is read with it.
 func TestWaiversFile(t *testing.T) {
 	dir := t.TempDir()
@@ -655,6 +1042,21 @@ func TestWaiversFile(t *testing.T) {
 	}
 	if _, err := readWaivers(dir); err == nil {
 		t.Error("a misspelled field was read")
+	}
+	// The other question of a pair is a list (With), written between the rule and the reason, and left out of a waiver
+	// without one.
+	pair := []Waiver{{ID: "gen-001", Rule: "near", With: []string{"his-002"}, Why: "две различни неща"}, {ID: "gen-003", Rule: "ending", Why: "поговорка"}}
+	if err := writeWaivers(dir, pair); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, WaiversFile))
+	want := "[\n {\n  \"id\": \"gen-001\",\n  \"rule\": \"near\",\n  \"with\": [\n   \"his-002\"\n  ],\n  \"why\": \"две различни неща\"\n },\n" +
+		" {\n  \"id\": \"gen-003\",\n  \"rule\": \"ending\",\n  \"why\": \"поговорка\"\n }\n]\n"
+	if string(data) != want {
+		t.Errorf("the waivers' file:\n%s\nwant:\n%s", data, want)
+	}
+	if ws, err := readWaivers(dir); err != nil || len(ws) != 2 || !slices.Equal(ws[0].With, []string{"his-002"}) || ws[1].With != nil {
+		t.Errorf("read back: %+v, %v", ws, err)
 	}
 }
 

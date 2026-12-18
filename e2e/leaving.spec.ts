@@ -77,6 +77,8 @@ test("while it asks, keys are the ask's: none answers the question behind it, of
   // A number half typed, then Esc, then Enter on „Остани“: it stays, and the number is still there to send.
   await expect(page.locator(".question-head")).toContainText("1 от 3");
   const four = page.locator(".keypad").getByRole("button", { name: "4", exact: true });
+  // The pad's keys are disabled until the question opens for an answer: a key focused before that isn't focused at all.
+  await expect(four).toBeEnabled();
   await four.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".number .typed")).toHaveText("4");

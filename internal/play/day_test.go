@@ -168,7 +168,7 @@ func TestDayVoidKeepsResultsComparable(t *testing.T) {
 
 // The day's ten hold still for their day: a reload that relabels one (easy to hard), retires one as weak, or fixes
 // nothing changes nothing of how they're dealt and paid, for those before and after; one changed in what it asks, or
-// taken out of the bank, is void. More than maxVoid at once is a mistake, not a fix: none is voided.
+// taken out of the bank, is void. More than MaxVoid at once is a mistake, not a fix: none is voided.
 func TestDayHoldsStill(t *testing.T) {
 	cases := []struct {
 		name string
@@ -190,7 +190,8 @@ func TestDayHoldsStill(t *testing.T) {
 			})
 		}, nil},
 		{"reworded", func(t *testing.T, w *world, ids []string) *bank.Bank {
-			today := time.Now().Format(time.DateOnly) // a bank's dates are the keeper's, not the game's clock
+			// A bank's dates are the day it is in Bulgaria as it's written, by the real clock, not the game's.
+			today := time.Now().In(Bulgaria).Format(time.DateOnly)
 			return editedSample(t, func(id string, q map[string]any) {
 				if id == ids[5] {
 					q["text"], q["changed"], q["updated"] = "Отново: "+q["text"].(string), today, today
@@ -202,7 +203,7 @@ func TestDayHoldsStill(t *testing.T) {
 		{"taken out", func(t *testing.T, w *world, ids []string) *bank.Bank { return withoutQuestion(t, ids[7]) }, []int{7}},
 		{"too many", func(t *testing.T, w *world, ids []string) *bank.Bank {
 			return editedSample(t, func(id string, q map[string]any) {
-				if slices.Index(ids, id) > Length-maxVoid-2 {
+				if slices.Index(ids, id) > Length-MaxVoid-2 {
 					q["retired"], q["retiredWhy"] = true, "stale"
 				}
 			})

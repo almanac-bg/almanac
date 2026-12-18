@@ -42,7 +42,7 @@ const CHECKED = {
     ok: { type: 'integer' },
     fix: { type: 'integer' },
     out: { type: 'integer' },
-    passes: { type: 'boolean', description: 'bank add -check passed on checked/<chunk>' },
+    passes: { type: 'boolean', description: 'bank add -check passed on checked/<chunk> (true too when nothing was left to add: no folder, no check)' },
     worst: { type: 'string' },
   },
   required: ['ok', 'fix', 'out', 'passes', 'worst'],

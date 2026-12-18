@@ -14,11 +14,11 @@ from it. Nothing goes into the bank unchecked, and every rule below holds for ev
   `categories.json` and `questions/<category>.json`: the real bank, kept private so answers can't be searched. Never
   paste many of its questions anywhere public.
 - `bank/sample/` is the public sample that CI and the browser tests play. Its answers are public, so the bank
-  never asks what it asks: from the repo's root, `bank check` fails and `bank add` refuses a batch while a live
-  question of the bank is one of the sample's (`bank.Public`, the `public` rule: the same answer, with one text's words
-  all in the other's; a "who or what is this" with the same picture or a clue of it; an order, match or split with all but one of
-  its items); such a question is retired (`retiredWhy` `public`). Write a sample question new, never copy one from
-  the bank.
+  never asks what it asks: from the repo's root, `bank check` fails while a live question of the bank is one of the
+  sample's, and `bank add` refuses a batch that brings one (`bank.Public`, the `public` rule: the same answer, with one
+  text's words all in the other's; a "who or what is this" with the same picture or a clue of it; an order, match or
+  split with all but one of its items); such a question is retired (`retiredWhy` `public`). Write a sample question
+  new, never copy one from the bank.
 - The format and the checks are the code: `internal/bank` (one file per type, `check.go` for the format,
   `rules.go` and the files it names for the rules below, `balance.go`). `internal/bank/names.json` is the spelling of
   names written more than one way; `internal/bank/language.json` the Russian words and loanwords the game never uses
@@ -28,19 +28,21 @@ from it. Nothing goes into the bank unchecked, and every rule below holds for ev
   - `go run ./cmd/almanac bank fmt private` writes the files in their one format, and sets the typography kept one
     way („…“ for three dots, „ — “ for a spaced hyphen, a no-break space between a number and its „г.“ or its „%“); run it after
     every edit;
-  - `almanac bank used`, on the server, prints the question ids the days have had (played and drawn ahead) and the
-    last day drawn, nothing of a player's; fetch it into a file for `-used` (the `new-questions` skill shows the ssh
-    line);
+  - `almanac bank used`, on the server, prints the question ids the days have had (played and drawn ahead), the
+    last day drawn and which of them are today's (each with the version the day keeps of it), nothing of a
+    player's; fetch it into a file for `-used` (the `new-questions` skill shows the ssh line);
   - `go run ./cmd/almanac bank plan [-n N] [-json] [-used file] private` plans a batch of N a category: the cells to
     write (the day's shortest runway first, at most a third of the batch in one place), how many about Bulgaria (30%,
     per cell: `bg`), the dates with the fewest questions left, the ids and the subjects to avoid, and **the themes to
     write into**: each chapter's themes furthest short of their targets, those about Bulgaria first, with how many of
     the batch each takes;
-  - `go run ./cmd/almanac bank add [-check] [-checked-by P] <batch> private` puts a batch into the bank: new
-    questions, changes to existing ones and retirements (`<category>.json` files, `images/`, maybe `retire.json`:
-    `[{"id", "why", "by"}]`). It is the one checked way to change the bank, for a fix of one question and a content
-    pass over thousands alike:
-    - an id the bank doesn't have is a **new** question: the next free number of its category, with `added` today (or
+  - `go run ./cmd/almanac bank add [-check] [-checked-by P] [-waivers] <batch> private` puts a batch into the bank: new
+    questions, changes to existing ones, retirements and waivers (`<category>.json` files, `images/`, maybe
+    `retire.json`: `[{"id", "why", "by"}]`, maybe `waivers.json`: `[{"id", "rule", "why"}]`, with `"with"` on a rule
+    over two questions, taken only with `-waivers`). It is the one checked
+    way to change the bank, for a fix of one question and a content pass over thousands alike:
+    - an id the bank doesn't have is a **new** question: a number above its category's last (the next free one; a
+      plan's spares may leave gaps), with `added` today (or
       the day its batch was planned, at most 7 days back: every rule for a new question is read off that date, so one
       without it, or with an old one, is refused);
     - an id the bank has (live, in that category's file) is a **change**: the batch's object replaces the question
@@ -52,9 +54,21 @@ from it. Nothing goes into the bank unchecked, and every rule below holds for ev
       the bank's is left out of the batch. **A question never changes its kind** (a number made a choice, a choice a
       true-or-not): that is another question, and a day drawn already holds this one in a place of its kind; it is
       refused: retire it (`retire.json`, `by` the new one) and add the new one with a new id;
-    - all of it holds and the bank with it in loads with no errors, or nothing is written. It reports how many
-      questions it added, changed and retired, and the warnings left on them. `-check` only checks; `-checked-by`
-      marks the new and changed questions checked today by that process (where the batch doesn't say otherwise);
+    - the batch's `waivers.json` holds the true exceptions it brings (see the rules below), judged as the bank's own
+      and added to them with the questions: a new question that needs one goes in only this way (a waiver written
+      into the bank ahead of it names a question the bank doesn't have, an error; the question alone is refused).
+      **It is taken only when `bank add` is told to (`-waivers`)**: without the flag a batch that has a
+      `waivers.json` is refused whole, checked or added. A waiver lets a question past a rule, so it is someone's
+      decision (a fix pass's checker, the owner's session), never a file an agent left beside a question: no command
+      of `/new-questions` passes the flag;
+    - all of it holds and the bank with it in loads with no errors, or nothing is written (a batch that holds nothing,
+      a directory mistyped, is refused too). It reports how many
+      questions it added, changed, retired and waived, and the warnings left on them; and, for a change to a question
+      the bank's waiver joins with another, that pair („… is waived between it and … for what they said before this
+      change“): the waiver lifts whatever its rule finds between the two, what the change brings too, so read the
+      other question against it. `-check` only checks; `-checked-by`
+      marks the new and changed questions checked today by that process (where the batch doesn't say otherwise: a
+      question a pass returns as it was, with `updated` today, is so marked checked again);
   - `go run ./cmd/almanac bank check [-used file] [-live dir] private` checks everything the server checks before it plays a
     bank (the format) and **every rule below that code can judge** (the server never runs those: this is their one
     gate). It prints every error, then the balance report:
@@ -69,7 +83,12 @@ from it. Nothing goes into the bank unchecked, and every rule below holds for ev
     of, so an urgent fix is never held up by it; and a question the live bank has that this one dropped, or has as
     another kind, fails it: a hand in the files that `bank add` would have refused), and **warns** of every place under 150 days (`play.RunwayWarn`: the 90 days
     drawn ahead and 60 to write), of every thin date, and (with `-used`) of a question dated for today or tomorrow
-    that those days were drawn without: they're never drawn again, so it waits a year (date it for a later day). Then **the subjects that come back** (listed, never failed): the answers and names
+    that those days were drawn without: they're never drawn again, so it waits a year (date it for a later day); and,
+    with a `-used` list read today, of **each of today's questions this bank would void**: one it has as another
+    version than the day keeps (what it asks changed, on whatever day the change was written), or takes out as untrue
+    (see „Changing a question“): put live today it counts for nobody, so a change that can wait goes live after
+    midnight. A list read on another day, or printed by an older almanac, can't say: the check then warns that today's
+    questions weren't held against the bank (fetch the list again). Then **the subjects that come back** (listed, never failed): the answers and names
     more than 15 live questions name, by category (`*` over 1% of one); the top 20, all of them with
     `go run ./cmd/almanac bank subjects private`. Its last line counts the errors and the warnings by rule;
   - `go run ./cmd/almanac bank related [-n 10] [-from <batch>,…] [ids…] private` lists, for each question (a batch's, or
@@ -174,6 +193,7 @@ enough to be worth a look, not always.
 | `own-item` | An order's text names none of its items: „…като започнеш от новолунието:“ with Новолуние an item gives it the first place, and the player orders three. Matched when every word of one item is in the text (a word of the theme, „…тези риби…“ with Риба меч, names none; a text naming two or more names their series, „филми за Роки“). An error from `bank.OwnItemSince` (2026-12-15) |
 | `options` | No option stands out by its form: only the answer with a regnal numeral (Симеон I), only the answer in Latin or in Cyrillic letters (bTV among БНТ, Нова), quotes on some options only |
 | `number-rank` (hint) | Across the bank, and within a category, a choice of numbers has its answer about as often the smallest, the second, the third and the largest of its four: never mostly in the middle, where a player who doesn't know picks. Write the wrong numbers on either side as the question allows (all above, all below), not always around the answer |
+| `split-sizes` (hint) | Across the bank, and within a category, the splits aren't mostly three and three: a split's six items go two and four, three and three or four and two about as often, the larger group on either side. When nearly every split is three and three (657 of 675 in December 2026), whoever has sent three cards one way knows where the rest go, and six cards sent one way are three in place every time |
 | `long-answer` (hint) | The answer isn't half again as long as every wrong option and 10 letters longer |
 | `answer-word` | No clue, and no question text, shares a word with the answer that no wrong option has („Кой е този водопад?“ — „Ниагарският водопад“; „френски лекари“ — „Лекари без граници“) |
 | `clue-option` (hint) | No clue names a wrong option: it rules that option out for nothing and says nothing of the answer („Областен град е между Сливен и Елхово.“ with Сливен an option). Matched by stems, so read each finding |
@@ -181,8 +201,9 @@ enough to be worth a look, not always.
 | `own-date` | A true-or-not for a day names no date and isn't about the day itself, nor has a choice for a day its date for the answer: dealt on it under „На този ден“, „3 юни е Световният ден на велосипеда.“ answers itself, and so do its mirror („…празнува Коледа на 7 януари.“ on 25 December) and „…са родени в един и същи ден.“ |
 | `decoy` | A match has a decoy |
 | `giveaway` | No question shows a value another asks (a number's answer, a year a choice asks, an order's values) next to the same subject: in its text, options, items, clues, fact, day's line or reveal. Judged by the value and the rare words around it; a small or round value (28) only with its unit („28 килограма“ for an answer in кг) |
-| `answer-giveaway` (hint) | No question shows a choice's or clues' answer as true (text, clue, fact, day's line, item, pair) in a line that, with its question's text, shares rare words with the asking question's subject („Ариел“ in „бащата на русалката Ариел в анимацията на „Дисни““) |
-| `pair-giveaway` (hint) | No question shows both sides of a medium or hard match's pair within four words („Кучето Лайка“ for Лайка — Куче) |
+| `item-giveaway` (hint) | No question shows an order's item right beside the value the order asks of it, within three words („…шампионка от игрите в Сеул (1988)“ when an order asks the year of Сеул's games), nor asks that value of it („През коя година е създаден НАТО?“ beside an order with НАТО): a name alone says too little for `giveaway` to weigh, so this reads where it stands. A year that is a coincidence (the club's cup, the city's Olympics) is a waiver on the order |
+| `answer-giveaway` (hint) | No question shows a choice's or clues' answer as true (text, clue, fact, day's line, item, pair) in a line that, with its question's text and its answer, shares rare words with the asking question's subject („Ариел“ in „бащата на русалката Ариел в анимацията на „Дисни““). A short name counts (Рим, Шир Хан), of a person's name the surname alone, and a question asked the other way round shows it too („Кой е този голфър?“ → Тайгър Уудс, for „С кой спорт е свързано името на Тайгър Уудс?“) |
+| `pair-giveaway` (hint) | No question shows both sides of a medium or hard match's pair within four words („Кучето Лайка“ for Лайка — Куче), another match's pair in other words and a split's item under its group too (Маями — Полуостров Флорида; Жоан Миро under „Испански“) |
 | `own-pair` (hint) | A match's pair doesn't join by its own words, nor a split's item sort by its group's name: a word the two share that no other right (or the other group) has (Германий — Германия, Константин — Константинопол, „Интервю с вампир“ to Вампири) gives its points for nothing |
 | `shared-items` | Two orders share no two items with the same values, nor three items in the same order (one's reveal orders the other); two matches share no pair |
 | `length` (hint) | A question reads no longer than its kind's usual allows: `bank.Reading` (the letters and digits it shows, a picture as 24) past the kind's third quartile by twice the spread of its middle half. The clock gives time by length (`play.Limit`), so a long one runs long for everyone: say it shorter, drop a clause the answer doesn't need |
@@ -193,8 +214,21 @@ enough to be worth a look, not always.
 | `near` (hint) | Two questions don't ask one fact in other words: a choice reworded with other options, a true-or-not of a choice's fact, two numbers of one quantity, one whose words answer another („Кой италиански град е люлка на Ренесанса?“ for „В коя държава е Флоренция?“). Read by their words (`internal/bank/near.go`): alike enough, each one's answer in the other, and one says nothing the other doesn't. About half its pairs are real: keep the better one or ask another fact; waive a false one with the two facts as its `why` |
 
 **A true exception** (a proverb to finish ends without „?“; a question about the word „таг“ itself) goes into the
-bank's `waivers.json`, with its reason: `[{"id": "gen-085", "rule": "ending", "why": "поговорка за довършване"}]`.
-`bank check` refuses a waiver for a question or a rule that doesn't exist, and warns of one that waives nothing.
+bank's `waivers.json`, with its reason: `[{"id": "gen-085", "rule": "ending", "why": "поговорка за довършване"}]`,
+through a batch's own `waivers.json` (`bank add -waivers`), with the question it is for when that one is new.
+**On a rule over two questions** (`giveaway`, `item-giveaway`, `answer-giveaway`, `pair-giveaway`, `shared-items`,
+`twin`, `same-identity`, `retold`, `near`) **the waiver names the other question**: `{"id": "geo-412", "rule": "near",
+"with": ["his-077"], "why": "едното пита столицата, другото реката"}`. It lifts that pair only, so the next pair the
+rule finds on the question is still found; several questions in one `with` when one reason covers them (an order's
+year that is ten other questions' by coincidence). A waiver without `with` lifts all its rule finds on the question:
+right for a rule about one question, and what the waivers written before 15 Dec 2026 did, which hid new findings
+behind old pairs: `bank add` refuses a batch's waiver of such a rule without `with`, and `bank check` warns of one
+the bank still has; a waiver with `with` on a rule about one question is refused by both. `bank check` refuses a
+waiver for a question or a rule that doesn't exist (in `with` too), and warns of one that waives nothing, and of a
+question in `with` the rule finds nothing with (the pair was fixed: the waiver, or that id, can go).
+**On a rule that counts questions together** (`number-rank`, `split-sizes`: a share of the bank's or a category's)
+a waiver takes its question out of the count (a split whose subject truly gives only three and three), and the
+finding stays for the others it names: one waiver never quiets the rule.
 **A new spelling to keep one way** goes into `names.json` (`{"use": "НАСА", "not": ["NASA"], "except": [...]}`),
 in the game's repo, with a pull request.
 
@@ -231,10 +265,14 @@ By kind:
   rights) alike. The decoy sets the difficulty too: a far one for easy, a close one for hard.
 - **A picture** makes a question easier only if it shows the answer's look to people who'd recognise it.
 
-Check the label against the answers once a question has `play.CalibrateFrom` (30) of them:
-`DB_PATH=… almanac bank calibrate private` (on the server: as the almanac user) lists every question whose
-label disagrees with what players knew, above chance: easy from 65%, medium from 35%, hard below. Judge each again
-by the rubric; the answers usually win.
+Check the labels against the answers: `DB_PATH=… almanac bank calibrate private` (on the server: as the almanac
+user). It prints first **how each label of each kind goes over all its questions' answers together**
+(`play.CalibratePooled`: the share right, and the share who knew it, above chance: easy from 65%, medium from 35%,
+hard below): a day's question is answered by that day's players only, so while a day has few players no question
+gathers answers of its own, and the labels can still be read as a whole: a label whose questions, together, land in
+another band is a rubric read too kindly or too harshly, and the next batch and pass are told so. Then, once a
+question has `play.CalibrateFrom` (30) answers of its own, it lists every question whose label disagrees with what
+players knew. Judge each again by the rubric; the answers usually win.
 
 ## The format
 
@@ -242,11 +280,11 @@ Every question is one JSON object in its category's file:
 
 | Field                | What                                                                                     |
 | -------------------- | ---------------------------------------------------------------------------------------- |
-| `id`                 | The category's prefix and a number (`his-412`). Next free number; never reuse or change one |
+| `id`                 | The category's prefix and a number (`his-412`). A number above the category's last (the next free one); never reuse or change one |
 | `type`               | `choice`, `number`, `order`, `truefalse`, `match`, `split` or `clues` |
 | `difficulty`         | `easy`, `medium` or `hard`                                                               |
 | `text`               | The question: at most 160 characters (60 with a picture), ending in „?“ or „:“           |
-| `fact`               | One or two sentences, at most 140 characters for a question added since `ShortFactsFrom` (2026-11-19: on a phone it shows whole, under the answer), 200 for the older ones (see below) |
+| `fact`               | One or two sentences, at most 140 characters for a question added since `ShortFactsFrom` (2026-11-19: on a phone it shows whole, under the answer), 200 for the older ones as they stand (one written anew is held to 140 too: `bank add` refuses it longer) |
 | `added`, `updated`   | The day it joined the bank; the day it last changed at all                               |
 | `changed`            | The day what it asks last changed (text, answer, options, items, pairs, clues, picture): players' answers from before it don't count in its crowd and calibration. Not for a fix to the fact alone |
 | `sources`            | The pages (https://…) the answer and the fact were confirmed on: what the next check starts from. Never shown to players. Required for a question added since `SourcesFrom` (2026-11-17), or changed since `TouchedFrom` (2026-11-19) |
@@ -302,10 +340,12 @@ By type:
   countries) and some of them fit a clue taken alone, so that one clue isn't enough.
 - **`split`:** „Раздели“. The text asks the one question that sorts („Бозайник ли е животното?“, „Чия е
   творбата: на Ботев или на Вазов?“), `groups` are the two answers to it (each at most 24 characters, left first),
-  and six `items` (`text` at most 45 characters, `group` 0 or 1), at least two in each group. Every item belongs to
-  its group under every source, and to only that one: a pair of groups that leaves room for „both“ or „neither“
-  („Европа или Азия?“ for Турция) is not a split. No item sorts by a word of its group's name („Интервю с вампир“ under
-  Вампири: the `own-pair` hint). The game shows the items one by one in its own order.
+  and six `items` (`text` at most 45 characters, `group` 0 or 1), at least two in each group, **and not always three
+  and three**: two and four, three and three and four and two come about as often, the larger group on either side
+  (the `split-sizes` hint), so that counting the cards already sent tells nothing of the ones to come. Every item
+  belongs to its group under every source, and to only that one: a pair of groups that leaves room for „both“ or
+  „neither“ („Европа или Азия?“ for Турция) is not a split. No item sorts by a word of its group's name („Интервю с
+  вампир“ under Вампири: the `own-pair` hint). The game shows the items one by one in its own order.
 - **`match`:** the text says what to join („Свържи държавата със столицата ѝ:“), four `pairs` of `left` and
   `right`, and a `decoy`: a fifth right that fits no left, each at most 30 characters. Every left has exactly one
   right that fits, under every source, and the decoy fits none of them (check it as hard as an answer). The decoy is
@@ -426,7 +466,7 @@ shows with the answer, over the fact: the player learns why the day.
   decoy, clues, groups, picture, tolerance, unit, step, scale, direction), set `changed` to today too: the answers
   given before then stop counting. A fix to the fact, the day's line or the labels leaves `changed` as it was.
 - Change it in place when it still asks the same thing, better (a clearer wording, a fairer option). If it would ask
-  something else (another subject or answer), **or as another kind** (`bank add` refuses a change of `type`), retire it (`"retired": true`, `retiredWhy`, `replacedBy`) and add a new
+  something else (another subject or answer), **or as another kind** (`bank add` refuses a change of `type`), retire it (the batch's `retire.json`: its `why`, `by` the new one; `bank add` sets `retired`, `retiredWhy` and `replacedBy`, and refuses them written into a question by hand) and add a new
   one with a new id: answers already given and stats point at the old one.
 - Keep `sources` true: add the page a fix rests on, drop one that no longer supports it. A fix checked again against
   its sources sets `checked` and `checkedBy`. A question without sources gets them with any change, a label's
@@ -435,7 +475,14 @@ shows with the answer, over the fact: the player learns why the day.
 - Never take a question out of the bank: retire it. The server refuses a bank that drops an id (`bank.Dropped`).
 - A question of today's ten changed in what it asks, or retired as `wrong` or `stale`, during its day counts for
   nobody that day (`internal/play/day.go`): everyone's day is then of the other nine. Fix it all the same; a polish
-  that can wait (a clearer wording) waits for tomorrow.
+  that can wait (a clearer wording) waits for tomorrow. Which they are, `bank check -used` says, from a list
+  `almanac bank used` printed that day (its „# today“ line, each question with the version the day keeps of it):
+  before a pass or a batch goes live, fetch the list again and read the check's warnings. It goes by the versions,
+  never by the dates, so a pass written yesterday and put live today is held like one written today; a list fetched
+  before midnight says nothing of the day after it, nor does one fetched in a day's first minute, before the server
+  has kept that day's questions (they have no version yet): the check says so instead of passing. More than five of
+  a day at once the server takes for a mistake and voids none, so the day would go on with them changed: the check
+  says that too, and such a bank waits for midnight.
 
 ## The workflow
 

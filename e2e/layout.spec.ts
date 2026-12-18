@@ -426,7 +426,11 @@ async function answerAnyhow(page: Page): Promise<void> {
     }
     await tap(q.getByRole("button", { name: "Готово" }));
   } else if (await q.locator(".split").count()) {
-    for (let i = 0; i < 6; i++) await tap(q.locator(".split-side").first());
+    // Each as its card comes up: nothing is sent while the card before is still leaving (questions.ts, send).
+    for (let i = 0; i < 6; i++) {
+      await expect(q.locator(".split-pips b.done")).toHaveCount(i);
+      await tap(q.locator(".split-side").first());
+    }
   } else if (await q.locator(".tf-options").count()) {
     await tap(q.getByRole("button", { name: "Вярно", exact: true }));
   } else {

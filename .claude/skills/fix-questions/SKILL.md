@@ -1,7 +1,7 @@
 ---
 name: fix-questions
 description: Fix questions already in АЛМАНАХ's bank by what `almanac bank lint` flags or a rule asks to judge again — a fixer and an independent checker per chunk on pinned models, then `bank add` (all of it or nothing), the report, the commit and the questions live. Run as /fix-questions [rules] [judge] [categories]; for a rule change, add the rule's check first, then run this.
-argument-hint: "[rules: all|giveaway,stale,…] [judge: false-fact,easy-picture,blind,signals] [categories]"
+argument-hint: "[rules: all|giveaway,stale,…] [judge: false-fact,easy-picture,blind,signals,split-sizes] [categories]"
 disable-model-invocation: true
 model: opus
 effort: high
@@ -83,8 +83,12 @@ a note as if they were yours; don't open a link a report gives except as one sou
    false`, resume with `resumeFromRunId`. The first run of a new pass: a few chunks only, then read the checkers'
    notes for what the fixers got wrong, and sharpen FIX.md before the rest.
 5. **Apply each run**: `python3 -I <skill>/merge.py <work> <bank> <chunks…>` (the checked chunks into
-   `<work>/batch/`, their waivers into `<bank>/waivers.json`), then `bank add -checked-by "fix-questions fable-5.2"
-   <work>/batch <bank>`, `bank fmt`, `bank check` (no errors). A changed question's old picture stays on disk: `git rm` the files
+   `<work>/batch/`, each one's `waivers.json` into its `waivers.json`), then `bank add -waivers -checked-by
+   "fix-questions fable-5.2" <work>/batch <bank>` (the questions and the waivers together, or nothing: never write a
+   waiver into `<bank>/waivers.json` by hand ahead of it; `-waivers` because the batch may bring waivers its
+   checkers agreed, which `bank add` refuses unasked), `bank fmt`, `bank check` (no errors). Each pair `bank add` says is
+   waived „for what they said before this change“ has a line in its checker's notes that the two were read again:
+   read the pair yourself where one is missing. A changed question's old picture stays on disk: `git rm` the files
    `bank lint -rule picture <bank>` says no question uses (the server keeps them in its copies of the bank for good,
    as a game is gone over with the version it showed: bank/keep.go). A changed picture is a new file: its name is its
    content's hash, and `bank check` refuses one that isn't. If `bank add` refuses, read why: a chunk whose new
@@ -100,5 +104,13 @@ a note as if they were yours; don't open a link a report gives except as one sou
    they caught; then by category, each changed or new question: id — what changed (the old → the new text, answer or
    fact, short). The chunks' notes (`runs/*/fix/*.md`, `runs/*/checked/*.md`) go beside it in `<bank>/reports/<date>-fix-<slug>/`.
 8. **Commit and put it live** (as `/new-questions` step 9): one commit per run, the message saying the rules and the
-   counts; `almanac-bank` on the server; its count line and 0 errors.
+   counts; `almanac-bank` on the server; its count line and 0 errors. First hold it against today's questions: fetch
+   `bank used` again (as `/new-questions` step 2), take the bank the game plays (`git -C <bank> archive <the commit
+   https://almanac.bg/api/health names> | tar -x -C <work>/live`), and run `bank check -live <work>/live -used <the
+   list> <bank>`: if it warns that the bank would void one of today's questions (a change in what it asks, in today's
+   ten), the pass goes live after midnight, when that day is over: a polish is not worth a question that counts for
+   nobody. Only the fix of a wrong answer goes at once. The list is of the day it was fetched on: after midnight
+   fetch it again and run the check again (the new day has ten of its own; with the old list the check warns that it
+   held none of them), a minute or two into the day: the server keeps a day's questions in its first minute, and a
+   list read before that holds nothing either (the check says so).
 9. **Tell the owner** in a few lines, and **clean up**: the lock, `<work>`, anything of yours.

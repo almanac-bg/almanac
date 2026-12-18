@@ -54,8 +54,11 @@ and the lock removed. A lock left behind holds the next batch up for a day.
 2. **Fetch the days' questions** from the server, so that the runway counts what the days have left, not the whole
    bank (only question ids and the last day drawn come back, nothing of a player's):
    `ssh -i ~/.ssh/hetzner -o BatchMode=yes root@2.31.121.12 systemd-run --pipe --wait --collect -p User=almanac -p EnvironmentFile=/etc/almanac/env /usr/local/bin/almanac bank used > <batch>/used.txt`.
-   Its second line is `# through <the last day drawn>`; if the command fails, say so and plan without `-used` (the
-   runway then counts the whole bank and overstates it).
+   Its second line is `# through <the last day drawn>`, its third `# today <the day> <its questions, each with the
+   version the day keeps of it>` (what a bank put live that day must not change: `bank check -used` warns, and warns
+   too when the list is of another day than the one it is read on, or was read in a day's first minute, before the
+   server kept its questions); if the command fails, say so and plan without
+   `-used` (the runway then counts the whole bank and overstates it).
 3. **Plan.** `bank plan -n <N> -json -used <batch>/used.txt <bank> > <batch>/plan.json` (N = the number given, else
    30), and add the owner's focus to it as `"focus"` if one was given. Show the owner the text plan (the same without
    `-json`) in a few lines: how many, which places of the day, the runway before → after with the day the shortest
@@ -71,8 +74,13 @@ and the lock removed. A lock left behind holds the next batch up for a day.
 5. **Read what came back:** the cross-check's result and `<batch>/final/REPORT.md`. Every category adds the same
    number; if it's less than N, the report says why, and you say so to the owner. If more than a fifth of the batch was
    dropped, read the checkers' `verify/<cat>.md` for a pattern (a writer that guessed, a misread rule) and say it.
+   A question the report left out as a true exception to a rule (no agent of the batch waives one) is yours to
+   judge: if the exception is true, it goes in after the batch by the `questions` skill, in a batch of its own with
+   its `waivers.json` (`bank add -waivers`).
 6. **Add it.** `bank add -checked-by "new-questions fable-5.2" <batch>/final <bank>` (the checkers' model: change it
-   with batch.js), then `bank fmt <bank>` and `bank check -used <batch>/used.txt <bank>`: no errors, the
+   with batch.js; never `-waivers`: without it `bank add` refuses a batch with a `waivers.json`, which here is an
+   agent's mistake, a question let past a rule that nobody judged), then `bank fmt <bank>` and `bank check -used
+   <batch>/used.txt <bank>`: no errors, the
    categories within 2% of their mean, and no place of the day's runway shorter than in the plan's `days`. If anything fails,
    `git -C <bank> checkout -- . && git -C <bank> clean -fd -- images` and stop. Read the chapters' themes in the
    check's report: each theme the plan wrote into is closer to its target than before.

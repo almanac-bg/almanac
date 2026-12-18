@@ -1,7 +1,9 @@
 package bank
 
 import (
+	"bytes"
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -36,16 +38,33 @@ const AuditFrom = "2026-11-21"
 // UnitFrom is when the unit rule became an error for new questions.
 const UnitFrom = "2026-11-23"
 
-// WaiversFile lists, in a bank's directory, the questions a rule doesn't hold for, and why: [{"id", "rule", "why"}].
-// It belongs to the bank (its ids are that bank's questions), so the private bank keeps its own.
+// WaiversFile lists, in a bank's directory, the questions a rule doesn't hold for, and why: [{"id", "rule", "why"}],
+// with the other question too where the rule is about two ("with"). It belongs to the bank (its ids are that bank's
+// questions), so the private bank keeps its own.
 const WaiversFile = "waivers.json"
 
 // Waiver is a true exception to a rule: the question keeps what the rule would flag, for the reason given.
+//
+// A rule about two questions (Rule.Pairs: a give-away, a twin, a fact told twice) finds a pair, and the exception is
+// that pair's: With names the other question (or several), and the waiver lifts only what the rule finds between its
+// question and one of those. Without With it lifts all the rule finds on its question, which is right for a rule about
+// one question and hides the next pair of a rule about two: of the 86 give-aways a wider rule found on 15 Dec 2026,
+// eight were on questions waived for another pair, three of them real. So a bank's waiver of such a rule without With
+// is warned of (lint), and a batch's is refused (Add); one with With of a rule about one question lifts nothing, and
+// is an error (lint, Add).
+//
+// A rule that counts questions together (number-rank, split-sizes: a share of the bank's or a category's) names many
+// questions in one finding. Its waiver takes its question out of the count (lintBank.spared), never the finding off
+// the others it names.
 type Waiver struct {
-	ID   string `json:"id"`
-	Rule string `json:"rule"`
-	Why  string `json:"why"`
+	ID   string   `json:"id"`
+	Rule string   `json:"rule"`
+	With []string `json:"with,omitempty"`
+	Why  string   `json:"why"`
 }
+
+// whole is whether the waiver lifts all its rule finds on its question (no With).
+func (w Waiver) whole() bool { return len(w.With) == 0 }
 
 // Rule is a rule of the bank that code checks.
 type Rule struct {
@@ -56,6 +75,9 @@ type Rule struct {
 	Hint bool
 	// From is when the rule became an error for new questions (StrictFrom if empty).
 	From string
+	// Pairs: the rule judges two questions together (one gives the other away, tells it again, asks the same), so
+	// its waiver is a pair's and names the other question (Waiver.With).
+	Pairs bool
 	// one judges a question by itself (nil for a rule over the bank).
 	one func(q Question) []string
 	// all judges the bank's live questions together.
@@ -94,6 +116,7 @@ var Rules = []Rule{
 	{Name: "own-item", Says: "an order's text names none of its items („…като започнеш от новолунието:“ with Новолуние an item): it would give that item its place", From: OwnItemSince, one: ruleOwnItem},
 	{Name: "options", Says: "no option stands out by its form: only the answer with a regnal numeral, in another script, or in quotes", one: ruleOptions},
 	{Name: "number-rank", Says: "across the bank and a category, a choice of numbers has its answer about as often at each of the four ranks, not mostly in the middle", Hint: true, all: ruleNumberRank},
+	{Name: "split-sizes", Says: "across the bank and a category, the splits aren't mostly three and three (two and four, either way, as often), so that counting the cards tells nothing", Hint: true, all: ruleSplitSizes},
 	{Name: "long-answer", Says: "the answer isn't much longer than every wrong option", Hint: true, one: ruleLongAnswer},
 	{Name: "answer-word", Says: "no clue, and no question text, shares a word with the answer that the wrong options don't", one: ruleAnswerWord},
 	{Name: "clue-option", Says: "no clue names a wrong option: it would rule that option out for nothing („между Сливен и Елхово“ with Сливен an option)", Hint: true, one: ruleClueOption},
@@ -101,16 +124,17 @@ var Rules = []Rule{
 	{Name: "dated", Says: "a question for a day (on) has its day's line (day), ending in a period and naming the date, unless its text names it", one: ruleDated},
 	{Name: "own-date", Says: "a true-or-not for a day names no date and isn't about the day itself, nor has a choice for a day its date for the answer: dealt on it, it would answer itself", one: ruleOwnDate},
 	{Name: "decoy", Says: "a match has a decoy", one: ruleDecoy},
-	{Name: "giveaway", Says: "no question shows a value another asks (a year, a number, an order's value) next to the same subject", all: ruleGiveaway},
-	{Name: "answer-giveaway", Says: "no question shows a choice's answer as true next to that question's subject", Hint: true, all: ruleAnswerGiveaway},
-	{Name: "pair-giveaway", Says: "no question shows both sides of a medium or hard match's pair close together", Hint: true, all: rulePairGiveaway},
-	{Name: "shared-items", Says: "two orders share no items in one order or with one value, two matches no pair: one's reveal answers the other", all: ruleSharedItems},
-	{Name: "twin", Says: "two choices over one set of options don't ask the same answer, or each other's answers mirrored", From: AuditFrom, all: ruleTwin},
-	{Name: "near", Says: "two questions don't ask one fact in other words (a choice reworded, a true-or-not of a choice's fact, two numbers of one quantity)", Hint: true, all: ruleNear},
-	{Name: "retold", Says: "a fact doesn't tell what another fact tells, nor what another question asks: one thing told twice", From: RetoldSince, all: ruleRetold},
+	{Name: "giveaway", Says: "no question shows a value another asks (a year, a number, an order's value) next to the same subject", Pairs: true, all: ruleGiveaway},
+	{Name: "item-giveaway", Says: "no question shows an order's item right beside the value the order asks of it („…в Сеул (1988)“), nor asks that value of it", Hint: true, Pairs: true, all: ruleItemGiveaway},
+	{Name: "answer-giveaway", Says: "no question shows a choice's answer as true next to that question's subject", Hint: true, Pairs: true, all: ruleAnswerGiveaway},
+	{Name: "pair-giveaway", Says: "no question shows both sides of a medium or hard match's pair close together", Hint: true, Pairs: true, all: rulePairGiveaway},
+	{Name: "shared-items", Says: "two orders share no items in one order or with one value, two matches no pair: one's reveal answers the other", Pairs: true, all: ruleSharedItems},
+	{Name: "twin", Says: "two choices over one set of options don't ask the same answer, or each other's answers mirrored", From: AuditFrom, Pairs: true, all: ruleTwin},
+	{Name: "near", Says: "two questions don't ask one fact in other words (a choice reworded, a true-or-not of a choice's fact, two numbers of one quantity)", Hint: true, Pairs: true, all: ruleNear},
+	{Name: "retold", Says: "a fact doesn't tell what another fact tells, nor what another question asks: one thing told twice", From: RetoldSince, Pairs: true, all: ruleRetold},
 	{Name: "length", Says: "a question reads no longer than its kind's usual allows (bank.Reading past the third quartile by twice the middle half's spread): the clock would run long for it", Hint: true, all: ruleLength},
 	{Name: "theme", Says: "a question names the one of its chapter's themes (themes.json) it is mainly about: a batch is planned by them", From: ThemesFrom, all: ruleTheme},
-	{Name: "same-identity", Says: "a \"who or what is this\" answer (a picture choice, clues) is asked once", all: ruleSameIdentity},
+	{Name: "same-identity", Says: "a \"who or what is this\" answer (a picture choice, clues) is asked once", Pairs: true, all: ruleSameIdentity},
 }
 
 // RuleNamed finds a rule by its name.
@@ -145,11 +169,27 @@ func readWaivers(dir string) ([]Waiver, error) {
 	return ws, nil
 }
 
-// waivedBy is what waivers lift: [id, rule], each as listed, whether it holds or not (lint says).
+// writeWaivers writes a bank's waivers, as its file keeps them: one JSON array, a space a level, its Cyrillic and its
+// signs as written (never \u…), the order kept.
+func writeWaivers(dir string, ws []Waiver) error {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", " ")
+	if err := enc.Encode(ws); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, WaiversFile), buf.Bytes(), 0o644)
+}
+
+// waivedBy is what waivers lift whole: [id, rule], each as listed, whether it holds or not (lint says). A waiver with
+// another question (With) lifts a pair, not its question's rule, and isn't among them.
 func waivedBy(waivers []Waiver) map[[2]string]bool {
 	waived := map[[2]string]bool{}
 	for _, w := range waivers {
-		waived[[2]string{w.ID, w.Rule}] = true
+		if w.whole() {
+			waived[[2]string{w.ID, w.Rule}] = true
+		}
 	}
 	return waived
 }
@@ -163,9 +203,11 @@ func (b *Bank) Lint() []Problem { return b.lint(b.waivers, b.where) }
 // and line. The bank keeps what the waivers lift (Bank.Estimate reads it).
 func (b *Bank) lint(waivers []Waiver, where map[string]Problem) []Problem {
 	var out []Problem
-	waived := waivedBy(waivers)
-	b.waived = waived
-	for _, w := range waivers {
+	b.waived = waivedBy(waivers)
+	// The waivers of each question's rule: one whole, or one or more with other questions.
+	of := map[[2]string][]int{}
+	for i, w := range waivers {
+		of[[2]string{w.ID, w.Rule}] = append(of[[2]string{w.ID, w.Rule}], i)
 		at := Problem{File: WaiversFile, ID: w.ID}
 		q, ok := b.Get(w.ID)
 		switch {
@@ -176,24 +218,53 @@ func (b *Bank) lint(waivers []Waiver, where map[string]Problem) []Problem {
 		case w.Why == "":
 			at.Msg = "a waiver says why the rule doesn't hold"
 		default:
-			if _, known := RuleNamed(w.Rule); !known {
+			if r, known := RuleNamed(w.Rule); !known {
 				at.Msg = "no such rule: " + w.Rule
 			} else if q.Extra().Retired {
 				at.Msg, at.Warning, at.Rule = "the question is retired: the waiver can go", true, RuleWaiver
+			} else if !r.Pairs && !w.whole() {
+				at.Msg = w.Rule + " is a rule about one question: its waiver names no other (with)"
 			}
 		}
 		if at.Msg != "" {
 			out = append(out, at)
 		}
+		for _, other := range w.With {
+			if _, there := b.Get(other); other == w.ID {
+				out = append(out, Problem{File: WaiversFile, ID: w.ID, Msg: "a waiver's with names the other question, not its own"})
+			} else if !there {
+				out = append(out, Problem{File: WaiversFile, ID: w.ID, Msg: "with: no such question: " + other})
+			}
+		}
 	}
-	used := map[[2]string]bool{}
+	// used: the waivers that lifted a finding, and of one with other questions, which of them it lifted one with.
+	used, usedWith := map[int]bool{}, map[int]map[string]bool{}
 	l := newLintBank(b)
 	report := func(r Rule, f finding) {
+		// Every waiver that lifts it is used, not the first alone: two that waive one pair, each from its side, both
+		// hold.
+		lifted := false
 		for _, id := range f.ids {
-			if k := [2]string{id, r.Name}; waived[k] {
-				used[k] = true
-				return
+			for _, i := range of[[2]string{id, r.Name}] {
+				if waivers[i].whole() {
+					used[i], lifted = true, true
+					continue
+				}
+				if !r.Pairs {
+					continue // a waiver with another question lifts nothing of a rule about one (said above)
+				}
+				for _, other := range f.ids {
+					if other != id && slices.Contains(waivers[i].With, other) {
+						if usedWith[i] == nil {
+							usedWith[i] = map[string]bool{}
+						}
+						usedWith[i][other], lifted = true, true
+					}
+				}
 			}
+		}
+		if lifted {
+			return
 		}
 		strict, from := false, cmp.Or(r.From, StrictFrom)
 		for _, id := range f.ids {
@@ -217,13 +288,42 @@ func (b *Bank) lint(waivers []Waiver, where map[string]Problem) []Problem {
 			}
 		}
 	}
-	for _, w := range waivers {
-		k := [2]string{w.ID, w.Rule}
-		if q, ok := b.Get(w.ID); ok && !q.Extra().Retired && !used[k] {
-			if _, known := RuleNamed(w.Rule); known && w.Why != "" {
-				out = append(out, Problem{File: WaiversFile, ID: w.ID, Rule: RuleWaiver, Warning: true,
-					Msg: fmt.Sprintf("the %s rule finds nothing to waive: the waiver can go", w.Rule)})
+	for i, w := range waivers {
+		q, ok := b.Get(w.ID)
+		r, known := RuleNamed(w.Rule)
+		if !ok || q.Extra().Retired || !known || w.Why == "" || !r.Pairs && !w.whole() {
+			continue // said above
+		}
+		// A rule that counts questions together left its waived ones out of the count: those waivers hold.
+		if w.whole() && l.spare[[2]string{w.ID, w.Rule}] {
+			used[i] = true
+		}
+		idle := func(msg string, args ...any) {
+			out = append(out, Problem{File: WaiversFile, ID: w.ID, Rule: RuleWaiver, Warning: true, Msg: fmt.Sprintf(msg, args...)})
+		}
+		if w.whole() {
+			if !used[i] {
+				idle("the %s rule finds nothing to waive: the waiver can go", w.Rule)
+			} else if r.Pairs {
+				// It holds, but for whatever the rule finds on the question: the pair nobody has judged yet too.
+				idle("the %s rule is over two questions: the waiver names the other one (with), or it lifts whatever the rule finds on %s next",
+					w.Rule, w.ID)
 			}
+			continue
+		}
+		// A pair the rule no longer finds (one of the two fixed or retired, the rule changed): its waiver can go, or
+		// that question from a waiver with others.
+		var none []string
+		for _, other := range w.With {
+			if !usedWith[i][other] {
+				none = append(none, other)
+			}
+		}
+		switch {
+		case len(none) == len(w.With):
+			idle("the %s rule finds nothing with %s to waive: the waiver can go", w.Rule, strings.Join(none, ", "))
+		case len(none) > 0:
+			idle("the %s rule finds nothing with %s to waive: it can go from the waiver's with", w.Rule, strings.Join(none, ", "))
 		}
 	}
 	return out

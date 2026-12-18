@@ -78,6 +78,7 @@ func bankCommand(args []string) error {
 		fs := flag.NewFlagSet("bank add", flag.ContinueOnError)
 		dry := fs.Bool("check", false, "only check the batch: write nothing")
 		checkedBy := fs.String("checked-by", "", `mark the new and changed questions checked today by this ("new-questions fable-5.2")`)
+		waivers := fs.Bool("waivers", false, "take the batch's waivers.json too; without it a batch that has one is refused")
 		if err := fs.Parse(rest); err != nil || fs.NArg() == 0 {
 			return usage()
 		}
@@ -85,15 +86,22 @@ func bankCommand(args []string) error {
 		if fs.NArg() > 1 {
 			into = fs.Arg(1)
 		}
-		return bankAdd(fs.Arg(0), into, *checkedBy, *dry)
+		return bankAdd(fs.Arg(0), into, *checkedBy, *dry, *waivers)
 	}
 	return usage()
 }
 
-// bankAdd puts a checked batch (bank.Add) into a bank, its new questions, changes and retirements: all of it, or
-// nothing. dry (-check) only checks it and says what it would do: a writer checks one category's part this way, before
-// the batch is whole.
-func bankAdd(from, dir, checkedBy string, dry bool) error {
+// bankAdd puts a checked batch (bank.Add) into a bank, its new questions, changes, retirements and waivers: all of it,
+// or nothing. dry (-check) only checks it and says what it would do: a writer checks one category's part this way,
+// before the batch is whole. Its waivers only when told to (waivers: -waivers): a waiver lets a question past a rule,
+// so a batch that brings one unasked is refused whole, and no agent of a batch of new questions gets a question in by
+// leaving a waivers.json beside it (the new-questions skill never passes the flag; a fix pass and a batch by hand do).
+func bankAdd(from, dir, checkedBy string, dry, waivers bool) error {
+	if _, err := os.Stat(filepath.Join(from, bank.WaiversFile)); err == nil && !waivers {
+		return fmt.Errorf("%s: it brings waivers (%s), which bank add takes only when told to (-waivers): a fix pass and a "+
+			"batch written by hand may waive a rule, a batch of new questions never does (leave the question out, and say "+
+			"which rule and why the exception is true)", from, bank.WaiversFile)
+	}
 	if err := batchPublic(from, dir); err != nil {
 		return err
 	}
@@ -109,8 +117,15 @@ func bankAdd(from, dir, checkedBy string, dry bool) error {
 		sizes = append(sizes, c.String())
 	}
 	did := fmt.Sprintf("%d questions added, %d changed, %d retired", res.Added, res.Changed, res.Retired)
+	if res.Waived > 0 {
+		did += fmt.Sprintf(", %d waived", res.Waived)
+	}
 	if dry {
-		did = fmt.Sprintf("would add %d questions, change %d, retire %d (nothing written)", res.Added, res.Changed, res.Retired)
+		did = fmt.Sprintf("would add %d questions, change %d, retire %d", res.Added, res.Changed, res.Retired)
+		if res.Waived > 0 {
+			did += fmt.Sprintf(", waive %d", res.Waived)
+		}
+		did += " (nothing written)"
 	}
 	fmt.Printf("%s: %s; live after: %s\n", dir, did, strings.Join(sizes, ", "))
 	return nil
@@ -176,7 +191,8 @@ func defaultBankDir() string {
 // and counts the warnings by rule (bank lint lists them); it reports the mix and the sources; the day's runway: how
 // long each place of a day has questions for, where the next batch writes first (with -used, the questions the days
 // have had are taken off: `almanac bank used`), and the dates' („На този ден“); with -used, it warns of a question
-// dated for a day drawn already without it (drawnWithout); each chapter's themes against their targets; and the
+// dated for a day drawn already without it (drawnWithout), and of each question of the day being played that this
+// bank would void, or that the list couldn't say (heldToday); each chapter's themes against their targets; and the
 // subjects that come back. Its last line counts the problems.
 func bankCheck(args []string) error {
 	fs := flag.NewFlagSet("bank check", flag.ContinueOnError)
@@ -254,6 +270,9 @@ func bankCheck(args []string) error {
 	if late := drawnWithout(b, used, today()); len(late) > 0 {
 		fmt.Printf("warning: dated for a day drawn already without them, so no day deals them on their date this year: %s\n",
 			strings.Join(late, ", "))
+	}
+	if held := heldToday(b, used, *from != "", today()); held != "" {
+		fmt.Println(held)
 	}
 	if t := themes(b); t != "" {
 		fmt.Println(t)
@@ -333,6 +352,61 @@ func drawnWithout(b *bank.Bank, used play.Used, today string) []string {
 			if d <= used.Through && t.OnDay(d) && cmp.Or(t.Updated, t.Added) >= day.AddDate(0, 0, i-1).Format(time.DateOnly) {
 				out = append(out, fmt.Sprintf("%s (%s)", id, d))
 			}
+		}
+	}
+	return out
+}
+
+// heldToday is what `bank check -used` says of the day being played: a warning that names the questions of it this
+// bank would void (voidsToday), or one that says it couldn't hold them, so that a check not made is never read as a
+// clean one: the list is of another day (fetched before midnight and read after it, which a bank held for midnight
+// invites), doesn't say which questions are today's (an almanac older than this one printed it), or was read before
+// the server kept the day (its first minute: a question has no version yet, and gets the one of the bank in play
+// then, which this bank may change right after). More than the server takes for a fix (play.MaxVoid, with those void
+// already: the ten less the ones listed) it voids none of, and the day goes on with the questions changed under it:
+// said too. Nothing without a list (listed: -used).
+func heldToday(b *bank.Bank, used play.Used, listed bool, today string) string {
+	switch {
+	case !listed:
+		return ""
+	case used.Day == "":
+		return "warning: the list of the days' questions (-used) doesn't say which are today's, so they aren't held " +
+			"against this bank: an almanac older than this one printed it"
+	case used.Day != today:
+		return fmt.Sprintf("warning: the list of the days' questions (-used) was read on %s and it is %s, so today's "+
+			"questions aren't held against this bank: fetch it again (almanac bank used)", used.Day, today)
+	case slices.ContainsFunc(used.Today, func(h play.Held) bool { return h.V == "" }):
+		return "warning: the list of the days' questions (-used) was read before the server kept today's (a day's " +
+			"first minute: they have no version yet), so they aren't held against this bank: fetch it again (almanac " +
+			"bank used) in a minute"
+	}
+	void := voidsToday(b, used)
+	if len(void) == 0 {
+		return ""
+	}
+	if already := max(0, play.Length-len(used.Today)); already+len(void) > play.MaxVoid {
+		return fmt.Sprintf("warning: of today's questions this bank changes what %s asks, or takes it out as untrue: "+
+			"more at once than the server takes for a fix (%d of a day, those void already among them), so it would void "+
+			"none, and the day would go on with them changed, the answers before and after counted together: this bank "+
+			"waits for midnight", strings.Join(void, ", "), play.MaxVoid)
+	}
+	return fmt.Sprintf("warning: of today's questions this bank changes what %s asks, or takes it out as untrue: taken "+
+		"today, each counts for nobody (the day is then of the rest); what can wait waits for midnight", strings.Join(void, ", "))
+}
+
+// voidsToday names the questions of the day being played (used.Today, as `bank used` read the day) that b would void
+// for everyone who plays it, as the server decides it (play: voidDay): gone from b, retired there as untrue, or of
+// another version than the one the day keeps: what it asks changed since the day began, whenever the change was
+// written (a pass added one day and taken the next changes today's question all the same, which the question's own
+// dates wouldn't show). One the day keeps no version of yet can't be told by its version: the server gives it the
+// one of the bank in play when it next keeps the day, before this bank is taken or after (heldToday says so of such
+// a list, and judges none); only its leaving play is sure. A wrong question of the day is fixed all the same (the
+// questions skill); a polish can wait for midnight.
+func voidsToday(b *bank.Bank, used play.Used) []string {
+	var out []string
+	for _, h := range used.Today {
+		if q, ok := b.Get(h.ID); !ok || q.Extra().Untrue() || h.V != "" && bank.Version(q) != h.V {
+			out = append(out, h.ID)
 		}
 	}
 	return out
@@ -494,8 +568,9 @@ func b2i(b bool) int {
 }
 
 // bankUsed prints the questions the days have had (play.Game.DaysUsed), played and drawn ahead, for `bank check` and
-// `bank plan` -used: run it where the game's database is (DB_PATH), which it only reads. Question ids and the last day
-// drawn, nothing of a player's, so the file may leave the server.
+// `bank plan` -used: run it where the game's database is (DB_PATH), which it only reads. Question ids, the last day
+// drawn and the day being played with its questions' versions, nothing of a player's, so the file may leave the
+// server.
 func bankUsed() error {
 	db, err := store.OpenReadOnly(dbPath())
 	if err != nil {
@@ -507,19 +582,41 @@ func bankUsed() error {
 	if err != nil {
 		return err
 	}
-	ids := slices.Sorted(maps.Keys(used.IDs))
-	fmt.Printf("# the questions the days have had (almanac bank used), %d\n%s%s\n", len(ids), usedThrough, used.Through)
-	for _, id := range ids {
-		fmt.Println(id)
-	}
+	fmt.Print(usedList(used))
 	return nil
 }
 
-// usedThrough starts the line of `bank used` that names the last day drawn.
-const usedThrough = "# through "
+// usedList is what `bank used` prints, and readUsed reads back.
+func usedList(used play.Used) string {
+	ids := slices.Sorted(maps.Keys(used.IDs))
+	var s strings.Builder
+	fmt.Fprintf(&s, "# the questions the days have had (almanac bank used), %d\n%s%s\n", len(ids), usedThrough, used.Through)
+	held := []string{used.Day}
+	for _, h := range used.Today {
+		if h.V != "" {
+			h.ID += usedAs + h.V
+		}
+		held = append(held, h.ID)
+	}
+	s.WriteString(usedToday + strings.Join(held, " ") + "\n")
+	for _, id := range ids {
+		s.WriteString(id + "\n")
+	}
+	return s.String()
+}
 
-// readUsed reads a file `bank used` printed: the question ids, one a line, and the last day drawn. No file ("") is
-// the zero Used: the whole bank counts.
+// usedThrough starts the line of `bank used` that names the last day drawn, and usedToday the one that names the day
+// being played and its questions that still count, each with the version the day keeps of it after usedAs („# today
+// 2026-12-15 gen-006@1f0c… his-302@9ab2… …“): what a bank taken that day must not change (voidsToday). The line is
+// always there, with the day alone when it has no questions, so a list without it is an older almanac's.
+const (
+	usedThrough = "# through "
+	usedToday   = "# today "
+	usedAs      = "@"
+)
+
+// readUsed reads a file `bank used` printed: the question ids, one a line, the last day drawn, and the day it was
+// read on with that day's questions. No file ("") is the zero Used: the whole bank counts.
 func readUsed(path string) (play.Used, error) {
 	if path == "" {
 		return play.Used{}, nil
@@ -536,6 +633,17 @@ func readUsed(path string) (play.Used, error) {
 			used.Through = strings.TrimPrefix(line, usedThrough)
 			if _, err := time.Parse(time.DateOnly, used.Through); err != nil && used.Through != "" {
 				return play.Used{}, fmt.Errorf("%s: %q isn't a day", path, used.Through)
+			}
+		case strings.HasPrefix(line, usedToday):
+			if day, ids, _ := strings.Cut(strings.TrimPrefix(line, usedToday), " "); day != "" {
+				if _, err := time.Parse(time.DateOnly, day); err != nil {
+					return play.Used{}, fmt.Errorf("%s: %q isn't a day", path, day)
+				}
+				used.Day, used.Today = day, nil
+				for _, f := range strings.Fields(ids) {
+					id, v, _ := strings.Cut(f, usedAs)
+					used.Today = append(used.Today, play.Held{ID: id, V: v})
+				}
 			}
 		case line == "" || strings.HasPrefix(line, "#"):
 		default:

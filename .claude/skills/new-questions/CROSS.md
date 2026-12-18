@@ -48,6 +48,10 @@ In `<batch>/final/` (nothing else in it but these):
 - `<category>.json` for each of the ten: the questions to add, `each` in each where it could, each with its `sources`
   (the checker's; add the page for anything you confirmed or fixed yourself).
 - `images/`: the pictures the final questions use, and nothing else.
+- No `waivers.json`, here or in a checker's folder (one there is a mistake: leave it out, and its question with it):
+  only the owner's session waives a rule, and `bank add` refuses a batch that brings one (never pass it `-waivers`).
+  A question that would pass only with a waiver stays out, and REPORT.md names it with the rule and why the
+  exception is true.
 - `REPORT.md`: first the blind answers (how many it answered, how many doubts, and for each: kept, fixed or dropped,
   and why); then per category the count added, its cells against the plan, what you dropped, restored or fixed and why;
   every pair you resolved; the problems the writers, the checkers and you found in questions already in the bank (id, what's

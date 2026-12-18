@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -124,6 +125,22 @@ func TestThinDatesCountWhatIsLeft(t *testing.T) {
 	if dates := thinDates(b, now, play.Used{}); slices.Index(dates, "11-18") < 360 {
 		t.Errorf("unused, 11-18 has a question: %v", dates[:3])
 	}
+	// 29 February is handed out only when the year ahead has one: a question written for it in November 2026 would
+	// wait for 2028, kept from every game until then.
+	if len(dates) != 365 || slices.Contains(dates, "02-29") {
+		t.Errorf("from November 2026: %d dates, 29 February among them: %v", len(dates), slices.Contains(dates, "02-29"))
+	}
+	for now, want := range map[time.Time]bool{
+		time.Date(2027, 2, 26, 12, 0, 0, 0, time.UTC):  false, // from 28 February 2027, 29 February 2028 is a year and a day on
+		time.Date(2027, 2, 27, 12, 0, 0, 0, time.UTC):  true,  // from 1 March it is within the year
+		time.Date(2028, 2, 26, 12, 0, 0, 0, time.UTC):  true,  // and still to come
+		time.Date(2028, 2, 28, 12, 0, 0, 0, time.UTC):  false, // drawn already: the next is 2032's
+		time.Date(2029, 12, 31, 12, 0, 0, 0, time.UTC): false,
+	} {
+		if dates := thinDates(b, now, play.Used{}); slices.Contains(dates, "02-29") != want || len(dates) != 365+b2i(want) {
+			t.Errorf("from %s: %d dates, 29 February among them: %v, want %v", now.Format(time.DateOnly), len(dates), !want, want)
+		}
+	}
 }
 
 // bank check and bank plan read the questions the days have had from the file `bank used` prints.
@@ -136,6 +153,132 @@ func TestReadUsed(t *testing.T) {
 	}
 	if used, err := readUsed(""); err != nil || used.IDs != nil {
 		t.Fatalf("no file: %+v, %v", used, err)
+	}
+	// The day being played and its questions: a line of their own, which an older file hasn't.
+	if used.Day != "" || used.Today != nil {
+		t.Fatalf("no today's line: %+v", used)
+	}
+	// Each of today's with the version the day keeps of it, or with none yet.
+	_ = os.WriteFile(path, []byte("# through 2027-02-14\n# today 2026-11-16 gen-001@0123456789abcdef his-302\ngen-001\nhis-302\ngeo-005\n"), 0o600)
+	used, err = readUsed(path)
+	if want := []play.Held{{ID: "gen-001", V: "0123456789abcdef"}, {ID: "his-302"}}; err != nil || used.Day != "2026-11-16" ||
+		!slices.Equal(used.Today, want) || len(used.IDs) != 3 {
+		t.Fatalf("today's line: %+v, %v", used, err)
+	}
+	// What `bank used` prints reads back as it was.
+	printed := play.Used{IDs: map[string]bool{"gen-001": true, "his-302": true, "geo-005": true}, Through: "2027-02-14",
+		Day: "2026-11-16", Today: []play.Held{{ID: "gen-001", V: "0123456789abcdef"}, {ID: "his-302"}}}
+	_ = os.WriteFile(path, []byte(usedList(printed)), 0o600)
+	if used, err = readUsed(path); err != nil || !reflect.DeepEqual(used, printed) {
+		t.Fatalf("printed and read back: %+v, %v, want %+v", used, err, printed)
+	}
+	// A day with no questions that count is still the day the list was read on.
+	_ = os.WriteFile(path, []byte("# through 2027-02-14\n# today 2026-11-16\ngen-001\n"), 0o600)
+	if used, err = readUsed(path); err != nil || used.Day != "2026-11-16" || len(used.Today) != 0 {
+		t.Fatalf("today's line with the day alone: %+v, %v", used, err)
+	}
+	_ = os.WriteFile(path, []byte("# today soon gen-001\n"), 0o600)
+	if _, err := readUsed(path); err == nil {
+		t.Fatal("a today's line without a day was read")
+	}
+}
+
+// A bank that changes what one of today's questions asks, or takes it out as untrue, is told so while it is still that
+// day: against the version the day keeps of each, as the server voids them (play: voidDay), whatever the dates say.
+func TestVoidsToday(t *testing.T) {
+	load := func(dir string) *bank.Bank {
+		b, problems := bank.Load(dir)
+		if b == nil {
+			t.Fatal(problems)
+		}
+		return b
+	}
+	live := load("../../bank/sample")
+	// The same bank after a pass: one question's fact changed, one asks something else, one is retired as wrong and
+	// one as weak (it plays the day out), written and read back with no date touched: a pass added on an earlier day
+	// changes today's question all the same.
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS("../../bank/sample")); err != nil {
+		t.Fatal(err)
+	}
+	c := load(dir)
+	cs := c.Live("general", "choice")
+	same, fact, asked, untrue, weak := cs[0], cs[1], cs[2], cs[3], cs[4]
+	fact.Extra().Fact = "Друг факт."
+	asked.Base().Text = "Кое е другото?"
+	untrue.Extra().Retired, untrue.Extra().RetiredWhy = true, "wrong"
+	weak.Extra().Retired, weak.Extra().RetiredWhy = true, "weak"
+	if err := bank.WriteCategory(dir, "general", c.InCategory("general")); err != nil {
+		t.Fatal(err)
+	}
+	b := load(dir)
+	const today = "2026-12-15"
+	// The day as `bank used` reads it: its ten, each with the version the bank in play had as the day began, one of
+	// them a question that has left the bank since.
+	used := play.Used{IDs: map[string]bool{}, Day: today}
+	for _, q := range append([]bank.Question{same, fact, asked, untrue, weak}, live.Live("science", "")[:4]...) {
+		was, _ := live.Get(q.Base().ID)
+		used.Today = append(used.Today, play.Held{ID: was.Base().ID, V: bank.Version(was)})
+	}
+	used.Today = append(used.Today, play.Held{ID: "gen-99999", V: "0123456789abcdef"})
+	if len(used.Today) != play.Length {
+		t.Fatalf("a day of %d", len(used.Today))
+	}
+	want := []string{asked.Base().ID, untrue.Base().ID, "gen-99999"}
+	if got := voidsToday(b, used); !slices.Equal(got, want) {
+		t.Errorf("after the pass: %v, want %v", got, want)
+	}
+	if got := voidsToday(live, used); !slices.Equal(got, []string{"gen-99999"}) {
+		t.Errorf("the bank in play against its own day: %v", got)
+	}
+	// A question the day keeps no version of yet can't be told by one: only its leaving play is sure.
+	unkept := play.Used{IDs: map[string]bool{}, Day: today, Today: []play.Held{{ID: asked.Base().ID}, {ID: untrue.Base().ID}}}
+	if got := voidsToday(b, unkept); !slices.Equal(got, []string{untrue.Base().ID}) {
+		t.Errorf("no version kept yet: %v", got)
+	}
+
+	// What `bank check -used` says: the questions by name; nothing where none is voided, nor without a list.
+	if got := heldToday(b, used, true, today); !strings.Contains(got, asked.Base().ID+", "+untrue.Base().ID+", gen-99999") ||
+		!strings.HasPrefix(got, "warning: of today's questions") || !strings.Contains(got, "each counts for nobody") {
+		t.Errorf("after the pass: %q", got)
+	}
+	if got := heldToday(live, play.Used{IDs: map[string]bool{}, Day: today, Today: used.Today[:9]}, true, today); got != "" {
+		t.Errorf("the bank in play against its own day: %q", got)
+	}
+	// More than the server takes for a fix it voids none of: with two of the day void already the three are the
+	// most it takes, with three they are past it, and the warning says the day would go on with them changed.
+	rest := func(void int) play.Used {
+		return play.Used{IDs: map[string]bool{}, Day: today, Today: used.Today[void:]}
+	}
+	if got := heldToday(b, rest(1), true, today); !strings.Contains(got, "each counts for nobody") {
+		t.Errorf("three more with one void already: %q", got)
+	}
+	if got := heldToday(b, rest(2), true, today); !strings.Contains(got, "each counts for nobody") {
+		t.Errorf("three more with two void already: %q", got)
+	}
+	// (the first two of the ten are the unchanged one and the one with another fact: neither is of the three)
+	over := play.Used{IDs: map[string]bool{}, Day: today, Today: append(slices.Clone(used.Today[2:5]), used.Today[6:]...)}
+	if got := heldToday(b, over, true, today); !strings.Contains(got, "it would void none") ||
+		!strings.Contains(got, asked.Base().ID+", "+untrue.Base().ID+", gen-99999") {
+		t.Errorf("three more with three void already: %q", got)
+	}
+	// Read in the day's first minute, before the server kept it: a question with no version is held by none, and the
+	// check says so instead of passing.
+	early := play.Used{IDs: map[string]bool{}, Day: today, Today: slices.Clone(used.Today)}
+	early.Today[2].V = ""
+	if got := heldToday(b, early, true, today); !strings.Contains(got, "before the server kept today's") {
+		t.Errorf("a day not kept yet: %q", got)
+	}
+	if got := heldToday(b, play.Used{}, false, today); got != "" {
+		t.Errorf("no list: %q", got)
+	}
+	// A check it couldn't make is said, never passed over: a list read on another day (fetched before midnight, read
+	// after), and one that doesn't say which questions are today's (an older almanac's).
+	if got := heldToday(b, used, true, "2026-12-16"); !strings.Contains(got, "was read on 2026-12-15 and it is 2026-12-16") {
+		t.Errorf("yesterday's list: %q", got)
+	}
+	if got := heldToday(b, play.Used{IDs: map[string]bool{"gen-001": true}}, true, today); !strings.Contains(got, "doesn't say which are today's") {
+		t.Errorf("a list with no today's line: %q", got)
 	}
 }
 
@@ -195,6 +338,58 @@ func TestCheckAgainstTheLiveBank(t *testing.T) {
 	write(qs[1:])
 	if err := bankCheck([]string{"-sample", "-live", live, next}); err == nil || !strings.Contains(err.Error(), "1 questions gone, or of another kind") {
 		t.Fatalf("a question taken out: %v", err)
+	}
+}
+
+// A batch's waivers are taken only when bank add is told to (-waivers): a waiver lets a question past a rule, so one
+// left in a batch that wasn't to bring any (new questions: no agent of such a batch waives a rule) stops the batch,
+// checked or added, and writes nothing.
+func TestAddTakesWaiversOnlyWhenTold(t *testing.T) {
+	dir, batch := t.TempDir(), t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS("../../bank/sample")); err != nil {
+		t.Fatal(err)
+	}
+	b, problems := bank.Load(dir)
+	if b == nil {
+		t.Fatal(problems)
+	}
+	// A true exception to waive: what a rule about one question finds in the sample.
+	lint := b.Lint()
+	i := slices.IndexFunc(lint, func(p bank.Problem) bool { return p.Rule == "easy-year" && p.Warning })
+	if i < 0 {
+		t.Fatal("the sample has no easy year to waive")
+	}
+	data, _ := json.Marshal([]bank.Waiver{{ID: lint[i].ID, Rule: "easy-year", Why: "дата, която всеки знае"}})
+	if err := os.WriteFile(filepath.Join(batch, bank.WaiversFile), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"add", "-check", batch, dir}, {"add", batch, dir}, {"add", "-checked-by", "new-questions", batch, dir}} {
+		if err := bankCommand(args); err == nil || !strings.Contains(err.Error(), "only when told to (-waivers)") {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, bank.WaiversFile)); err == nil {
+		t.Fatal("a waiver was written unasked")
+	}
+	if err := bankCommand([]string{"add", "-check", "-waivers", batch, dir}); err != nil {
+		t.Errorf("checked with -waivers: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, bank.WaiversFile)); err == nil {
+		t.Fatal("a check wrote a waiver")
+	}
+	if err := bankCommand([]string{"add", "-waivers", batch, dir}); err != nil {
+		t.Fatalf("added with -waivers: %v", err)
+	}
+	after, problems := bank.Load(dir)
+	if after == nil {
+		t.Fatal(problems)
+	}
+	if slices.ContainsFunc(after.Lint(), func(p bank.Problem) bool { return p.Rule == "easy-year" && p.ID == lint[i].ID }) {
+		t.Error("the waiver added lifts nothing")
+	}
+	// With the flag and no waivers in the batch, a batch is what it was: here one that brings nothing, refused as such.
+	if err := bankCommand([]string{"add", "-waivers", t.TempDir(), dir}); err == nil || strings.Contains(err.Error(), "-waivers") {
+		t.Errorf("an empty batch with -waivers: %v", err)
 	}
 }
 

@@ -169,10 +169,11 @@ export async function answerAs(page: Page, q: Q, how: How): Promise<void> {
         const item = items.find((x) => x.text === text);
         const group = item?.group ?? 0;
         const ok = how === "right" || (how === "close" && i < items.length / 2);
-        await ask
-          .locator(".split-side")
-          .nth(ok ? group : 1 - group)
-          .dispatchEvent("click");
+        const side = ask.locator(".split-side").nth(ok ? group : 1 - group);
+        await side.dispatchEvent("click");
+        // A second tap in the same moment (a double tap) sends nothing: the next card isn't up yet, and would go
+        // unseen. The count above holds it to one card a tap.
+        if (i === 0) await side.dispatchEvent("click");
       }
       // The last card sent says so at once, the groups done with, nothing left to undo, while the answer goes.
       await expect(ask.locator(".split-sent")).toHaveCount(1);
