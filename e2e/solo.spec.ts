@@ -336,16 +336,18 @@ test("the day left after its third question waits on Днес, and goes on from 
     await moveOn(page);
   }
   await expect(page.locator(".summary")).toBeVisible({ timeout: 10_000 });
-  // Ten answers, each given and counted: the score is the points of the ten, 100 for each right one and part of 100
-  // for one close.
+  // Ten answers, each given and counted: the score is the points of the ten together, and as many are right as the
+  // tiles show. Never 100 for each right one: a number right but not spot on is worth 50 (the tests type 1900 for any
+  // number, and the sample's 1920 is such a one: a day that ended on it failed here, CI, December 2026).
   await expect(page.locator(".summary .tiles .tile:is(.right, .near, .wrong)")).toHaveCount(10);
   const rights = await page.locator(".summary .tiles .tile.right").count();
   const { run } = await (await page.request.get("/api/day")).json();
   await expect(page.locator(".summary .score-n")).toHaveText(String(run.points));
-  expect(run.points).toBeGreaterThanOrEqual(100 * rights);
   const { questions } = await (await page.request.get(`/api/runs/${run.id}/review`)).json();
   expect(questions.map((q: { n: number }) => q.n)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   expect(questions.every((q: { given: unknown }) => q.given !== null)).toBe(true);
+  expect(run.points).toBe(questions.reduce((sum: number, q: { points: number }) => sum + q.points, 0));
+  expect(rights).toBe(questions.filter((q: { right: boolean }) => q.right).length);
 });
 
 test("a question of the day's ten left while its time runs: asked first, given up, and the day goes on after it", async ({
