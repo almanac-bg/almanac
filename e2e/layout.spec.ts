@@ -477,8 +477,12 @@ async function listen(page: Page): Promise<() => Promise<{ contexts: number; sta
 }
 
 /** The questions over and kept in memory: an animation left on the document's timeline kept each question's whole
- * page to the run's end. Chromium's own protocol lists what's cut off from the page but kept. */
+ * page to the run's end. Chromium's own protocol lists what's cut off from the page but kept. Two frames pass first:
+ * the question just left is held until the next frame by what that frame lets go (its clock's animation, cancelled
+ * as the question goes, stays on the timeline until the frame drops it; a frame's callback not yet run holds what it
+ * will draw), and that isn't kept. Asked before that frame, on a slow machine, it was found once (CI, December 2026). */
 async function questionsKept(page: Page): Promise<string[]> {
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("HeapProfiler.enable");
   await cdp.send("HeapProfiler.collectGarbage");
