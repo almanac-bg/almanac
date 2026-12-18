@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -200,7 +201,8 @@ func yearBank(t *testing.T) (b *bank.Bank, dated map[string]string) {
 // An answer almost right is „близо“ and worth its part, and never right: a number half its
 // tolerance off 25 points, a match with a pair left out 75, a split with an item left where it is 75, an order with
 // two swapped 50; a choice and a true-or-not missed are wrong and worth nothing. Games are played until each kind has
-// been met so.
+// been met so, six at the least: a game deals a split or clues, whichever is drawn for it (sharedKinds), so no count of
+// games is sure of a split, and six met none in 18 runs of 1,500 (one of them on CI, 18 Dec 2026).
 func TestAlmostIsClose(t *testing.T) {
 	w := setup(t)
 	user := w.user()
@@ -231,7 +233,15 @@ func TestAlmostIsClose(t *testing.T) {
 		out, _ := json.Marshal(r)
 		return out
 	}
-	for range 6 {
+	unmet := func() []string {
+		kinds := []string{"choice", "truefalse", "number", "order", "match", "split"}
+		return slices.DeleteFunc(kinds, func(k string) bool { return met[k] })
+	}
+	for games := 0; games < 6 || len(unmet()) > 0; games++ {
+		// Not chance any more (64 games with no split: under one run in 2^64): no game deals the kind.
+		if games == 64 {
+			t.Fatalf("no %s met in %d games", strings.Join(unmet(), ", "), games)
+		}
 		s, err := w.g.startChapter(t.Context(), user, MixChapter)
 		if err != nil {
 			t.Fatal(err)
@@ -255,10 +265,5 @@ func TestAlmostIsClose(t *testing.T) {
 			t.Fatalf("the game's %d points, its answers' %d", state.Points, points)
 		}
 		w.wait(time.Minute)
-	}
-	for _, kind := range []string{"choice", "truefalse", "number", "order", "match", "split"} {
-		if !met[kind] {
-			t.Errorf("no %s met in six games", kind)
-		}
 	}
 }
