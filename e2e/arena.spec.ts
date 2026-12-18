@@ -61,7 +61,10 @@ test("the front page: the arena's own, with the player the game's", async ({ pag
   await expect(page.locator(".me-rank svg")).toBeVisible();
 });
 
-test("the arena header fits a long name and the empty boards are usable with a keyboard", async ({ page }) => {
+test("the arena header fits a long name and the empty boards are usable with a keyboard", async ({
+  page,
+  browserName,
+}) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signedIn(page);
@@ -79,7 +82,11 @@ test("the arena header fits a long name and the empty boards are usable with a k
   const text = await me.locator(".me-lines b").boundingBox();
   const rank = await page.locator(".rank-btn").boundingBox();
   expect(text && rank && text.x + text.width <= rank.x).toBe(true);
+  // Not in Firefox, whose page crashes once a button's reflected aria-labelledby (ariaLabelledByElements: the
+  // player's button has one) has been read both by Playwright, in its own world (a role's name), and by axe, in the
+  // page's (Firefox 159 with Playwright 1.65 and axe-core 4.14, December 2026). Chromium and WebKit ask the same page.
   const axe = async () => {
+    if (browserName === "firefox") return;
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
   };
