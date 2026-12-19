@@ -9,10 +9,10 @@ effort: high
 
 # A batch of new questions
 
-**Claude Code only.** This skill starts its agents through Claude Code's Workflow tool, each on a pinned Claude
-model. Run from another agent (Codex and the like), stop before any step: say it needs Claude Code, and offer the
-manual steps of the `questions` skill ("By hand, for a fix or a few questions") instead. Never imitate the workflow
-with other agents or models: the pinned models and their independence are what the bank's checks rely on.
+**From Claude Code or Codex, the same.** Its agents are started by `.agents/runner/run.mjs`, each as a process of its
+own (`claude -p` or `codex exec`) on its role's pinned model, whichever agent runs this skill: see „Running the
+agents“ below. Never imitate a run with other agents or models: the pinned models and their independence are what the
+bank's checks rely on.
 
 `/new-questions` adds a batch to the bank and puts it live, then looks after the bank (players' reports, a sample
 checked again: step 10): 30 questions a category by default (300 in all), or the number
@@ -25,24 +25,50 @@ gets made by them. It changes the bank only through `almanac bank add`, never by
 
 ## The models
 
-Fixed for every batch, never a session's default:
+Fixed for every batch, never a session's default, and the same whichever agent runs it (the owner's choice of 19 Dec
+2026):
 
 | Who | Model | Why |
 | --- | --- | --- |
-| This session (plan, merge, report) | Claude Opus 5.5 (`model: opus` above) | |
-| Writers, one per category | Claude Opus 5.5 (`opus`, effort high) | strong writer, half Fable's price for the longest stage |
-| Checkers, one per category, and the cross-check | Claude Fable 5.2 (`fable`, effort high) | the most capable model, on the gate that matters, and not the writers' model: a mistake one model is prone to doesn't pass its own blind spot |
-| Blind answerers, after the checkers | Claude Sonnet 5.5 (`sonnet`, effort medium) | a third model answers the checked questions without the key; where it's sure of something else, the cross-check settles it from sources |
+| This session (plan, merge, report) | the agent that runs the skill: in Claude Code Claude Opus 5.5 (`model: opus` above), in Codex its own model | |
+| Writers, one per category | Claude Opus 5.5 (`claude-opus-5-5`, effort high) | strong writer, half Fable's price for the longest stage |
+| Checkers, one per category, and the cross-check | Claude Fable 5.2 (`claude-fable-5-2`, effort high) | the most capable Claude model, on the gate that matters, and not the writers' model: a mistake one model is prone to doesn't pass its own blind spot |
+| Blind answerers, after the checkers | GPT-6.3-Astra (`gpt-6.3-astra` in Codex, effort medium; no web, no network) | a third model, of another maker, answers the checked questions without the key: it is wrong where the two Claude models aren't; where it's sure of something else, the cross-check settles it from sources |
 
-They are pinned in `batch.js`, per agent, so a subagent setting or another session model doesn't change them (this
-skill's `model:` holds only for the turn it starts in; the pins hold for the whole run). If an agent fails because a
-model isn't available, stop and tell the owner; never run the batch on a weaker model instead.
+They are pinned in `.agents/runner/lineup.mjs`, per role, so neither the agent that runs the skill nor its settings
+change them. The runner asks every model a line before the first agent starts, and stops the run if a model is
+missing or an agent was answered by another. Then stop and tell the owner; never run the batch on a weaker model
+instead, and never change the lineup to get past it.
+
+## Running the agents
+
+`batch.js` here, and `fix.js`, `blind.js` and `sample.js` of `/fix-questions`, are run by `.agents/runner/run.mjs`. It
+needs both `claude` and `codex` installed and signed in on this computer (`node <repo>/.agents/runner/run.mjs check`
+asks every model of the lineup a line). A run:
+
+```bash
+node <repo>/.agents/runner/run.mjs <script> --args <args.json> --run <run folder>
+```
+
+- **In Claude Code:** run it with Bash in the background (`run_in_background`) and wait for its notification; don't
+  poll. If Claude Code's sandbox is on, run it with the sandbox off: the agents need their models and the web.
+- **In Codex:** add `--detach`, and run it outside the sandbox (approve the command to run with full access: inside
+  the sandbox its agents would reach neither their models nor the web, and `run.mjs` refuses to start). Then run
+  `node <repo>/.agents/runner/run.mjs wait <run folder>` again each time it exits 3 (it waits up to 9 minutes).
+- **What it says** (its exit, and its last line, the script's result as JSON): 0, done; 2, finished but not done (an
+  agent failed, a category is missing, the final batch didn't pass): run the same command again to resume: an agent
+  whose result is kept isn't started again; 1, stopped: read why in `<run folder>/run.log`. A model missing or
+  replaced is the owner's to settle.
+- Everything of a run stays in its folder: `status.json` (where each agent is), `run.log`, `result.json`, and per agent
+  `agents/<label>/` (its prompt, its transcript, its result). A new run, as opposed to a resume, takes a new folder:
+  the runner keeps an agent's result by its prompt.
 
 ## Steps
 
 `<repo>` is the checkout you're in (`git rev-parse --show-toplevel`). `<bank>` is the private bank: `<repo>/private`, or
 in a worktree the main checkout's (`$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/private`).
-`<batch>` is `<scratchpad>/batch-<date>`. Run the `almanac` commands as `go run ./cmd/almanac …` from `<repo>`.
+`<batch>` is `<repo>/work/batch-<date>` (`work/` is outside git, and the same place for either agent). Run the
+`almanac` commands as `go run ./cmd/almanac …` from `<repo>`.
 
 **Whenever you stop before the end** (a step below says to, or something fails), first put things back: `<bank>` as
 it was (`git -C <bank> checkout -- . && git -C <bank> clean -fd -- images`, unless the batch is committed already),
@@ -69,13 +95,14 @@ and the lock removed. A lock left behind holds the next batch up for a day.
    `-json`) in a few lines: how many, which places of the day, the runway before → after with the day the shortest
    runs out on, how many about Bulgaria, and the themes each chapter writes into (the plan's `themes`: the ones
    furthest short of their targets, the Bulgarian ones first). Don't wait for an answer.
-4. **Write and check.** Run the workflow, and wait for its notification (don't poll):
-   `Workflow({scriptPath: "<repo>/.agents/skills/new-questions/batch.js", args: {plan: <plan.json's content, as an
-   object>, batch: "<batch>", repo: "<repo>", bank: "<bank>", skill: "<repo>/.agents/skills/new-questions"}})`.
-   It runs ten writers, each category's checker as soon as its writer is done, then the blind answers, then the
-   cross-check over all ten. If it
-   returns `done: false` (an agent died, a category missing, or the final batch didn't pass), resume it with the same
-   `scriptPath`, `args` and `resumeFromRunId`: what finished is kept. Two failed resumes: stop and tell the owner.
+4. **Write and check.** Write the run's arguments, `<batch>/args.json`:
+   `jq -n --slurpfile plan <batch>/plan.json --arg batch <batch> --arg repo <repo> --arg bank <bank> --arg skill
+   <repo>/.agents/skills/new-questions '{plan: $plan[0], batch: $batch, repo: $repo, bank: $bank, skill: $skill}'`.
+   Then run `<repo>/.agents/skills/new-questions/batch.js` with `--args <batch>/args.json --run <batch>/run`, as
+   „Running the agents“ says. It runs ten writers, each category's checker as soon as its writer is done, then the
+   blind answers, then the cross-check over all ten. If it ends not done (an agent died, a category missing, or the
+   final batch didn't pass), run the same command again: what finished is kept. Two failed resumes: stop and tell the
+   owner.
 5. **Read what came back:** the cross-check's result and `<batch>/final/REPORT.md`. Every category adds the same
    number; if it's less than N, the report says why, and you say so to the owner. If more than a fifth of the batch was
    dropped, read the checkers' `verify/<cat>.md` for a pattern (a writer that guessed, a misread rule) and say it.
@@ -83,7 +110,7 @@ and the lock removed. A lock left behind holds the next batch up for a day.
    judge: if the exception is true, it goes in after the batch by the `questions` skill, in a batch of its own with
    its `waivers.json` (`bank add -waivers`).
 6. **Add it.** `bank add -checked-by "new-questions fable-5.2" <batch>/final <bank>` (the checkers' model: change it
-   with batch.js; never `-waivers`: without it `bank add` refuses a batch with a `waivers.json`, which here is an
+   with `.agents/runner/lineup.mjs`; never `-waivers`: without it `bank add` refuses a batch with a `waivers.json`, which here is an
    agent's mistake, a question let past a rule that nobody judged), then `bank fmt <bank>` and `bank check -used
    <batch>/used.txt <bank>`: no errors, the
    categories within 2% of their mean, and no place of the day's runway shorter than in the plan's `days`. If anything fails,
@@ -94,7 +121,8 @@ and the lock removed. A lock left behind holds the next batch up for a day.
    question asks retires it, and its replacement goes in the same cell). Keep these in a commit of their own.
 8. **Report.** Write `<bank>/reports/<date>-<slug>.md` in Bulgarian, in the form of the newest report there: a title,
    a short paragraph (what the batch is for, how many, the runway before → after, live per category), one line on the
-   process with the models (писатели: Claude Opus 5.5; проверка и обща проверка: Claude Fable 5.2) and how many were
+   process with the models (писатели: Claude Opus 5.5; проверка и обща проверка: Claude Fable 5.2; слепи отговори:
+   GPT-6.3-Astra) and how many were
    fixed and dropped; then by category, each question: id · kind/difficulty · flags (дата, България, с картинка) — text →
    answer, and its fact in italics.
    Keep the batch's record beside it: `<batch>/plan.json`, `final/REPORT.md` and the checkers' `verify/<cat>.md` into
@@ -113,7 +141,8 @@ and the lock removed. A lock left behind holds the next batch up for a day.
    - **The players' reports:** its „The upkeep“, all three steps (the reports resolved on the server at the end). If
      `bank reports` and `bank suspects` give nothing, there is nothing to do.
    - **The batch's sample:** its „The sample“ on the batch just added: `sample.py draw … --since <the batch's added
-     date> --size 90 --seed <today as YYYYMMDD>`, then sample.js on its three sheets. A fault it finds is fixed like an
+     date> --size 90 --seed <today as YYYYMMDD>`, then sample.js on its three sheets (its run folder
+     `<batch>/fix/run-sample`). A fault it finds is fixed like an
      upkeep item (`--judge signals`), and goes into the batch's report with the count („90 от новите, проверени
      наново: N грешни, M недостатъка“). More than one wrong in 90: say so first, and read the checkers' notes for why.
 11. **Tell the owner,** in a few lines: how many went in, the runway before → after, how many the checks dropped and

@@ -486,11 +486,11 @@ shows with the answer, over the fact: the player learns why the day.
 
 ## The workflow
 
-**A new batch is `/new-questions`** (`.agents/skills/new-questions/`, in Claude Code only): it runs these steps with the plan from
+**A new batch is `/new-questions`** (`.agents/skills/new-questions/`, from Claude Code or Codex): it runs these steps with the plan from
 `almanac bank plan` (what to write, for the day's shortest runway and the dates with the fewest questions, the same in
 every category), writers and independent checkers on fixed models, a cross-check over all categories, and `almanac bank add`
 (all of the batch, or nothing). **Fixes by the rules are `/fix-questions`**: what `bank lint` flags (or a rule code can't check, judged by
-selector), fixed a chunk at a time by a fixer and an independent checker, and added through `bank add` (in Claude Code only as well). A new rule is
+selector), fixed a chunk at a time by a fixer and an independent checker, and added through `bank add` (from either agent as well). A new rule is
 a check in `internal/bank/rules.go` first, then a `/fix-questions` pass over what it flags: never a pass over the whole
 bank. By hand, for a fix or a few questions:
 
