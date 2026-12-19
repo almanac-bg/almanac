@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Приятели</title>
+  <g stroke="#16132b" stroke-linejoin="round" stroke-width="2.4">
+    <path fill="#fcb623" d="M14 24Q14 15 22 15Q30 15 30 25H14Z"/>
+    <circle cx="22" cy="10" r="5.4" fill="#ffda67"/>
+    <path fill="#22ccc4" d="M2 28Q2 18 11 18Q20 18 20 28Z"/>
+    <circle cx="11" cy="11" r="6.5" fill="#76f5dc"/>
+  </g>
+  <path fill="none" stroke="#16132b" stroke-linecap="round" stroke-width="1.7" d="M9 12Q11 15 13 12"/>
+</svg>

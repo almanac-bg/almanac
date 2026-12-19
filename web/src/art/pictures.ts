@@ -5,11 +5,11 @@
 // coat, with the night ink and white in both. The inks are classes coloured in app.css (.pic):
 //
 //   k0 night ink · k1 deep · k2 shade · k3 midtone · k4 light · k5 pale · kw white
-//   ks a shadow over what's below · kh a light over it · kt a tint of the tone (a ground behind a picture)
+//   ks a shadow over what's below · kh a light over it
 //   l0–l5 the same inks as strokes (round ends, no fill): only for what is a line in life (a whisker, an antler)
-//   ka kb an avatar's own accents (an iris, a beak)
+//   ka kb an avatar's own accents (an iris, a beak) · #rrggbb a chapter illustration's fixed accent
 
-import { petal, petals } from "./mark.ts";
+import { facet, petal, petals } from "./mark.ts";
 
 type Layer = [ink: string, d: string, attrs?: string];
 
@@ -31,8 +31,6 @@ const sparkle = (cx: number, cy: number, R: number) => {
   const k = R * 0.16;
   return `M${cx} ${n(cy - R)}Q${n(cx + k)} ${n(cy - k)} ${n(cx + R)} ${cy}Q${n(cx + k)} ${n(cy + k)} ${cx} ${n(cy + R)}Q${n(cx - k)} ${n(cy + k)} ${n(cx - R)} ${cy}Q${n(cx - k)} ${n(cy - k)} ${cx} ${n(cy - R)}Z`;
 };
-/** A soft shadow under a shape: the same path, set down and right a little. */
-const lift = (d: string, dy = 2.5): Layer => ["ks", d, `transform="translate(1 ${dy})"`];
 
 // ---- Avatars (play.Shapes). The portraits fill the tile. Keep the markings that identify a face at 20px.
 // Add the class "fine" only to details that can drop out of the picture at 40px and below.
@@ -548,264 +546,274 @@ const avatars: Record<string, Layer[]> = {
   ],
 };
 
-// ---- Chapters: one picture each, on a soft disc of the chapter's tone, over the card (not on a tile of the tone), so
-// the tone itself (k3) is the picture's main colour.
+// ---- Chapters. The same objects in the book, on a seal and in the picture of a shared score.
+// The main colour follows the chapter on a half-filled tile. Enamel, paper and metal keep their colours.
+const gold = "#ffbd23";
+const amber = "#f47719";
+const coral = "#ff5163";
+const cream = "#fff1a7";
+const mint = "#72f6d4";
+const sky = "#51ceff";
+const iris = "#7554df";
+const indigo = "#38276e";
+const teal = "#087693";
 
-const ground: Layer = ["kt", C(32, 32, 30)];
+const bulb = "M22 47C22 40 11 37 11 24A21 21 0 0 1 53 24C53 37 42 40 42 47Z";
+const flask = "M23 10H41V23L58 48Q63 59 51 59H13Q1 59 6 48L23 23Z";
+const brew = "M16 33C27 26 35 42 48 33L58 48Q63 59 51 59H13Q1 59 6 48Z";
+const handles = both((x) => `M${x(7)} 14Q${x(34)} 7 ${x(16)} 33`);
+const vase = "M23 8H41V17C41 20 51 21 51 33Q51 46 38 55H26Q13 46 13 33C13 21 23 20 23 17Z";
+const coast =
+  "M12 19L21 18L25 22L33 22L35 27L40 28L31 36L31 41L25 45L21 35L15 34L10 27ZM15 15L22 10L28 11L33 6Q43 8 49 18L43 18L42 25L37 19L30 20L25 15L20 16Z";
+const arm = "M5 18L55 3L58 13L8 28Z";
+const stripes = "M15 15L23 12.6L20 24.4L12 26.8ZM32 9.9L40 7.5L37 19.3L29 21.7ZM49 4.8L55 3L56 6L54 14.2L46 16.6Z";
+const clap = "M6 26H58V53Q58 59 52 59H12Q6 59 6 53Z";
+const play = "M26 37L43 46L26 55Z";
+const melody = "M32 29L59 21V48H54V31L37 36V54H32Z";
+const notes = E(29, 54, 8, 6) + E(51, 48, 8, 6);
+const pad = "M19 16H45Q57 16 60 34L62 47C63 59 51 63 44 52L40 46H24L20 52C13 63 1 59 2 47L4 34Q7 16 19 16Z";
+const dpad = "M15 22H21V28H27V34H21V40H15V34H9V28H15Z";
+const feather = "M23 39Q13 24 39 10L37 17Q44 8 59 3Q59 15 53 24L45 26L51 27Q42 40 23 39Z";
+const pot = "M14 37H38V43Q45 44 45 55Q45 60 39 60H13Q7 60 7 55Q7 44 14 43Z";
+const wing = "M31 33C24 39 1 34 2 13Q3 3 19 14Q27 19 31 33Z";
+const tail = "M31 32C24 27 5 34 11 47L13 56L17 51Q24 57 31 32Z";
+const body = E(32, 34, 2.7, 16) + C(32, 20, 3.8);
+const feelers = "M31 20Q30 10 23 7M33 20Q34 10 41 7";
+const rosette = (size: number, offset: number): Layer[] =>
+  petals.map((turn, i) => [
+    ["#ef506c", "#2789ff", "#11b890", "#ffb40a"][i] ?? "k1",
+    petal,
+    `transform="translate(${offset} ${offset}) scale(${size}) ${turn}"`,
+  ]);
+
+// The pentagons and seams bend around the football. One face points a little past the top.
+function football(small: boolean): Layer[] {
+  const point = (r: number, a: number) => at(37, 29, r, a);
+  const corners = [-104, -32, 40, 112, 184];
+  const R = small ? 10 : 8;
+  let panels = `M${corners.map((a) => point(R, a)).join("L")}Z`;
+  let seams = "";
+  for (const a of corners) {
+    const mid = point(small ? 14 : 16, a);
+    panels += `M${mid}L${point(21, a - 22)}L${point(24, a - 13)}A24 24 0 0 1 ${point(24, a + 13)}L${point(21, a + 22)}Z`;
+    seams += `M${point(R, a)}L${mid}M${point(21, a + 22)}Q${point(23, a + 36)} ${point(21, a + 50)}`;
+  }
+  return [
+    ["#a2c6fa", C(37, 29, 24)],
+    ["kw", "M16 40A24 24 0 0 1 54 12Q58 48 16 40Z"],
+    stroke("l1", small ? 3 : 1.6, seams),
+    ["k0", panels],
+    ["ks", "M56 14A24 24 0 0 1 18 44Q53 51 56 14Z"],
+  ];
+}
 
 const chapters: Record<string, Layer[]> = {
+  // A spark where the two wires nearly touch.
   general: [
-    ground,
-    ["l3", "M32 2.5V6.5M12.5 10.5L15.5 13.5M51.5 10.5L48.5 13.5M5.5 28H9.5M54.5 28H58.5", 'stroke-width="2.6"'],
-    [
-      "k3",
-      "M32 10C42.5 10 49 18 49 27C49 34 45 38 41.5 42C40 43.8 39.5 45.5 39.5 47.5H24.5C24.5 45.5 24 43.8 22.5 42C19 38 15 34 15 27C15 18 21.5 10 32 10Z",
-    ],
-    ["k4", "M32 14C40 14 45 20 45 27C45 32 42 35.5 39 39H25C22 35.5 19 32 19 27C19 20 24 14 32 14Z"],
-    ["k5", C(32, 26, 7)],
-    ["l1", "M27.5 41V34.5L29.7 31.5L32 34.5L34.3 31.5L36.5 34.5V41", 'stroke-width="1.8"'],
-    ["kw", "M21.5 23.5C22.5 18.5 26 15.5 30 15C27 17.5 24.5 20.5 23.6 24.6Z"],
-    ["k1", "M24 47H40V51Q40 53 38 53H26Q24 53 24 51Z"],
-    ["k2", "M25 54H39V56.6Q39 58.6 37 58.6H27Q25 58.6 25 56.6Z"],
-    ["k0", "M28.5 59H35.5Q34 61.6 32 61.6Q30 61.6 28.5 59Z"],
+    [amber, bulb],
+    ["k3", "M22 44C21 40 11 36 11 24A21 21 0 0 1 50 13Q54 31 37 44Z"],
+    ["k4", C(28, 21, 15)],
+    ["kw", "M16 23Q17 10 30 8Q20 13 20 23Z"],
+    [amber, "M8 11L2 6L5 3L10 9ZM53 9L59 3L62 7L55 11ZM5 37L11 34L12 36L7 41Z"],
+    [gold, sparkle(56, 35, 6) + sparkle(6, 23, 5)],
+    stroke("l0", 2.5, "M28 46V36L23 31M36 46V36L41 31"),
+    [amber, sparkle(32, 26, 13)],
+    ["kw", sparkle(32, 25, 10)],
+    ["k0", "M21 45H43V51Q43 56 38 57Q32 66 26 57Q21 56 21 51Z"],
+    [iris, "M21 47H43V50L21 52ZM22 54L42 52V54L24 56Z"],
+    ["kh", "M24 45H29V56L24 54Z"],
   ],
+  // A wave of reagent, with bubbles rising through the neck and drifting out.
   science: [
-    ground,
-    ["k4", C(45, 21, 2.6) + C(50.5, 12.5, 1.9) + C(45.5, 5.5, 1.3)],
-    // Tinted glass keeps the neck visible on a white tile as well as in a seal.
-    ["k4", "M27 11V24L20.4 36H43.6L37 24V11Z"],
-    ["k5", "M29.5 11V24.5L23 36H41L34.5 24.5V11Z"],
-    ["k3", "M20.4 36H43.6L50 47C52 51 49.5 55.5 45 55.5H19C14.5 55.5 12 51 14 47Z"],
-    ["k2", "M38.5 36H43.6L50 47C52 51 49.5 55.5 45 55.5H39C44.5 52.5 46 48 42.6 42.4Z"],
-    ["k4", "M20.4 36H43.6L44.8 38H19.2Z"],
-    ["k5", C(25.5, 47.5, 2.3) + C(32.5, 43, 1.5) + C(36.5, 49.5, 1.9)],
-    ["kh", "M29.5 13.5H32V25L22.5 41H20L29.5 24.5Z"],
-    ["ks", "M34.5 12H37V24L43.6 36H41L34.5 24.5Z"],
-    ["k1", "M25 6.5H39Q40.6 6.5 40.6 8.1V10.4Q40.6 12 39 12H25Q23.4 12 23.4 10.4V8.1Q23.4 6.5 25 6.5Z"],
+    [sky, flask],
+    ["k5", "M27 11H37V24L51 46H13L27 24Z"],
+    ["kw", "M28 13H32V24L22 36L28 23Z"],
+    [teal, brew],
+    ["k3", "M16 33C27 26 35 42 48 33L53 41Q57 54 46 54H13Q7 54 11 46Z"],
+    [mint, "M16 33Q24 26 33 32T48 33Q42 42 29 36T13 38Z"],
+    ["kw", C(23, 43, 4) + C(37, 49, 2) + C(28, 24, 2.4)],
+    ["kh", "M24 28L16 47Q11 54 10 48Z"],
+    ["k1", "M23 6H41A4 4 0 0 1 41 14H23A4 4 0 0 1 23 6Z"],
+    ["k3", "M23 6H38Q41 6 39 10H21Q19 7 23 6Z"],
+    [coral, C(48, 22, 4.6) + C(56, 12, 3) + C(49, 4, 1.8)],
+    [cream, C(47, 21, 1.6) + C(55, 11, 1)],
+    [gold, sparkle(11, 20, 6)],
   ],
+  // A terracotta amphora. Two palmettes meet at a gold sun.
   history: [
-    ground,
-    ["l1", both((x) => `M${x(4)} 14C${x(15.5)} 12 ${x(17.5)} 18.5 ${x(12)} 26`), 'stroke-width="3"'],
-    [
-      "k3",
-      "M26.5 9H37.5V11C37.5 14 36.5 15 36.5 17C36.5 19 47 23 47 34C47 44 40 51 35 56H29C24 51 17 44 17 34C17 23 27.5 19 27.5 17C27.5 15 26.5 14 26.5 11Z",
-    ],
-    ["ks", "M36.5 17C36.5 19 47 23 47 34C47 44 40 51 35 56H31.5C36.5 50 42 43 42 34C42 25 36 21 36.5 17Z"],
-    ["k1", "M17.6 30H46.4C46.7 31.3 46.9 32.6 47 34V37.5H17V34C17.1 32.6 17.3 31.3 17.6 30Z"],
-    ["k5", [21, 26.5, 32, 37.5, 43].map((x) => `M${x} 31.4L${x + 2.2} 33.75L${x} 36.1L${x - 2.2} 33.75Z`).join("")],
-    ["kh", "M21.5 40C21.8 44.5 24.5 48.5 28 51.5C24 50 20.5 45.5 20 40Z"],
-    ["k4", "M22 28C22.6 24 25.5 21.5 28.5 20.5C26.5 23 25 25.5 24.6 28Z"],
-    [
-      "k1",
-      "M24.5 5.6H39.5Q40.6 5.6 40.6 6.7V8.4Q40.6 9.5 39.5 9.5H24.5Q23.4 9.5 23.4 8.4V6.7Q23.4 5.6 24.5 5.6ZM28 55.5H36L38 60.5H26Z",
-    ],
+    stroke("l0", 4.8, handles),
+    [gold, vase],
+    ["k3", "M30 9H41V17C41 20 51 21 51 33Q51 46 38 55H29Q18 43 18 33Q18 26 27 19Z"],
+    ["ks", "M40 17Q51 22 51 33Q51 46 38 55H32Q48 37 40 17Z"],
+    ["k0", "M20 4H44V10H20ZM23 14H41V17H23ZM14 27Q32 33 50 27Q53 36 48 43Q32 47 16 43Q11 36 14 27ZM25 54H39L44 60H20Z"],
+    [gold, `M19 30L26 37L19 41L22 37ZM45 30L38 37L45 41L42 37Z${C(32, 37, 6)}`],
+    [cream, `${sparkle(32, 37, 5)}M21 24Q24 21 30 19L25 25Z`],
+    ["kh", "M21 5H29V9H21ZM19 45L24 46L29 53Z"],
+    [amber, "M21 58H43L44 60H20Z"],
   ],
+  // The cradle passes behind the globe, at the same tilt as the polar axis.
   geography: [
-    ground,
-    ["l1", "M32 13V8A23.5 23.5 0 0 1 32 55V50", 'stroke-width="3"'],
-    ["k3", C(30, 31.5, 19)],
-    [
-      "k1",
-      "M16.5 25C18.5 18 25.5 14.5 30 16.5C33 18.5 29 21.5 31 25C33 28 28 31 24 30C21 33 23 38.5 20 41C15.5 37.5 14.5 30.5 16.5 25ZM35 34.5C38 31.5 43 32.5 45 35.5C46 40.5 42 45.5 38 47.5C36 44.5 37 40.5 34 38.5ZM36.5 15C39.5 14 43.5 17 44.5 20.5C41.5 21.5 38.5 19.5 36.5 15Z",
-    ],
-    ["ks", "M42.2 16.9A19 19 0 0 1 15.4 43.7A21.5 21.5 0 0 0 42.2 16.9Z"],
-    ["kh", E(23, 21.5, 5, 2.6), 'transform="rotate(-35 23 21.5)"'],
-    ["k2", C(32, 8, 2) + C(32, 55, 2)],
-    ["k1", "M29.5 55H34.5V58.5H29.5ZM21 58.5H43Q45 58.5 45 60.5V62H19V60.5Q19 58.5 21 58.5Z"],
+    ["k0", "M29 51H36V57H43Q48 57 48 62H17Q17 57 22 57H29Z"],
+    [amber, "M38 1A27.86 27.86 0 0 1 18 53L21 45L25 46L23 50A23.54 23.54 0 0 0 40 7L38 10L35 9Z"],
+    [gold, "M38 1Q55 8 56 27Q52 10 37 4Z"],
+    [teal, C(28, 27, 22)],
+    ["k3", C(27, 25, 20)],
+    [sky, "M6 27Q9 5 31 6Q47 15 28 31Q15 39 6 27Z"],
+    ["#29b55f", coast],
+    ["#ade944", "M12 19L21 18L25 22H33L28 27L15 28L10 27ZM15 15L22 10L28 11L33 6L42 10L32 13L25 12L20 16Z"],
+    ["ks", "M44 12A22 22 0 0 1 11 41Q43 51 44 12Z"],
+    ["kw", "M12 22Q14 12 26 10Q18 13 15 22Z"],
+    [gold, "M18 59H35L32 61H17Z"],
   ],
-  movies: (() => {
-    const arm = 'transform="rotate(-12 12 26.5)"';
-    const board = "M12 29H52V52Q52 55 49 55H15Q12 55 12 52Z";
-    return [
-      ground,
-      lift(board, 2),
-      ["k1", board],
-      ["k5", "M15.5 29H21.5L18 35.5H12V32ZM27.5 29H33.5L30 35.5H24ZM39.5 29H45.5L42 35.5H36ZM51.5 29H52V35.5H48Z"],
-      ["k1", "M12 19H52V25.5H12Z", arm],
-      [
-        "k5",
-        "M14.5 19H20.5L17 25.5H12V22ZM26.5 19H32.5L29 25.5H23ZM38.5 19H44.5L41 25.5H35ZM50.5 19H52V21.5L49.8 25.5H47Z",
-        arm,
-      ],
-      ["k1", "M12 30V23Q12 21 14 21H16L21 30Z"],
-      ["k5", C(15, 26.5, 1.5)],
-      ["l3", "M17.5 42H31M17.5 48H26.5", 'stroke-width="2.4"'],
-      ["k3", "M37.5 39.5L46.5 45L37.5 50.5Z"],
-      ["kh", "M12 35.5H52V37.3H12Z"],
-    ] as Layer[];
-  })(),
-  music: (() => {
-    // A record, and before it two notes on one beam: their heads, then their stems and the beam.
-    const heads = E(39.6, 52, 4.4, 3.3) + E(53.2, 48, 4.4, 3.3);
-    const stems = "M41.7 31H44V52H41.7ZM55.3 27H57.6V48H55.3ZM41.7 30.5L57.6 26.5V31.5L41.7 35.5Z";
-    return [
-      ground,
-      ["k0", C(27, 30, 20.5)],
-      ["l1", C(27, 30, 16.8) + C(27, 30, 13.6) + C(27, 30, 10.4), 'stroke-width="0.9"'],
-      ["kh", "M10.5 22A18 18 0 0 1 19.5 13.6L21 16.5A15 15 0 0 0 13.5 23.5Z"],
-      ["k3", C(27, 30, 7.2)],
-      ["k5", C(27, 30, 1.6)],
-      lift(heads + stems, 1.6),
-      ["k3", heads],
-      ["k3", stems],
-      ["kw", E(38.2, 51, 1.6, 0.9) + E(51.8, 47, 1.6, 0.9)],
-    ] as Layer[];
-  })(),
-  // A football seen face on: five patches round the central pentagon. Each follows the ball's curved
-  // edge, with the seam to the next patch bowing out towards it.
-  sports: (() => {
-    const point = (r: number, degrees: number) => at(32, 31, r, degrees);
-    const angles = [-102, -30, 42, 114, 186];
-    let patches = `M${angles.map((a) => point(8, a)).join("L")}Z`;
-    let seams = "";
-    for (const a of angles) {
-      patches += `M${point(16, a)}L${point(20.5, a - 22)}L${point(23, a - 12)}A23 23 0 0 1 ${point(23, a + 12)}L${point(20.5, a + 22)}Z`;
-      seams += `M${point(8, a)}L${point(16, a)}M${point(20.5, a + 22)}Q${point(22, a + 36)} ${point(20.5, a + 50)}`;
-    }
-    return [
-      ground,
-      ["ks", E(32, 58.5, 15, 2.6)],
-      ["k5", C(32, 31, 23)],
-      ["kh", C(29, 28, 18)],
-      ["l3", seams, 'stroke-width="1.5"'],
-      ["k1", patches],
-      ["ks", "M50.4 17.2A23 23 0 0 1 18.2 49.4A25 25 0 0 0 50.4 17.2Z"],
-    ] as Layer[];
-  })(),
+  // The top jaw of the clapper catches the light while the stripes below point the other way.
+  movies: [
+    [indigo, clap],
+    ["k3", "M6 32H58V42L11 56Q6 56 6 51Z"],
+    ["k1", "M40 35H58V42L40 49L45 46L35 40Z"],
+    ["k0", `M6 26H58V35H6Z${arm}`],
+    ["#c6daff", `${stripes}M14 26H22L28 35H20ZM31 26H39L45 35H37ZM48 26H56L58 29V35H54Z`],
+    [indigo, "M5 20Q5 16 10 17L21 32Q21 36 17 36H5Z"],
+    ["k4", C(10, 23, 2) + C(10, 31, 2)],
+    ["ks", play, 'transform="translate(2 2)"'],
+    [gold, play],
+    [cream, "M26 37L43 46H26Z"],
+    ["kw", sparkle(16, 44, 4)],
+    [gold, sparkle(48, 21, 5)],
+  ],
+
+  // Light caught in a spinning record. The beamed notes stand clear of its rim.
+  music: [
+    ["k0", C(26, 27, 23)],
+    [indigo, C(26, 27, 20)],
+    ["k0", C(26, 27, 16)],
+    ["k3", "M5 26A21 21 0 0 1 17 8L22 18Q17 20 17 26Z"],
+    ["kh", "M9 29L16 28L17 30L10 34ZM32 9L40 14L32 20Z"],
+    [coral, C(26, 27, 9)],
+    [cream, C(26, 27, 3)],
+    ["ks", notes, 'transform="translate(1 2)"'],
+    [iris, melody],
+    [iris, notes],
+    ["k3", `M32 29L59 21V26L32 34Z${E(28, 52, 6, 3)}${E(50, 46, 6, 3)}`],
+    ["kw", E(26, 51, 2, 1) + E(48, 45, 2, 1)],
+    [gold, sparkle(52, 11, 7) + sparkle(12, 50, 4)],
+  ],
+  sports: [
+    [coral, "M1 22Q20 21 33 8L53 45Q27 60 3 60L15 51L1 54L14 38L6 40L14 29Z"],
+    ["k3", "M2 32L26 18L42 46L11 56L22 44L4 47L19 32Z"],
+    [cream, "M10 44L34 23L36 42L18 51L24 42Z"],
+    ...football(false),
+    ["kh", "M16 26Q19 9 37 8L32 16L26 15L23 24Z"],
+  ],
   technology: [
-    ground,
-    lift(
-      "M18 20H46C53 20 57 26 58.5 34L60 43C61 49.5 57 54 52 54C48 54 46 51 44 48L41.5 44H22.5L20 48C18 51 16 54 12 54C7 54 3 49.5 4 43L5.5 34C7 26 11 20 18 20Z",
-    ),
-    [
-      "k3",
-      "M18 20H46C53 20 57 26 58.5 34L60 43C61 49.5 57 54 52 54C48 54 46 51 44 48L41.5 44H22.5L20 48C18 51 16 54 12 54C7 54 3 49.5 4 43L5.5 34C7 26 11 20 18 20Z",
-    ],
-    ["kh", "M18 23H46C50 23 53 25 54.5 28H9.5C11 25 14 23 18 23Z"],
-    [
-      "ks",
-      "M5 40C10 46 16 47 22.5 44L20 48C18 51 16 54 12 54C7 54 3 49.5 4 43ZM59 40C54 46 48 47 41.5 44L44 48C46 51 48 54 52 54C57 54 61 49.5 60 43Z",
-    ],
-    ["k1", "M15 30.5H19V34.5H23V38.5H19V42.5H15V38.5H11V34.5H15Z"],
-    ["k1", C(45, 31.5, 2.7) + C(50.5, 37, 2.7)],
-    ["k5", C(39.5, 37, 2.7) + C(45, 42.5, 2.7)],
-    ["k2", "M27.5 33H31V35.2H27.5ZM33 33H36.5V35.2H33Z"],
-    ["k4", sparkle(51, 9.5, 5.5)],
+    [iris, "M29 20V14H21Q15 14 15 8V3H20V7Q20 10 23 10H30Q35 10 35 15V20Z"],
+    ["k0", pad],
+    ["k3", "M19 16H45Q57 16 60 34Q61 50 51 51L41 40H23L13 51Q3 50 4 34Q7 16 19 16Z"],
+    ["k5", "M10 21Q14 16 19 16H44L37 21Z"],
+    ["ks", "M11 45L33 38L54 43L52 50L43 44H21L13 51Z"],
+    ["k0", dpad + C(45, 25, 4.6) + C(53, 33, 4.6) + C(38, 33, 4.6) + C(45, 41, 4.6)],
+    [coral, C(45, 25, 3.1)],
+    [sky, C(38, 33, 3.1)],
+    [gold, C(53, 33, 3.1)],
+    [iris, `${C(45, 41, 3.1)}M53 3V7H57V11H53V15H49V11H45V7H49V3Z`],
+    ["kh", "M15 23H21V30H15Z"],
   ],
   literature: [
-    ground,
-    ["k3", "M33.6 32.9C27.8 26 37.9 11.8 48 8.5Z"],
-    ["k2", "M33.6 32.9C42.4 34.6 49.9 19 48 8.5Z"],
-    ["l5", "M43.5 27.1L41.5 23.4M46.7 20.9L45 17.4M35.7 18.5L39.9 18.4", 'stroke-width="1.1"'],
-    ["l1", "M30 39L48 8.5", 'stroke-width="1.4"'],
-    ["k2", "M26.5 33.5H37.5Q38.5 33.5 38.5 34.5V39H25.5V34.5Q25.5 33.5 26.5 33.5Z"],
-    lift(
-      "M24.5 38.5H39.5C43 38.5 45 40.5 45.6 43.5L47 52.5C47.5 55.8 45.2 58.5 42 58.5H22C18.8 58.5 16.5 55.8 17 52.5L18.4 43.5C19 40.5 21 38.5 24.5 38.5Z",
-    ),
-    [
-      "k1",
-      "M24.5 38.5H39.5C43 38.5 45 40.5 45.6 43.5L47 52.5C47.5 55.8 45.2 58.5 42 58.5H22C18.8 58.5 16.5 55.8 17 52.5L18.4 43.5C19 40.5 21 38.5 24.5 38.5Z",
-    ],
-    ["k3", "M22.6 45.5H41.4L42.4 52.5H21.6Z"],
-    ["l1", "M27 49H37", 'stroke-width="1.4"'],
-    ["kh", "M20.6 42.6C21.2 41 22.2 40.4 23.4 40.4L21.6 55.6H19.6Z"],
+    ["k3", feather],
+    ["#c52f71", "M23 39Q40 30 59 3Q59 15 53 24L45 26L51 27Q42 40 23 39Z"],
+    ["k5", "M24 28Q24 22 35 16L32 22ZM42 16L54 8L41 20Z"],
+    [indigo, "M20 40L54 10L26 40Z"],
+    ["k0", pot],
+    [indigo, "M14 43H38Q32 47 35 56H10Q8 46 14 43Z"],
+    [amber, "M12 37H40V42H12Z"],
+    [gold, `M12 37H31V40H12Z${sparkle(26, 51, 7)}`],
+    ["kw", "M11 53Q10 45 17 45Q13 48 14 53Z"],
+    [gold, sparkle(11, 21, 6) + sparkle(54, 41, 4)],
   ],
   nature: [
-    ground,
-    [
-      "k3",
-      both(
-        (x) =>
-          `M${x(2)} 30C${x(6)} 16 ${x(18)} 8 ${x(25)} 11C${x(30)} 13 ${x(28)} 24 ${x(22)} 29C${x(16)} 33 ${x(8)} 33 ${x(2)} 30Z`,
-      ),
-    ],
-    [
-      "k2",
-      both(
-        (x) =>
-          `M${x(2)} 33C${x(10)} 33 ${x(19)} 36 ${x(20)} 44C${x(21)} 51 ${x(14)} 56 ${x(9)} 54C${x(4)} 52 ${x(2)} 44 ${x(2)} 33Z`,
-      ),
-    ],
-    ["kh", both((x) => `M${x(4)} 28C${x(8)} 18 ${x(16)} 12 ${x(22)} 13C${x(15)} 16 ${x(9)} 21 ${x(6)} 29Z`)],
-    ["k5", both((x) => C(x(19), 18.5, 3.3) + C(x(12), 44, 2.5))],
-    ["k4", both((x) => C(x(24.5), 15, 1.4) + C(x(9), 25, 1.6))],
-    ["k0", E(32, 32, 2.4, 15.5) + C(32, 15, 3.1)],
-    ["l0", "M31 12.5C29 7.5 26 5.5 22.5 5.5M33 12.5C35 7.5 38 5.5 41.5 5.5", 'stroke-width="1.4"'],
-    ["k0", C(22.5, 5.5, 1.5) + C(41.5, 5.5, 1.5)],
+    ...pair("k0", tail + wing),
+    ...pair("k3", "M29 31Q6 35 5 12Q18 9 29 31ZM28 35Q20 57 14 45Q10 34 28 35Z"),
+    ...pair(teal, "M29 31Q12 30 8 16L16 19L16 16ZM28 35L17 39L20 46Z"),
+    ...pair(mint, "M27 29Q15 26 12 20ZM27 25L14 13Q21 15 27 25Z"),
+    ...pair(gold, C(18, 42, 4) + C(9, 15, 2.6)),
+    ...pair("k0", C(18, 42, 2.1)),
+    ...pair("kw", C(9, 23, 1.3) + C(14, 28, 1.6) + C(17, 41, 1)),
+    stroke("l0", 2, feelers),
+    ["k0", body + C(23, 7, 2.2) + C(41, 7, 2.2)],
+    ["kh", E(31, 29, 1, 6)],
   ],
-  // „Микс“, every chapter at once: the game's own rosette, four answers and one of them right, the lightest.
+  // All topics in one rosette, retaining the golden upper left petal.
   mix: [
-    ground,
-    ...petals.map((turn, i): Layer => [i === 3 ? "k2" : "k1", petal, `transform="translate(12 12) scale(.4) ${turn}"`]),
+    ...rosette(0.48, 8),
+    ...petals.map((turn): Layer => ["ks", facet, `transform="translate(8 8) scale(.48) ${turn}"`]),
+    [gold, sparkle(32, 9, 5) + sparkle(55, 32, 3)],
+    [indigo, sparkle(10, 32, 4) + sparkle(32, 54, 3)],
   ],
 };
 
-// At 12–24px the fine details disappear. Give the same objects broader silhouettes, fewer
-// highlights and wider gaps. The rosette already consists of just four petals.
+// At 12–24px the outline and one identifying detail carry the whole drawing.
 const smallChapters: Record<string, Layer[]> = {
   general: [
-    ["k3", "M22 46C22 39 12 35 12 23A20 20 0 0 1 52 23C52 35 42 39 42 46Z"],
-    ["k5", C(27, 19, 8)],
-    ["l1", "M32 46V33L25 26M32 33L39 26", 'stroke-width="5"'],
-    ["k1", "M21 48H43V55H38Q32 66 26 55H21Z"],
+    ["k3", bulb],
+    ["kw", sparkle(32, 23, 14)],
+    ["k0", "M20 46H44V55H39Q32 67 25 55H20Z"],
   ],
   science: [
-    ["k4", "M24 10H40V24L54 48Q60 58 47 58H17Q4 58 10 48L24 24Z"],
-    ["k2", "M18 34H46L54 48Q60 58 47 58H17Q4 58 10 48Z"],
-    ["kw", C(25, 45, 4)],
-    ["k1", "M20 5H44V13H20Z"],
+    [sky, flask],
+    ["k1", `${brew}M19 4H45V14H19Z`],
+    [mint, C(23, 44, 5)],
+    [coral, C(53, 19, 5)],
   ],
   history: [
-    ["l1", both((x) => `M${x(6)} 15Q${x(29)} 10 ${x(15)} 29`), 'stroke-width="5"'],
-    ["k3", "M25 9H39V17C39 21 50 22 50 34Q50 45 38 55H26Q14 45 14 34C14 22 25 21 25 17Z"],
-    ["k1", "M21 4H43V11H21ZM14 30H50V38H14ZM24 54H40L43 60H21Z"],
+    stroke("l0", 6, handles),
+    ["k3", vase],
+    ["k0", "M19 4H45V12H19ZM13 27H51V40H13ZM24 53H40L45 60H19Z"],
+    [gold, C(32, 33, 5)],
   ],
   geography: [
-    ["l1", "M32 12V6A24 24 0 0 1 32 54V47M32 54V58M21 59H43", 'stroke-width="5"'],
-    ["k3", C(28, 30, 20)],
-    ["k1", "M13 24Q18 12 28 15L31 26L23 31L20 41Q10 35 13 24ZM32 35L44 30Q44 41 34 45Z"],
+    [amber, "M38 1A28 28 0 0 1 18 53L21 46A21 21 0 0 0 35 8Z"],
+    ["k3", C(28, 27, 22)],
+    ["#a6ef47", coast],
+    ["k0", "M28 52H36V56H46V62H17V56H28Z"],
   ],
   movies: [
-    ["k1", "M7 17L54 6L57 17L19 26H57V51Q57 56 52 56H12Q7 56 7 51Z"],
-    ["k5", "M18 14.5L26 12.5L23 25L15 27ZM36 10L44 8.5L41 21L33 23Z"],
-    ["kw", "M26 32L43 41L26 50Z"],
+    [indigo, clap + arm],
+    ["k4", stripes],
+    [gold, "M24 30L46 42L24 54Z"],
   ],
   music: [
-    ["k0", C(26, 27, 22)],
-    ["k3", C(26, 27, 9)],
-    ["k5", C(26, 27, 3)],
-    ["k3", "M35 29L59 23V47H53V33L41 36V54H35Z"],
-    ["k3", E(33, 54, 8, 6) + E(51, 47, 8, 6)],
+    ["k0", C(26, 27, 23)],
+    [coral, C(26, 27, 10)],
+    [iris, "M29 27L61 18V49H53V32L37 37V55H29Z"],
+    [iris, notes],
   ],
-  sports: [
-    ["k5", C(32, 32, 26)],
-    ["k1", "M32 21L43 29L39 42H25L21 29Z"],
-    ...[0, 72, 144, 216, 288].map(
-      (deg): Layer => ["k1", "M22 8Q32 4 42 8L40 13L32 17L24 13Z", `transform="rotate(${deg} 32 32)"`],
-    ),
-  ],
+  sports: [["k3", "M1 22L37 12V50L2 60L12 45L1 47L13 31Z"], ...football(true)],
   technology: [
-    ["k3", "M17 14H47Q57 14 59 29L61 43Q61 56 49 52L40 43H24L15 52Q3 56 3 43L5 29Q7 14 17 14Z"],
-    ["k1", "M15 22H21V28H27V34H21V40H15V34H9V28H15Z"],
-    ["k1", C(42, 27, 4.5) + C(50, 35, 4.5)],
+    ["k3", pad],
+    ["k0", dpad + C(42, 27, 5) + C(52, 37, 5)],
   ],
   literature: [
-    ["k2", "M27 39C31 16 41 8 55 5Q54 30 36 32L33 39Z"],
-    ["l5", "M35 28L46 16", 'stroke-width="4"'],
-    ["k1", "M21 34H43V40Q50 40 50 55Q50 59 46 59H18Q14 59 14 55Q14 40 21 40Z"],
-    ["k4", "M22 46H42V53H22Z"],
+    ["#e23888", feather],
+    ["kw", "M29 33L47 15L38 30Z"],
+    [indigo, pot],
+    [gold, "M18 45H34V53H18Z"],
   ],
   nature: [
-    ["k3", both((x) => `M32 32Q${x(14)} 5 ${x(27)} 12Q${x(33)} 32 32 36Z`)],
-    ["k2", both((x) => `M32 34Q${x(27)} 29 ${x(20)} 49Q${x(7)} 63 32 34Z`)],
-    ["k5", both((x) => C(x(18), 21, 4))],
-    ["l0", "M32 25L23 9M32 25L41 9", 'stroke-width="4"'],
-    ["k0", E(32, 34, 3.8, 16)],
+    ...pair(teal, wing + tail),
+    ...pair(mint, C(14, 22, 6)),
+    ...pair(gold, C(19, 41, 5)),
+    stroke("l0", 4, feelers),
+    ["k0", body],
   ],
+  mix: rosette(0.56, 4),
 };
 
 const draw = (layers: Layer[]) =>
-  layers.map(([ink, d, attrs]) => `<path class="${ink}" d="${d}"${attrs ? ` ${attrs}` : ""}/>`).join("");
+  layers
+    .map(
+      ([ink, d, attrs]) =>
+        `<path ${ink.startsWith("#") ? "fill" : "class"}="${ink}" d="${d}"${attrs ? ` ${attrs}` : ""}/>`,
+    )
+    .join("");
 
 /** Every picture's paths, by its id: an avatar's shape ("fox") or "chapter-<id>". */
 export const pictures: Record<string, string> = {
@@ -814,5 +822,5 @@ export const pictures: Record<string, string> = {
 };
 
 export const smallPictures: Record<string, string> = Object.fromEntries(
-  Object.entries(smallChapters).map(([id, layers]) => [`chapter-${id}`, draw([ground, ...layers])]),
+  Object.entries(smallChapters).map(([id, layers]) => [`chapter-${id}`, draw(layers)]),
 );

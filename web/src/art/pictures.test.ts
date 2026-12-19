@@ -60,11 +60,17 @@ test("every avatar is drawn and named, and the choice offers no other", () => {
 
 test("each chapter has a simpler drawing for small tiles and seals", () => {
   for (const [id, full] of Object.entries(pictures)) {
-    if (!id.startsWith("chapter-") || id === "chapter-mix") continue;
+    if (!id.startsWith("chapter-")) continue;
     const small = smallPictures[id] ?? assert.fail(`missing small drawing for ${id}`);
     assert.match(small, /<path/, id);
     assert.ok(small.length < full.length, id);
   }
+});
+
+test("the link preview includes the same book that appears beside the date", () => {
+  const drawing = read("marketing/cover-art.svg").match(/<g\b[\s\S]*<\/g>/)?.[0];
+  assert.ok(drawing);
+  assert.ok(read("marketing/site.svg").includes(drawing), "update the book in marketing/site.svg and export site.png");
 });
 
 // The server draws a shared day's card (internal/card) in Go, from the chapters' glyphs as pictures.ts draws them:

@@ -210,19 +210,20 @@ export function seal(chapter: string, rank: number, size = 32, cls = ""): SVGSVG
     if (p.width) path.setAttribute("stroke-width", String(p.width));
     svg.append(path);
   }
-  const art = picture(`chapter-${chapter}`, `ch-${chapter}`, (size * glyphBox.size) / 48);
-  art.setAttribute("x", String(glyphBox.x));
-  art.setAttribute("y", String(glyphBox.y));
-  art.setAttribute("width", String(glyphBox.size));
-  art.setAttribute("height", String(glyphBox.size));
+  const box = glyphBox(rank);
+  const art = picture(`chapter-${chapter}`, `ch-${chapter}`, (size * box.size) / 48);
+  art.setAttribute("x", String(box.x));
+  art.setAttribute("y", String(box.y));
+  art.setAttribute("width", String(box.size));
+  art.setAttribute("height", String(box.size));
   svg.append(art);
   // Летопис · 2 and on: its number on a tab at the corner, where it can be read.
   if (rank >= 7 && size >= 32) {
     const tab = document.createElementNS(svgNS, "rect");
-    for (const [k, v] of Object.entries({ x: 29, y: 30, width: 18, height: 14, rx: 4, class: "seal-tab" }))
+    for (const [k, v] of Object.entries({ x: 29, y: 32, width: 18, height: 15, rx: 4, class: "seal-tab" }))
       tab.setAttribute(k, String(v));
     const n = document.createElementNS(svgNS, "text");
-    for (const [k, v] of Object.entries({ x: 38, y: 41, "text-anchor": "middle", class: "seal-n" }))
+    for (const [k, v] of Object.entries({ x: 38, y: 44, "text-anchor": "middle", class: "seal-n" }))
       n.setAttribute(k, String(v));
     n.textContent = String(rank - 5);
     svg.append(tab, n);

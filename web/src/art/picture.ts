@@ -17,3 +17,24 @@ export function picture(id: string, cls = "", width?: number): SVGSVGElement {
   else svg.innerHTML = `<g class="pic-full">${full}</g><g class="pic-small">${small}</g>`;
   return svg;
 }
+
+/** On a sheet of its own colour, cut the illustration out with a white edge. Stroke a copy of the
+ * silhouette underneath so the glints, markings and seams inside keep their original widths. */
+export function sticker(chapter: string): SVGSVGElement {
+  const svg = picture(`chapter-${chapter}`, `sticker ch-${chapter}`, 64);
+  const rim = document.createElementNS(svgNS, "g");
+  rim.setAttribute("stroke", "white");
+  rim.setAttribute("stroke-linejoin", "round");
+  rim.setAttribute("stroke-linecap", "round");
+  for (const path of svg.querySelectorAll("path:not(.kh, .ks)")) {
+    const edge = path.cloneNode() as SVGPathElement;
+    const line = path.classList[0]?.startsWith("l");
+    const width = line ? Number(path.getAttribute("stroke-width") ?? 2) : 0;
+    edge.removeAttribute("class");
+    edge.setAttribute("stroke-width", String(width + 4.5));
+    edge.setAttribute("fill", line ? "none" : "white");
+    rim.append(edge);
+  }
+  svg.prepend(rim);
+  return svg;
+}

@@ -344,7 +344,7 @@ export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 
           fill: "backwards",
         }),
       );
-    for (const [k, petal] of [...hero.querySelectorAll(".perfect-mark path")].entries())
+    for (const [k, petal] of [...hero.querySelectorAll(".perfect-mark .petal")].entries())
       moving.push(
         petal.animate(
           [

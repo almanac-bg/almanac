@@ -154,6 +154,30 @@ func TestChaptersAreTheClients(t *testing.T) {
 	}
 }
 
+func TestGlyphAccents(t *testing.T) {
+	raw := `{"a":"<path fill=\"#ffbd23\" d=\"M0 0H32V64H0Z\"/><path class=\"k3\" d=\"M32 0H64V64H32Z\"/>"}`
+	layers, err := readGlyphs([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The lamp's glass follows the colour of the tile. The gold spark stays gold.
+	for _, tone := range []color.RGBA{vivid["general"], deep["general"]} {
+		img := image.NewRGBA(image.Rect(0, 0, 64, 64))
+		paint(img, layers["a"], inks(tone, false), 0, 0, 64, 1)
+		if img.RGBAAt(10, 32) != hex(0xffbd23) || img.RGBAAt(54, 32) != tone {
+			t.Errorf("accent or chapter colour lost on %v", tone)
+		}
+	}
+	for _, broken := range []string{"#f00", "ffbd23", "#ffbdzz", "#ffbd2300"} {
+		if _, err := readGlyphs([]byte(strings.Replace(raw, "#ffbd23", broken, 1))); err == nil {
+			t.Errorf("accepted invalid fill %q", broken)
+		}
+	}
+	if _, err := readGlyphs([]byte(strings.Replace(raw, "k3", "k7", 1))); err == nil {
+		t.Error("accepted an unknown ink")
+	}
+}
+
 // A glyph is drawn as the browser draws its SVG: a circle's arcs come round to a circle, a rotation turns about its
 // centre, a stroke is as wide as it says.
 func TestGlyphPaths(t *testing.T) {

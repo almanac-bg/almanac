@@ -17,7 +17,7 @@ import (
 )
 
 // The chapters' glyphs, as the client draws them (web/src/art/pictures.ts): each a list of SVG paths on a 64 × 64
-// grid, its ink a class (k0–k5 and kw, ks, kh, kt filled; l0–l5 the same inks as strokes), now and then a transform
+// grid, its ink a class (k0–k5 and kw, ks, kh filled; l0–l5 as strokes) or a fixed #rrggbb accent, sometimes a transform
 // and a stroke's width. glyphs.json is pictures.ts's, written by the client's tests and held equal there
 // (web/src/art/pictures.test.ts), so the art is drawn in one place. Here they're read once into polygons, and painted
 // with x/image/vector: curves and arcs flattened to lines, a stroke as a band of quads with round ends and joins.
@@ -29,6 +29,7 @@ var glyphsJSON []byte
 // (0: a fill).
 type layer struct {
 	ink    string
+	accent color.Color
 	width  float64
 	lines  [][]pt
 	closed []bool
@@ -45,6 +46,7 @@ func readGlyphs(b []byte) (map[string][]layer, error) {
 		return nil, err
 	}
 	out := map[string][]layer{}
+	palette := inks(vivid["mix"], false)
 	for id, svg := range raw {
 		for _, m := range pathTag.FindAllStringSubmatch(svg, -1) {
 			attrs := map[string]string{}
@@ -52,6 +54,15 @@ func readGlyphs(b []byte) (map[string][]layer, error) {
 				attrs[a[1]] = a[2]
 			}
 			l := layer{ink: attrs["class"]}
+			if fill, ok := attrs["fill"]; ok {
+				rgb, err := strconv.ParseUint(strings.TrimPrefix(fill, "#"), 16, 24)
+				if err != nil || len(fill) != 7 || fill[0] != '#' || l.ink != "" {
+					return nil, fmt.Errorf("card: glyph %s: invalid accent %q", id, fill)
+				}
+				l.accent = hex(uint32(rgb))
+			} else if palette[l.ink] == nil {
+				return nil, fmt.Errorf("card: glyph %s: unknown ink %q", id, l.ink)
+			}
 			if strings.HasPrefix(l.ink, "l") {
 				l.width = 2
 				if w, err := strconv.ParseFloat(attrs["stroke-width"], 64); err == nil {
@@ -99,7 +110,6 @@ func inks(tone color.RGBA, onInk bool) map[string]color.Color {
 		"kw": white,
 		"ks": alpha(night, 0.2),
 		"kh": alpha(white, 0.32),
-		"kt": alpha(tone, 0.26),
 	}
 	for i := range 6 {
 		k[fmt.Sprintf("l%d", i)] = k[fmt.Sprintf("k%d", i)]
@@ -119,24 +129,18 @@ func alpha(c color.RGBA, a float64) color.RGBA {
 	return color.RGBA{m(c.R), m(c.G), m(c.B), m(0xff)}
 }
 
-// glyph paints a chapter's glyph size across at (x, y), without its round ground (kt).
+// glyph paints a chapter's glyph size across at (x, y).
 // A miss on the card's ink is faded as a whole, not each shape apart.
 func glyph(dst draw.Image, chapter string, tone color.RGBA, x, y, size float64, onInk bool) error {
 	all, err := glyphs()
 	if err != nil {
 		return err
 	}
-	var drawn []layer
-	for _, l := range all[chapter] {
-		if l.ink != "kt" {
-			drawn = append(drawn, l)
-		}
-	}
 	a := 1.0
 	if onInk {
 		a = 0.83
 	}
-	paint(dst, drawn, inks(tone, onInk), x, y, size, a)
+	paint(dst, all[chapter], inks(tone, onInk), x, y, size, a)
 	return nil
 }
 
@@ -169,7 +173,11 @@ func paint(dst draw.Image, layers []layer, ink map[string]color.Color, x, y, siz
 				band(z, scaled, l.closed[i], l.width*k, true)
 			}
 		}
-		z.Draw(own, own.Bounds(), image.NewUniform(ink[l.ink]), image.Point{})
+		c := l.accent
+		if c == nil {
+			c = ink[l.ink]
+		}
+		z.Draw(own, own.Bounds(), image.NewUniform(c), image.Point{})
 	}
 	draw.DrawMask(dst, r, own, image.Point{}, image.NewUniform(color.Alpha{uint8(math.Round(a * 255))}),
 		image.Point{}, draw.Over)
