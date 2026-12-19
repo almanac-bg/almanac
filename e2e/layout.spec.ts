@@ -122,7 +122,11 @@ async function settled(page: Page): Promise<void> {
   await page.waitForFunction(
     () =>
       document.fonts.status === "loaded" &&
-      [...document.querySelectorAll<HTMLImageElement>("article.question img")].every((i) => i.complete) &&
+      // A cached picture can be complete before the first frame sizes it above the answers (questions.ts).
+      [...document.querySelectorAll<HTMLImageElement>("article.question img")].every(
+        (i) =>
+          i.complete && (!i.matches(".run-question:not(.answered) > .picture") || i.style.getPropertyValue("--fit")),
+      ) &&
       !document.getAnimations().some((a) => {
         const end = Number(a.effect?.getComputedTiming().endTime ?? 0);
         return a.playState === "running" && end < 2500;
