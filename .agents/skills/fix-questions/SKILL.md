@@ -25,13 +25,14 @@ would be, all or nothing.
 ## The models
 
 As `/new-questions`, pinned per role in `.agents/runner/lineup.mjs`: fixers Claude Opus 5.5 (the writer role),
-checkers Claude Fable 5.2 (effort high), blind answerers GPT-6.3-Astra. If a run stops because a model isn't
+checkers Claude Fable 5.2 (effort high), blind answerers Claude Sonnet 5.5 (GPT-6.3-Astra only when the owner asks for
+the `mixed` lineup). If a run stops because a model isn't
 available, tell the owner; never run on a weaker model.
 
 ## The blind pass
 
 Once in a while (after a big pass, or when the owner asks), the whole bank is answered without its key by a third
-model (GPT-6.3-Astra, the blind role in `lineup.mjs`), and what it was sure of and the key says otherwise is judged like
+model (the blind role in `lineup.mjs`: Claude Sonnet 5.5, or GPT-6.3-Astra in `mixed`), and what it was sure of and the key says otherwise is judged like
 any rule:
 
 1. `python3 -I <skill>/blind.py sheets <bank> <work>` (300 questions a sheet, pictures copied beside them).

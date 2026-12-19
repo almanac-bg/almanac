@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Runs a skill's pipeline of agents (/new-questions' batch.js, /fix-questions' fix.js, blind.js, sample.js) from any
 // coding agent: each agent is a process of its own, `claude -p` or `codex exec`, on the model its role has in
-// lineup.mjs, whichever agent started the run. Claude Code and Codex run it the same way.
+// lineup.mjs, whichever agent started the run. Claude Code and Codex run it the same way. The lineup is `claude`
+// (Claude only) unless ALMANAC_LINEUP names another (`mixed`: the blind answerer on an OpenAI model, in Codex).
 //
 //   node run.mjs <script.js> --args <args.json> --run <dir> [--parallel 12] [--hours 4] [--detach]
 //       runs the script's stages; run again with the same --run to resume: an agent whose result is kept (the same
@@ -26,7 +27,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { LINEUP } from "./lineup.mjs";
+import { LINEUP, LINEUP_NAME } from "./lineup.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 // The Claude agents' permission mode: auto lets an agent run its scripts and read pages without asking anyone, and
@@ -105,7 +106,7 @@ async function main(script) {
 
   const run = new Run(dir, args, meta, Number(opt("parallel", 12)), Number(opt("hours", 4)));
   for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => run.abort(`stopped by ${sig}`));
-  run.log(`${meta.name}: ${roles.map((r) => `${r} ${LINEUP[r].name}`).join(", ")}`);
+  run.log(`${meta.name}, lineup ${LINEUP_NAME}: ${roles.map((r) => `${r} ${LINEUP[r].name}`).join(", ")}`);
 
   let result;
   const bad = await run.preflight(roles);
@@ -561,7 +562,7 @@ async function check() {
   const bad = await run.preflight(Object.keys(LINEUP));
   fs.rmSync(dir, { recursive: true, force: true });
   if (bad) die(bad);
-  console.log(Object.entries(LINEUP).map(([r, s]) => `${r}: ${s.name} answers`).join("\n"));
+  console.log(`lineup ${LINEUP_NAME}\n${Object.entries(LINEUP).map(([r, s]) => `${r}: ${s.name} answers`).join("\n")}`);
 }
 
 // ---- the command (last: the classes and helpers above are defined by now) ----
