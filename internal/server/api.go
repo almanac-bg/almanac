@@ -33,9 +33,7 @@ var (
 	errNotFound   = &apiError{http.StatusNotFound, "not_found", "Не намираме това, което търсиш."}
 	errBadRequest = &apiError{http.StatusBadRequest, "bad_request", "Нещо се обърка. Опитай пак."}
 	errSignedOut  = &apiError{http.StatusUnauthorized, "signed_out", "Първо влез в профила си."}
-	// The Арена is for players with a profile (arenaUser).
-	errArenaProfile = &apiError{http.StatusForbidden, "profile_needed", "Влез в профила си, за да играеш в Арената."}
-	errTooMany      = &apiError{http.StatusTooManyRequests, "too_many", "Твърде много опити. Опитай пак малко по-късно."}
+	errTooMany    = &apiError{http.StatusTooManyRequests, "too_many", "Твърде много опити. Опитай пак малко по-късно."}
 )
 
 // playerErrors are the errors a player may cause, as the API answers them.
@@ -63,18 +61,6 @@ var playerErrors = map[error]*apiError{
 	play.ErrManyRequests: {http.StatusConflict, "many_requests", "Твърде много покани чакат отговор. Опитай пак по-късно."},
 	play.ErrManyWaiting: {http.StatusConflict, "many_waiting",
 		"Твърде много покани вече чакат отговор от този човек. Опитай пак по-късно."},
-	play.ErrNoMatch:        {http.StatusNotFound, "no_match", "Няма такъв мач."},
-	play.ErrMatchOver:      {http.StatusGone, "match_over", "Този мач вече свърши за теб."},
-	play.ErrArenaStep:      {http.StatusConflict, "not_now", "Този въпрос вече мина."},
-	play.ErrTooEarly:       {http.StatusConflict, "too_early", "Времето за отговор още не е изтекло."},
-	play.ErrAnswered:       {http.StatusConflict, "answered", "Вече отговори на този въпрос."},
-	play.ErrArenaOut:       {http.StatusConflict, "out", "Вече не си в мача."},
-	play.ErrArenaStillIn:   {http.StatusConflict, "still_in", "Още си в мача."},
-	play.ErrJoker:          {http.StatusConflict, "joker", "Жокерът не може да се използва сега."},
-	play.ErrNotAlone:       {http.StatusConflict, "not_alone", "В стаята има и други играчи."},
-	play.ErrBehind:         {http.StatusConflict, "behind", "Мачът продължи без теб."},
-	play.ErrFaceTaken:      {http.StatusConflict, "face_taken", "Друг играч вече използва това лице."},
-	play.ErrNoFace:         {http.StatusBadRequest, "no_face", "Няма такова лице."},
 	account.ErrBadEmail:    {http.StatusBadRequest, "bad_email", "Провери дали имейл адресът е изписан правилно."},
 	account.ErrTooSoon:     {http.StatusTooManyRequests, "too_soon", "Току-що ти пратихме код. Провери пощата си."},
 	account.ErrBadCode:     {http.StatusBadRequest, "bad_code", "Грешен код."},

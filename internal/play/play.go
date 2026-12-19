@@ -1,6 +1,5 @@
 // Package play is the game: runs through a set of questions (the day's, a chapter's: chapters.go, a duel's), one
-// question at a time, against the server's clock; duels, kept as runs; friends; and the Арена, matches of twenty apart
-// from the rest (arena.go).
+// question at a time, against the server's clock; duels, kept as runs; and friends.
 //
 // A question's time runs only while it's shown: Show starts it, Answer stops it. How long it is is the server's
 // (Limit): by how much the question gives to read, at a slow reader's pace, never under its kind's floor; an answer the
@@ -22,8 +21,7 @@
 //
 // No game deals a player again what they've played, in any game, while the bank has questions they haven't: a
 // chapter's, a duel's are drawn for all their players, those none of them has seen first, then those the fewest have
-// (choose, seenAmong); the Арена's questions are drawn so too, and what it served a player counts as played (seenBy). One
-// repeats by design: the day (the same ten for everyone). TestNothingPlayedAgain holds it, for
+// (choose, seenAmong; seenBy). One repeats by design: the day (the same ten for everyone). TestNothingPlayedAgain holds it, for
 // every way a game starts.
 //
 // A guest who signs in to their account brings everything along (Merge), and a player who goes leaves others'
