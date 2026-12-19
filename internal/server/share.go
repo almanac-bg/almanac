@@ -53,8 +53,7 @@ const standIn = "X-Stand-In"
 
 // sitePicture serves the cover for the site and as a stand-in past the card budget.
 func (s *Server) sitePicture(w http.ResponseWriter, r *http.Request) {
-	// Its address names no version, but it changes only with a release that redraws it, and a day late is harmless:
-	// previewers ask for it with every link to the site.
+	// Previewers request this on every link. A new release gives the cover a fresh address in the page.
 	if w.Header().Get("Cache-Control") == "" {
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 	}
@@ -91,11 +90,14 @@ func (s *Server) sharedOf(r *http.Request) (play.Share, bool) {
 	return sh, err == nil
 }
 
-// cardOf is where a shared day's card is, as the release that draws it names it: a card is kept a week wherever it's
-// cached (the browser, Cloudflare, the apps' previews), so a release that draws cards anew asks for them under a new
-// address (?v=, which the card's handler ignores: game/share.ts, cardPath, the same) and no old drawing is shared.
+// cardOf is where a shared day's card is (game/share.ts, cardPath, the same).
 func cardOf(sh play.Share, version string) string {
-	p := fmt.Sprintf("/card/%d-%s-%d.png", sh.Issue, sh.Shape, sh.Points)
+	return versionedImage(fmt.Sprintf("/card/%d-%s-%d.png", sh.Issue, sh.Shape, sh.Points), version)
+}
+
+// The cover is cached for a day and the cards for a week. Give previewers a new image address on each
+// release so a new drawing is shared straight away. Previous links still work as both handlers ignore ?v=.
+func versionedImage(p, version string) string {
 	if version != "" {
 		p += "?v=" + url.QueryEscape(version)
 	}

@@ -173,17 +173,19 @@ func TestSharingTheDay(t *testing.T) {
 	if status != 200 || hdr.Get(standIn) != "" || !strings.HasPrefix(hdr.Get("Cache-Control"), "public") {
 		t.Fatalf("a card drawn already, past the budget: %d %v", status, hdr)
 	}
-	// The site's own picture, what a link to any other page shows.
-	res, err = http.Get(g.url + "/og.png")
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, _ = io.ReadAll(res.Body)
-	res.Body.Close()
-	img, err = png.Decode(bytes.NewReader(b))
-	if res.StatusCode != 200 || err != nil || img.Bounds().Dx() != 1200 || img.Bounds().Dy() != 630 ||
-		res.Header.Get("Cache-Control") != "public, max-age=86400" {
-		t.Fatalf("the site's picture: %d %v %v", res.StatusCode, err, res.Header)
+	// The site's own picture, at its current address and the one in older links.
+	for _, path := range []string{"/og.png?v=test", "/og.png"} {
+		res, err := http.Get(g.url + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		img, err := png.Decode(bytes.NewReader(b))
+		if res.StatusCode != 200 || err != nil || img.Bounds().Dx() != 1200 || img.Bounds().Dy() != 630 ||
+			res.Header.Get("Cache-Control") != "public, max-age=86400" {
+			t.Fatalf("the site's picture at %s: %d %v %v", path, res.StatusCode, err, res.Header)
+		}
 	}
 
 	// A link that isn't: another code, or the code with another issue.
