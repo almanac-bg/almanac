@@ -12,7 +12,7 @@
 # healthy isn't tried again (it would fail the same way, cutting play twice each merge), and if it never came up after
 # it began to migrate, neither is a release that brings that migration unchanged (deploy/deploy.sh): the runs stay red
 # until a release goes out that changes what failed (or someone deploys one by hand), and a session is told as it
-# starts (.claude/hooks/main-red.sh).
+# starts (.agents/hooks/main-red.sh).
 #
 # A release is published only once main, as merged, passes the server's checks (vet, tests) and the client's (types,
 # lint, unit tests): each pull request passed them on its own base, but two that pass apart can break together, and the

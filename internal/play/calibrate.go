@@ -26,7 +26,7 @@ import (
 // CalibrateFrom is how many answers a question needs before its answers say how hard it is.
 const CalibrateFrom = 30
 
-// Knowledge bands: what players knew, above chance, for each difficulty (the rubric in .claude/skills/questions).
+// Knowledge bands: what players knew, above chance, for each difficulty (the rubric in .agents/skills/questions).
 const (
 	EasyFrom   = 0.65 // most players know it
 	MediumFrom = 0.35 // about half do

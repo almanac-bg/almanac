@@ -1,7 +1,8 @@
 #!/bin/bash
 # Formatting the way CI checks it (gofmt for Go, Biome for the client), so that no session's pull request fails on it.
 #
-#   format.sh edit    after an Edit or Write: formats that file (the hook's JSON on stdin names it)
+#   format.sh edit    after an edit (Claude Code's Edit or Write, Codex's apply_patch): formats the files it changed
+#                     (the hook's JSON on stdin names them)
 #   format.sh commit  before a command with a git commit in it: refuses a message that skips CI; formats the files
 #                     the commit takes (staged, named in the command, or every changed one with -a), and if any
 #                     changed, stops the commit to add them; stops it too while Biome finds anything to warn of in
@@ -10,6 +11,8 @@
 # Sessions write files with tools and scripts, never through an editor that formats on save: this is that editor.
 # Only the commit's own files, in the checkout it runs in (a worktree's, not the shared one): several sessions share
 # the machine, and one's untracked file is never another's to format or to be stopped by (the audit, 2026-11-24).
+#
+# Every agent runs it the same: Claude Code from .claude/settings.json, Codex from .codex/hooks.json.
 set -u
 input=$(cat)
 
@@ -43,14 +46,23 @@ top() {
 
 case "${1:-}" in
 edit)
-	f=$(jq -r '.tool_input.file_path // .tool_response.filePath // empty' <<<"$input")
-	[ -n "$f" ] && cd "$(dirname "$f")" 2>/dev/null || exit 0
-	top
-	fmt "${f#"$PWD"/}" >/dev/null
+	# Claude Code names the file (tool_input.file_path); Codex's apply_patch gives the patch, whose "*** Add File:",
+	# "*** Update File:" and "*** Move to:" lines name the files, relative to the session's folder (cwd).
+	files=$(jq -r '
+		(.tool_input.file_path // .tool_response.filePath // empty),
+		([.tool_input | .. | strings] | join("\n") | split("\n")[]
+			| capture("^\\*\\*\\* (Add File|Update File|Move to): (?<p>.+)$")? | .p)' <<<"$input" 2>/dev/null)
+	dir=$(jq -r '.cwd // empty' <<<"$input")
+	while IFS= read -r f; do
+		[ -n "$f" ] || continue
+		[[ "$f" == /* ]] || f="${dir:-$PWD}/$f"
+		(cd "$(dirname "$f")" 2>/dev/null && top && fmt "${f#"$PWD"/}" >/dev/null)
+	done <<<"$files"
 	exit 0
 	;;
 commit)
-	cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
+	# The command is a string (Claude Code's Bash) or, in Codex, may come as argv: ["bash", "-lc", "git commit …"].
+	cmd=$(jq -r '(.tool_input.command // .tool_input.cmd // empty) | if type == "array" then join(" ") else . end' <<<"$input")
 	# Only a command that commits: the hook's filter lets others through.
 	grep -qE '(^|[;&|(]|\s)git(\s+-C\s+\S+)?\s+commit\b' <<<"$cmd" || exit 0
 	# A skip marker in a commit's message skips every check of the push, the one that would refuse it too.

@@ -9,7 +9,7 @@ never edit it), `<work>` (this pass's folder) and your chunk's name.
 
 ## Read first
 
-1. `<repo>/.claude/skills/questions/SKILL.md`: the rules for every question, fact, `day` line and picture, the
+1. `<repo>/.agents/skills/questions/SKILL.md`: the rules for every question, fact, `day` line and picture, the
    difficulty rubric, the format, the Bulgarian style, how to change a question (in place, or retire and replace).
 2. Your chunk: `<work>/chunks/<chunk>.json`: `category`, `ids` (the free ids for any replacement you write, in order),
    and `items`: each a question `id` with its `problems` (what `bank lint` says, by rule) and `judge` (rules that code
@@ -121,7 +121,7 @@ What the rules ask (the questions skill has the details):
 - **judge: easy-picture** (an easy choice with a picture, the day's second place): the picture must be the question
   (a place, a face, a species, a work, something people confuse), never "name this everyday object", and a quarter of
   Bulgarian adults still miss it. If it's trivial, replace it with a good one in the same cell; pictures as in
-  `<repo>/.claude/skills/new-questions/WRITE.md` (Commons, licences, cwebp, sizes), into
+  `<repo>/.agents/skills/new-questions/WRITE.md` (Commons, licences, cwebp, sizes), into
   `<work>/fix/<chunk>/images/`. A photograph of a thing (a sculpture, an egg, a tablet) needs a free licence for the
   photograph itself: PD-old covers the work, not someone's photo of it (a museum's CC0 does). Grep the bank's `image`
   sources and alt texts first: the same picture, or the same subject, must not be in another question.
@@ -149,7 +149,7 @@ What the rules ask (the questions skill has the details):
   (a hedge the source has, a side detail dropped, another fact), sourced. Read its `bank related` list too: a fact
   that tells another's answer or another's fact is fixed here as well.
 - **judge: clues** („Подсказки“, back in the game since 2026-12-11 after the passes of their time skipped them):
-  check the whole question as a new one is checked (`<repo>/.claude/skills/new-questions/VERIFY.md`, "Check every
+  check the whole question as a new one is checked (`<repo>/.agents/skills/new-questions/VERIFY.md`, "Check every
   question"): the answer right under every source and no option also right; **each clue true of the answer only** (no
   wrong option fits it as well as the answer), none naming the answer or giving it away by a word from it, from the
   hardest to the easiest, the first for an expert and the last enough for most who know the subject; the wrong options
@@ -208,7 +208,7 @@ fixes that passed `bank add -check`:
   not a fault. Read that question against everything you add, and say in your notes that you did.
 - **a replacement written less carefully than a new question:** the answer the only option of its form (the one
   woman's name, for a women's cup), a name transliterated instead of taken from a Bulgarian source. A new question
-  is held to all of `<repo>/.claude/skills/new-questions/WRITE.md`.
+  is held to all of `<repo>/.agents/skills/new-questions/WRITE.md`.
 - **a line reworded to drop a leak that says more than it did:** a span of years, a town's name, „от началото на“ a
   century: each a new claim, and the ones sources differ on. Take out what leaks and add nothing the line doesn't
   need; what you do add, confirm on a page.

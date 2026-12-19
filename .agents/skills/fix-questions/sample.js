@@ -22,7 +22,7 @@ const prompt = (n) => `You are an independent auditor measuring how many mistake
 
 Your sheet: ${work}/sample/sheets/${n}.json — 30 live questions, drawn at random, each with its key (answer, wrong options, values, pairs, groups), its fact („Знаеше ли?“, shown after the answer) and its sources. A question's pictures are files in ${bank}/images/<file>: open each one with Read and look at it.
 
-What a good question is: ${repo}/.claude/skills/questions/SKILL.md (read it first).
+What a good question is: ${repo}/.agents/skills/questions/SKILL.md (read it first).
 
 For each question, from pages you open yourself (its own sources are a lead, not proof; check against at least one page you find; a Bulgarian name or term against Bulgarian pages such as bg.wikipedia):
 - the answer is right, and no wrong option is also right or reasonably arguable; every value, order, pair and group is right;

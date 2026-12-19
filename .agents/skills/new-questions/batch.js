@@ -93,7 +93,7 @@ if (missing.length) {
 }
 
 phase('Blind')
-const fix = `${repo}/.claude/skills/fix-questions`
+const fix = `${repo}/.agents/skills/fix-questions`
 const made = await agent(
   `Run exactly this, and nothing else: cd ${repo} && python3 -I ${fix}/blind.py sheets ${bank} ${batch} --from ${batch}/verify --size 150\nIt prints "<n> questions on <s> sheets". Don't open any file. Your final answer: the number of sheets.`,
   { ...BLIND, effort: 'low', label: 'blind:sheets', phase: 'Blind', schema: { type: 'object', properties: { sheets: { type: 'integer' } }, required: ['sheets'] } },

@@ -892,7 +892,7 @@ func (l *lockedBuffer) String() string {
 func TestTransientUnitsCollected(t *testing.T) {
 	t.Parallel()
 	var files []string
-	for _, pattern := range []string{"*.sh", "../*.md", "../.claude/skills/*/*.md"} {
+	for _, pattern := range []string{"*.sh", "../*.md", "../.agents/skills/*/*.md"} {
 		found, err := filepath.Glob(pattern)
 		if err != nil {
 			t.Fatal(err)

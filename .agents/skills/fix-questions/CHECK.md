@@ -9,14 +9,14 @@ chunk's name.
 
 ## Read first
 
-- `<repo>/.claude/skills/questions/SKILL.md` and `<skill>/FIX.md` (what the fixer was asked).
+- `<repo>/.agents/skills/questions/SKILL.md` and `<skill>/FIX.md` (what the fixer was asked).
 - The chunk: `<work>/chunks/<chunk>.json` (the items and their problems), the fixes in `<work>/fix/<chunk>/` (the
   fixer's waivers among them, `waivers.json`) and the fixer's notes `<work>/fix/<chunk>.md`.
 - Each question's version in the bank (`<bank>/questions/<category>.json`), to compare.
 
 ## Check
 
-1. **Every changed and every new question** as a new question is checked (`<repo>/.claude/skills/new-questions/VERIFY.md`
+1. **Every changed and every new question** as a new question is checked (`<repo>/.agents/skills/new-questions/VERIFY.md`
    §"Check every question"): the answer right under every source and no other option right; the fact and the `day`
    line true and claiming no more than the sources; one reading; the difficulty by the rubric; no give-away and no
    near-duplicate (grep the bank, and read each against the ten `bank related -from <work>/fix/<chunk>` lists under it); pictures and licences; Bulgarian. Confirm from pages you open yourself.

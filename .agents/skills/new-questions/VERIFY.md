@@ -9,7 +9,7 @@ Your prompt gives you: `<skill>` (this folder), `<repo>` (the game's code), `<ba
 
 ## Read first
 
-- `<repo>/.claude/skills/questions/SKILL.md`: the rules, the difficulty rubric, the format, the style.
+- `<repo>/.agents/skills/questions/SKILL.md`: the rules, the difficulty rubric, the format, the style.
 - `<skill>/WRITE.md`: what the writer was asked, the dated questions and the pictures included.
 - Your category's entry in `<batch>/plan.json`.
 - The questions: `<batch>/write/<category>/<category>.json`, their pictures in `images/`. The writer's sources are in

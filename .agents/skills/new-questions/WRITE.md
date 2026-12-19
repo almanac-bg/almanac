@@ -9,7 +9,7 @@ never edit it), `<batch>` (this batch's folder) and your category.
 
 ## Read first
 
-1. `<repo>/.claude/skills/questions/SKILL.md`: the rules for every question, fact and picture, the difficulty rubric,
+1. `<repo>/.agents/skills/questions/SKILL.md`: the rules for every question, fact and picture, the difficulty rubric,
    the format, the Bulgarian style. Follow all of it.
 2. Your entry in `<batch>/plan.json` (`categories[]` with your `id`), and `focus` at the top if the owner gave one.
 3. One recent report in `<bank>/reports/` (the newest file) to see the house style.
