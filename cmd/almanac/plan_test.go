@@ -282,6 +282,41 @@ func TestVoidsToday(t *testing.T) {
 	}
 }
 
+// A question for a moving day next year does not cover that month and day this year.
+func TestDatedSupplyByOccurrence(t *testing.T) {
+	b, problems := bank.Load("../../bank/sample")
+	if b == nil {
+		t.Fatal(problems)
+	}
+	live := b.Live("", "")
+	for _, q := range live {
+		q.Extra().On = nil
+	}
+	live[0].Extra().On = []string{"2027-05-04", "2028-05-03"}
+	live[1].Extra().On = []string{"05-05", "2027-05-05"} // still one choice
+	live[2].Extra().On = []string{"05-03"}
+	live[3].Extra().On = []string{"05-03"}
+	live[3].Extra().ReviewBy = "2027-05-03"
+	live[4].Extra().On = []string{"2028-05-04"} // outside the window
+	used := play.Used{Through: "2027-05-02", IDs: map[string]bool{live[2].Base().ID: true}}
+	first := used.FirstUndrawn("2027-04-15")
+	n, days := datedLeft(b, used, first)
+	want := []datedDay{{"2027-05-03", 0}, {"2027-05-04", 1}, {"2027-05-05", 1}}
+	if n != 2 || len(days) != 366 || !slices.Equal(days[:3], want) || days[len(days)-1].date != "2028-05-02" {
+		t.Fatalf("got %d questions in %d days, starting with %v", n, len(days), days[:min(3, len(days))])
+	}
+	if s := runway(b, used, "2027-04-15"); !strings.Contains(s, "2 of 366 days from 2027-05-03") ||
+		!strings.Contains(s, "364 dates have none, first: 2027-05-03") {
+		t.Errorf("runway starts after the last day drawn:\n%s", s)
+	}
+	now := time.Date(2027, 5, 1, 23, 0, 0, 0, play.Bulgaria)
+	used.Through = "2027-06-01" // the planner can still write for days that will be redrawn
+	dates := thinDates(b, now, used)
+	if dates[0] != "05-03" || !slices.Equal(dates[len(dates)-2:], []string{"05-04", "05-05"}) {
+		t.Errorf("dates start %v, end %v", dates[:3], dates[len(dates)-3:])
+	}
+}
+
 // bank check's runway names each place's last day and warns under play.RunwayWarn days, the questions about Bulgaria
 // and the dated ones too.
 func TestRunwayReport(t *testing.T) {

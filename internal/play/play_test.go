@@ -1063,8 +1063,25 @@ func TestAlmanacPages(t *testing.T) {
 	}
 }
 
-func TestCalibrate(t *testing.T) {
+// setupAfterSample plays after the last edit to any question the day might draw.
+// Otherwise the statistics correctly ignore answers that predate the current version.
+func setupAfterSample(t *testing.T) *world {
+	t.Helper()
 	w := setup(t)
+	day := w.clock.now()
+	for _, q := range w.b.Live("", "") {
+		if d, err := time.ParseInLocation(time.DateOnly, q.Extra().AskedSince(), Bulgaria); err == nil {
+			if next := d.AddDate(0, 0, 1).Add(10 * time.Hour); next.After(day) {
+				day = next
+			}
+		}
+	}
+	w.clock.set(day)
+	return w
+}
+
+func TestCalibrate(t *testing.T) {
+	w := setupAfterSample(t)
 	ctx := t.Context()
 	if KnownToDifficulty(0.9) != bank.Easy || KnownToDifficulty(0.5) != bank.Medium || KnownToDifficulty(0.1) != bank.Hard {
 		t.Fatal("the knowledge bands")
@@ -1095,8 +1112,11 @@ func TestCalibrate(t *testing.T) {
 	}
 	// Answers from before what it asks changed don't count: it has none left.
 	q := mustQuestion(t, w, first)
-	q.Extra().Changed = time.Now().AddDate(0, 0, 1).Format(time.DateOnly)
-	list, _ = w.g.Calibrate(ctx)
+	q.Extra().Changed = w.clock.now().AddDate(0, 0, 1).Format(time.DateOnly)
+	list, err = w.g.Calibrate(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range list {
 		if c.ID == first {
 			t.Fatalf("calibrated on answers to what it asked before: %+v", c)
@@ -1107,17 +1127,8 @@ func TestCalibrate(t *testing.T) {
 // TestCalibratePooled: while no question has answers enough of its own (a day with a few players), the answers of
 // all the questions of a label, together, still say how the label goes.
 func TestCalibratePooled(t *testing.T) {
-	w := setup(t)
+	w := setupAfterSample(t)
 	ctx := t.Context()
-	// The day after the sample's questions last changed what they ask: an answer from before then was to another
-	// question, and doesn't count (changedMs).
-	var latest time.Time
-	for _, q := range w.b.Questions {
-		if d, err := time.ParseInLocation(time.DateOnly, q.Extra().AskedSince(), Bulgaria); err == nil && d.After(latest) {
-			latest = d
-		}
-	}
-	w.clock.set(latest.AddDate(0, 0, 1).Add(10 * time.Hour))
 	// Four players play the day: two get everything right, two everything wrong.
 	const players = 4
 	var day []Pick
@@ -1177,7 +1188,7 @@ func TestCalibratePooled(t *testing.T) {
 }
 
 func TestCrowds(t *testing.T) {
-	w := setup(t)
+	w := setupAfterSample(t)
 	ctx := t.Context()
 	// Fifteen players get the day's first question right and five wrong.
 	var first string
@@ -1216,7 +1227,7 @@ func TestCrowds(t *testing.T) {
 	}
 	// A fix to the fact alone (updated) keeps the crowd: the question asked the same.
 	q, _ := w.b.Get(first)
-	q.Extra().Updated = "2026-11-13"
+	q.Extra().Updated = w.clock.now().AddDate(0, 0, 1).Format(time.DateOnly)
 	if err := w.g.CountCrowds(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -1224,7 +1235,7 @@ func TestCrowds(t *testing.T) {
 		t.Fatal("a fix to the fact cost a question its crowd")
 	}
 	// Answers from before what a question asks last changed were to another question: they don't count.
-	q.Extra().Changed = "2026-11-13"
+	q.Extra().Changed = q.Extra().Updated
 	if err := w.g.CountCrowds(ctx); err != nil {
 		t.Fatal(err)
 	}

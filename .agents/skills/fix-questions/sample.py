@@ -29,7 +29,7 @@ if a.do == "draw":
     pool = []
     for f in sorted(glob.glob(f"{a.bank}/questions/*.json")):
         for q in json.load(open(f)):
-            if q.get("retired") or q["type"] == "clues":  # clues are never dealt
+            if q.get("retired"):
                 continue
             if a.before and q.get("added", "") >= a.before:
                 continue

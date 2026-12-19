@@ -508,17 +508,21 @@ func runway(b *bank.Bank, used play.Used, today string) string {
 		}
 		fmt.Fprintf(&s, "  %-34s %5d days, %5d questions, out on %s%s\n", place, r.Cover, r.Questions, r.Out, warn)
 	}
-	n, per := datedLeft(b, used, today)
-	fmt.Fprintf(&s, "  dated („На този ден“, not in the places): %d questions no day has had, for %d of the year's 366 dates", n, len(per))
-	// A day deals a date's question once, so a date with one left is empty a year on: the dates of the year ahead with
-	// fewer than DatedWant, soonest first.
-	var thin []string
-	t, _ := time.Parse(time.DateOnly, today)
-	for i := range 366 {
-		d := t.AddDate(0, 0, i).Format("01-02")
-		if per[d] < DatedWant && !slices.Contains(thin, d) {
-			thin = append(thin, d)
+	first := used.FirstUndrawn(today)
+	n, days := datedLeft(b, used, first)
+	var thin, empty []string
+	for _, d := range days {
+		if d.count == 0 {
+			empty = append(empty, d.date)
 		}
+		if d.count < DatedWant {
+			thin = append(thin, d.date)
+		}
+	}
+	fmt.Fprintf(&s, "  dated („На този ден“, not in the places): %d questions no day has had, for %d of %d days from %s",
+		n, len(days)-len(empty), len(days), days[0].date)
+	if len(empty) > 0 {
+		fmt.Fprintf(&s, "\n  %d dates have none, first: %s", len(empty), empty[0])
 	}
 	if len(thin) > 0 {
 		shown := thin[:min(len(thin), DatedShown)]
@@ -526,7 +530,7 @@ func runway(b *bank.Bank, used play.Used, today string) string {
 		if len(thin) > len(shown) {
 			more = fmt.Sprintf(" … and %d more", len(thin)-len(shown))
 		}
-		fmt.Fprintf(&s, "\n  warning: %d dates of the year ahead have fewer than %d (the next year's go blank): %s%s",
+		fmt.Fprintf(&s, "\n  warning: %d dates of the year ahead have fewer than %d: %s%s",
 			len(thin), DatedWant, strings.Join(shown, ", "), more)
 	}
 	return s.String()
@@ -539,25 +543,39 @@ const (
 	DatedShown = 12
 )
 
-// datedLeft counts the dated questions no day has had whose date is still to come (every year's, or that year's on
-// or after today), and how many each date of the year (MM-DD) has.
-func datedLeft(b *bank.Bank, used play.Used, today string) (questions int, per map[string]int) {
-	per = map[string]int{}
+type datedDay struct {
+	date  string // YYYY-MM-DD
+	count int
+}
+
+// datedLeft counts unused questions for the year from first and the choices on each day in order.
+// Use the draw's full date match: a moving feast in another year cannot fill this year's slot.
+// A question with several dates counts once in the total and at most once on each eligible day.
+func datedLeft(b *bank.Bank, used play.Used, first time.Time) (int, []datedDay) {
+	days := make([]datedDay, 0, 366)
+	end := first.AddDate(1, 0, 0)
+	for d := first; d.Before(end); d = d.AddDate(0, 0, 1) {
+		days = append(days, datedDay{date: d.Format(time.DateOnly)})
+	}
+	total := 0
 	for _, q := range b.Live("", "") {
-		if used.IDs[q.Base().ID] || len(q.Extra().On) == 0 {
+		t := q.Extra()
+		if used.IDs[q.Base().ID] || len(t.On) == 0 {
 			continue
 		}
 		counted := false
-		for _, d := range q.Extra().On {
-			if len(d) == 10 && d < today {
-				continue
+		for i, d := range days {
+			if t.ReviewBy != "" && d.date >= t.ReviewBy {
+				break
 			}
-			per[d[len(d)-5:]]++
-			counted = true
+			if t.OnDay(d.date) {
+				days[i].count++
+				counted = true
+			}
 		}
-		questions += b2i(counted)
+		total += b2i(counted)
 	}
-	return questions, per
+	return total, days
 }
 
 func b2i(b bool) int {
