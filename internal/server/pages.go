@@ -278,7 +278,7 @@ func (s *Server) there(r *http.Request) bool {
 // preview is what a link to this page shows when it's sent (Viber, Messenger, WhatsApp), and its picture: a player's
 // page, whose it is, and nothing it would have to claim of them (never a rank's word beside a name); a shared day, its score and its card (share.go), never whose it was.
 func (s *Server) preview(r *http.Request, shared play.Share) linkPreview {
-	p := linkPreview{title: homeTitle, description: siteDescription, image: "/og.png",
+	p := linkPreview{title: homeTitle, description: siteDescription, image: versionedImage("/og.png", s.cfg.Version),
 		alt: "АЛМАНАХ: десет въпроса на ден, едни и същи за цяла България"}
 	switch path := r.URL.Path; {
 	case shared.Code != "":

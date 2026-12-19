@@ -1151,8 +1151,8 @@ func TestLinkPreviews(t *testing.T) {
 		res.Body.Close()
 		return string(body)
 	}
-	if home := page("/"); !strings.Contains(home, `property="og:image" content="`+g.url+`/og.png"`) {
-		t.Fatal("no preview picture")
+	if home := page("/"); !strings.Contains(home, `property="og:image" content="`+g.url+`/og.png?v=test"`) {
+		t.Fatal("the cover in the link preview needs this release's address")
 	}
 	p, id := g.guest()
 	_, me := p.call("GET", "/api/me", nil)

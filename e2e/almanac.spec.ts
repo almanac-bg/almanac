@@ -73,7 +73,7 @@ test("a new player's ten chapters fit above the navigation on a tall phone", asy
   const last = await cards.last().boundingBox();
   const nav = await page.locator(".places-foot").boundingBox();
   if (!last || !nav) throw new Error("Missing chapter or navigation");
-  expect(last.y + last.height).toBeLessThan(nav.y);
+  expect(nav.y - (last.y + last.height)).toBeGreaterThanOrEqual(8);
 });
 
 test("the book's contents: a chapter a row with its ink, and no count of it all", async ({ page }) => {
