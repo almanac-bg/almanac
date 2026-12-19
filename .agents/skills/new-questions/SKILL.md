@@ -25,15 +25,16 @@ gets made by them. It changes the bank only through `almanac bank add`, never by
 
 ## The models
 
-Fixed for every batch, never a session's default, and the same whichever agent runs it (the owner's choice of 19 Dec
-2026):
+Fixed for every batch, never a session's default, and the same whichever agent runs it. Two lineups (the owner's
+choice of 19 Dec 2026): **`claude`**, the default, needs Claude only; **`mixed`** puts the blind answerers on an
+OpenAI model, and runs only when the owner asks for it (`ALMANAC_LINEUP=mixed`). Never choose `mixed` yourself.
 
 | Who | Model | Why |
 | --- | --- | --- |
 | This session (plan, merge, report) | the agent that runs the skill: in Claude Code Claude Opus 5.5 (`model: opus` above), in Codex its own model | |
 | Writers, one per category | Claude Opus 5.5 (`claude-opus-5-5`, effort high) | strong writer, half Fable's price for the longest stage |
 | Checkers, one per category, and the cross-check | Claude Fable 5.2 (`claude-fable-5-2`, effort high) | the most capable Claude model, on the gate that matters, and not the writers' model: a mistake one model is prone to doesn't pass its own blind spot |
-| Blind answerers, after the checkers | GPT-6.3-Astra (`gpt-6.3-astra` in Codex, effort medium; no web, no network) | a third model, of another maker, answers the checked questions without the key: it is wrong where the two Claude models aren't; where it's sure of something else, the cross-check settles it from sources |
+| Blind answerers, after the checkers | Claude Sonnet 5.5 (`claude-sonnet-5-5`, effort medium; no web); in `mixed`, GPT-6.3-Astra (`gpt-6.3-astra` in Codex; no web, no network) | a third model answers the checked questions without the key: it is wrong where the other two aren't (in `mixed`, a model of another maker); where it's sure of something else, the cross-check settles it from sources |
 
 They are pinned in `.agents/runner/lineup.mjs`, per role, so neither the agent that runs the skill nor its settings
 change them. The runner asks every model a line before the first agent starts, and stops the run if a model is
@@ -43,8 +44,9 @@ instead, and never change the lineup to get past it.
 ## Running the agents
 
 `batch.js` here, and `fix.js`, `blind.js` and `sample.js` of `/fix-questions`, are run by `.agents/runner/run.mjs`. It
-needs both `claude` and `codex` installed and signed in on this computer (`node <repo>/.agents/runner/run.mjs check`
-asks every model of the lineup a line). A run:
+needs `claude` installed and signed in on this computer, and for `mixed` `codex` as well (`node
+<repo>/.agents/runner/run.mjs check` asks every model of the lineup a line; `ALMANAC_LINEUP=mixed` before it checks
+that lineup, and so for a run). A run:
 
 ```bash
 node <repo>/.agents/runner/run.mjs <script> --args <args.json> --run <run folder>
@@ -122,7 +124,7 @@ and the lock removed. A lock left behind holds the next batch up for a day.
 8. **Report.** Write `<bank>/reports/<date>-<slug>.md` in Bulgarian, in the form of the newest report there: a title,
    a short paragraph (what the batch is for, how many, the runway before → after, live per category), one line on the
    process with the models (писатели: Claude Opus 5.5; проверка и обща проверка: Claude Fable 5.2; слепи отговори:
-   GPT-6.3-Astra) and how many were
+   Claude Sonnet 5.5, или GPT-6.3-Astra в `mixed`) and how many were
    fixed and dropped; then by category, each question: id · kind/difficulty · flags (дата, България, с картинка) — text →
    answer, and its fact in italics.
    Keep the batch's record beside it: `<batch>/plan.json`, `final/REPORT.md` and the checkers' `verify/<cat>.md` into

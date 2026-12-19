@@ -30,22 +30,36 @@ test("every skill workflow that starts agents gives each its own scratch folder"
   );
 });
 
-// The skills' runs pin a model per role in .agents/runner/lineup.mjs, for whichever agent starts them. The writer, the
-// checker and the blind answerer are three different models, so that one model's blind spot doesn't pass its own
-// check; and every role a script asks for is in the lineup.
-test("the lineup gives writer, checker and blind answerer three different models, and has every role a script asks for", async () => {
-  const { LINEUP } = await import(join(root, ".agents", "runner", "lineup.mjs"));
-  const models = ["writer", "checker", "blind"].map((r) => LINEUP[r]?.model);
-  assert.equal(new Set(models).size, 3, `writer, checker, blind: ${models.join(", ")}`);
-  for (const [role, spec] of Object.entries(LINEUP) as [string, { cli: string }][]) {
-    assert.ok(["claude", "codex"].includes(spec.cli), `${role}: ${spec.cli} is neither claude nor codex`);
+// The skills' runs pin a model per role in .agents/runner/lineup.mjs, for whichever agent starts them. In every lineup
+// the writer, the checker and the blind answerer are three different models, so that one model's blind spot doesn't
+// pass its own check; the default lineup needs Claude only (OpenAI is the owner's to try, never required); and every
+// role a script asks for is in every lineup.
+type Lineup = Record<string, { cli: string; model: string }>;
+test("every lineup gives writer, checker and blind answerer three different models, the default needs Claude only, and each has every role a script asks for", async () => {
+  const { LINEUPS, LINEUP_NAME } = (await import(join(root, ".agents", "runner", "lineup.mjs"))) as {
+    LINEUPS: Record<string, Lineup>;
+    LINEUP_NAME: string;
+  };
+  if (!process.env.ALMANAC_LINEUP) assert.equal(LINEUP_NAME, "claude");
+  assert.ok(LINEUPS.claude, "there is no claude lineup");
+  for (const spec of Object.values(LINEUPS.claude ?? {}))
+    assert.equal(spec.cli, "claude", `the default lineup runs ${spec.model} in ${spec.cli}`);
+  for (const [name, lineup] of Object.entries(LINEUPS)) {
+    const models = ["writer", "checker", "blind"].map((r) => lineup[r]?.model);
+    assert.equal(new Set(models).size, 3, `${name}: writer, checker, blind: ${models.join(", ")}`);
+    for (const [role, spec] of Object.entries(lineup)) {
+      assert.ok(["claude", "codex"].includes(spec.cli), `${name} ${role}: ${spec.cli} is neither claude nor codex`);
+    }
   }
   for (const d of readdirSync(skills, { withFileTypes: true }).filter((d) => d.isDirectory())) {
     for (const f of readdirSync(join(skills, d.name)).filter((f) => f.endsWith(".js"))) {
       const text = readFileSync(join(skills, d.name, f), "utf8");
       if (!/\bagent\(/.test(text)) continue;
       const { meta } = await import(join(skills, d.name, f));
-      for (const role of meta.roles ?? []) assert.ok(LINEUP[role], `${d.name}/${f} asks for the role ${role}`);
+      for (const [name, lineup] of Object.entries(LINEUPS)) {
+        for (const role of meta.roles ?? [])
+          assert.ok(lineup[role], `${d.name}/${f} asks for the role ${role}, not in ${name}`);
+      }
       for (const [, role] of text.matchAll(/role: '(\w+)'/g)) {
         assert.ok(meta.roles?.includes(role), `${d.name}/${f} starts a ${role} it doesn't list in meta.roles`);
       }
