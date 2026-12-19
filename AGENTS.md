@@ -24,12 +24,13 @@ The skills are in `.agents/skills/` (`.claude/skills` links to it, for Claude Co
 | Skill | What it is | Where it runs |
 | --- | --- | --- |
 | `questions` | the rules for every question, fact and picture | any agent |
-| `new-questions` | a whole batch of new questions: writers, checkers, blind answerers on pinned models | Claude Code only |
-| `fix-questions` | fixes by the bank's rules, the same way | Claude Code only |
+| `new-questions` | a whole batch of new questions: writers, checkers, blind answerers on pinned models | any agent, with `claude` and `codex` installed |
+| `fix-questions` | fixes by the bank's rules, the same way | the same |
 
-`new-questions` and `fix-questions` run many agents through Claude Code's Workflow tool, each on a pinned model. In
-another agent don't imitate them with whatever you have: say they need Claude Code, and offer the manual steps of
-the `questions` skill ("By hand, for a fix or a few questions") instead.
+`new-questions` and `fix-questions` run many agents through `.agents/runner/run.mjs`, each a `claude -p` or `codex
+exec` process on the model its role has in `.agents/runner/lineup.mjs` (writers Claude Opus 5.5, checkers Claude
+Fable 5.2, blind answerers GPT-6.3-Astra), whichever agent runs the skill. How to run it from Claude Code and from
+Codex: `new-questions`' „Running the agents“. Never imitate a run with whatever agents or models you have.
 
 ## Formatting and commits
 

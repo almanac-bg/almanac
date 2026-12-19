@@ -8,6 +8,8 @@
 # What it prints goes into the session as it starts, so it lists only what is ours: the runs of pushes to main
 # (-e push) and our own pull requests (--author @me).
 set -u
+# Not in the agents a skill's run starts (.agents/runner/run.mjs): dozens start at once, and none is a session.
+[ -n "${ALMANAC_AGENT_RUN:-}" ] && exit 0
 cd "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}" 2>/dev/null || exit 0
 command -v gh >/dev/null && command -v jq >/dev/null || exit 0
 

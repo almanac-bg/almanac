@@ -8,7 +8,7 @@ the question is checked from sources. You find the game's mistakes by answering 
 the pictures it names: no other folder, no question bank, no other sheet or answers. A peek makes the pass worthless.
 
 Your prompt gives you the sheet (`<work>/blind/sheets/<n>.json`) and where to write (`<work>/blind/answers/<n>.json`).
-Each question has an `id`, a `kind` and its `text`; a `picture` is an image file: open it with Read and look at it.
+Each question has an `id`, a `kind` and its `text`; a `picture` is an image file: open it and look at it.
 
 What to answer, by kind:
 

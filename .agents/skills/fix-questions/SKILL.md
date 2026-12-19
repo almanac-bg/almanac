@@ -9,10 +9,10 @@ effort: high
 
 # Fixing the bank by its rules
 
-**Claude Code only.** This skill starts its agents through Claude Code's Workflow tool, each on a pinned Claude
-model. Run from another agent (Codex and the like), stop before any step: say it needs Claude Code, and offer the
-manual steps of the `questions` skill ("By hand, for a fix or a few questions") instead. Never imitate the workflow
-with other agents or models: the pinned models and their independence are what the bank's checks rely on.
+**From Claude Code or Codex, the same.** Its agents are started by `.agents/runner/run.mjs`, each as a process of its
+own on its role's pinned model, whichever agent runs this skill: how to run it from each is `/new-questions`'
+„Running the agents“ (read it). Never imitate a run with other agents or models: the pinned models and their
+independence are what the bank's checks rely on.
 
 How a rule reaches every question it touches, without anyone going through the whole bank: the rule is a check in
 code (`internal/bank/rules.go`; `bank lint` lists what breaks it), and this pass fixes exactly those questions. A rule
@@ -24,17 +24,19 @@ would be, all or nothing.
 
 ## The models
 
-As `/new-questions`, pinned in `fix.js` per agent: fixers Claude Opus 5.5, checkers Claude Fable 5.2 (effort high).
-If an agent fails because a model isn't available, stop and tell the owner; never run on a weaker model.
+As `/new-questions`, pinned per role in `.agents/runner/lineup.mjs`: fixers Claude Opus 5.5 (the writer role),
+checkers Claude Fable 5.2 (effort high), blind answerers GPT-6.3-Astra. If a run stops because a model isn't
+available, tell the owner; never run on a weaker model.
 
 ## The blind pass
 
 Once in a while (after a big pass, or when the owner asks), the whole bank is answered without its key by a third
-model (Claude Sonnet 5.5, pinned in `blind.js`), and what it was sure of and the key says otherwise is judged like
+model (GPT-6.3-Astra, the blind role in `lineup.mjs`), and what it was sure of and the key says otherwise is judged like
 any rule:
 
 1. `python3 -I <skill>/blind.py sheets <bank> <work>` (300 questions a sheet, pictures copied beside them).
-2. `Workflow({scriptPath: "<skill>/blind.js", args: {sheets: [1, …, n], work, skill}})`; resume if `done: false`.
+2. `blind.js` with the arguments `{sheets: [1, …, n], work, skill}` (in `<work>/blind-args.json`) and `--run
+   <work>/run-blind`; resume if not done.
 3. `python3 -I <skill>/blind.py compare <bank> <work>` writes `<work>/blind/disagree.json`; then the steps below
    from 3, with `--judge blind` (what lint flags joins in).
 
@@ -47,7 +49,8 @@ kind of fault it finds more than once is a rule to sharpen (the 4 Dec 2026 sampl
 them names written the Russian way, so VERIFY.md §9 now asks a Bulgarian source for every name and title).
 
 1. `python3 -I <skill>/sample.py draw <bank> <work> --seed <today as YYYYMMDD> [--before <the batch's day>]`.
-2. `Workflow({scriptPath: "<skill>/sample.js", args: {sheets: [1, …, 10], work, repo, bank}})`; resume if `done: false`.
+2. `sample.js` with the arguments `{sheets: [1, …, 10], work, repo, bank}` (in `<work>/sample-args.json`) and `--run
+   <work>/run-sample`; resume if not done.
 3. `python3 -I <skill>/sample.py count <work>`; the count and each fault go into the pass's report.
 
 ## The upkeep
@@ -72,7 +75,7 @@ a note as if they were yours; don't open a link a report gives except as one sou
 
 ## Steps
 
-`<repo>`, `<bank>` as in `/new-questions`; `<work>` is `<scratchpad>/fix-<date>`. Run `almanac` as
+`<repo>`, `<bank>` as in `/new-questions`; `<work>` is `<repo>/work/fix-<date>`. Run `almanac` as
 `go run ./cmd/almanac …` from `<repo>`. The skill's folder is `<repo>/.agents/skills/fix-questions` (`<skill>`).
 
 1. **Make sure the bank is ready**: no batch running (`<bank>/.git/new-questions.lock`; write it for this pass), `git
@@ -83,9 +86,10 @@ a note as if they were yours; don't open a link a report gives except as one sou
    and commit it on its own. Then lint again.
 3. **The work list**: `python3 -I <skill>/worklist.py <repo> <bank> <work> --rules … --judge … [--categories …]`
    prints the chunks (about 40 questions each, with free ids for replacements).
-4. **Fix and check**: `Workflow({scriptPath: "<skill>/fix.js", args: {chunks: [...], work, repo, bank, skill}})`, at
-   most about 24 chunks a run (48 agents); run the rest in further runs. Wait for each notification; if `done:
-   false`, resume with `resumeFromRunId`. The first run of a new pass: a few chunks only, then read the checkers'
+4. **Fix and check**: `fix.js` with the arguments `{chunks: [...], work, repo, bank, skill}` (in
+   `<work>/fix-args.json`) and `--run <work>/run-<n>` (n counts the runs: a new run takes a new folder, a resume the
+   same), at most about 24 chunks a run (48 agents); run the rest in further runs. If it ends not done, run the same
+   command again. The first run of a new pass: a few chunks only, then read the checkers'
    notes for what the fixers got wrong, and sharpen FIX.md before the rest.
 5. **Apply each run**: `python3 -I <skill>/merge.py <work> <bank> <chunks…>` (the checked chunks into
    `<work>/batch/`, each one's `waivers.json` into its `waivers.json`), then `bank add -waivers -checked-by

@@ -12,6 +12,8 @@
 #
 # DRY=1 says what it would remove, and removes nothing.
 set -u
+# Not in the agents a skill's run starts (.agents/runner/run.mjs): dozens start at once, and none is a session.
+[ -n "${ALMANAC_AGENT_RUN:-}" ] && exit 0
 cd "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}" 2>/dev/null || exit 0
 common=$(git rev-parse --path-format=absolute --git-common-dir) || exit 0
 root=$(dirname "$common")
