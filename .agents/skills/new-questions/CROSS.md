@@ -9,7 +9,7 @@ and `<batch>` (this batch's folder).
 
 ## Read first
 
-- `<repo>/.claude/skills/questions/SKILL.md` and `<skill>/WRITE.md`.
+- `<repo>/.agents/skills/questions/SKILL.md` and `<skill>/WRITE.md`.
 - `<batch>/plan.json`: `each` is how many questions every category adds.
 - For each category: the writer's `write/<cat>/<cat>.json` and `sources/<cat>.json`, the checker's
   `verify/<cat>/<cat>.json` (what it passed) and `verify/<cat>.md` (why it fixed or dropped each).

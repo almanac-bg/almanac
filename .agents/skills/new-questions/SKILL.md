@@ -9,13 +9,18 @@ effort: high
 
 # A batch of new questions
 
+**Claude Code only.** This skill starts its agents through Claude Code's Workflow tool, each on a pinned Claude
+model. Run from another agent (Codex and the like), stop before any step: say it needs Claude Code, and offer the
+manual steps of the `questions` skill ("By hand, for a fix or a few questions") instead. Never imitate the workflow
+with other agents or models: the pinned models and their independence are what the bank's checks rely on.
+
 `/new-questions` adds a batch to the bank and puts it live, then looks after the bank (players' reports, a sample
 checked again: step 10): 30 questions a category by default (300 in all), or the number
 given first (`/new-questions 50`). Any words after it are the owner's focus for the writers („повече за България след
 2015“). Run it through without asking: the plan, the models and every check are fixed here, and the owner reads the
 report at the end. Stop and say why only when a step below says to.
 
-The rules for every question are the `questions` skill (`.claude/skills/questions/SKILL.md`); this skill is how a batch
+The rules for every question are the `questions` skill (`.agents/skills/questions/SKILL.md`); this skill is how a batch
 gets made by them. It changes the bank only through `almanac bank add`, never by hand.
 
 ## The models
@@ -49,7 +54,7 @@ and the lock removed. A lock left behind holds the next batch up for a day.
    - `git -C <bank> status --porcelain` is empty, then `git -C <bank> pull --ff-only`;
    - `bank check <bank>` has no errors;
    - `<repo>` has the rules as they are now: `git -C <repo> fetch origin main`, and `git -C <repo> log --oneline
-     HEAD..origin/main -- internal/bank cmd/almanac .claude/skills` prints nothing (else the batch would be checked by
+     HEAD..origin/main -- internal/bank cmd/almanac .agents/skills` prints nothing (else the batch would be checked by
      old rules, and the server, which has the new ones, would refuse it at the end: update the checkout first).
 2. **Fetch the days' questions** from the server, so that the runway counts what the days have left, not the whole
    bank (only question ids and the last day drawn come back, nothing of a player's):
@@ -65,8 +70,8 @@ and the lock removed. A lock left behind holds the next batch up for a day.
    runs out on, how many about Bulgaria, and the themes each chapter writes into (the plan's `themes`: the ones
    furthest short of their targets, the Bulgarian ones first). Don't wait for an answer.
 4. **Write and check.** Run the workflow, and wait for its notification (don't poll):
-   `Workflow({scriptPath: "<repo>/.claude/skills/new-questions/batch.js", args: {plan: <plan.json's content, as an
-   object>, batch: "<batch>", repo: "<repo>", bank: "<bank>", skill: "<repo>/.claude/skills/new-questions"}})`.
+   `Workflow({scriptPath: "<repo>/.agents/skills/new-questions/batch.js", args: {plan: <plan.json's content, as an
+   object>, batch: "<batch>", repo: "<repo>", bank: "<bank>", skill: "<repo>/.agents/skills/new-questions"}})`.
    It runs ten writers, each category's checker as soon as its writer is done, then the blind answers, then the
    cross-check over all ten. If it
    returns `done: false` (an agent died, a category missing, or the final batch didn't pass), resume it with the same

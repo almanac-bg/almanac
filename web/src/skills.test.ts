@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 const root = join(import.meta.dirname, "..", "..");
-const skills = join(root, ".claude", "skills");
+const skills = join(root, ".agents", "skills");
 
 test("every skill workflow that starts agents gives each its own scratch folder", () => {
   const scripts = readdirSync(skills, { withFileTypes: true })

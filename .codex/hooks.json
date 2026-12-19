@@ -1,0 +1,42 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel)\"/.agents/hooks/format.sh edit",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel)\"/.agents/hooks/format.sh commit",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel)\"/.agents/hooks/main-red.sh",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "nohup \"$(git rev-parse --show-toplevel)\"/.agents/hooks/tidy.sh >/dev/null 2>&1 &",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

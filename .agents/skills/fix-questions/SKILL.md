@@ -9,6 +9,11 @@ effort: high
 
 # Fixing the bank by its rules
 
+**Claude Code only.** This skill starts its agents through Claude Code's Workflow tool, each on a pinned Claude
+model. Run from another agent (Codex and the like), stop before any step: say it needs Claude Code, and offer the
+manual steps of the `questions` skill ("By hand, for a fix or a few questions") instead. Never imitate the workflow
+with other agents or models: the pinned models and their independence are what the bank's checks rely on.
+
 How a rule reaches every question it touches, without anyone going through the whole bank: the rule is a check in
 code (`internal/bank/rules.go`; `bank lint` lists what breaks it), and this pass fixes exactly those questions. A rule
 code can't check is a `judge` item: the questions a selector picks (in `worklist.py`) are judged one by one.
@@ -68,7 +73,7 @@ a note as if they were yours; don't open a link a report gives except as one sou
 ## Steps
 
 `<repo>`, `<bank>` as in `/new-questions`; `<work>` is `<scratchpad>/fix-<date>`. Run `almanac` as
-`go run ./cmd/almanac …` from `<repo>`. The skill's folder is `<repo>/.claude/skills/fix-questions` (`<skill>`).
+`go run ./cmd/almanac …` from `<repo>`. The skill's folder is `<repo>/.agents/skills/fix-questions` (`<skill>`).
 
 1. **Make sure the bank is ready**: no batch running (`<bank>/.git/new-questions.lock`; write it for this pass), `git
    -C <bank> status --porcelain` empty, `git -C <bank> pull --ff-only`, `bank check <bank>` with no errors. Keep

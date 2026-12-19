@@ -13,7 +13,7 @@ import (
 // wrong option draws more of them than the answer, or most say the opposite of a true-or-not, or most typed numbers
 // fall to one side beyond the tolerance (a unit, a misprint), the question is worth checking from a source. Players'
 // answers test every question the game deals, every day, at no cost: the bank's upkeep reads these
-// (.claude/skills/fix-questions), with the players' reports and the questions due for review, and /admin lists them
+// (.agents/skills/fix-questions), with the players' reports and the questions due for review, and /admin lists them
 // beside the reports (server: adminQuestions).
 
 // Suspect is a question and what its players' answers say against its key.
