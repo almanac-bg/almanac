@@ -5,9 +5,14 @@
     "difficulty": "easy",
     "text": "Кой физик с български произход е смятан за един от създателите на електронния компютър?",
     "answer": "Джон Атанасов",
-    "wrong": ["Джон фон Нойман", "Алан Тюринг", "Чарлз Бабидж"],
+    "wrong": ["Джон фон Нойман", "Алън Тюринг", "Чарлз Бабидж"],
+    "changed": "2026-12-19",
+    "updated": "2026-12-19",
+    "checked": "2026-12-19",
+    "checkedBy": "bank spelling",
     "bg": true,
-    "theme": "computing"
+    "theme": "computing",
+    "sources": ["https://bg.wikipedia.org/wiki/Информатика"]
   },
   {
     "id": "tec-002",
