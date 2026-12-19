@@ -18,12 +18,14 @@ test("a chapter's game never tells how well the chapter is known, and the avatar
   await page.goto("/me");
   await page.getByRole("button", { name: "Смени аватара" }).click();
   const sheet = page.getByRole("dialog", { name: "Аватар" });
-  await expect(sheet.locator(".pick")).toHaveCount(21);
+  await expect(sheet.locator(".pick")).toHaveCount(24);
   await expect(sheet.locator(".pick:disabled")).toHaveCount(0);
   await sheet.getByRole("button", { name: "Рис", exact: true }).click();
   await expect(sheet).toHaveCount(0);
   // Avatars are pictures (art/pictures.ts): the lynx is drawn on its tile.
   await expect(page.locator(".me-head .avatar.sh-lynx .avatar-pic path").first()).toBeAttached();
+  // Fine details drop away at the size of the bar's portrait.
+  await expect(page.locator(".me-head .avatar.sh-lynx .fine").first()).toBeVisible();
   // Kept: Профил shows it.
   await page.goto("/me");
   await expect(page.locator(".me-head .avatar.sh-lynx")).toBeVisible();
@@ -31,6 +33,7 @@ test("a chapter's game never tells how well the chapter is known, and the avatar
   await expect(page.locator(".bar-me")).toBeHidden();
   await page.goto("/almanac");
   await expect(page.locator(".bar-me .avatar.sh-lynx")).toBeVisible();
+  await expect(page.locator(".bar-me .avatar.sh-lynx .fine").first()).toBeHidden();
 
   // Sounds are on until turned off, and stay off on this device.
   await page.goto("/settings");

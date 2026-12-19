@@ -82,7 +82,7 @@ test("Профил: one list of seals, never chosen, none on the avatar; only an
   await expect(page.getByRole("heading", { name: "Аватар" })).toHaveCount(0);
   await page.getByRole("button", { name: "Смени аватара" }).click();
   const sheet = page.getByRole("dialog", { name: "Аватар" });
-  await expect(sheet.locator(".pick")).toHaveCount(21);
+  await expect(sheet.locator(".pick")).toHaveCount(24);
   // Both the seals and the animals are on the page. A shared CSS width used to override the
   // drawings' fine whiskers and thick handles, even though the share card kept their widths.
   const strokes = page.locator(".pic path[stroke-width]");
@@ -149,6 +149,9 @@ test("Профил: the avatar is changed on a sheet, the one worn marked; a tap
     hoopoe: "Папуняк",
     bat: "Прилеп",
     salamander: "Дъждовник",
+    wolf: "Вълк",
+    rooster: "Петел",
+    dolphin: "Делфин",
   })) {
     const choice = sheet.getByRole("button", { name, exact: true });
     await choice.click();
@@ -160,6 +163,12 @@ test("Профил: the avatar is changed on a sheet, the one worn marked; a tap
     await page.getByRole("button", { name: "Смени аватара" }).click();
     await expect(choice).toHaveAttribute("aria-pressed", "true");
   }
+  // On a short phone, even the last animal comes back in sight with the way out still in reach.
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.getByRole("button", { name: "Смени аватара" }).click();
+  await expect(sheet.getByRole("button", { name: "Делфин", pressed: true })).toBeInViewport({ ratio: 1 });
+  await expect(sheet.getByRole("button", { name: "Затвори" })).toBeInViewport({ ratio: 1 });
   // Esc puts it away too.
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);

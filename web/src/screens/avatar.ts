@@ -1,10 +1,11 @@
 // The avatar's choice: how a player shows to others. An avatar is a face, so an animal, every one anyone's from the
 // first day (play.Shapes); never a seal, on it or as it. A choice made rarely, so it's a
-// sheet over Профил (pickAvatar), opened by the player's own avatar or „Смени“ under it, never a part of the page: the
+// sheet over Профил (pickAvatar), opened by tapping the player's own avatar. It shows the
 // animals, each with its name, the one worn ringed; a tap wears it, and once it's kept the sheet goes.
 
 import { api, errorText } from "../lib/api.ts";
 import { h, signal } from "../lib/dom.ts";
+import { hyphenate } from "../lib/words.ts";
 import { look, setLook } from "../state.ts";
 import { avatar, inSight, shapeNames, sheet } from "../ui.ts";
 
@@ -37,15 +38,22 @@ export function pickAvatar(): void {
       h(
         "ul",
         { class: "picker" },
-        Object.keys(shapeNames).map((s) =>
+        Object.entries(shapeNames).map(([s, name]) =>
           h(
             "li",
             null,
             h(
               "button",
-              { class: "pick", type: "button", disabled: busy, "aria-pressed": () => worn(s), onclick: () => wear(s) },
+              {
+                class: "pick",
+                type: "button",
+                disabled: busy,
+                "aria-label": name,
+                "aria-pressed": () => worn(s),
+                onclick: () => wear(s),
+              },
               avatar(s),
-              h("span", { class: "pick-name" }, shapeNames[s]),
+              h("span", { class: "pick-name" }, hyphenate(name)),
             ),
           ),
         ),
