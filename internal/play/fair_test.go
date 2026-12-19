@@ -103,6 +103,9 @@ func TestScriptedRunsAreMarked(t *testing.T) {
 func TestScriptedDayIsTheirsAlone(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
+	// Keep the versions as the server does. The test clock can predate the first question's last change,
+	// in which case an unversioned answer would be too old for its crowd.
+	w.reload(w.b)
 	ana, bot, cy := w.user(), w.user(), w.user()
 	day := func(user int64, pace func(int) time.Duration, answer func(int64, int) json.RawMessage) {
 		s, err := w.g.StartDay(ctx, user)
