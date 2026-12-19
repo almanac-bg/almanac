@@ -459,6 +459,9 @@ export const shapeNames: Record<string, string> = {
   hoopoe: "Папуняк",
   bat: "Прилеп",
   salamander: "Дъждовник",
+  wolf: "Вълк",
+  rooster: "Петел",
+  dolphin: "Делфин",
 };
 
 /** An avatar for someone without one of their own: picked from their name, the same every time. */

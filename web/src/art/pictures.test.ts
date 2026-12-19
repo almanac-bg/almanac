@@ -31,7 +31,7 @@ test("every avatar is drawn and named, and the choice offers no other", () => {
   const ui = read("web/src/ui.ts");
   const css = read("web/src/app.css");
   const animals = goList(go, "Shapes");
-  assert.equal(animals.length, 21);
+  assert.equal(animals.length, 24);
   for (const s of animals) {
     assert.ok(pictures[s], `${s} isn't drawn in art/pictures.ts`);
     assert.match(ui, new RegExp(`\\n  ${s}: "`), `${s} has no name in ui.ts shapeNames`);
@@ -40,13 +40,10 @@ test("every avatar is drawn and named, and the choice offers no other", () => {
       new RegExp(`\\.tone-natural\\.sh-${s} \\.avatar-pic \\{`),
       `${s} has no natural colours in app.css`,
     );
-    // A part's own colour is an ink with a name (ka, kb; la the first as a stroke), set with the shape's others.
+    // Every ink, including one used only in the larger portraits, is set by the animal itself.
     const inks = new RegExp(`\\.tone-natural\\.sh-${s} \\.avatar-pic \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
-    for (const [ink, uses] of [
-      ["ka", /class="[kl]a"/],
-      ["kb", /class="kb"/],
-    ] as const)
-      if (uses.test(pictures[s] ?? "")) assert.match(inks, new RegExp(`--${ink}: #`), `${s} paints with ${ink}`);
+    for (const [, ink] of (pictures[s] ?? "").matchAll(/class="[kl]([1-5ab])\b/g))
+      assert.ok(inks.includes(`--k${ink}: #`), `${s} paints with k${ink}`);
   }
   // Each animal on a tile of its own colour, none repeated, so that two players' faces never share a ground.
   const tiles = animals.map(
@@ -56,7 +53,7 @@ test("every avatar is drawn and named, and the choice offers no other", () => {
   assert.equal(new Set(tiles).size, animals.length, `the animals' tiles repeat a colour: ${tiles.join(" ")}`);
   // Never by a part's place among the picture's layers: the next change to the drawing would colour another part.
   assert.doesNotMatch(css, /avatar-pic\s*>\s*:nth-/, "an avatar's part is coloured by its ink, not by :nth-child");
-  const named = ui.slice(ui.indexOf("export const shapeNames"), ui.indexOf("const freeShapes"));
+  const named = ui.slice(ui.indexOf("export const shapeNames"), ui.indexOf("function fromName"));
   const names = [...named.matchAll(/\n {2}([a-z]+): "/g)].map((m) => m[1] ?? "");
   assert.deepEqual(names, animals, "shapeNames are the server's animals, in its order");
 });

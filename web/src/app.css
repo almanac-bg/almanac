@@ -4558,18 +4558,12 @@
     stroke: var(--k5);
   }
 
-  /* An avatar's own accents (an iris, a beak, antlers), each set with its other inks (.tone-natural.sh-<shape>). */
+  /* An avatar's own accents (an iris, a beak), each set with its other inks (.tone-natural.sh-<shape>). */
   .ka {
     fill: var(--ka, var(--k3));
   }
   .kb {
     fill: var(--kb, var(--k4));
-  }
-  .la {
-    fill: none;
-    stroke: var(--ka, var(--k3));
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
 
   /* ---- Avatars: the drawn animal in its own colours, on a rounded tile of its scene (a card's corner, 28% of its
@@ -4590,264 +4584,358 @@
     inset: 0;
     overflow: hidden;
     border-radius: inherit;
-    background: var(--tone, var(--surface-2));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
+    container: portrait / inline-size;
+    background: linear-gradient(160deg, #fff3, transparent 56%, #19094026), var(--tone);
+  }
+
+  .avatar-tile::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(135deg, #fff5a724, transparent 44%, #23054919);
+    box-shadow: inset 0 0 0 1px rgb(22 19 43 / 9%);
+  }
+
+  /* At the size of a face in a row the sky and fur lose their smallest marks. */
+  @container portrait (width <= 40px) {
+    .avatar-pic .fine {
+      display: none;
+    }
   }
 
   .avatar-pic {
     position: absolute;
-    inset: 6%;
-    width: 88%;
-    height: 88%;
+    inset: 0;
   }
 
   .bar-me .avatar {
     --size: 32px;
   }
 
-  /* The natural tone: no tone over the picture, every part in its own colour, as the thing looks (a fox orange with a
-     white chest, a stork white with a black wing and a red beak), on a tile of its own scene (a meadow, the sky, the
-     sand). Each shape sets its inks: its furs and pale parts (k1, k2, k4, k5) and its own accents (ka, kb: an iris, a
-     beak, a nose, a shell), which art/pictures.ts paints its parts with by name, never by a part's place among the
-     picture's layers. pictures.test.ts holds every avatar coloured. */
+  /* Each tile has its own ground (--tone). The animal has its own palette from deep to pale (k1–k5) and
+     accents (ka, kb). art/pictures.ts names each ink so the layers are free to change order. */
   .tone-natural {
     --tone: #9fd0f2;
   }
 
   .tone-natural.sh-fox {
-    --tone: #75caf2;
+    --tone: #28c3bd;
   }
 
   .tone-natural.sh-fox .avatar-pic {
-    --k1: #a3461c;
-    --k2: #ea7a2c;
-    --k5: #fff5e8;
+    --k1: #9f2926;
+    --k2: #e7481d;
+    --k3: #ff7322;
+    --k4: #ffb037;
+    --k5: #fff6dc;
+    --ka: #fbd69e;
   }
 
   .tone-natural.sh-bear {
-    --tone: #abd2fe;
+    --tone: #ffbf3f;
   }
 
   .tone-natural.sh-bear .avatar-pic {
-    --k1: #5a3a22;
-    --k2: #8d5b34;
-    --k4: #d4a877;
+    --k1: #4d2330;
+    --k2: #743332;
+    --k3: #9d4c30;
+    --k4: #e5843f;
+    --k5: #ffd99a;
+    --ka: #ff7271;
   }
 
   .tone-natural.sh-cat {
-    --tone: #c8b9f9;
+    --tone: #a887ff;
   }
 
   .tone-natural.sh-cat .avatar-pic {
-    --k1: #c4651f;
-    --k2: #f29a45;
-    --k4: #f6c1a6;
-    --k5: #fff7ec;
-    --ka: #b9d03c;
-    --kb: #e5808f;
+    --k1: #7e2643;
+    --k2: #c94a23;
+    --k3: #ff8922;
+    --k4: #ffc049;
+    --k5: #fff3d8;
+    --ka: #b5ec4c;
+    --kb: #f15a61;
   }
 
   .tone-natural.sh-hare {
-    --tone: #f6b9d7;
+    --tone: #fb8eb3;
   }
 
   .tone-natural.sh-hare .avatar-pic {
-    --k1: #7d6048;
-    --k2: #b08d6e;
-    --k4: #f2c2c2;
-    --k5: #f6efe6;
-    --ka: #e5808f;
+    --k1: #482639;
+    --k2: #99503e;
+    --k3: #c37b54;
+    --k4: #f0af76;
+    --k5: #fff4da;
+    --ka: #ff8f81;
   }
 
   .tone-natural.sh-hedgehog {
-    --tone: #eedc84;
+    --tone: #ffbb6e;
   }
 
   .tone-natural.sh-hedgehog .avatar-pic {
-    --k1: #4f3c2e;
-    --k2: #86684f;
-    --k4: #f0a39a;
-    --k5: #ecd6b8;
+    --k1: #422039;
+    --k2: #793133;
+    --k3: #b34c2d;
+    --k4: #ef8553;
+    --k5: #ffe2a5;
+    --ka: #f86250;
   }
 
   .tone-natural.sh-dog {
-    --tone: #7bdada;
+    --tone: #46b6f6;
   }
 
   .tone-natural.sh-dog .avatar-pic {
-    --k1: #7a4a26;
-    --k2: #d99b5c;
-    --k5: #fff6ea;
-    --ka: #ee7c8b;
+    --k1: #422133;
+    --k2: #783233;
+    --k3: #dd692b;
+    --k4: #ffa733;
+    --k5: #fff6dc;
+    --ka: #fc5970;
   }
 
   .tone-natural.sh-deer {
-    --tone: #c0de8d;
+    --tone: #9ddd78;
   }
 
   .tone-natural.sh-deer .avatar-pic {
-    --k1: #7a4f2e;
-    --k2: #b8784a;
-    --k4: #f4e7d4;
-    --ka: #a67c4e;
+    --k1: #552338;
+    --k2: #a53b23;
+    --k3: #e16c2a;
+    --k4: #ffac44;
+    --k5: #fff1c5;
   }
 
   .tone-natural.sh-stork {
-    --tone: #9adaa3;
+    --tone: #27bade;
   }
 
   .tone-natural.sh-stork .avatar-pic {
-    --k5: #fbfbfd;
-    --ka: #e14a2c;
+    --k1: #202040;
+    --k2: #49467a;
+    --k3: #7f7ab6;
+    --k4: #c9d1ff;
+    --k5: #fffbf1;
+    --ka: #f54331;
+    --kb: #ffca3e;
   }
 
   .tone-natural.sh-frog {
-    --tone: #d9a5e1;
+    --tone: #b69afc;
   }
 
   .tone-natural.sh-frog .avatar-pic {
-    --k1: #2a7a36;
-    --k2: #55b84f;
-    --k4: #f1a3a0;
-    --k5: #eaf6c6;
+    --k1: #07554a;
+    --k2: #0c955f;
+    --k3: #80cf26;
+    --k4: #ccf94c;
+    --k5: #fffacc;
+    --ka: #ffbc33;
+    --kb: #f38282;
   }
 
   .tone-natural.sh-mouse {
-    --tone: #f9c197;
+    --tone: #ffc449;
   }
 
   .tone-natural.sh-mouse .avatar-pic {
-    --k1: #6b6f78;
-    --k2: #9aa0aa;
-    --k4: #f2a7b4;
-    --k5: #f4efe8;
+    --k1: #34254b;
+    --k2: #65538a;
+    --k3: #9185bc;
+    --k4: #ccc6ef;
+    --k5: #fff3dd;
+    --ka: #ff91a2;
+    --kb: #d73f66;
   }
 
   .tone-natural.sh-squirrel {
-    --tone: #7bceb4;
+    --tone: #5bda9c;
   }
 
   .tone-natural.sh-squirrel .avatar-pic {
-    --k1: #8a3b14;
-    --k2: #c8642a;
-    --k4: #e89a5c;
-    --k5: #fbeedd;
+    --k1: #742032;
+    --k2: #b6321d;
+    --k3: #ec5a19;
+    --k4: #ffaa23;
+    --k5: #fff0c0;
+    --ka: #85342a;
+    --kb: #fac161;
   }
 
   .tone-natural.sh-sheep {
-    --tone: #e99989;
+    --tone: #ff847b;
   }
 
   .tone-natural.sh-sheep .avatar-pic {
-    --k1: #4a3d38;
-    --k2: #a38a7d;
-    --k5: #f7f3ea;
+    --k1: #332240;
+    --k2: #564368;
+    --k3: #97798a;
+    --k4: #fabfb4;
+    --k5: #fff6dc;
   }
 
   .tone-natural.sh-turtle {
-    --tone: #fba0b0;
+    --tone: #6f85f2;
   }
 
   .tone-natural.sh-turtle .avatar-pic {
-    --k1: #5f7a3c;
-    --k2: #8fa65a;
-    --k4: #c3d48a;
-    --ka: #6b4a24;
-    --kb: #b8893f;
+    --k1: #104443;
+    --k2: #08775a;
+    --k3: #38bb71;
+    --k4: #a0e75e;
+    --k5: #fff2aa;
+    --ka: #f6a52e;
+    --kb: #944327;
   }
 
   .tone-natural.sh-badger {
-    --tone: #ebbb6e;
+    --tone: #ff9464;
   }
 
   .tone-natural.sh-badger .avatar-pic {
-    --k1: #575463;
-    --k2: #7d7f86;
-    --k5: #f5f3ee;
+    --k1: #24213f;
+    --k2: #434261;
+    --k3: #71789d;
+    --k4: #c7c8e8;
+    --k5: #fff8e4;
+    --ka: #ffb83b;
   }
 
   .tone-natural.sh-lynx {
-    --tone: #a6b7f5;
+    --tone: #428bef;
   }
 
   .tone-natural.sh-lynx .avatar-pic {
-    --k1: #6b4a2b;
-    --k2: #c99a5e;
-    --k4: #f0dcbc;
-    --k5: #fbf3e6;
-    --ka: #b9c43c;
-    --kb: #a8563f;
+    --k1: #582739;
+    --k2: #a64424;
+    --k3: #e48b29;
+    --k4: #ffc455;
+    --k5: #fff3d4;
+    --ka: #66e0be;
+    --kb: #b6484d;
   }
 
   .tone-natural.sh-owl {
-    --tone: #91b5e5;
+    --tone: #38328d;
   }
 
   .tone-natural.sh-owl .avatar-pic {
-    --k1: #50344a;
-    --k2: #915752;
-    --k4: #d99760;
-    --k5: #ffe6bc;
-    --ka: #ffac26;
+    --k1: #361f35;
+    --k2: #792c23;
+    --k3: #bc4c21;
+    --k4: #f7912f;
+    --k5: #ffe3a1;
+    --ka: #ffbb15;
   }
 
   .tone-natural.sh-otter {
-    --tone: #80dfc6;
+    --tone: #26d8ce;
   }
 
   .tone-natural.sh-otter .avatar-pic {
-    --k1: #57342a;
-    --k2: #935c40;
-    --k4: #cf9368;
-    --k5: #ffe4bb;
+    --k1: #4b2432;
+    --k2: #85392a;
+    --k3: #aa5328;
+    --k4: #ec9052;
+    --k5: #ffe6b6;
+    --ka: #0ba6b3;
   }
 
   .tone-natural.sh-woodpecker {
-    --tone: #cbe87b;
+    --tone: #c0e748;
   }
 
   .tone-natural.sh-woodpecker .avatar-pic {
-    --k1: #262443;
-    --k2: #424467;
-    --k4: #a4afc8;
-    --k5: #fff9eb;
-    --ka: #ef3941;
-    --kb: #b51e43;
+    --k1: #21203e;
+    --k2: #3d3660;
+    --k3: #747398;
+    --k4: #b7b6dc;
+    --k5: #fff9e7;
+    --ka: #f33243;
+    --kb: #a31340;
   }
 
   .tone-natural.sh-hoopoe {
-    --tone: #90e3e3;
+    --tone: #89ddff;
   }
 
   .tone-natural.sh-hoopoe .avatar-pic {
-    --k1: #25203d;
-    --k2: #f4863d;
-    --k4: #ffb064;
-    --k5: #ffdda5;
-    --ka: #e4652f;
-    --kb: #fff9ea;
+    --k1: #241c38;
+    --k2: #bb3e1e;
+    --k3: #f66c19;
+    --k4: #ffb43e;
+    --k5: #ffe1a2;
+    --ka: #fff9e7;
   }
 
   .tone-natural.sh-bat {
-    --tone: #ffca73;
+    --tone: #ff8264;
   }
 
   .tone-natural.sh-bat .avatar-pic {
-    --k1: #2f264a;
-    --k2: #534374;
-    --k4: #b79fd4;
-    --k5: #fff9ea;
-    --ka: #ec8b9b;
+    --k1: #27183f;
+    --k2: #48317c;
+    --k3: #7960c5;
+    --k4: #afa0ff;
+    --k5: #fff3da;
+    --ka: #fb82ab;
   }
 
   .tone-natural.sh-salamander {
-    --tone: #96d8b0;
+    --tone: #2fbb81;
   }
 
   .tone-natural.sh-salamander .avatar-pic {
-    --k1: #292943;
-    --k2: #494661;
-    --ka: #ffd039;
+    --k1: #191933;
+    --k2: #303059;
+    --k3: #4f5285;
+    --k4: #90a5d7;
+    --k5: #fff7b6;
+    --ka: #ffd01a;
+  }
+
+  .tone-natural.sh-wolf {
+    --tone: #5049ba;
+  }
+
+  .tone-natural.sh-wolf .avatar-pic {
+    --k1: #21244d;
+    --k2: #384275;
+    --k3: #646bb3;
+    --k4: #a7b6f4;
+    --k5: #fff9ea;
+    --ka: #ffd89d;
+  }
+
+  .tone-natural.sh-rooster {
+    --tone: #65d9c3;
+  }
+
+  .tone-natural.sh-rooster .avatar-pic {
+    --k1: #19213f;
+    --k2: #124b61;
+    --k3: #128489;
+    --k4: #f8871a;
+    --k5: #fff4c3;
+    --ka: #f12e32;
+    --kb: #ab1331;
+  }
+
+  .tone-natural.sh-dolphin {
+    --tone: #ff8ca0;
+  }
+
+  .tone-natural.sh-dolphin .avatar-pic {
+    --k1: #1f3378;
+    --k2: #1659b6;
+    --k3: #278beb;
+    --k4: #69ceff;
+    --k5: #f0fcff;
+    --ka: #ffd257;
   }
 
   .avatar.s {
@@ -4876,8 +4964,7 @@
     gap: 18px;
   }
 
-  /* The avatar; on one's own Профил a button, „Смени“ under it as a
-     link, the whole of it a tap that opens the animals. */
+  /* On one’s own Профил the whole portrait opens the choice of animals. */
   .me-avatar {
     display: flex;
     flex: none;
@@ -4928,10 +5015,17 @@
     }
   }
 
-  /* The avatars' sheet: a title and „Затвори“, the animals under it, scrolling inside the sheet where they don't fit. */
+  /* Keep „Затвори“ in reach on a small phone. Only the list of animals scrolls. */
   .avatar-sheet .sheet-panel {
     display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     gap: var(--space-4);
+  }
+
+  @media (max-width: 22.5rem) {
+    .avatar-sheet .sheet-panel {
+      padding-inline: var(--space-3);
+    }
   }
 
   .me-avatar .avatar.l {
@@ -5200,10 +5294,14 @@
      the one worn ringed in ink. */
   .picker {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(4.5rem, 45%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(clamp(21%, 4.5rem, 45%), 1fr));
     gap: var(--space-4) var(--space-2);
-    margin: 0;
-    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* Keep room for the selection and focus rings at the scroll edges. */
+    margin: -6px;
+    padding: 6px;
+    scroll-padding-block: 6px;
     list-style: none;
   }
 
@@ -5232,7 +5330,23 @@
   }
 
   .pick .avatar {
-    --size: 56px;
+    --size: 64px;
+  }
+
+  /* Six portraits across on a large screen. On a phone keep four, or fewer for large text. */
+  @media (min-width: 56.25rem) {
+    .avatar-sheet .sheet-panel {
+      width: min(100%, 40rem);
+    }
+
+    .picker {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      row-gap: var(--space-5);
+    }
+
+    .pick .avatar {
+      --size: 76px;
+    }
   }
 
   .pick[aria-pressed="true"] {
@@ -7812,15 +7926,6 @@
     .playing .option {
       --row: 4.75rem;
       font-size: 1.375rem;
-    }
-
-    /* The avatar's choice: bigger looks to choose from, more to a row. */
-    .picker {
-      grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-    }
-
-    .picker .avatar {
-      --size: 56px;
     }
   }
 
