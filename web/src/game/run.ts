@@ -11,6 +11,7 @@
 // A question given up by leaving shows its answer and fact once the run comes back, on this device, before the
 // next one: what the player missed, without points.
 
+import { sticker } from "../art/picture.ts";
 import { type ApiError, api, tries } from "../lib/api.ts";
 import { append, type Child, computed, effect, h, listen, onCleanup, type Signal, signal, slot } from "../lib/dom.ts";
 import { calm, tickOn } from "../lib/prefs.ts";
@@ -333,7 +334,7 @@ export function startScreen(
     { class: chapter ? "screen get-ready start-screen start-chapter" : "screen get-ready start-screen" },
     // A chapter's game on its sheet, with its glyph, as the chapter's page has it.
     chapter
-      ? leaf(chapter, [glyph(chapter, 72), h("div", { class: "intro" }, words)], "start-leaf")
+      ? leaf(chapter, [sticker(chapter), h("div", { class: "intro" }, words)], "start-leaf")
       : faces
         ? h("div", { class: "card start-card" }, faces, h("div", { class: "intro" }, words))
         : h("div", { class: "intro" }, words),

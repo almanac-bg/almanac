@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { knows, ranked, readText } from "./play.ts";
+import { dayAs, knows, ranked, readText } from "./play.ts";
 import { expect, test } from "./test.ts";
 
 /** Every live question with a fact in the sample bank (in one chapter's file, `chapter`). */
@@ -26,11 +26,47 @@ test("the cover switches between small and full illustrations as the tiles resiz
   await expect(cover.locator(".pic-full:visible")).toHaveCount(10);
 });
 
+test("the cover's longest month and every chapter's name fit a narrow desktop at twice the text size", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 768 });
+  await dayAs(page, (day) => {
+    day.day = "2026-09-28";
+  });
+  const enlarge = async () => {
+    await page.evaluate(async () => {
+      document.documentElement.style.fontSize = "200%";
+      await document.fonts.ready;
+    });
+    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+  };
+  await page.goto("/");
+  const month = page.locator(".issue-month");
+  await expect(month).toHaveText("септември");
+  await enlarge();
+  const day = await page.locator(".issue-day").boundingBox();
+  const box = await month.boundingBox();
+  if (!day || !box) throw new Error("Missing date");
+  expect(box.x).toBeGreaterThanOrEqual(day.x + day.width);
+  expect(await month.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+
+  await page.goto("/almanac");
+  const names = page.locator(".card-name");
+  await expect(names).toHaveCount(10);
+  await enlarge();
+  const clipped = await names.evaluateAll((all) =>
+    all.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
+  );
+  expect(clipped).toEqual([]);
+});
+
 test("a new player's ten chapters fit above the navigation on a tall phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/almanac");
   const cards = page.locator(".chapter-card");
   await expect(cards).toHaveCount(10);
+  await expect(cards.locator(".sticker:visible")).toHaveCount(10);
+  await expect(cards.locator(".sticker[aria-hidden=true] > g[stroke=white]")).toHaveCount(10);
   await expect(cards.locator(".card-ink, .card-rank")).toHaveCount(0);
   await expect(cards.first()).toHaveAccessibleName("Обща култура");
   await page.evaluate(() => document.fonts.ready);
@@ -363,6 +399,8 @@ test("on a big screen the book's chapters are five across, none over another", a
   await ranked(page);
   await page.goto("/almanac");
   await expect(page.locator(".card-rank .standing-bar")).toHaveCount(10);
+  await expect(page.locator(".card-top .seal .pic:visible")).toHaveCount(10);
+  await expect(page.locator(".card-top .sticker")).toHaveCount(0);
   const rows = page.locator(".chapter-card");
   await expect(rows).toHaveCount(10);
   await expect(rows.first()).toHaveAccessibleName(/^Обща култура Тетрадка още/);

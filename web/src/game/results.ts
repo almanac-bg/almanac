@@ -2,7 +2,7 @@
 // laid out the same on every result screen. The questions gone over are one dialog for every game (reviewSheet): the
 // day's issue, a chapter's game, a duel.
 
-import { petal, petals } from "../art/mark.ts";
+import { perfect } from "../art/mark.ts";
 import * as feel from "../feel.ts";
 import { api } from "../lib/api.ts";
 import { type Child, h, signal } from "../lib/dom.ts";
@@ -166,20 +166,10 @@ export function perfectHead(): HTMLElement {
 function perfectMark(): SVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "-12 -12 124 124");
+  svg.setAttribute("viewBox", "-18 -18 136 136");
   svg.setAttribute("class", "perfect-mark");
   svg.setAttribute("aria-hidden", "true");
-  for (const [i, turn] of petals.entries()) {
-    // Turned by its group, so the petal itself is free to grow (feel.ts) about the centre.
-    const group = document.createElementNS(ns, "g");
-    group.setAttribute("transform", turn);
-    const path = document.createElementNS(ns, "path");
-    path.setAttribute("d", petal);
-    path.setAttribute("class", i === 3 ? "petal gold" : "petal");
-    path.style.transformOrigin = "50px 50px";
-    group.append(path);
-    svg.append(group);
-  }
+  svg.innerHTML = perfect;
   return svg;
 }
 

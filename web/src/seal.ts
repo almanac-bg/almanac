@@ -5,9 +5,9 @@
 //   1 Бележка   an open ring
 //   2 Страница  a solid disc
 //   3 Тетрадка  six shallow scallops
-//   4 Книга     the six scallops, a 2px ink ring inside them
+//   4 Книга     the six scallops, a gold and ink ring inside them
 //   5 Том       ten shallow scallops and a ribbon's tail
-//   6 Летопис   the ten scallops and two tails
+//   6 Летопис   the ten scallops, a gold rim and two tails
 //   7 and up    Летопис with its number on a tab („Летопис · 2“), from 32px
 //
 // How far the chapter has come towards its next rank isn't on the seal: it's said beside it, over a slim bar of the way
@@ -26,69 +26,71 @@ export function rankName(rank: number): string {
 
 const f = (v: number) => Math.round(v * 100) / 100;
 
-/** A closed edge round (24, 23): `r(θ)` gives the radius at each angle, from the top, clockwise. */
-function edge(r: (a: number) => number, steps = 240): string {
-  let d = "";
-  for (let i = 0; i < steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    const R = r(a);
-    d += `${i ? "L" : "M"}${f(24 + R * Math.sin(a))} ${f(cy - R * Math.cos(a))}`;
-  }
+// Raise the medal to clear the ribbon on Том and Летопис.
+const center = (rank: number) => (rank >= 5 ? 21 : 23.5);
+
+/** Where the glyph goes on the 48 grid. */
+export const glyphBox = (rank: number) => ({ x: 11, y: center(rank) - 13, size: 26 });
+
+/** One curve per scallop. Its tips meet in a valley, with the arc halfway to the control point at its crown. */
+function scallops(cy: number, n: number, radius: number, depth: number): string {
+  const a = Math.PI / n;
+  const inner = radius - depth;
+  const outer = 2 * radius - inner * Math.cos(a);
+  const point = (i: number, r: number) => `${f(24 + r * Math.sin(a * i))} ${f(cy - r * Math.cos(a * i))}`;
+  let d = `M${point(-1, inner)}`;
+  for (let i = 0; i < 2 * n; i += 2) d += `Q${point(i, outer)} ${point(i + 1, inner)}`;
   return `${d}Z`;
 }
 
-/** The seal's middle: a little over its centre, to leave room under it for a ribbon on the two highest ranks. */
-const cy = 23;
-
-const circle = (R: number) => `M${f(24 - R)} ${cy}a${R} ${R} 0 1 0 ${f(2 * R)} 0a${R} ${R} 0 1 0 ${f(-2 * R)} 0Z`;
-
-/** Shallow scallops, `n` of them, `depth` deep from `R`: round bumps meeting in soft valleys. */
-const scallop = (n: number, R: number, depth: number) =>
-  edge((a) => R - depth + depth * Math.abs(Math.cos((n * a) / 2)) ** 0.7);
-
-/** A ribbon's tail under the seal, cut in a V: on the left (`side` −1) or the right (1). */
-const tail = (side: number) => {
-  const x = (v: number) => f(24 + side * v);
-  return `M${x(3)} 36L${x(11)} 36L${x(13.5)} 47.4L${x(9.2)} 44.4L${x(5.4)} 47.6Z`;
-};
-
-/** One painted part of a seal: a path and how it's painted (a fill or a stroke, in one of the seal's inks). */
+/** One painted part of a seal, in app.css's seal inks. */
 export interface SealPart {
   d: string;
-  fill?: "vivid" | "ink" | "core" | "none";
+  fill: "vivid" | "core" | "none" | "shadow" | "shine" | "gold";
   stroke?: "vivid" | "ink" | "outline";
   width?: number;
 }
 
-/** Where the glyph goes: its box on the 48 grid. */
-export const glyphBox = { x: 12.2, y: 11.2, size: 23.6 };
-
-/** The parts of a rank's seal, back to front (the glyph goes on top of them, in glyphBox). */
+/** The parts of a rank's seal, back to front. The chapter drawing goes in the white centre. */
 export function sealParts(rank: number): SealPart[] {
-  const r = Math.min(Math.max(rank, 1), 6);
+  const cy = center(rank);
+  const circle = (r: number) => `M${24 - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
   const parts: SealPart[] = [];
-  let silhouette: string;
-  // The disc covers the tops of the ribbons, including their outlines.
-  if (r === 6) parts.push({ d: tail(-1), fill: "vivid", stroke: "outline", width: 1 });
-  if (r >= 5) parts.push({ d: tail(1), fill: "vivid", stroke: "outline", width: 1 });
-  if (r === 1) {
-    silhouette = circle(19.6);
-    parts.push({ d: silhouette, fill: "none", stroke: "vivid", width: 2.6 });
-  } else if (r === 2) {
-    silhouette = circle(20.6);
-    parts.push({ d: silhouette, fill: "vivid" });
-  } else if (r <= 4) {
-    silhouette = scallop(6, 21.4, 2.6);
-    parts.push({ d: silhouette, fill: "vivid" });
-    if (r === 4) parts.push({ d: circle(16), fill: "none", stroke: "ink", width: 2 });
-  } else {
-    silhouette = scallop(10, 21.4, 2.2);
-    parts.push({ d: silhouette, fill: "vivid" });
+  // A pair of forked ribbon ends, with the folds caught under the medal.
+  if (rank >= 5) {
+    const ribbon = (x: number) => {
+      const point = (dx: number, y: number) => `${24 + x * dx} ${y}`;
+      parts.push(
+        {
+          d: `M${point(2, 31)}L${point(13, 29)}L${point(20, 45)}L${point(13, 43)}L${point(9, 47)}Z`,
+          fill: "vivid",
+          stroke: "outline",
+          width: 1.2,
+        },
+        {
+          d: `M${point(2, 31)}L${point(13, 29)}L${point(17, 38)}L${point(9, 47)}Z`,
+          fill: "shadow",
+        },
+      );
+    };
+    if (rank >= 6) ribbon(-1);
+    ribbon(1);
   }
-  // A fine outline in the chapter's deep colour, so a light chapter keeps its shape on white (the ribbon's
-  // tails have their own).
-  parts.push({ d: silhouette, fill: "none", stroke: "outline", width: 1 });
-  // The core: the glyph on white.
-  parts.push({ d: circle(13.2), fill: "core" });
+  if (rank === 1) {
+    parts.push(
+      { d: circle(20), fill: "none", stroke: "vivid", width: 3.5 },
+      { d: circle(21.5), fill: "none", stroke: "outline", width: 1 },
+    );
+  } else {
+    const face = rank === 2 ? circle(21) : rank < 5 ? scallops(cy, 6, 22, 3.3) : scallops(cy, 10, 20, 2.1);
+    parts.push({ d: face, fill: "vivid", stroke: "outline", width: 1.15 });
+    // A broad glint and the opposing shadow, within the valleys of the scallops.
+    parts.push(
+      { d: `M7 ${cy + 2}a17 17 0 0 1 20 -19l-7 12Z`, fill: "shine" },
+      { d: `M41 ${cy - 2}a17 17 0 0 1 -20 19l7 -12Z`, fill: "shadow" },
+    );
+    if (rank === 4 || rank >= 6) parts.push({ d: circle(16.6), fill: "gold", stroke: "ink", width: 1.5 });
+  }
+  parts.push({ d: circle(14.5), fill: "core" });
   return parts;
 }

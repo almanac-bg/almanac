@@ -1,1 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="620" height="620" viewBox="0 0 620 620" lang="bg" role="img"><title>Книгата на АЛМАНАХ</title><g transform="translate(310 310) rotate(0) scale(1.12)"><g transform="translate(10 -6) rotate(-11) scale(1)"><rect x="-167" y="-180" width="328" height="419" rx="23" fill="#16132b" /><rect x="-173" y="-190" width="328" height="419" rx="23" fill="#22ccc4" stroke="#16132b" stroke-width="7" stroke-linejoin="round"/></g><g transform="translate(9 -9) rotate(10) scale(1)"><rect x="-151" y="-200" width="308" height="416" rx="18" fill="#16132b" /><rect x="-162" y="-215" width="312" height="418" rx="18" fill="#ff6b4a" stroke="#16132b" stroke-width="7" stroke-linejoin="round"/><rect x="-158" y="126" width="302" height="66" rx="20" fill="#fff9ea" stroke="#16132b" stroke-width="7" stroke-linejoin="round"/><path d="M-132 172H144M-132 181H144" fill="none" stroke="#16132b" stroke-width="2.4" /><path d="M42 169h50v81l-25 -18 -25 18z" fill="#9a82ff" stroke="#16132b" stroke-width="7" stroke-linejoin="round"/><path d="M-162 166V-178Q-162 -208 -130 -208H145Q155 -208 155 -197V132Q155 144 142 144H-132Q-154 144 -162 166Z" fill="#ffc21a" stroke="#16132b" stroke-width="7" stroke-linejoin="round"/><path d="M-162 166V-178Q-162 -208 -130 -208H-120V144H-132Q-154 144 -162 166Z" fill="#e7a20b" stroke="#16132b" stroke-width="7" stroke-linejoin="round"/><path d="M-150 -182V123" fill="none" stroke="#fff9ea" stroke-width="3" /><path d="M-105 -186V125" fill="none" stroke="#16132b" stroke-width="2.2" /><path d="M-73 -81Q-73 -159 18 -159C105 -159 129 -71 75 -26C45 -1 39 -5 39 27H-21C-21 -23 -16 -28 24 -63C46 -81 34 -108 13 -108Q-12 -108 -12 -81Z" fill="#16132b" /><circle cx="9" cy="81" r="33" fill="#16132b"/><g transform="translate(53 187) rotate(0) scale(0.28)"><path d="M0 0H21Q34 0 40 14L47 46H36Q24 46 16 31Z" fill="#16132b" transform="translate(0 0) scale(1 1)"/><path d="M0 0H21Q34 0 40 14L47 46H36Q24 46 16 31Z" fill="#16132b" transform="translate(100 0) scale(-1 1)"/><path d="M0 0H21Q34 0 40 14L47 46H36Q24 46 16 31Z" fill="#16132b" transform="translate(0 100) scale(1 -1)"/><path d="M0 0H21Q34 0 40 14L47 46H36Q24 46 16 31Z" fill="#16132b" transform="translate(100 100) scale(-1 -1)"/></g><g transform="translate(-63 25) rotate(0) scale(0.53)"><path d="M0 -50Q6 -6 50 0Q6 6 0 50Q-6 6 -50 0Q-6 -6 0 -50" fill="#fff9ea" /></g><g transform="translate(91 70) rotate(0) scale(0.34)"><path d="M0 -50Q6 -6 50 0Q6 6 0 50Q-6 6 -50 0Q-6 -6 0 -50" fill="#fff9ea" /></g><g transform="translate(109 -168) rotate(0) scale(0.26)"><path d="M0 -50Q6 -6 50 0Q6 6 0 50Q-6 6 -50 0Q-6 -6 0 -50" fill="#fff9ea" /></g></g><g transform="translate(227 -218) rotate(0) scale(0.48)"><path d="M0 -50Q6 -6 50 0Q6 6 0 50Q-6 6 -50 0Q-6 -6 0 -50" fill="#16132b" /></g><g transform="translate(250 -167) rotate(0) scale(0.21)"><path d="M0 -50Q6 -6 50 0Q6 6 0 50Q-6 6 -50 0Q-6 -6 0 -50" fill="#16132b" /></g><g transform="translate(-212 72) rotate(0) scale(0.48)"><path d="M0 -50Q6 -6 50 0Q6 6 0 50Q-6 6 -50 0Q-6 -6 0 -50" fill="#16132b" /></g><path d="M-201 -190l-33 -23M-164 -215l-10 -32M-220 -151l-28 2" fill="none" stroke="#16132b" stroke-width="9" stroke-linecap="round"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="620" viewBox="0 0 120 112" lang="bg" role="img">
+  <title>Книгата на Алманах</title>
+  <g fill="#16132b">
+    <g transform="rotate(-13 60 56)">
+      <rect x="22" y="23" width="79" height="79" rx="6"/>
+      <rect x="23" y="23" width="75" height="75" rx="5" fill="#22ccc4" stroke="#16132b" stroke-width="3"/>
+      <path fill="#8ef9cf" d="M25 30L75 25L27 80Z"/>
+    </g>
+    <g transform="rotate(11 60 56)">
+      <path d="M24 18Q24 7 35 7H92Q99 7 99 14V89Q99 98 90 98H34Q24 98 24 88Z"/>
+      <path fill="#ff6052" d="M27 81H95V88Q95 94 87 94H34Q27 94 27 86Z"/>
+      <path fill="#fff9ea" d="M34 79H93V91H34A6 6 0 0 1 34 79Z"/>
+      <path fill="#caa7fa" d="M35 85H93V87ZM40 88H82V89Z"/>
+      <path fill="#987dff" stroke="#16132b" stroke-width="2.4" d="M70 85H84V104L77 100L70 104Z"/>
+      <path d="M73 88Q76 88 76.6 91.7Q74 92 73 88ZM81 88Q78 88 77.4 91.7Q80 92 81 88ZM73 96Q76 96 76.6 92.3Q74 92 73 96ZM81 96Q78 96 77.4 92.3Q80 92 81 96Z"/>
+      <path fill="#ffc21a" d="M27 21Q27 10 36 10H92Q96 10 96 14V74Q96 77 92 77H35Q30 77 27 81Z"/>
+      <path fill="#f98a14" d="M36 77L96 29V74Q96 77 92 77ZM27 22Q27 10 37 10V77Q30 77 27 81Z"/>
+      <path fill="#ffdf53" d="M37 10H91L37 53Z"/>
+      <path d="M36 9H39V78H36Z"/>
+      <path fill="#fff4b0" d="M29 70V20Q29 15 33 14Z"/>
+      <path d="M47 36C47 13 85 11 85 33C85 46 72 46 72 55H59C59 42 71 42 71 34C71 27 60 28 60 36Z"/>
+      <circle cx="65" cy="65" r="7"/>
+      <path fill="#fff9ea" d="M48 47Q49 54 55 55Q49 56 48 63Q47 56 41 55Q47 54 48 47ZM86 53Q87 59 93 60Q87 61 86 67Q85 61 79 60Q85 59 86 53ZM85 13L86 16L90 17L86 18L85 21L84 18L81 17L84 16Z"/>
+    </g>
+    <path d="M9 57Q10 65 18 66Q10 67 9 75Q8 67 0 66Q8 65 9 57ZM111 0Q112 7 119 8Q112 9 111 16Q110 9 103 8Q110 7 111 0ZM6 16L9 12L19 21L17 23ZM20 5L25 3L27 15L24 16ZM3 27H13V30L2 32Z"/>
+  </g>
+</svg>

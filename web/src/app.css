@@ -131,23 +131,20 @@
     --t-label: 700 0.875rem / 1.3 var(--font-sans);
     --t-fine: 600 0.8125rem / 1.3 var(--font-sans);
 
-    /* Icons: 24px, round strokes, drawn as masks in the text colour. */
-    --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
-    --i-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E");
-    --i-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M5 5l14 14M19 5L5 19'/%3E%3C/svg%3E");
-    --i-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.5 5H20a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H8.5L2.5 12z'/%3E%3Cpath d='M12.25 9.75l4.5 4.5M16.75 9.75l-4.5 4.5'/%3E%3C/svg%3E");
-    --i-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E");
-    --i-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E");
-    --i-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5L21 21'/%3E%3C/svg%3E");
-    --i-grip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M5 8h14M5 12h14M5 16h14'/%3E%3C/svg%3E");
-    --i-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M12 8v4.5l3 2'/%3E%3C/svg%3E");
-    --i-share: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4M7.5 8.5L12 4l4.5 4.5'/%3E%3Cpath d='M5 13v6h14v-6'/%3E%3C/svg%3E");
-    --i-nib: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5c2.6 3 5 6.2 5 9.3 0 2-1.1 3.4-2.6 4.1V18H9.6v-2.1C8.1 15.2 7 13.8 7 11.8c0-3.1 2.4-6.3 5-9.3zm0 6.3a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM8.6 19.4h6.8v2.1H8.6z'/%3E%3C/svg%3E");
-    --i-gear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M9.75 4.74L9.97 2h4.06l.22 2.74 1.3.54 2.09-1.78 2.86 2.86-1.78 2.09.54 1.3 2.74.22v4.06l-2.74.22-.54 1.3 1.78 2.09-2.86 2.86-2.09-1.78-1.3.54-.22 2.74H9.97l-.22-2.74-1.3-.54-2.09 1.78-2.86-2.86 1.78-2.09-.54-1.3L2 14.03V9.97l2.74-.22.54-1.3-1.78-2.09 2.86-2.86 2.09 1.78z'/%3E%3Ccircle cx='12' cy='12' r='3.2'/%3E%3C/svg%3E");
-    --i-pencil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17z'/%3E%3Cpath d='M13.5 8.5l2 2'/%3E%3C/svg%3E");
-    --i-today: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3'/%3E%3Cpath d='M8 3v4M16 3v4M3.5 10h17'/%3E%3Ccircle cx='12' cy='15.25' r='1.75' fill='%23000' stroke='none'/%3E%3C/svg%3E");
-    --i-book: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 18.5V5.5A2.5 2.5 0 0 1 7.5 3H19v14H7.5A2.5 2.5 0 0 0 5 19.5 1.5 1.5 0 0 0 6.5 21H19'/%3E%3Cpath d='M9 7.5h6'/%3E%3C/svg%3E");
-    --i-friends: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.25'/%3E%3Cpath d='M3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5'/%3E%3Cpath d='M15.5 4.9a3.25 3.25 0 0 1 0 6.2M17.5 14.3c2 .6 3.5 2.4 3.5 5.2'/%3E%3C/svg%3E");
+    /* Icons: controls are 24px masks in the text colour. The three places use illustrations. */
+    --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12L9 17.5L20 6'/%3E%3C/svg%3E");
+    --i-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6L18 18M6 18L18 6'/%3E%3C/svg%3E");
+    --i-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5L19 19M5 19L19 5'/%3E%3C/svg%3E");
+    --i-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill-rule='evenodd'%3E%3Cpath d='M8 4H20Q23 4 23 7V17Q23 20 20 20H8L1 12ZM10 10L12 12L10 14L12 16L14 14L16 16L18 14L16 12L18 10L16 8L14 10L12 8Z'/%3E%3C/svg%3E");
+    --i-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.5 4.5L8 12L15.5 19.5'/%3E%3C/svg%3E");
+    --i-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.5 4.5L16 12L8.5 19.5'/%3E%3C/svg%3E");
+    --i-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill-rule='evenodd'%3E%3Cpath d='M2 10.5A8.5 8.5 0 1 1 17.6 15L22 19.4Q23.5 22.8 19.5 22L15 17.6A8.5 8.5 0 0 1 2 10.5ZM5 10.5A5.5 5.5 0 1 0 16 10.5A5.5 5.5 0 1 0 5 10.5Z'/%3E%3C/svg%3E");
+    --i-grip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='4.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5H8.1M16 5H16.1M8 12H8.1M16 12H16.1M8 19H8.1M16 19H16.1'/%3E%3C/svg%3E");
+    --i-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12A9 9 0 1 1 21 12A9 9 0 1 1 3 12ZM12 6.5V12L16 14.5'/%3E%3C/svg%3E");
+    --i-share: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 14V3M7 8L12 3L17 8M4 13V18Q4 21 7 21H17Q20 21 20 18V13'/%3E%3C/svg%3E");
+    --i-nib: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill-rule='evenodd'%3E%3Cpath d='M11 1L4 13L8 18H16L20 13L13 1V9A2.5 2.5 0 1 1 11 9ZM7 20H17V23H7Z'/%3E%3C/svg%3E");
+    --i-gear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill-rule='evenodd'%3E%3Cpath d='M10 1H14L15 4L17 5L20 4L22 8L20 10V14L22 16L20 20L17 19L15 20L14 23H10L9 20L7 19L4 20L2 16L4 14V10L2 8L4 4L7 5L9 4ZM7.4 12A4.6 4.6 0 1 1 16.6 12A4.6 4.6 0 1 1 7.4 12Z'/%3E%3C/svg%3E");
+    --i-pencil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill-rule='evenodd'%3E%3Cpath d='M3 15L14 4L20 10L9 21L2 22ZM16 2Q18 0 21 3Q24 6 22 8ZM5 16L4.5 19.5L8 19Z'/%3E%3C/svg%3E");
   }
 
   /* A chapter's colours: --tv vivid, --td deep. Its art takes the vivid as its tone. */
@@ -383,16 +380,26 @@
     --i: var(--i-pencil);
   }
 
+  :is(.i-today, .i-book, .i-friends) {
+    mask: none;
+    background: var(--place) center / contain no-repeat;
+  }
+
   .i-today {
-    --i: var(--i-today);
+    --place: url("./art/today.svg");
   }
 
   .i-book {
-    --i: var(--i-book);
+    --place: url("./art/book.svg");
   }
 
   .i-friends {
-    --i: var(--i-friends);
+    --place: url("./art/friends.svg");
+  }
+
+  :is(.places, .places-foot) a:not([aria-current]) > .i {
+    filter: grayscale(1);
+    opacity: 0.72;
   }
 
   /* ---- The frame: the bar, the places ---- */
@@ -645,7 +652,7 @@
     }
 
     .places a > .i {
-      font-size: 1.25rem;
+      font-size: 1.25em;
     }
 
     .places a[aria-current="page"] {
@@ -681,6 +688,7 @@
 
     .places a {
       padding: 0 10px;
+      font-size: min(1rem, 3.5vw);
     }
   }
 
@@ -1317,11 +1325,6 @@
     height: 100%;
   }
 
-  /* Straight on the tile, the glyph without its own tinted disc: else a близо's half reads as a pale ring round it. */
-  .tile:is(.near, .wrong) .pic .kt {
-    display: none;
-  }
-
   .tile.wrong .tile-pic {
     opacity: 0.6;
     filter: grayscale(0.5);
@@ -1404,6 +1407,7 @@
     display: block;
     flex: none;
     overflow: visible;
+    stroke-linejoin: round;
   }
 
   /* The glyph, an <svg> inside the seal's, kept to its own box: every picture is drawn inside its 64 × 64, and
@@ -1418,6 +1422,18 @@
 
   .seal .f-core {
     fill: #fff;
+  }
+
+  .seal .f-gold {
+    fill: var(--gold);
+  }
+
+  .seal .f-shadow {
+    fill: rgb(20 15 38 / 0.26);
+  }
+
+  .seal .f-shine {
+    fill: rgb(255 255 255 / 0.55);
   }
 
   .seal .f-none {
@@ -1529,12 +1545,6 @@
 
   .leaf .standing-bar > span > i {
     background: #16132b;
-  }
-
-  /* On a glyph's rounded tile (and a tile's), the picture without its round ground: the tile is its ground. The seal,
-     round, keeps it. */
-  :is(.glyph, .tile-pic) .pic {
-    --kt: 0;
   }
 
   /* The picture fills 86–100% of its tile. At about 24px switch to the simpler drawing. */
@@ -4490,7 +4500,6 @@
     --k3: var(--tone, var(--gold));
     --k4: color-mix(in srgb, var(--tone, var(--gold)) 72%, #fff);
     --k5: color-mix(in srgb, var(--tone, var(--gold)) 32%, #fff);
-    --kt: 0.26;
   }
 
   /* A picture fills its box unless its own class sizes it (no weight here, so that one always wins). */
@@ -4532,10 +4541,6 @@
   .kh {
     fill: #fff;
     opacity: 0.32;
-  }
-  .kt {
-    fill: var(--k3);
-    opacity: var(--kt);
   }
   .l0,
   .l1,
@@ -5415,7 +5420,7 @@
   }
 
   .card-leaf:not(:has(.card-rank)) {
-    --fold: 20px;
+    --fold: 17px;
   }
 
   /* An unopened chapter needs only its badge and name, clear of the fold. */
@@ -5424,12 +5429,12 @@
 
     /* Leave room for a wrapped introduction above five rows and the navigation below. */
     @media (max-width: 56.24rem) {
-      padding-block: 8px;
+      padding-block: 10px 8px;
     }
 
     & .card-top {
       gap: 6px;
-      padding-bottom: 8px;
+      padding-bottom: 6px;
     }
   }
 
@@ -5449,7 +5454,8 @@
   .card-top {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    justify-items: start;
+    justify-items: center;
+    text-align: center;
     gap: 8px;
     padding-bottom: 18px;
   }
@@ -5531,8 +5537,15 @@
     gap: 14px;
   }
 
-  .chapter-head .glyph {
-    --g: 72px;
+  .sticker {
+    width: 72px;
+    height: 72px;
+    filter: drop-shadow(0 2px rgb(22 19 43 / 0.18));
+  }
+
+  .card-top .sticker {
+    width: 48px;
+    height: 48px;
   }
 
   .chapter-title .kicker {
@@ -5888,9 +5901,30 @@
       max-width: 45rem;
     }
 
+    /* Five across unless large text needs more room for „литература“. */
     .chapters {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(max(7.625rem, 18%), 1fr));
       gap: 14px;
+    }
+
+    .card-leaf:not(:has(.card-ink, .card-rank)) {
+      padding-block: 18px 20px;
+    }
+
+    .card-leaf:not(:has(.card-rank)) {
+      --fold: 28px;
+    }
+
+    .card-top > :is(.sticker, .seal) {
+      width: clamp(72px, 8vw, 108px);
+      height: auto;
+      aspect-ratio: 1;
+    }
+
+    .card-name {
+      margin-top: 6px;
+      font-size: clamp(1.0625rem, 1.56vw, 1.4375rem);
+      letter-spacing: -0.02em;
     }
 
     .card-leaf:has(.card-ink) {
@@ -6013,6 +6047,7 @@
 
   /* The date as the hero numeral, the month beside it. */
   .issue-date {
+    container: dateline / inline-size;
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -6028,8 +6063,33 @@
   }
 
   .issue-month {
-    padding-bottom: 6px;
+    --lift: 6px;
+    position: relative;
+    display: flex;
+    flex: 1 0 auto;
+    align-items: flex-end;
+    align-self: stretch;
+    padding-bottom: var(--lift);
     font: 900 calc(14px + 0.875rem) / 1 var(--font-sans);
+  }
+
+  /* The book lives above the month on a phone. Given a wide cover, let it take the space after the month. */
+  .issue-month::after {
+    content: "";
+    flex: 1 1 0;
+    align-self: stretch;
+    margin-left: 12px;
+    background: url("../../marketing/cover-art.svg") right center / contain no-repeat;
+  }
+
+  @media (min-height: 28.01rem), (min-width: 56.25rem) {
+    @container dateline (width < 36rem) {
+      .issue-month::after {
+        position: absolute;
+        inset: 0 0 calc(1em + var(--lift) + 6px);
+        margin: 0;
+      }
+    }
   }
 
   /* A national day's name under the date, a line of its own in the weekday's type: quiet. */
@@ -6301,10 +6361,11 @@
 
   .perfect-mark .petal {
     fill: #16132b;
+    transform-origin: 50px 50px;
   }
 
   .perfect-mark .gold {
-    fill: var(--gold);
+    fill: var(--t-general);
   }
 
   /* What the day wrote („Днес в Алманаха“): „+6 с мастило“ and its chapters, the facts met before (grey), the ranks
@@ -6894,13 +6955,14 @@
       --under: 44px;
     }
 
+    /* Even „28 септември“ fits the line in a narrow left column, with the book above the month. */
     .issue-day {
-      font-size: 15rem;
+      font-size: min(15rem, 49cqi);
     }
 
     .issue-month {
-      padding-bottom: 22px;
-      font-size: 2.75rem;
+      --lift: 22px;
+      font-size: min(2.75rem, 9.1cqi);
     }
 
     .issue-national {

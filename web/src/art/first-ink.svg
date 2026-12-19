@@ -1,17 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Първи факт с мастило</title>
-  <ellipse fill="#16132b" opacity=".1" cx="32" cy="56" rx="28" ry="4"/>
-  <path fill="#16132b" d="M3 25Q18 23 32 30Q46 23 61 25V53Q45 50 32 57Q19 50 3 53Z"/>
-  <path fill="#ffc21a" d="M4 22Q20 21 32 28Q44 21 60 22V50Q45 48 32 54Q19 48 4 50Z"/>
-  <path fill="#f2d89a" d="M6 23Q21 20 32 27Q43 20 58 23V48Q44 46 32 53Q20 46 6 48Z"/>
-  <path fill="#fff9ea" d="M8 20Q21 18 32 27Q43 18 56 20V45Q43 44 32 52Q21 44 8 45Z"/>
-  <path fill="#f5e5c4" d="M32 29Q36 24 45 22Q35 29 32 52Z"/>
-  <path fill="none" stroke="#b9abc0" stroke-linecap="round" stroke-width="1.8" d="M13 30Q19 30 25 33M13 35Q19 35 23 37M51 30Q45 30 39 33M51 35Q45 35 41 37"/>
-  <path fill="#8b69e6" d="M42 46L48 45V58L45 56L42 59Z"/>
-  <ellipse fill="#9181d7" cx="32" cy="42" rx="8" ry="2.3"/>
-  <ellipse fill="#301e70" cx="32" cy="41" rx="4.5" ry="1.7"/>
-  <path fill="#16132b" d="M32 5C29 13 21 20 21 26A11 11 0 0 0 43 26C43 20 35 13 32 5Z"/>
-  <path fill="#7462b4" d="M34 14Q46 29 34 34Q40 26 34 14Z"/>
-  <ellipse fill="#fff" cx="26.8" cy="25.5" rx="2" ry="3.1"/>
-  <path fill="#ffc21a" d="M14 9Q14.6 13.4 19 14Q14.6 14.6 14 19Q13.4 14.6 9 14Q13.4 13.4 14 9ZM48 5Q48.5 8.5 52 9Q48.5 9.5 48 13Q47.5 9.5 44 9Q47.5 8.5 48 5ZM55 14L57 16L55 18L53 16Z"/>
+  <path fill="#16132b" d="M1 22Q14 19 32 28Q50 19 63 22V54Q45 53 36 59H28Q18 53 1 54Z"/>
+  <path fill="#f47719" d="M3 22H61V51Q45 50 32 57Q19 50 3 51Z"/>
+  <path fill="#ffca24" d="M3 21H61V47Q45 47 32 54Q19 47 3 47Z"/>
+  <path fill="#fff1a7" d="M5 18Q24 19 32 26Q40 19 59 18V46Q42 45 32 54Q22 45 5 46Z"/>
+  <path fill="#fffdf3" d="M7 15Q22 15 32 26Q42 15 57 15V42Q42 41 32 52Q22 41 7 42Z"/>
+  <path fill="#cebfec" d="M32 29L44 20Q35 32 32 52ZM10 27L18 29V32L10 30ZM10 33L16 34V36L10 35ZM54 27L46 29V32L54 30ZM54 33L48 34V36L54 35Z"/>
+  <path fill="#fc4562" d="M42 46L49 44V60L45 57L42 61Z"/>
+  <ellipse fill="#997ff6" cx="32" cy="40" rx="9" ry="3"/>
+  <ellipse fill="#38276e" cx="32" cy="39" rx="5" ry="1.5"/>
+  <path fill="#16132b" d="M32 1C30 10 19 15 19 24A13 13 0 0 0 45 24C45 15 35 10 32 1Z"/>
+  <path fill="#5745be" d="M32 1C35 10 45 15 45 24A13 13 0 0 1 32 37Q41 29 32 1Z"/>
+  <path fill="#9a82ff" d="M24 19Q26 14 32 10L28 21Z"/>
+  <path fill="#fff" d="M27 16Q28 22 33 23Q28 24 27 30Q26 24 21 23Q26 22 27 16Z"/>
+  <path fill="#ffac12" d="M13 3Q14 9 20 10Q14 11 13 17Q12 11 6 10Q12 9 13 3ZM49 1Q50 6 55 7Q50 8 49 13Q48 8 43 7Q48 6 49 1Z"/>
+  <path fill="#22ccc4" d="M16 37L21 31L20 37ZM48 37L43 31L44 37Z"/>
 </svg>

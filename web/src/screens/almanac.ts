@@ -5,6 +5,7 @@
 // latest first, a page at a time, found by their words. How well a player knows a chapter (mastery) is the game's own,
 // never shown.
 
+import { sticker } from "../art/picture.ts";
 import type { Credit, Picture } from "../game/types.ts";
 import { api, lastOf, setIfNew } from "../lib/api.ts";
 import { dayInBulgaria } from "../lib/day.ts";
@@ -17,7 +18,6 @@ import {
   chapterName,
   failure,
   formatNumber,
-  glyph,
   inkRule,
   leaf,
   loading,
@@ -146,7 +146,7 @@ function card(id: string, ink: number, r: Rank | undefined): Child {
   // The rank as counted when the last issue was over, what's left to the next from the ink shown (written answer by
   // answer, an issue under way too), as Профил has it.
   const ranked = r && r.level > 0 ? { ...r, ink } : null;
-  const badge = ranked ? seal(id, ranked.level, 40) : glyph(id, 40);
+  const badge = ranked ? seal(id, ranked.level, 48) : sticker(id);
   // The link already includes the chapter and rank in words.
   badge.setAttribute("aria-hidden", "true");
   return h(
@@ -347,7 +347,7 @@ export function chapter([id = ""]: string[]): Child {
           h(
             "header",
             { class: "chapter-head" },
-            h("span", { class: "chapter-art" }, glyph(id, 72)),
+            sticker(id),
             h(
               "div",
               { class: "chapter-title" },

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Алманах</title>
+  <path fill="#16132b" d="M1 6H5V3Q11 3 16 6Q21 3 27 3V6H31V27Q21 26 18 29H14Q10 26 1 27Z"/>
+  <path fill="#9678ff" d="M3 9H29V24Q21 24 16 27Q10 24 3 24Z"/>
+  <path fill="#fff9ea" d="M6 6Q11 6 15 9V24Q11 21 6 21Z"/>
+  <path fill="#ffca2f" d="M17 9Q20 6 26 6V21Q21 21 17 24Z"/>
+  <path fill="#fc5166" d="M20 6L24 5V15L22 13L20 15Z"/>
+</svg>
