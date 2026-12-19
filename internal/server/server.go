@@ -255,19 +255,6 @@ func (s *Server) routes() http.Handler {
 	api("DELETE /api/friends/requests/{id}", s.answerRequest(false))
 	api("DELETE /api/friends/{id}", s.unfriend)
 	api("POST /api/friends/{id}/told", s.toldAccepted)
-	api("GET /api/arena", s.arenaFront)
-	api("GET /api/arena/board", s.arenaBoard)
-	api("POST /api/arena/face", s.arenaFace)
-	api("POST /api/arena/matches", s.arenaStart)
-	api("GET /api/arena/matches/{id}/room", s.arenaRoom)
-	api("POST /api/arena/matches/{id}/start", s.arenaStartNow)
-	api("GET /api/arena/matches/{id}/answered", s.arenaAnswered)
-	api("POST /api/arena/matches/{id}/next", s.arenaNext)
-	api("POST /api/arena/matches/{id}/half", s.arenaHalf)
-	api("POST /api/arena/matches/{id}/answer", s.arenaAnswer)
-	api("POST /api/arena/matches/{id}/reveal", s.arenaReveal)
-	api("POST /api/arena/matches/{id}/finish", s.arenaFinish)
-	api("POST /api/arena/matches/{id}/leave", s.arenaLeave)
 	mux.Handle("/api/", s.apiHandler(func(http.ResponseWriter, *http.Request) error { return errNotFound }))
 
 	mux.HandleFunc("GET /qimg/{file}", s.picture)
@@ -282,9 +269,6 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /privacy", s.privacy)
 	// With a slash after it too, the one page apart from the app's (page) a link may end so: served in place.
 	mux.HandleFunc("GET /privacy/{$}", s.privacy)
-	// The Арена: a page of its own, not the app's (arena.go).
-	mux.HandleFunc("GET /arena", s.arenaPage)
-	mux.HandleFunc("GET /arena/{$}", s.arenaPage)
 	mux.HandleFunc("GET /mail/off", s.mailOff)
 	mux.HandleFunc("POST /mail/off", s.mailOff)
 	mux.HandleFunc("GET /admin", s.admin)
@@ -348,10 +332,6 @@ func (s *Server) Run(ctx context.Context, grace time.Duration) error {
 		// as it closes, not when its player next looks (play.SettleLeft).
 		if err := s.game.SettleLeft(ctx, 0); err != nil && ctx.Err() == nil {
 			slog.Error("settling the day's runs", "err", err)
-		}
-		// The Арена's matches left open, counted on their own day, and its rooms done with (play.Game.ArenaTidy).
-		if err := s.game.ArenaTidy(ctx); err != nil && ctx.Err() == nil {
-			slog.Error("the Арена's matches left open and rooms", "err", err)
 		}
 	})
 	go safe.Every(ctx, "after the runs", time.Minute, func() {

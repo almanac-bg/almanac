@@ -76,8 +76,7 @@ func build(watch, sourceMaps bool) error {
 		return err
 	}
 	opts := api.BuildOptions{
-		// The Арена (/arena) is a page of its own, its script and styles loaded only there: off the first screen's budget.
-		EntryPoints: []string{"web/src/app.ts", "web/src/app.css", "web/src/admin.css", "web/src/arena/arena.ts", "web/src/arena/arena.css"},
+		EntryPoints: []string{"web/src/app.ts", "web/src/app.css", "web/src/admin.css"},
 		Outdir:      filepath.Join(out, "assets"),
 		Bundle:      true,
 		Write:       true,
