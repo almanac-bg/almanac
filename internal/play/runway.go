@@ -90,8 +90,8 @@ func (r Runway) from(start time.Time, today string) Runway {
 	return r
 }
 
-// start is the first day not drawn yet: tomorrow of the last day drawn, or today.
-func (u Used) start(today string) time.Time {
+// FirstUndrawn is the first day not drawn yet: tomorrow of the last day drawn, or today.
+func (u Used) FirstUndrawn(today string) time.Time {
 	t, _ := time.Parse(time.DateOnly, today)
 	if u.Through >= today {
 		t, _ = time.Parse(time.DateOnly, u.Through)
@@ -109,7 +109,7 @@ func (u Used) left(q bank.Question, start time.Time) bool {
 // DayRunway is the runway of each place of a day, in the day's order (the puzzle's counts its three kinds: dayPuzzle
 // takes another when one runs out), on today.
 func DayRunway(b *bank.Bank, used Used, today string) []Runway {
-	start := used.start(today)
+	start := used.FirstUndrawn(today)
 	var out []Runway
 	seen := map[slot]bool{}
 	for _, s := range daySlots {
@@ -148,7 +148,7 @@ func DayRunway(b *bank.Bank, used Used, today string) []Runway {
 // BulgariaRunway is the runway of the questions about Bulgaria (bank.Tail.BG) on today: those a day can still take
 // that fit one of its places just so, BGFloor a day (the least a day takes).
 func BulgariaRunway(b *bank.Bank, used Used, today string) Runway {
-	start := used.start(today)
+	start := used.FirstUndrawn(today)
 	n := 0
 	for _, q := range b.Live("", "") {
 		if !q.Extra().BG || !used.left(q, start) {

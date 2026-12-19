@@ -278,59 +278,15 @@ func aboutBulgaria(cells []planCell, n int) int {
 	return n
 }
 
-// thinDates are the days of the year ahead (MM-DD) by how many live questions no day has had (used) belong to them,
-// the fewest first, then the soonest from now: each year a date takes a question of its own, so the thinnest run out
-// first. A question of one year's date (YYYY-MM-DD) counts only while that day is still to come. 29 February is among
-// them only when the year ahead has one.
+// thinDates lists dates of the year ahead with the fewest options first, soonest first on ties.
 func thinDates(b *bank.Bank, now time.Time, used play.Used) []string {
-	count := map[string]int{}
-	today := now.Format(time.DateOnly)
-	for _, q := range b.Live("", "") {
-		if used.IDs[q.Base().ID] {
-			continue
-		}
-		for _, d := range q.Extra().On {
-			if len(d) == 10 && d < today {
-				continue
-			}
-			count[d[len(d)-5:]]++
-		}
-	}
-	type day struct {
-		md   string
-		n    int
-		soon int
-	}
-	var days []day
-	// Today and tomorrow are drawn already; every day after is drawn again when the bank's dates change (play.Ahead).
+	// Today and tomorrow are fixed. Later days are drawn again when the bank's dates change (play.Ahead).
 	first := time.Date(now.Year(), now.Month(), now.Day()+2, 0, 0, 0, 0, time.UTC)
-	start := time.Date(2028, 1, 1, 0, 0, 0, 0, time.UTC) // a leap year: 29 February too
-	for d := start; d.Year() == 2028; d = d.AddDate(0, 0, 1) {
-		md := d.Format("01-02")
-		// The date's next day from first, this year's or the next's. 29 February has none within a year of most days:
-		// no day would deal a question written for it (and until its day a dated question is kept from every other
-		// game), so the plan doesn't hand it out then.
-		var next time.Time
-		for y := first.Year(); y <= first.Year()+1 && next.IsZero(); y++ {
-			if t := time.Date(y, d.Month(), d.Day(), 0, 0, 0, 0, time.UTC); t.Month() == d.Month() && !t.Before(first) {
-				next = t
-			}
-		}
-		if next.IsZero() || !next.Before(first.AddDate(1, 0, 0)) {
-			continue
-		}
-		soon := int(next.Sub(first).Hours() / 24)
-		days = append(days, day{md, count[md], soon})
-	}
-	slices.SortStableFunc(days, func(x, y day) int {
-		if x.n != y.n {
-			return x.n - y.n
-		}
-		return x.soon - y.soon
-	})
+	_, days := datedLeft(b, used, first)
+	slices.SortStableFunc(days, func(x, y datedDay) int { return x.count - y.count })
 	out := make([]string, len(days))
 	for i, d := range days {
-		out[i] = d.md
+		out[i] = d.date[5:]
 	}
 	return out
 }
