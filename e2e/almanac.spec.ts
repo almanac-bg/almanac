@@ -216,6 +216,50 @@ test("a new search clears stale results and can be retried, refined and cleared"
   await expect(page).toHaveURL(/\/almanac\/geography$/);
 });
 
+test("Enter finds the first fact at once and a delayed match never takes focus from a new search", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  await page.goto("/");
+  await knows(page, sampleFacts("geography"));
+  await page.clock.install();
+  await page.goto("/almanac/geography");
+  const field = page.getByRole("searchbox");
+  const first = page.locator(".entry").first();
+  await expect(field).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.clock.pauseAt(Date.now() + 1000);
+
+  const words: string[] = [];
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route("**/api/almanac?*q=*", async (route) => {
+    const word = new URL(route.request().url()).searchParams.get("q") ?? "";
+    words.push(word);
+    if (word === "Дуна") await held;
+    await route.continue();
+  });
+  await field.fill("Дунав");
+  await field.press("Enter"); // before the delay for typing expires
+  await expect(first).toBeFocused();
+  const bottom = await first.evaluate((e) => e.getBoundingClientRect().bottom);
+  expect(bottom).toBeLessThanOrEqual(await page.locator(".places-foot").evaluate((e) => e.getBoundingClientRect().top));
+  await field.press("Enter"); // results already in
+  await page.clock.runFor(400);
+  await expect(first).toBeFocused();
+  expect(words).toEqual(["Дунав"]);
+
+  await field.fill("Дуна");
+  await field.press("Enter");
+  await expect.poll(() => words.at(-1)).toBe("Дуна");
+  await field.fill("луостр");
+  release();
+  await page.clock.runFor(400);
+  await expect.poll(() => readText(first.locator("mark").first())).toBe("луостр");
+  await expect(field).toBeFocused();
+  expect(words).toEqual(["Дунав", "Дуна", "луостр"]);
+});
+
 test("the whole book finds words across chapters and returns to a marked fact and back", async ({ page }) => {
   await page.goto("/");
   await knows(page, [...sampleFacts("geography"), ...sampleFacts("history")]);

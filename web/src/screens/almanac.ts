@@ -218,6 +218,21 @@ function facts(id: string): Child {
   // The chapter's facts in all, unsearched: the search shows from `searchFrom` of them.
   const total = signal(query.peek().trim() ? 0 : (first.peek()?.found ?? 0));
   let asked = 0;
+  let typing = 0;
+  let field: HTMLInputElement | undefined;
+  let submitted = false;
+  // Enter takes the player to the first match. A slow reply must never take the cursor from someone who
+  // moved elsewhere or kept typing. With no matches the field stays ready for the next word.
+  const readMatch = () => {
+    if (!submitted || !data.peek()) return;
+    submitted = false;
+    if (document.activeElement !== field) return;
+    const match = document.querySelector<HTMLElement>(".chapter-facts .entry");
+    if (!match) return;
+    match.tabIndex = -1;
+    match.focus({ preventScroll: true });
+    match.scrollIntoView({ block: "nearest" });
+  };
   // The chapter gone, a page still on its way does nothing: renamed, the entry of the screen after would take its
   // address.
   const life = lifetime();
@@ -242,6 +257,8 @@ function facts(id: string): Child {
   };
   const named = () => rename(pageHref(page.peek()));
   const load = () => {
+    clearTimeout(typing);
+    typing = 0;
     if (across && !query.peek().trim()) {
       page.set(0);
       named();
@@ -272,6 +289,7 @@ function facts(id: string): Child {
           void loadFirst();
         }
         setIfNew(data, p);
+        readMatch();
         if (p.ranks) setIfNew(first, p);
         if (!q.has("q")) total.set(p.found);
         if (toFacts)
@@ -305,10 +323,10 @@ function facts(id: string): Child {
     if (!across && (page.peek() || query.peek())) void loadFirst();
     load();
   }
-  let typing = 0;
   onCleanup(() => clearTimeout(typing));
   const search = (text: string) => {
     clearTimeout(typing);
+    submitted = false;
     // Invalidate immediately, even while typing. The same set of facts may need different highlights.
     asked++;
     data.set(null);
@@ -319,7 +337,6 @@ function facts(id: string): Child {
     else load();
   };
   const index = chapterIds().indexOf(id);
-  let field: HTMLInputElement | undefined;
   const finder = user.peek()
     ? h(
         "div",
@@ -338,10 +355,20 @@ function facts(id: string): Child {
           },
           value: query,
           oninput: (e: Event) => search((e.target as HTMLInputElement).value),
+          onblur: () => {
+            submitted = false;
+          },
           onkeydown: (e: KeyboardEvent) => {
-            if (e.key !== "Escape" || !query.peek()) return;
-            e.preventDefault();
-            search("");
+            if (e.isComposing || e.repeat) return;
+            if (e.key === "Escape" && query.peek()) {
+              e.preventDefault();
+              search("");
+            } else if (e.key === "Enter" && query.peek().trim()) {
+              e.preventDefault();
+              submitted = true;
+              if (typing || failed.peek()) load();
+              else readMatch();
+            }
           },
         }),
         () =>
@@ -408,24 +435,20 @@ function facts(id: string): Child {
     h(
       "section",
       { class: "sect chapter-facts page-2" },
-      h("div", { class: "sect-head" }, h("h2", null, across ? "Намерени факти" : "Фактите"), () => {
-        if (across && !query().trim()) return null;
-        const p = data();
-        // A count at zero is hidden; one fact has no order to name.
-        return p && (p.found > 0 || query().trim())
-          ? h(
-              "span",
-              { class: "sect-note", role: "status" },
-              across
-                ? formatNumber(p.found)
-                : query().trim()
-                  ? `намерени: ${formatNumber(p.found)}`
-                  : p.found === 1
-                    ? "1\u00a0факт"
-                    : `${formatNumber(p.found)}\u00a0факта, най-новите първи`,
-            )
-          : null;
-      }),
+      h(
+        "div",
+        { class: "sect-head" },
+        h("h2", null, across ? "Намерени факти" : "Фактите"),
+        // Keep the live region mounted between searches, even when a count disappears while typing.
+        h("span", { class: "sect-note", role: "status", "aria-atomic": "true" }, () => {
+          const p = data();
+          if (!p || (across && !query().trim())) return null;
+          if (across) return [h("span", { class: "sr" }, "Намерени факти "), formatNumber(p.found)];
+          if (query().trim()) return `намерени: ${formatNumber(p.found)}`;
+          if (!p.found) return null;
+          return p.found === 1 ? "1\u00a0факт" : `${formatNumber(p.found)}\u00a0факта, най-новите първи`;
+        }),
+      ),
       // The search, once the chapter has facts enough to look through (or comes searched).
       when(
         () => !across && (total() >= searchFrom || query().trim()),
