@@ -443,8 +443,75 @@
   }
 
   .bar-me,
-  .bar-in {
+  .bar-in,
+  .game-tools {
     margin-left: auto;
+  }
+
+  .game-tools {
+    display: flex;
+    align-items: center;
+  }
+
+  .game-tools + :is(.bar-in, .bar-me) {
+    margin-left: 0;
+  }
+
+  .game-tool {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-2);
+    background: transparent;
+    color: var(--ink-2);
+    font: var(--t-label);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition:
+      background-color 140ms ease,
+      transform 140ms ease;
+  }
+
+  .game-tool svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .game-tool:active {
+    transform: scale(0.94);
+    background: var(--surface-3);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .game-tool:hover {
+      background: var(--surface);
+      color: var(--ink);
+    }
+  }
+
+  .game-tool.how span {
+    display: none;
+  }
+
+  @media (min-width: 68rem) {
+    .game-tool.how {
+      padding-inline: var(--space-3);
+    }
+
+    .game-tool.how span {
+      display: block;
+    }
   }
 
   /* The player's avatar (ui.ts, avatar). */
@@ -1569,7 +1636,63 @@
   .question-head {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .question-head .sound-button {
+    margin-block: -6px;
+  }
+
+  .live-score {
+    display: inline-flex;
+    flex: none;
+    align-items: baseline;
+    justify-content: center;
+    gap: 3px;
+    /* A score of 1000 takes no more room than 0. Keep the title and the exits still. */
+    min-width: 4.375rem;
+    padding: 3px 4px;
+    border-radius: var(--r-1);
+    background: var(--surface);
+    font: var(--t-label);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .live-score .num {
+    font-size: 1.375rem;
+    line-height: 1;
+    text-align: center;
+  }
+
+  .live-score.earned {
+    animation: earned 560ms ease-out;
+  }
+
+  @keyframes earned {
+    30% {
+      transform: translateY(-2px);
+      background: var(--tv);
+    }
+  }
+
+  .tight .live-score {
+    padding-inline: var(--space-1);
+  }
+
+  @media (max-width: 24rem) {
+    .question-head {
+      gap: var(--space-1);
+    }
+
+    .live-score {
+      min-width: 3.75rem;
+      font-size: 0.8125rem;
+    }
+
+    .live-score .num {
+      font-size: 1.125rem;
+    }
   }
 
   /* The way out of a game: a cross before what's played. */
@@ -1678,8 +1801,12 @@
   }
 
   /* Stuck, the cross keeps a thumb's room (44px), reaching past the smaller head's row. */
-  .stuck .game-leave {
+  .stuck :is(.game-leave, .sound-button) {
     margin-block: -0.5rem;
+  }
+
+  .stuck .live-score .num {
+    font-size: 1.125rem;
   }
 
   .trail li.fresh {
@@ -3442,10 +3569,44 @@
     bottom: 0;
     z-index: 1;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .run-question .after-foot:has(.read-pause) {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .game-tool.read-pause {
+    width: 52px;
+    border: 2px solid var(--line-2);
+    color: var(--ink);
+  }
+
+  .read-pause svg {
+    stroke-width: 3.5;
+  }
+
+  .read-pause[aria-pressed="true"] {
+    background: var(--surface-2);
+    border-color: var(--ink);
+  }
+
+  .read-pause[aria-pressed="true"] svg {
+    fill: currentColor;
+    stroke-width: 2;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .game-tool.read-pause:hover {
+      background: var(--surface-2);
+    }
   }
 
   /* On to the next question (run.ts, moveOn): at once, the panel's words go and „Напред“ stays pressed while it comes. */
-  .after.going > :not(.after-foot) {
+  .after.going > :not(.after-foot),
+  .after.going .read-pause {
+    pointer-events: none;
     opacity: 0;
     transition: opacity 120ms ease-out;
   }
@@ -3542,12 +3703,57 @@
     text-align: center;
   }
 
+  .get-ready > .sound-button {
+    position: absolute;
+    top: max(var(--space-2), env(safe-area-inset-top));
+    right: max(var(--space-3), env(safe-area-inset-right));
+  }
+
+  .get-ready:not(.start-screen) .intro {
+    padding-inline: var(--space-7);
+  }
+
+  @media (min-width: 48rem) and (min-height: 30.01rem) {
+    .playing .get-ready:not(.start-screen) {
+      min-height: calc(100dvh - var(--space-1));
+      align-content: center;
+      padding-block: var(--space-6);
+    }
+
+    .playing #app:has(.get-ready:not(.start-screen)) {
+      padding-bottom: 0;
+    }
+  }
+
   .ready-clock {
     position: relative;
     display: grid;
     place-items: center;
     width: 168px;
     height: 168px;
+  }
+
+  /* The ring uncovers the ten chapter colours with the three beats of the count. */
+  .ready-clock::before {
+    content: "";
+    position: absolute;
+    inset: 3%;
+    border-radius: 50%;
+    background:
+      radial-gradient(closest-side, var(--surface) 82%, transparent 83%),
+      conic-gradient(
+        var(--t-general) 10%,
+        var(--t-sports) 10% 20%,
+        var(--t-history) 20% 30%,
+        var(--t-literature) 30% 40%,
+        var(--t-movies) 40% 50%,
+        var(--t-music) 50% 60%,
+        var(--t-geography) 60% 70%,
+        var(--t-science) 70% 80%,
+        var(--t-nature) 80% 90%,
+        var(--t-technology) 90%
+      );
+    box-shadow: var(--lift);
   }
 
   .ready-ring {
@@ -3565,7 +3771,7 @@
   }
 
   .ready-track {
-    stroke: var(--surface-2);
+    stroke: transparent;
   }
 
   .ready-arc {
@@ -3575,6 +3781,10 @@
     animation: ready-run var(--ready) linear forwards;
   }
 
+  .ready-clock.waiting .ready-arc {
+    animation-play-state: paused;
+  }
+
   @keyframes ready-run {
     to {
       stroke-dashoffset: 100;
@@ -3582,8 +3792,16 @@
   }
 
   .ready-n {
+    position: relative;
     font: 900 calc(36px + 2.25rem) / 1 var(--font-numeral);
     font-variant-numeric: tabular-nums;
+    animation: count-in 300ms cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+
+  @keyframes count-in {
+    from {
+      transform: scale(0.75) rotate(-5deg);
+    }
   }
 
   .get-ready .actions,
@@ -4051,7 +4269,7 @@
      duel's): the game's sheet, a reading column wide, never the whole height of a phone (the page shows over it, and
      a tap there puts it away); its head, „Въпросите“ and „Затвори“, stays as the questions scroll under it; under the
      head whose questions they are, then each question a card. */
-  :is(.review-sheet, .duels-all) .sheet-panel {
+  :is(.review-sheet, .duels-all, .guide) .sheet-panel {
     --pad: 20px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -4061,7 +4279,7 @@
     padding: 0 var(--pad) calc(var(--space-5) + env(safe-area-inset-bottom));
   }
 
-  :is(.review-sheet, .duels-all) .sheet-head {
+  :is(.review-sheet, .duels-all, .guide) .sheet-head {
     position: sticky;
     top: 0;
     z-index: 1;
@@ -4079,11 +4297,52 @@
   }
 
   @media (min-width: 56.25rem) {
-    :is(.review-sheet, .duels-all) .sheet-panel {
+    :is(.review-sheet, .duels-all, .guide) .sheet-panel {
       --pad: var(--space-6);
       max-height: calc(100% - 2 * var(--space-6));
       padding-bottom: var(--pad);
     }
+  }
+
+  .guide .sheet-panel {
+    width: min(100%, 34rem);
+    gap: var(--space-4);
+  }
+
+  .guide-intro {
+    padding: var(--space-4);
+    border-radius: var(--r-2);
+    background: var(--t-general);
+    color: var(--on-sheet);
+  }
+
+  .guide-intro h3 {
+    margin: 0 0 var(--space-1);
+    font-size: 1.25rem;
+  }
+
+  .points-help {
+    padding-inline: var(--space-4);
+    border-radius: var(--r-2);
+    background: var(--bg);
+  }
+
+  .points-help summary {
+    padding-block: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .points-help p {
+    padding-bottom: var(--space-3);
+    color: var(--ink-2);
+  }
+
+  .guide section {
+    display: grid;
+    gap: var(--space-4);
+    border-top: 1px solid var(--line);
+    padding-top: var(--space-4);
   }
 
   /* What a tap led to, marked for a moment: a question of the dialog (the tile tapped), a fact of a chapter (the
@@ -7487,6 +7746,8 @@
 
   .switch-text {
     display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
     gap: 2px;
   }
 
@@ -7716,6 +7977,7 @@
       top: 0;
       right: 22px;
       left: 22px;
+      min-height: 3px;
     }
 
     .run-question .after .up-next-label {
@@ -7938,7 +8200,7 @@
 
     .run-question .after .up-next-go {
       width: auto;
-      min-width: 12rem;
+      min-width: 8rem;
       box-shadow: none;
     }
 
@@ -8259,6 +8521,18 @@
       gap: 8px;
     }
 
+    .run-question:not(.answered):has(.clues) {
+      gap: 8px;
+    }
+
+    .run-question:not(.answered):has(.clues) .answering {
+      gap: var(--space-2);
+    }
+
+    .run-question:not(.answered) .clue {
+      padding-block: 4px;
+    }
+
     .run-question .number {
       gap: 6px;
     }
@@ -8494,7 +8768,7 @@
   }
 
   /* A game on any screen has it to itself: the frame steps aside, the cross before the question is the way out. */
-  .playing .frame:has(~ main .run-question) {
+  .playing .frame:has(~ main :is(.run-question, .get-ready:not(.start-screen))) {
     display: none;
   }
 
@@ -8656,6 +8930,30 @@
   .tight .question-head {
     flex-wrap: wrap;
     row-gap: var(--space-1);
+  }
+
+  /* At double text size a sticky title would take up half a phone. Keep its name for a reader, and leave the
+     score and the way out in the same short row as the sound and the question number. */
+  .tight .stuck .head-side {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .tight .question-head .game-leave {
+    width: 44px;
+    height: 44px;
+    margin-right: auto;
+  }
+
+  .tight .stuck .live-score {
+    min-width: 3.375rem;
+  }
+
+  .tight .stuck .question-head {
+    gap: var(--space-1);
   }
 
   /* The head's rows closer, an answer as tall as its words (a finger's room still): the four answers in sight. */

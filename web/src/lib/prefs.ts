@@ -1,4 +1,4 @@
-// The clock's sound is a local choice. Motion and text size follow the device.
+// The clock's sound and the pause after an answer are local choices. Motion and text size follow the device.
 
 import { signal } from "./dom.ts";
 
@@ -28,6 +28,13 @@ export const calm = signal(!!calmQuery?.matches);
 calmQuery?.addEventListener("change", (e) => calm.set(e.matches));
 /** The clock's last seconds of a question (the other sounds have their own switch). */
 export const tickOn = signal(read("almanac.tick", true));
+/** Only between questions. The clock of a question already on screen is the server's as always. */
+export const autoNext = signal(read("almanac.autoNext", true));
+
+export function setAutoNext(on: boolean): void {
+  autoNext.set(on);
+  keep("almanac.autoNext", on);
+}
 
 /** How wide the page's column is in the text's own size (em): with large text on a phone, few words to a line. Under
  * 17 (none at the usual size, the narrowest phone's column is 18), rows that need more room give way to columns

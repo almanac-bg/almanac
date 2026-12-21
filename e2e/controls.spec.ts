@@ -1,0 +1,114 @@
+// Help and local settings are available before a first play, including to a guest. A pause is only for reading.
+import AxeBuilder from "@axe-core/playwright";
+import { answerAs, kinds } from "./kinds.ts";
+import { answer, dealt, moveOn, startDay } from "./play.ts";
+import { expect, type Page, test } from "./test.ts";
+
+async function hidden(page: Page, away: boolean) {
+  await page.evaluate((away) => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: away });
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: away ? "hidden" : "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, away);
+}
+
+test("the guide costs no attempt, and sound and reading preferences follow a guest into the game", async ({ page }) => {
+  await page.clock.install();
+  const writes: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() === "POST") writes.push(new URL(req.url()).pathname);
+  });
+  await page.goto("/");
+  const sound = page.getByRole("button", { name: "Звук", exact: true });
+  await sound.click();
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  const help = page.getByRole("button", { name: "Как се играе" });
+  await help.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("summary").click();
+  await expect(dialog).toContainText("100 точки");
+  await expect(dialog.getByRole("switch", { name: "Тиктакане" })).toBeDisabled();
+  const auto = page.getByRole("switch", { name: "Автоматично напред" });
+  await auto.click();
+  await expect(auto).toHaveAttribute("aria-checked", "false");
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(help).toBeFocused();
+  expect(writes).toEqual([]);
+  await page.reload();
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  await startDay(page);
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  await sound.click();
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".read-pause")).toHaveCount(0);
+  await answer(page);
+  await expect(page.locator(".up-next-label")).toHaveText("Продължаваш с „Напред“.");
+  await expect(page.locator(".read-pause, .up-next-fill")).toHaveCount(0);
+  await page.clock.runFor(16_000);
+  await expect(page.locator(".question-head")).toContainText("1 от 10");
+  await moveOn(page);
+  await expect(page.locator(".question-head")).toContainText("2 от 10");
+  await page.goto("/settings");
+  await expect(auto).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("switch", { name: "Звуци" })).toHaveAttribute("aria-checked", "true");
+});
+
+test("the count waits for a visible page and can be silenced without starting the game", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Започни", exact: true }).click();
+  const clock = page.locator(".ready-clock");
+  await expect(clock).toBeVisible();
+  await expect(page.locator(".frame")).toBeHidden();
+  await page.getByRole("button", { name: "Звук", exact: true }).click();
+  await hidden(page, true);
+  const at = (await clock.textContent()) ?? "";
+  await page.clock.runFor(6000);
+  await expect(clock).toHaveText(at);
+  await hidden(page, false);
+  await page.clock.runFor(3100);
+  await expect(page.locator(".question-head")).toContainText("1 от 10");
+  await expect(page.locator(".question-head .sound-button")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("the running score keeps partial credit, a pause can resume, switching away holds the answer", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { q: first } = kinds().find(({ name }) => name === "choice") ?? {};
+  const { q: second } = kinds().find(({ name }) => name === "number") ?? {};
+  if (!first || !second) throw new Error("the sample needs a choice and a number");
+  await page.goto("/");
+  await dealt(page, "history", [first.id, second.id]);
+  await page.goto("/play/history");
+  await startDay(page, "Продължи");
+  const score = page.locator(".live-score .num");
+  const pause = page.getByRole("button", { name: "Пауза за четене" });
+  await expect(score).toHaveText("0");
+  const width = () => page.locator(".live-score").evaluate((el) => el.clientWidth);
+  const before = await width();
+  await answerAs(page, first, "right");
+  await expect(score).toHaveText("100");
+  await pause.click();
+  await expect(pause).toHaveAttribute("aria-pressed", "true");
+  expect(await width()).toBe(before);
+  await page.clock.runFor(15_000);
+  await expect(page.locator(".question-head")).toContainText("1 от 2");
+  await pause.click();
+  await expect(pause).toHaveAttribute("aria-pressed", "false");
+  await page.clock.runFor(15_000);
+  await expect(page.locator(".question-head")).toContainText("2 от 2");
+  await expect(score).toHaveText("100");
+  await answerAs(page, second, "close");
+  await expect(score).toHaveText("125");
+  await expect(pause).toBeVisible();
+  await hidden(page, true);
+  await hidden(page, false);
+  await expect(pause).toHaveAttribute("aria-pressed", "true");
+  await page.clock.runFor(16_000);
+  await expect(score).toHaveText("125");
+  await moveOn(page);
+  await expect(page.locator(".summary .score-n")).toHaveText("125");
+});
