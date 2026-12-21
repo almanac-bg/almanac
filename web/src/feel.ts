@@ -287,11 +287,7 @@ export interface Hands {
   format: (n: number) => string;
 }
 
-/** A spring that overshoots a little, for things that land. */
-const spring = "cubic-bezier(0.2, 1.4, 0.4, 1)";
-const settleIn = "cubic-bezier(0.2, 0.8, 0.2, 1)";
-
-/** A token's value from the stylesheet (the theme's own colour, for a keyframe). */
+/** A token's value from the stylesheet, for a keyframe or its easing. */
 const token = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim();
 
 /** A short sequence runs only while its card is in view. A tap, key or change of page leaves the finished card
@@ -335,6 +331,7 @@ export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 
     return;
   }
   const { moving, at } = sequence(hero);
+  const spring = token(hero, "--ease-spring") || "ease-out";
   // Each pluck a step up the scale for each right answer before it. A void question sits out the melody.
   let rights = 0;
   pips.forEach((li, i) => {
@@ -430,6 +427,8 @@ export function duel(card: HTMLElement, plan: DuelPlan, hands: Hands): void {
     });
   };
   const { moving, at } = sequence(card, settle);
+  const spring = token(card, "--ease-spring") || "ease-out";
+  const settleIn = token(card, "--ease-settle") || "ease-out";
   const rise = (el: Element | null, delay: number, from: Keyframe = { opacity: 0, transform: "translateY(6px)" }) => {
     if (el) moving.push(el.animate([from, {}], { duration: 240, delay, easing: settleIn, fill: "backwards" }));
   };

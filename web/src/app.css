@@ -114,6 +114,17 @@
     --r-2: 16px;
     --r-3: 24px;
     --radius-full: 999px;
+    /* A finger's room. Controls with text can grow with the reader's type. */
+    --tap: 44px;
+    --tap-text: max(var(--tap), 2.75rem);
+    /* Press, change of state, arrival. The sheet, the marks and the settling answer have their own
+       curves, shared with the animations in feel.ts and game/run.ts. Clocks keep their actual time. */
+    --motion-press: 120ms ease;
+    --motion-change: 160ms ease;
+    --motion-enter: 200ms ease-out;
+    --ease-sheet: cubic-bezier(0.18, 0.75, 0.3, 1);
+    --ease-spring: cubic-bezier(0.2, 1.4, 0.4, 1);
+    --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
     --font-sans: "Sofia Sans", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
     --font-numeral: "Sofia Sans Extra Condensed", var(--font-sans);
     /* Text under the body's size has three looks, each a role: a sentence
@@ -418,7 +429,7 @@
   .brand {
     position: relative;
     width: min(146px, 44vw);
-    min-height: 44px;
+    min-height: var(--tap);
     background: url("./art/wordmark.svg") left center / contain no-repeat;
   }
 
@@ -463,8 +474,8 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--tap);
+    min-height: var(--tap);
     padding: 0;
     border: 0;
     border-radius: var(--r-2);
@@ -474,8 +485,8 @@
     cursor: pointer;
     touch-action: manipulation;
     transition:
-      background-color 140ms ease,
-      transform 140ms ease;
+      background-color var(--motion-change),
+      transform var(--motion-press);
   }
 
   .game-tool svg {
@@ -518,15 +529,15 @@
   .bar-me {
     display: grid;
     place-items: center;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--tap);
+    min-height: var(--tap);
     margin-right: -2px;
   }
 
   .bar-in {
     display: grid;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--tap);
     padding: 0 4px;
     color: var(--ink);
     font: 800 0.9375rem / 1 var(--font-sans);
@@ -701,7 +712,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      min-height: 44px;
+      min-height: var(--tap);
       padding: 0 18px;
       border-radius: 14px;
       color: var(--ink-3);
@@ -890,9 +901,9 @@
     text-decoration: none;
     cursor: pointer;
     transition:
-      transform 120ms ease,
-      background-color 160ms ease,
-      color 160ms ease;
+      transform var(--motion-press),
+      background-color var(--motion-change),
+      color var(--motion-change);
   }
 
   /* Only where a pointer hovers: on a touch screen hover sticks after the tap. */
@@ -1019,7 +1030,7 @@
     display: inline-flex;
     align-items: center;
     justify-self: start;
-    min-height: 2.75rem;
+    min-height: var(--tap-text);
   }
 
   .link:disabled {
@@ -1033,7 +1044,7 @@
     align-items: center;
     justify-self: start;
     gap: 6px;
-    min-height: 2.75rem;
+    min-height: var(--tap-text);
     margin: calc(-1 * var(--space-2)) 0 calc(-1 * var(--space-2)) -4px;
     color: var(--ink);
     font: 800 0.9375rem / 1 var(--font-sans);
@@ -1074,7 +1085,7 @@
     background: var(--surface);
     color: var(--ink);
     font: 600 1.0625rem / 1.3 var(--font-sans);
-    transition: border-color 160ms ease;
+    transition: border-color var(--motion-change);
   }
 
   /* A field is a button's height, so the two pair up side by side and one under the other. */
@@ -1728,8 +1739,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: var(--tap-text);
+    height: var(--tap-text);
     margin: -6px 0 -6px -10px;
     border-radius: var(--radius-full);
     color: var(--ink);
@@ -1838,7 +1849,7 @@
   }
 
   .trail li.fresh {
-    animation: pip 200ms cubic-bezier(0.2, 1.4, 0.4, 1);
+    animation: pip 200ms var(--ease-spring);
   }
 
   /* The clock: a bar under the pips, the seconds small at its end. Quiet while there's time; ink, heavier, for the
@@ -2074,7 +2085,7 @@
 
   /* Only the paper moves on entry. The text is readable at once, and the targets never move under a finger. */
   .run-question:not(.answered) .q-leaf {
-    animation: open-leaf 220ms cubic-bezier(0.18, 0.75, 0.3, 1);
+    animation: open-leaf 220ms var(--ease-sheet);
     transform-origin: left center;
   }
 
@@ -2158,9 +2169,10 @@
     font: 800 1.125rem / 1.35 var(--font-sans);
     text-align: left;
     transition:
-      transform 120ms ease,
-      border-color 160ms ease,
-      background-color 160ms ease;
+      transform var(--motion-press),
+      box-shadow var(--motion-press),
+      border-color var(--motion-change),
+      background-color var(--motion-change);
   }
 
   /* An answer that can still be given is a pointer's; pressed, it gives under the finger; hovered (only where a pointer
@@ -2172,11 +2184,6 @@
 
   :is(.run-question, .practice-ask) :is(.choices, .tf-options, .pic-options) .option[aria-disabled="false"] {
     box-shadow: 0 3px 0 var(--line);
-    transition:
-      transform 110ms ease,
-      box-shadow 110ms ease,
-      border-color 140ms ease,
-      background-color 140ms ease;
   }
 
   :is(.run-question, .practice-ask) :is(.choices, .tf-options, .pic-options) .option[aria-disabled="false"]:active {
@@ -2338,7 +2345,7 @@
     border-color: var(--ink);
     background: var(--ink);
     color: var(--bg);
-    animation: pop 360ms cubic-bezier(0.2, 1.4, 0.4, 1);
+    animation: pop 360ms var(--ease-spring);
   }
 
   .option.right.mine .letter {
@@ -2521,8 +2528,8 @@
   .sign-key {
     flex: none;
     align-self: center;
-    width: 44px;
-    height: 44px;
+    width: var(--tap);
+    height: var(--tap);
     border: 2px solid var(--line-2);
     border-radius: var(--r-1);
     background: var(--surface);
@@ -2559,7 +2566,7 @@
     touch-action: manipulation;
     transition:
       transform 80ms ease,
-      background-color 120ms ease;
+      background-color var(--motion-press);
   }
 
   .key:active:not(:disabled) {
@@ -2763,8 +2770,8 @@
     flex: none;
     display: grid;
     place-items: center end;
-    width: 44px;
-    height: 44px;
+    width: var(--tap);
+    height: var(--tap);
     margin: -12px 0 -12px auto;
     touch-action: none;
     cursor: grab;
@@ -2827,9 +2834,9 @@
     --crowd-fill: var(--surface-2);
     background-image: linear-gradient(to right, var(--crowd-fill) var(--share), transparent var(--share));
     transition:
-      --share 700ms cubic-bezier(0.2, 0.8, 0.2, 1),
-      border-color 160ms ease,
-      background-color 160ms ease;
+      --share 700ms var(--ease-settle),
+      border-color var(--motion-change),
+      background-color var(--motion-change);
   }
 
   .option.crowd.right.mine {
@@ -2900,7 +2907,7 @@
     display: grid;
     gap: var(--space-2);
     margin-top: var(--space-2);
-    animation: enter 200ms ease-out;
+    animation: enter var(--motion-enter);
   }
 
   .guesses.unseen {
@@ -3231,7 +3238,7 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     opacity: 0;
-    transition: opacity 120ms ease;
+    transition: opacity var(--motion-press);
   }
 
   .split-lean.on-left {
@@ -3304,7 +3311,7 @@
   .split-back {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--tap);
     margin: -6px calc(-1 * var(--space-2)) -6px 0;
     padding-inline: var(--space-2);
   }
@@ -3459,7 +3466,7 @@
      ---- */
 
   .after > * {
-    animation: enter 200ms ease-out;
+    animation: enter var(--motion-enter);
   }
 
   /* A part of an answer shown in beats (run.ts): in its place, unseen, until its beat. */
@@ -3777,7 +3784,7 @@
     padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
     border-radius: var(--r-3) var(--r-3) 0 0;
     background: var(--surface);
-    animation: enter 200ms ease-out;
+    animation: enter var(--motion-enter);
   }
 
   .leave-text {
@@ -3906,7 +3913,7 @@
     position: relative;
     font: 900 calc(36px + 2.25rem) / 1 var(--font-numeral);
     font-variant-numeric: tabular-nums;
-    animation: count-in 300ms cubic-bezier(0.2, 1.4, 0.4, 1);
+    animation: count-in 300ms var(--ease-spring);
   }
 
   @keyframes count-in {
@@ -4123,7 +4130,7 @@
   /* Narrow enough for both and „Страница“ between them at 320px. */
   .pages > .btn {
     flex: none;
-    min-height: 2.75rem;
+    min-height: var(--tap-text);
     padding-inline: var(--space-3);
     white-space: nowrap;
   }
@@ -4643,7 +4650,7 @@
     align-items: center;
     gap: var(--space-2);
     width: 100%;
-    min-height: 44px;
+    min-height: var(--tap);
     margin: 0;
     padding: 0;
     border: 0;
@@ -5469,7 +5476,7 @@
   @media (hover: hover) and (pointer: fine) {
     .me-avatar-edit {
       opacity: 0;
-      transition: opacity 120ms ease;
+      transition: opacity var(--motion-press);
     }
 
     button.me-avatar:is(:hover, :focus-visible) .me-avatar-edit {
@@ -5851,7 +5858,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    min-height: 44px;
+    min-height: var(--tap);
     text-decoration: none;
     color: var(--ink);
     font-weight: 800;
@@ -6202,8 +6209,8 @@
     translate: 0 -50%;
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: var(--tap);
+    height: var(--tap);
     padding: 0;
     border: 0;
     border-radius: 50%;
@@ -6552,7 +6559,7 @@
     position: absolute;
     inset: 0;
     transform-origin: center top;
-    animation: open-issue 360ms cubic-bezier(0.18, 0.75, 0.3, 1);
+    animation: open-issue 360ms var(--ease-sheet);
   }
 
   /* The nine sheets behind today's cover settle into place. Nothing to read or tap moves. */
@@ -7042,7 +7049,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 44px;
+    min-height: var(--tap);
     color: var(--ink);
     text-decoration: none;
   }
@@ -7116,7 +7123,7 @@
   }
 
   .rankup-seal {
-    animation: rankup 400ms cubic-bezier(0.2, 1.4, 0.4, 1);
+    animation: rankup 400ms var(--ease-spring);
   }
 
   @keyframes rankup {
@@ -7789,7 +7796,7 @@
   }
 
   .btn.friend-act {
-    min-height: 2.75rem;
+    min-height: var(--tap-text);
     padding-inline: var(--space-4);
   }
 
@@ -7998,7 +8005,7 @@
     justify-content: space-between;
     gap: var(--space-3);
     min-width: 0;
-    min-height: 2.75rem;
+    min-height: var(--tap-text);
   }
 
   .waiting li > :first-child {
@@ -8167,7 +8174,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
-    min-height: 44px;
+    min-height: var(--tap);
     cursor: pointer;
     user-select: none;
   }
@@ -8215,7 +8222,7 @@
     border-radius: var(--radius-full);
     background: var(--on-action);
     box-shadow: 0 1px 3px rgb(22 19 43 / 0.3);
-    transition: transform 160ms ease;
+    transition: transform var(--motion-change);
   }
 
   .switch[aria-checked="true"] {
@@ -8930,7 +8937,7 @@
     }
 
     .run-question .key {
-      min-height: 2.75rem;
+      min-height: var(--tap-text);
     }
 
     .run-question .option.tf {
@@ -8939,7 +8946,7 @@
 
     /* „Свържи“: its cells 44px, the right column's five and „Готово“ under the question. */
     .run-question .option.match-item {
-      --row: 2.75rem;
+      --row: var(--tap-text);
       padding-block: 3px;
       font-size: 0.9375rem;
       line-height: 1.125rem;
@@ -9025,7 +9032,7 @@
       }
 
       .run-question:not(.answered):has(.clues) .choices > .option {
-        --row: 2.75rem;
+        --row: var(--tap-text);
       }
     }
 
@@ -9034,7 +9041,7 @@
     }
 
     .run-question .number-out {
-      min-height: 2.75rem;
+      min-height: var(--tap-text);
       padding-bottom: 4px;
     }
 
@@ -9098,7 +9105,7 @@
     }
 
     .run-question .sortable-list > .option {
-      --row: 2.75rem;
+      --row: var(--tap-text);
       font-size: 0.9375rem;
       line-height: 1.2;
     }
@@ -9115,7 +9122,7 @@
     }
 
     .run-question .option.match-item {
-      --row: 2.75rem;
+      --row: var(--tap-text);
       padding: 3px 8px;
       font-size: 0.875rem;
       line-height: 1.0625rem;
@@ -9472,8 +9479,8 @@
   }
 
   .tight .question-head .game-leave {
-    width: 44px;
-    height: 44px;
+    width: var(--tap);
+    height: var(--tap);
     margin-right: auto;
   }
 

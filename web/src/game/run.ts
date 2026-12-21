@@ -1108,9 +1108,6 @@ function shows(part: Child): void {
   if (part instanceof HTMLElement) part.classList.remove("unseen");
 }
 
-/** How the answer comes into place: the panel's and the page's one movement. */
-const settling = { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
-
 /** Brings the answer into place, its panel shown by `show`, in one movement. The panel comes under the answers (on a
  * phone at the screen's foot, edge to edge; on a laptop beside the question, under what answered it: app.css), and
  * the page moves once, as little as it can: on a laptop just enough to show the panel whole, short of the right answer
@@ -1123,13 +1120,19 @@ const settling = { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
  * too, from their size then), the panel rising with it. The right answer brought up from out of sight pops once it's
  * there. With less motion, it's all simply there. */
 function settle(page: HTMLElement, head: Head, after: HTMLElement, answers: Child, at: Stage, show: () => void): void {
+  const settling = {
+    duration: 240,
+    easing: getComputedStyle(page).getPropertyValue("--ease-settle").trim() || "ease-out",
+  };
   const parts = [...page.children].filter(
     (el): el is HTMLElement =>
       el instanceof HTMLElement && el !== head.node && el !== after && getComputedStyle(el).display !== "none",
   );
   const first = parts.map((el) => el.getBoundingClientRect().top);
   // The head's own parts, where they are: stuck, it's smaller, and they go there in the same movement.
-  const headParts = [...head.node.querySelectorAll<HTMLElement>(".game-leave, .count, .trail")];
+  const headParts = [
+    ...head.node.querySelectorAll<HTMLElement>(".game-leave, .live-score, .sound-button, .count, .trail"),
+  ];
   const headWas = headParts.map((el) => el.getBoundingClientRect());
   const was = scrollY;
   const right = answers instanceof Element ? answers.querySelector("button.option.right") : null;
@@ -1247,9 +1250,14 @@ function settle(page: HTMLElement, head: Head, after: HTMLElement, answers: Chil
   const leafNow = leafEl?.getBoundingClientRect().height ?? 0;
   if (leafEl && leafWas - leafNow >= 1) {
     const ghost = h("span", { class: "leaf-ghost", "aria-hidden": "true" });
+    // Clip a full-size sheet. Animating its height laid out the page every frame, and scaling it stretches
+    // the rounded corners. The words are already in their final place.
+    const radius = getComputedStyle(leafEl).borderRadius;
+    const crop = (bottom: number) => ({ clipPath: `inset(0px 0px ${bottom}px round ${radius})` });
+    ghost.style.height = `${leafWas}px`;
     leafEl.classList.add("shrinking");
     leafEl.prepend(ghost);
-    const shrink = ghost.animate([{ height: `${leafWas}px` }, { height: `${leafNow}px` }], settling);
+    const shrink = ghost.animate([crop(0), crop(leafWas - leafNow)], settling);
     const done = () => {
       ghost.remove();
       leafEl.classList.remove("shrinking");
