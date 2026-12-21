@@ -3092,8 +3092,11 @@
      height it will take from the start, and never gives it back (questions.ts, clues). */
   .clue-body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     flex: 1;
     min-width: 0;
+    /* A long word in a future clue's reserved space must wrap too, even at twice the text size. */
+    overflow-wrap: anywhere;
   }
 
   .clue-body > * {
@@ -6536,6 +6539,15 @@
   .issue-stack {
     position: absolute;
     inset: 0;
+    transform-origin: center top;
+    animation: open-issue 360ms cubic-bezier(0.18, 0.75, 0.3, 1);
+  }
+
+  /* The nine sheets behind today's cover settle into place. Nothing to read or tap moves. */
+  @keyframes open-issue {
+    from {
+      transform: scaleY(0.88);
+    }
   }
 
   .stack-leaf {
@@ -6656,6 +6668,24 @@
   }
 
   /* The ten chapters of the issue, a glyph each, ringed in ink. */
+  .issue-icons {
+    position: relative;
+  }
+
+  .toc-open {
+    position: absolute;
+    inset: -12px -4px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-1);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .issue-icons:has(.toc-open:active) .glyph {
+    transform: translateY(2px);
+  }
+
   .issue-toc {
     display: grid;
     grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -6722,6 +6752,7 @@
 
   .contents-toggle .i {
     rotate: 90deg;
+    transition: rotate 180ms ease-out;
   }
 
   .contents-toggle[aria-expanded="true"] .i {
@@ -7548,7 +7579,8 @@
       display: block;
     }
 
-    .contents-issue .contents-toggle {
+    .contents-issue .contents-toggle,
+    .toc-open {
       display: none;
     }
 
@@ -9357,14 +9389,14 @@
   }
 
   /* Nor the row of its ten chapters' glyphs (the issue's contents are under it, „В броя“). */
-  .tight :is(.issue-time, .issue-toc) {
+  .tight :is(.issue-time, .issue-icons) {
     display: none;
   }
 
   /* A short wide screen (a phone on its side, a laptop at 200 % zoom): the cover without its glyphs and its time too,
      so that „Започни“ is in sight under it. */
   @media (orientation: landscape) and (max-height: 30rem) {
-    :is(.issue-time, .issue-toc) {
+    :is(.issue-time, .issue-icons) {
       display: none;
     }
   }
@@ -9517,6 +9549,21 @@
   /* An order's row with its ✓ or ✕ alone at its end (its values are its places): the sign beside the words. */
   .tight .sortable-list > .option:not(:has(.value)) {
     flex-wrap: nowrap;
+  }
+
+  /* At less than fourteen letters across, let each clue take the whole line under its points. */
+  .tighter .clue {
+    flex-direction: column;
+    align-items: start;
+  }
+
+  .tighter .clue .clue-worth {
+    width: auto;
+  }
+
+  .tighter .clue-body {
+    width: 100%;
+    flex: none;
   }
 
   /* A number with large text: the pad is taller than the screen, so what's typed stays in sight under the head while

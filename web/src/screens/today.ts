@@ -56,6 +56,7 @@ import {
   failure,
   formatNumber,
   glyph,
+  inSight,
   leaf,
   loading,
   scoreRow,
@@ -365,18 +366,19 @@ export function today() {
     if (run?.done) return result(t, run, just, notices, load, shared?.day === t.day ? shared : null, sharerAsked);
     const first = !user.peek();
     const marks = run?.trail ?? [];
+    const topics = contents(t, marks.length);
     // The issue and its action come first. The contents fold away on a phone.
     return h(
       "section",
       { class: first ? "screen today first spread" : "screen today spread" },
       h("div", { class: "notices" }, notices),
-      issue(t, marks, shared?.day === t.day ? shared : null, first),
+      issue(t, marks, shared?.day === t.day ? shared : null, first, topics?.show),
       h(
         "div",
         { class: "today-side page-2" },
         issueGo(start(t), marks.length, failed, first),
         first ? null : untold(t),
-        contents(t, marks.length),
+        topics?.node,
       ),
     );
   }
@@ -387,7 +389,7 @@ export function today() {
  * large, „Десет въпроса за днес“, the ten chapters' glyphs, and how long it takes; left half-way (`marks`), where the
  * player stopped and its tiles so far. Come by a shared day's link (`shared`), whoever shared it and how they did, and
  * the question is the player's. Before play there's no shape: it would measure nothing yet. */
-function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean): Child {
+function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean, topics?: () => void): Child {
   const players = t.board.players;
   const at = marks.length;
   // A question of it with its time running (shown on another device, or left): the line says so (leftLine).
@@ -447,9 +449,29 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean): 
               ? h("div", { class: "shared-score" }, tiles(sharedMarks, order, sharedMarks.length))
               : order.length
                 ? h(
-                    "ol",
-                    { class: "issue-toc", "aria-label": "В броя" },
-                    order.map((id, i) => h("li", { "aria-label": `${i + 1}. ${chapterName(id)}` }, glyph(id, 36))),
+                    "div",
+                    { class: "issue-icons" },
+                    h(
+                      "ol",
+                      { class: "issue-toc", "aria-label": "В броя" },
+                      order.map((id, i) =>
+                        h(
+                          "li",
+                          { "aria-label": `${i + 1}. ${chapterName(id)}`, title: chapterName(id) },
+                          glyph(id, 36),
+                        ),
+                      ),
+                    ),
+                    // A single, finger-sized target over the strip where the names aren't already beside it.
+                    topics
+                      ? h("button", {
+                          type: "button",
+                          class: "toc-open",
+                          "aria-label": "Към списъка с теми",
+                          "aria-controls": "issue-topics",
+                          onclick: topics,
+                        })
+                      : null,
                   )
                 : null,
           h(
@@ -459,7 +481,7 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean): 
             t.late
               ? `Вчерашният брой. Довърши го до ${clockAt(t.late.until)}.`
               : at
-                ? "Довърши броя до полунощ."
+                ? [t.run ? h("b", null, `${pointsWords(t.run.points)} · `) : null, "Довърши броя до полунощ."]
                 : // Who has played today, once enough have for it to say something.
                   players >= crowdFrom
                   ? [
@@ -493,32 +515,38 @@ function issueGo(start: () => void, at: number, error: string, first: boolean): 
           "div",
           { class: "issue-words" },
           h("h2", null, "Едни и същи въпроси за цяла България."),
-          h("p", { class: "deck" }, "Всеки ден има нов брой с по един въпрос от всяка тема. Играй без регистрация."),
+          h("p", { class: "deck" }, "По един въпрос от всяка тема. Имаш един опит на ден. Играй без регистрация."),
         )
       : null,
   ];
 }
 
 /** The issue's chapters in order. On a phone the names open under the action, on a wider screen they're always there. */
-function contents(t: Today, at: number): Child {
+function contents(t: Today, at: number) {
   const list = t.chapters ?? [];
   if (list.length < 2) return null;
   const open = signal(false);
-  return h(
+  const show = () => {
+    open.set(true);
+    toggle.focus({ preventScroll: true });
+    inSight(node);
+  };
+  const toggle = h(
+    "button",
+    {
+      type: "button",
+      class: "more contents-toggle",
+      "aria-controls": "issue-topics",
+      "aria-expanded": open,
+      onclick: () => (open.peek() ? open.set(false) : show()),
+    },
+    "Темите в броя",
+    h("span", { class: "i i-right", "aria-hidden": "true" }),
+  );
+  const node = h(
     "section",
     { class: "sect contents-issue" },
-    h(
-      "button",
-      {
-        type: "button",
-        class: "more contents-toggle",
-        "aria-controls": "issue-topics",
-        "aria-expanded": open,
-        onclick: () => open.update((v) => !v),
-      },
-      "Темите в броя",
-      h("span", { class: "i i-right", "aria-hidden": "true" }),
-    ),
+    toggle,
     h("div", { class: "sect-head" }, h("h2", null, "В броя"), h("span", { class: "sect-note" }, "от лесни към трудни")),
     h(
       "ol",
@@ -535,6 +563,7 @@ function contents(t: Today, at: number): Child {
       ),
     ),
   );
+  return { node, show };
 }
 
 /** The day played, as a page, in its budget's order, the HTML's order too; the day's board

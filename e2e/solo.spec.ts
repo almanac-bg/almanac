@@ -14,8 +14,16 @@ test("the issue's topics can be read on a phone and stay open on a wide screen",
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await topics.click();
   await expect(list).toBeHidden();
+  const strip = page.getByRole("button", { name: "Към списъка с теми" });
+  await expect(page.locator(".issue-words")).toContainText("един опит на ден");
+  await strip.press("Enter");
+  await expect(topics).toBeFocused();
+  await expect(list.locator("li").last()).toBeInViewport();
+  await topics.press("Space");
+  await expect(list).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(topics).toBeHidden();
+  await expect(strip).toBeHidden();
   await expect(list).toBeVisible();
 });
 
