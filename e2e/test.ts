@@ -7,7 +7,8 @@
 // stage's light), and WebKit, a dozen of them deep after friends.spec, drew a frame a second and let a page's first
 // load wait out the test (CI, December 2026). And no page plays a sound aloud: Chromium and Firefox are muted by their
 // launch (playwright.config.ts), but WebKit has no such switch, and its runs played the game's tones through the
-// speakers of the Mac running them. Every context's output goes through a gain of nought: the audio still runs and every tone still starts (what layout.spec counts).
+// speakers of the Mac running them. Every live context's output goes through a gain of nought: the audio still runs
+// and every tone still starts (what layout.spec counts).
 import { test as base, expect } from "@playwright/test";
 
 /** A page's audio, sent through a gain of nought (run in the page, before its scripts). */
@@ -18,6 +19,8 @@ function silence() {
   Object.defineProperty(BaseAudioContext.prototype, "destination", {
     configurable: true,
     get(this: BaseAudioContext) {
+      // Offline rendering only writes a buffer, never to the speakers. Keep its samples measurable (feel.spec).
+      if (this instanceof OfflineAudioContext) return real.call(this);
       let gain = muted.get(this);
       if (!gain) {
         gain = new GainNode(this, { gain: 0 });

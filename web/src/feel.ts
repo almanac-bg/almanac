@@ -65,8 +65,10 @@ const cues: Record<SoundName, Cue> = {
     ],
   },
   partial: { notes: [["b", 2, 0, 0.3, 0.45]] },
-  // A miss gets a soft knock. The clock expiring has its own reply, a pair of softer, descending clock tones.
-  wrong: { notes: [["t", 0, 0, 0.2, 0.76]] },
+  // The knock's two falling tones and noise sound together. Keep their combined attack below a right
+  // answer, even with the compressor fully released between questions.
+  wrong: { notes: [["t", 0, 0, 0.2, 0.32]] },
+  // The clock expiring has its own reply, a pair of softer, descending clock tones.
   time: {
     notes: [
       ["s", 0, 0, 0.12, 0.4],
