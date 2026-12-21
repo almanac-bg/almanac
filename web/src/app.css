@@ -1849,6 +1849,17 @@
     gap: var(--space-3);
   }
 
+  .timer .sending {
+    color: var(--ink);
+    font: var(--t-label);
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .timer .sending:empty {
+    display: none;
+  }
+
   .track {
     position: relative;
     flex: 1;

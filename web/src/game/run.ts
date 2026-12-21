@@ -26,6 +26,7 @@ import {
   failure,
   filed,
   glyph,
+  inSight,
   leaf,
   loading,
   pictureCredit,
@@ -449,7 +450,7 @@ export function trail(marks: Mark[], total: number, now = -1, tone = ""): HTMLEl
  * costs (`text`), „Остани“ (gold: playing on is the one right answer) and „Излез“, which does `leave` (given the way
  * on) and goes. Esc stays too. The clock runs on meanwhile, in sight above the sheet. */
 export function guardLeaving(
-  text: string,
+  text: Child,
   costs: () => boolean,
   leave: (on: () => void) => void | Promise<void> = (on) => on(),
 ): Child {
@@ -580,11 +581,22 @@ function keyHint(type: View["type"]): Child {
   return hints ? h("span", { class: "key-hint" }, hints) : null;
 }
 
-/** The time left: a bar that runs out with the seconds beside it, muted, then gold for the last ten seconds and red
- * for the last five, grey once answered. The clock is silent until the last ten seconds: then a soft tick a second,
- * and for the last five a beep a second, a step higher each (a question of ten seconds or less sounds and turns red
- * only for those five; the floors are 20 s to a minute: play/play.go, Limit). */
-export function timer(leftMs: number, limitMs: number, left: () => number, locked: Signal<boolean>): Child {
+/** The time left: a bar with the seconds beside it, heavier in the last seconds, grey once answered.
+ * A soft tick a second from ten, a rising note for the last five. The server stops the clock. */
+export function timer(
+  leftMs: number,
+  limitMs: number,
+  left: () => number,
+  locked: Signal<boolean>,
+  sending: () => boolean,
+): Child {
+  // Only for a slow reply. The player has already chosen and the controls are locked, but time still runs.
+  const slow = signal(false);
+  effect(() => {
+    if (!sending()) return slow.set(false);
+    const show = setTimeout(() => slow.set(true), 700);
+    onCleanup(() => clearTimeout(show));
+  });
   const bar = h("div", { class: "time-bar" });
   bar.style.transform = `scaleX(${leftMs / limitMs})`;
   // The bar runs from where the time is when it first can (a busy first frame starts it late, not behind), to the end.
@@ -612,7 +624,6 @@ export function timer(leftMs: number, limitMs: number, left: () => number, locke
   onCleanup(() => run?.cancel());
   return h(
     "div",
-    // Quiet while there's time, as the clock's sound is; gold from the last ten seconds, red for the last five.
     {
       class: () => {
         const n = left();
@@ -621,6 +632,7 @@ export function timer(leftMs: number, limitMs: number, left: () => number, locke
         return n <= 10 && limitMs > 10_000 ? "timer soon" : "timer";
       },
     },
+    h("span", { class: "sending", role: "status" }, () => (slow() ? "Изпращане…" : "")),
     h("div", { class: "track" }, bar),
     h(
       "span",
@@ -741,7 +753,14 @@ function question(
     // On its way at once, however slow the line: the answer's panel clears, „Напред“ pressed, while the next question
     // comes (it isn't asked for sooner: its time would start).
     after.classList.add("going");
-    after.querySelector(".up-next-go")?.setAttribute("aria-disabled", "true");
+    const button = after.querySelector(".up-next-go");
+    button?.setAttribute("aria-disabled", "true");
+    if (button)
+      shown.push(
+        window.setTimeout(() => {
+          button.textContent = "Зареждане…";
+        }, 700),
+      );
     go();
   };
   // Reading with a finger, keyboard or wheel, or switching away, leaves the answer to read on return.
@@ -813,7 +832,12 @@ function question(
   const asked = ans.asked;
   effect(() => {
     const p = ans.problem();
-    problem.show(() => (p ? failure(p.err, p.retry ?? undefined, wayOut(p.err)) : null));
+    problem.show(() => {
+      if (!p) return null;
+      const notice = failure(p.err, p.retry ?? undefined, wayOut(p.err));
+      if (notice instanceof HTMLElement) inSight(notice);
+      return notice;
+    });
   });
 
   // The answer shows in beats: the player's own answer judged, its sound and its pip; the right
@@ -927,12 +951,18 @@ function question(
   // the player comes back to it („Продължи“). Once the answer is in, leaving costs nothing and asks nothing. A
   // chapter's game left is over (tabRun): the ask says so, and nothing is given up, as nothing comes back to it.
   const chapter = s.kind === "chapter";
+  const unconfirmed = () => ans.sending() || !!ans.problem()?.retry;
   const leaveAsk = guardLeaving(
-    chapter ? "Ако излезеш сега, играта свършва." : "Ако излезеш сега, въпросът остава без отговор.",
+    () =>
+      unconfirmed()
+        ? "Ако излезеш сега, отговорът може да не се запази."
+        : chapter
+          ? "Ако излезеш сега, играта свършва."
+          : "Ако излезеш сега, въпросът остава без отговор.",
     // A run that can't go on (its day or its duel over: wayOut) costs nothing to leave: its way out just goes.
     () => {
       const p = ans.problem();
-      return !ans.locked() && !(p && wayOut(p.err));
+      return unconfirmed() || (!ans.locked() && !(p && wayOut(p.err)));
     },
     async (on) => {
       leaving = true;
@@ -980,7 +1010,7 @@ function question(
       [keyHint(q.view.type), score],
     ),
     progress,
-    timer(q.leftMs, q.limitMs, ans.left, ans.stopped),
+    timer(q.leftMs, q.limitMs, ans.left, ans.stopped, ans.sending),
   );
   const page = h(
     "article",

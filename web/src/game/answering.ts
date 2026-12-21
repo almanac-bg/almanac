@@ -136,6 +136,8 @@ export interface Answering<R> {
   asked: Asked;
   /** No answer can be given now: one is on its way or in, or the time is up. */
   locked: Signal<boolean>;
+  /** An answer is still waiting for the server, including through its automatic retries. */
+  sending: () => boolean;
   /** The answer is in (by the server's reply). */
   taken: () => boolean;
   /** The clock stopped: the answer is in. */
@@ -220,6 +222,7 @@ export function answering<R>(spec: AnswerSpec<R>): Answering<R> {
     heading,
     asked,
     locked,
+    sending: () => st.step() === "sending",
     taken,
     stopped,
     left,
