@@ -53,8 +53,8 @@ const firstScreen = 146 << 10
 var firstFiles = []string{"app.js", "app.css"}
 
 // fontCeiling is how big the fonts a page of Bulgarian may need together may grow: each face's first file (the
-// second, <face>-rest, loads only where a letter of another language shows: web/src/fonts/subset.sh). Two faces
-// since the bright almanac (Sofia Sans and its Extra Condensed numerals): about 60 kB in November 2026.
+// second, sofia-sans-rest, loads only for other scripts: web/src/fonts/subset.sh). Two faces, Sofia Sans
+// and its Extra Condensed numerals. The latter needs only digits and punctuation.
 const fontCeiling = 80 << 10
 
 func main() {
