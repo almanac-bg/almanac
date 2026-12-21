@@ -15,9 +15,10 @@ const param = () => ({
   exponentialRampToValueAtTime() {},
   linearRampToValueAtTime() {},
 });
-const node = () => ({ connect: <T>(n: T) => n });
+const node = () => ({ connect: <T>(n: T) => n, disconnect() {} });
 class FakeAudio {
   static last: FakeAudio;
+  rooms = 0;
   state = "running";
   currentTime = 0;
   sampleRate = 8000;
@@ -35,6 +36,7 @@ class FakeAudio {
     return { ...node(), threshold: param(), ratio: param(), attack: param(), release: param() };
   }
   createConvolver() {
+    this.rooms++;
     return { ...node(), buffer: null };
   }
   createBuffer(channels: number, length: number) {
@@ -107,10 +109,31 @@ test("every right answer sounds the same, D5: nothing counts a row of them", () 
   }
   playAnswer("wrong");
   assert.ok(near(first(), 196), "a wrong answer is a low thud");
+  playAnswer("time");
+  assert.equal(tones.length, 2);
+  assert.ok((tones[0]?.hz ?? 0) > (tones[1]?.hz ?? 0), "the clock ends with two descending tones");
+});
+
+test("the first tap needs no reverb, and muting discards every queued note", () => {
+  const c = FakeAudio.last;
+  setSound(false);
+  setSound(true);
+  const before = c.rooms;
+  play("count");
+  play("right");
+  assert.equal(c.rooms, before);
+  play("perfect");
+  play("win");
+  assert.equal(c.rooms, before + 1);
+  setSound(false);
+  setSound(true);
+  tones.length = 0;
+  play("end");
+  assert.ok(Math.abs((tones[0]?.at ?? -1) - c.currentTime) < 0.02, "no wait for the muted win");
 });
 
 test("every sound is in the one key (but the thud and the bells' inner wobble)", () => {
-  const names = ["tap", "key", "count", "go", "tick", "hurry", "right", "exact", "partial", "end"] as const;
+  const names = ["tap", "key", "count", "go", "tick", "hurry", "right", "exact", "partial", "time", "end"] as const;
   for (const name of [...names, "perfect", "win", "lose", "ping", "pip"] as const)
     for (let lift = 0; lift < 6; lift++) {
       tones.length = 0;

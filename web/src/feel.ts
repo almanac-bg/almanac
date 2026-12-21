@@ -65,9 +65,14 @@ const cues: Record<SoundName, Cue> = {
     ],
   },
   partial: { notes: [["b", 2, 0, 0.3, 0.45]] },
-  // A wrong answer and none: a soft thud.
-  wrong: { notes: [["t", 0, 0, 0.2, 0.9]] },
-  time: { notes: [["t", 0, 0, 0.2, 0.9]] },
+  // A miss gets a soft knock. The clock expiring has its own reply, a pair of softer, descending clock tones.
+  wrong: { notes: [["t", 0, 0, 0.2, 0.76]] },
+  time: {
+    notes: [
+      ["s", 0, 0, 0.12, 0.4],
+      ["s", -2, 0.11, 0.24, 0.35],
+    ],
+  },
   // The end of a game: the motif. A perfect day: with a harmony, in the room.
   end: { notes: motifNotes(0.55) },
   perfect: { notes: motifNotes(0.55, true), room: true },
@@ -87,10 +92,9 @@ const cues: Record<SoundName, Cue> = {
       ["b", 5, 0.09, 0.3, 0.3],
     ],
   },
-  // The result's pips filling: a pluck on the scale for each right one (lifted to its place), a quieter thud for
-  // each that wasn't.
+  // The result's pips filling: plucks climb for the right answers. A missed one gets a quiet lower tap.
   pip: { notes: [["p", 0, 0, 0.05, 0.4]] },
-  dud: { notes: [["t", 0, 0, 0.12, 0.3]] },
+  dud: { notes: [["p", -6, 0, 0.055, 0.22]] },
 };
 
 /** A step of the scale from D5 as a pitch (Hz): D E F♯ A B in each octave. A fraction of a step detunes. */
@@ -106,9 +110,30 @@ export function length(name: SoundName): number {
   return Math.max(...cues[name].notes.map(([, , at, ring]) => at + ring));
 }
 
-/** The sounds' way out, made once for each audio: the level, then a compressor before the speakers, and the room
- * (a short reverb of decaying noise) beside it for the big sounds. */
-const buses = new WeakMap<BaseAudioContext, { dry: AudioNode; room: AudioNode; noise: AudioBuffer }>();
+interface Bus {
+  dry: GainNode;
+  out: DynamicsCompressorNode;
+  noise: AudioBuffer;
+  room?: ConvolverNode;
+}
+
+/** A bus lasts until mute or a hidden page. Anything already scheduled stays on its old, silent bus. */
+const buses = new WeakMap<BaseAudioContext, Bus>();
+
+export function quiet(c: AudioContext): void {
+  const b = buses.get(c);
+  if (!b) return;
+  buses.delete(c);
+  if (c.state !== "running") {
+    b.out.disconnect();
+    return;
+  }
+  // A short fade avoids a click even mid-note. Never reconnect queued notes when the player returns.
+  const now = c.currentTime;
+  b.dry.gain.setValueAtTime(b.dry.gain.value, now);
+  b.dry.gain.linearRampToValueAtTime(0, now + 0.012);
+  setTimeout(() => b.out.disconnect(), 32);
+}
 
 function bus(c: BaseAudioContext) {
   let b = buses.get(c);
@@ -122,7 +147,19 @@ function bus(c: BaseAudioContext) {
   const dry = c.createGain();
   dry.gain.value = 0.3; // quiet: the game is often played among people
   dry.connect(squeeze);
-  // The room: 0.8 s of stereo noise fading fast, mixed in at an eighth.
+  // The longest noise (the thud's knock) needs 60 ms.
+  const noise = c.createBuffer(1, Math.ceil(0.06 * c.sampleRate), c.sampleRate);
+  const n = noise.getChannelData(0);
+  for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
+  b = { dry, out: squeeze, noise };
+  buses.set(c, b);
+  return b;
+}
+
+/** The room: 0.8 s of stereo noise fading fast, mixed in at an eighth. Made only for a win or a perfect game,
+ * never in the path of a player's first tap. */
+function room(c: BaseAudioContext, b: Bus): ConvolverNode {
+  if (b.room) return b.room;
   const rate = c.sampleRate;
   const impulse = c.createBuffer(2, Math.round(0.8 * rate), rate);
   for (let ch = 0; ch < 2; ch++) {
@@ -133,14 +170,9 @@ function bus(c: BaseAudioContext) {
   verb.buffer = impulse;
   const wet = c.createGain();
   wet.gain.value = 0.12;
-  verb.connect(wet).connect(dry);
-  // White noise, for the pluck's click and the thud's knock.
-  const noise = c.createBuffer(1, Math.round(0.5 * rate), rate);
-  const n = noise.getChannelData(0);
-  for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
-  b = { dry, room: verb, noise };
-  buses.set(c, b);
-  return b;
+  verb.connect(wet).connect(b.dry);
+  b.room = verb;
+  return verb;
 }
 
 /** A gain that rises in `attack` s from silence to `loud` at `at`, then fades away over `ring` s. */
@@ -200,13 +232,15 @@ function bell(c: BaseAudioContext, f: number, t: number, ring: number, loud: num
 
 /** Plays a sound from `t0` (in the audio's time), `lift` steps of the scale higher. */
 export function sound(c: BaseAudioContext, name: SoundName, lift: number, t0: number): void {
-  const { dry, room, noise: white } = bus(c);
+  const b = bus(c);
+  const { dry, noise: white } = b;
   const cue = cues[name];
+  const voices = cue.room ? [dry, room(c, b)] : [dry];
   for (const [voice, step, at, ring, loud] of cue.notes) {
     const t = t0 + at;
     const f = hz(step + lift);
     const end = t + ring + 0.05;
-    if (voice === "b") bell(c, f, t, ring, loud, cue.room ? [dry, room] : [dry]);
+    if (voice === "b") bell(c, f, t, ring, loud, voices);
     else if (voice === "p") {
       // The pluck: a click of band-passed noise and the note, both gone at once, like a pencil's tick.
       const click = envelope(c, t, 0.001, 0.006, loud * 0.8);

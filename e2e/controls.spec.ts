@@ -12,6 +12,38 @@ async function hidden(page: Page, away: boolean) {
   }, away);
 }
 
+test("muting and hiding the game both disconnect even the notes already scheduled", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { audio: { connected: number; disconnected: number } };
+    w.audio = { connected: 0, disconnected: 0 };
+    const original = AudioContext.prototype.createDynamicsCompressor;
+    AudioContext.prototype.createDynamicsCompressor = function () {
+      const output = original.call(this);
+      w.audio.connected++;
+      const detach = output.disconnect.bind(output);
+      output.disconnect = () => {
+        w.audio.disconnected++;
+        detach();
+      };
+      return output;
+    };
+  });
+  const audio = () => page.evaluate(() => (window as unknown as { audio: object }).audio);
+  await page.goto("/");
+  const sound = page.getByRole("button", { name: "Звук", exact: true });
+  await sound.click(); // off
+  await sound.click(); // on, with a pluck
+  await expect.poll(audio).toEqual({ connected: 1, disconnected: 0 });
+  await sound.click();
+  await expect.poll(audio).toEqual({ connected: 1, disconnected: 1 });
+  await sound.click();
+  await hidden(page, true);
+  await expect.poll(audio).toEqual({ connected: 2, disconnected: 2 });
+  await hidden(page, false);
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+  expect(await audio()).toEqual({ connected: 2, disconnected: 2 });
+});
+
 test("the guide costs no attempt, and sound and reading preferences follow a guest into the game", async ({ page }) => {
   await page.clock.install();
   const writes: string[] = [];

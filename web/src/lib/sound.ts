@@ -53,6 +53,7 @@ export const soundOn = signal(readOn());
 /** Turns sounds on or off, and remembers it on this device. */
 export function setSound(on: boolean): void {
   soundOn.set(on);
+  if (!on) quiet();
   try {
     if (on) localStorage.removeItem(offKey);
     else localStorage.setItem(offKey, "off");
@@ -69,8 +70,14 @@ let audio: AudioContext | null = null;
 /** When (in the audio's time) the last of the sounds that take turns ends. */
 let freeAt = 0;
 
+function quiet(): void {
+  freeAt = 0;
+  if (audio) feel.quiet(audio);
+}
+
 function context(): AudioContext | null {
-  if (audio) return audio;
+  if (audio && audio.state !== "closed") return audio;
+  freeAt = 0;
   if (typeof AudioContext === "undefined") return null;
   // No audio session is set: a page whose only sound is this already gets the "ambient" one on an iPhone (mixing with
   // the player's music, quiet with the silent switch), and setting it by hand only risks the phone's quirks.
@@ -116,8 +123,10 @@ export function prepareSound(): void {
   };
   for (const event of ["touchstart", "pointerdown"])
     addEventListener(event, ready, { capture: true, passive: true, once: true });
+  addEventListener("pagehide", quiet);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible" || !audio || audio.state === "closed") return;
+    if (document.hidden) return quiet();
+    if (!soundOn.peek() || !audio || audio.state === "closed") return;
     const c = audio;
     c.suspend()
       .then(() => c.resume())
@@ -133,7 +142,7 @@ export function play(name: SoundName, lift = 0): void {
 
 /** A sound (play's). */
 export function voice(name: SoundName, lift = 0): void {
-  if (!soundOn.peek()) return;
+  if (!soundOn.peek() || (typeof document !== "undefined" && document.hidden)) return;
   // Before any touch nothing could sound: no audio is made for it (a page's news as it opens, a friend's duel waiting).
   if (!audio && !touchedNow()) return;
   const c = context();
