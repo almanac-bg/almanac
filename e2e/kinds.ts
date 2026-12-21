@@ -84,7 +84,7 @@ async function tapText(page: Page, cells: string, text: string, part = ":scope >
 }
 
 /** Answers the question showing (`q`) as `how` says. */
-export async function answerAs(page: Page, q: Q, how: How): Promise<void> {
+export async function answerAs(page: Page, q: Q, how: How, mode: "run" | "practice" = "run"): Promise<void> {
   const ask = page.locator("article.question");
   const tap = (selector: string) => ask.locator(selector).first().dispatchEvent("click");
   const right = how === "right";
@@ -180,6 +180,11 @@ export async function answerAs(page: Page, q: Q, how: How): Promise<void> {
             el.click();
           });
         else await side.dispatchEvent("click");
+      }
+      // In an exercise the solution replaces the cards immediately: no request and no pending state.
+      if (mode === "practice") {
+        await expect(ask.locator(".split-result")).toBeVisible();
+        return;
       }
       // The last card sent says so at once, the groups done with, nothing left to undo, while the answer goes.
       await expect(ask.locator(".split-sent")).toHaveCount(1);

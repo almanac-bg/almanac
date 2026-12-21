@@ -1419,7 +1419,7 @@ function clues(
     h(
       "li",
       { class: "clue" },
-      h("span", { class: "clue-worth", title: "точки" }, String(view.worth?.[i] ?? i + 1)),
+      h("span", { class: "clue-worth", title: view.worth ? "точки" : undefined }, String(view.worth?.[i] ?? i + 1)),
       // The clue's room (as long as the clue, unseen) and, in the same place, the clue or the time to it.
       h(
         "span",
@@ -1441,12 +1441,16 @@ function clues(
       (words[i] as HTMLElement).textContent = !later ? text : left > 0 ? `след ${left}\u00a0с` : "след миг";
     });
   };
-  paint();
+  // In an untimed exercise all the clues are there from the start, with no clock and no point values.
+  const together = view.stepsMs.length === 0;
+  paint(together ? view.clues : undefined);
   // Shown only (display), the clues still come: it's never locked out of them by an answer of its own.
   const open = () => display || !locked.peek();
-  const tick = setInterval(() => {
-    if (open()) paint();
-  }, 1000);
+  const tick = together
+    ? undefined
+    : setInterval(() => {
+        if (open()) paint();
+      }, 1000);
   onCleanup(() => clearInterval(tick));
   const buttons = view.choices.map((text, i) =>
     h(

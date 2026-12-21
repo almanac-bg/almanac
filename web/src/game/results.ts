@@ -11,7 +11,9 @@ import { play } from "../lib/sound.ts";
 import { pointsWords } from "../lib/words.ts";
 import { avatar, chapterName, chip, fact, failure, type Look, leaf, loading, sheet, tiles, who } from "../ui.ts";
 import { type FriendDay, fewFriends, friendsLine, groupWords, markAt, shortName } from "./knew.ts";
+import { practice } from "./practice.ts";
 import { answered, crowdLine, picture } from "./questions.ts";
+import { recalled } from "./recall.ts";
 import { report } from "./report.ts";
 import { trail } from "./run.ts";
 import type { Answer, Reviewed, Score, State, TheirMark, View } from "./types.ts";
@@ -214,7 +216,7 @@ export function reviewSheet(o: ReviewOf): void {
     h("p", { class: "muted review-of" }, o.of),
     () => {
       const list = all();
-      if (list) return reviewed(list, o.versus, friends);
+      if (list) return [practice(list), reviewed(list, o.versus, friends)];
       return error() ? failure(error(), load, null) : loading();
     },
   ]);
@@ -267,7 +269,7 @@ type Verdict = keyof typeof verdicts;
  * player's own answer (`given`); a friend's right number is „Вярно“, true either way. */
 export function verdictWord(kind: Verdict, view: View, given?: Answer | null, value?: number): string {
   if (kind !== "right" || view.type !== "number") return verdicts[kind][1];
-  const exact = !!given && "value" in given && Math.abs(given.value - (value ?? Number.NaN)) <= view.step / 2 + 1e-9;
+  const exact = recalled(view, { value }, given ?? null);
   return exact ? verdicts.right[1] : "Вярно";
 }
 

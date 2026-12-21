@@ -2339,7 +2339,7 @@
   }
 
   /* The reviewed questions of a finished run sit still, their answers a step under the question, closer set. */
-  .reviewed .option {
+  :is(.reviewed, .practice-solution) .option {
     --row: 3rem;
     gap: var(--space-2);
     font-size: 1rem;
@@ -2348,7 +2348,7 @@
   }
 
   /* A long value wraps rather than push the card past the screen. */
-  .reviewed .option .value {
+  :is(.reviewed, .practice-solution) .option .value {
     white-space: normal;
     text-align: right;
   }
@@ -4269,7 +4269,7 @@
      duel's): the game's sheet, a reading column wide, never the whole height of a phone (the page shows over it, and
      a tap there puts it away); its head, „Въпросите“ and „Затвори“, stays as the questions scroll under it; under the
      head whose questions they are, then each question a card. */
-  :is(.review-sheet, .duels-all, .guide) .sheet-panel {
+  :is(.review-sheet, .duels-all, .guide, .practice) .sheet-panel {
     --pad: 20px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -4279,7 +4279,7 @@
     padding: 0 var(--pad) calc(var(--space-5) + env(safe-area-inset-bottom));
   }
 
-  :is(.review-sheet, .duels-all, .guide) .sheet-head {
+  :is(.review-sheet, .duels-all, .guide, .practice) .sheet-head {
     position: sticky;
     top: 0;
     z-index: 1;
@@ -4297,11 +4297,110 @@
   }
 
   @media (min-width: 56.25rem) {
-    :is(.review-sheet, .duels-all, .guide) .sheet-panel {
+    :is(.review-sheet, .duels-all, .guide, .practice) .sheet-panel {
       --pad: var(--space-6);
       max-height: calc(100% - 2 * var(--space-6));
       padding-bottom: var(--pad);
     }
+  }
+
+  /* The answers already in a review can be tried again in a separate, untimed exercise. */
+  .practice-invite {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .practice-start {
+    flex: 1 1 auto;
+  }
+
+  .practice-invite .muted {
+    flex: 2 1 15rem;
+    font: var(--t-note);
+  }
+
+  .practice .sheet-panel {
+    align-content: start;
+    min-height: min(41rem, 90dvh);
+    scroll-padding-top: 5rem;
+  }
+
+  .practice .sheet-head {
+    z-index: 3;
+  }
+
+  .practice .question {
+    gap: var(--space-3);
+  }
+
+  .practice-leaf {
+    padding: var(--space-4);
+  }
+
+  .practice-at {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .practice-at .chip {
+    max-width: 100%;
+  }
+
+  .practice .ask {
+    padding: 0;
+    font-size: calc(10px + 0.75rem);
+  }
+
+  .practice :is(.option, .option.tf) {
+    --row: 3.5rem;
+  }
+
+  .practice .clue {
+    min-height: 0;
+    padding: 8px 12px 8px 0;
+    gap: var(--space-2);
+  }
+
+  .practice .clue-worth {
+    width: 1.5rem;
+    font-size: 1.125rem;
+  }
+
+  .practice-show {
+    justify-self: center;
+  }
+
+  .practice-end {
+    align-content: center;
+    display: grid;
+    gap: var(--space-4);
+    min-height: min(27rem, 55dvh);
+    text-align: center;
+  }
+
+  .practice-end h3 {
+    font-size: 1.75rem;
+    line-height: 1.15;
+  }
+
+  .practice-topics {
+    display: flex;
+    justify-content: center;
+  }
+
+  .practice-topics .sticker {
+    width: 72px;
+    height: 72px;
+    margin-inline: -6px;
+    filter: drop-shadow(0 3px 1px rgb(22 19 43 / 0.18));
+    animation: count-in 300ms ease-out;
   }
 
   .guide .sheet-panel {

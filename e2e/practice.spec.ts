@@ -1,0 +1,109 @@
+// A missed question can be tried locally, after the official result. The same interactions work in a review.
+import AxeBuilder from "@axe-core/playwright";
+import { answerAs, kinds } from "./kinds.ts";
+import { dealt, moveOn, startDay } from "./play.ts";
+import { expect, test } from "./test.ts";
+
+test("untimed practice works for every kind, costs nothing and leaves the original review unchanged", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const all = kinds().filter(({ name }) =>
+    ["choice", "truefalse", "pictures", "picture", "order", "match", "split", "clues", "number"].includes(name),
+  );
+  await page.goto("/");
+  await dealt(
+    page,
+    "history",
+    all.map(({ q }) => q.id),
+  );
+  await page.goto("/play/history");
+  await startDay(page, "Продължи");
+  for (const [i, { q }] of all.entries()) {
+    await expect(page.locator(".question-head")).toContainText(`${i + 1} от ${all.length}`);
+    await answerAs(page, q, q.type === "number" ? "close" : "wrong");
+    await moveOn(page);
+  }
+  const score = page.locator(".summary .score-n");
+  await expect(score).toHaveText("25");
+  await page.getByRole("button", { name: "Прегледай въпросите" }).click();
+  await expect(page.locator(".reviewed")).toHaveCount(all.length);
+  const original = await page.locator(".reviewed-says").allTextContents();
+  const calls: string[] = [];
+  page.on("request", (req) => {
+    const path = new URL(req.url()).pathname;
+    if (path.startsWith("/api/runs/") || path === "/api/day" || path === "/api/play") calls.push(path);
+  });
+  const launch = page.getByRole("button", { name: `Упражни ${all.length} въпроса` });
+  await launch.press("Enter");
+  const box = page.getByRole("dialog", { name: "Упражнение" });
+  await expect(box.locator(".ask")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(launch).toBeFocused();
+  await launch.click();
+  for (const [i, { q }] of all.entries()) {
+    await expect(box.locator(".practice-ask .ask")).toBeFocused();
+    await expect(box.locator(".practice-at")).toContainText(`${i + 1} от ${all.length}`);
+    await expect(box.locator(".timer, .up-next, .verdict-points, .crowd")).toHaveCount(0);
+    if (q.type === "clues") {
+      await expect(box.locator(".clue")).toHaveCount(3);
+      await expect(box.locator(".clue.later, .clue.now")).toHaveCount(0);
+    }
+    if (!i) {
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map((v) => v.id)).toEqual([]);
+    }
+    await answerAs(page, q, "right", "practice");
+    await expect(box.locator(".practice-solution .verdict-word")).toHaveText("Точно!");
+    await expect(box.locator(".verdict-points, .crowd")).toHaveCount(0);
+    await box.getByRole("button", { name: /^(Напред|Завърши)$/ }).click();
+  }
+  await expect(box.locator(".practice-end")).toContainText(`${all.length} от ${all.length}`);
+  await box.getByRole("button", { name: "Към прегледа" }).click();
+  await expect(launch).toBeVisible();
+  expect(await page.locator(".reviewed-says").allTextContents()).toEqual(original);
+  expect(calls).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(score).toHaveText("25");
+});
+
+test("a second pass includes only misses, including a revealed answer, and never a withdrawn question", async ({
+  page,
+}) => {
+  const all = kinds().filter(({ name }) => ["choice", "truefalse", "picture", "number"].includes(name));
+  await page.goto("/");
+  await dealt(
+    page,
+    "history",
+    all.map(({ q }) => q.id),
+  );
+  await page.goto("/play/history");
+  await startDay(page, "Продължи");
+  for (const [i, { q }] of all.entries()) {
+    await expect(page.locator(".question-head")).toContainText(`${i + 1} от ${all.length}`);
+    await answerAs(page, q, q.type === "number" ? "right" : "wrong");
+    await moveOn(page);
+  }
+  await page.route("**/api/runs/*/review", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.questions[1].void = true;
+    json.questions[0].given = null;
+    await route.fulfill({ response, json });
+  });
+  await page.getByRole("button", { name: "Прегледай въпросите" }).click();
+  await page.getByRole("button", { name: "Упражни 2 въпроса" }).click();
+  const box = page.getByRole("dialog", { name: "Упражнение" });
+  await box.getByRole("button", { name: "Покажи отговора" }).click();
+  await box.getByRole("button", { name: "Напред" }).click();
+  await box.getByRole("button", { name: "Вярно", exact: true }).waitFor();
+  const tf = all.find(({ name }) => name === "truefalse");
+  if (!tf) throw new Error("no statement in the sample");
+  await page.keyboard.press(tf.q.answer ? "1" : "2");
+  await box.getByRole("button", { name: "Завърши" }).click();
+  await box.getByRole("button", { name: "Опитай пак · 1 въпрос" }).click();
+  await expect(box.locator(".practice-at")).toContainText("1 от 1");
+  await expect(box.locator(".options.choices")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Въпросите" })).toBeVisible();
+});
