@@ -5,8 +5,8 @@ import { type Child, h, signal, slot } from "../lib/dom.ts";
 import { play, playAnswer } from "../lib/sound.ts";
 import { chip, fact, leaf, pictureCredit, sheet, verdict } from "../ui.ts";
 import { answered, ask, picture, spokenAnswer, wholeWords } from "./questions.ts";
-import { recalled } from "./recall.ts";
-import type { Answer, Reviewed, View } from "./types.ts";
+import { practiceDeal, recalled } from "./recall.ts";
+import type { Answer, Reviewed } from "./types.ts";
 
 const count = (n: number) => `${n} ${n === 1 ? "въпрос" : "въпроса"}`;
 
@@ -79,11 +79,8 @@ function open(missed: Reviewed[]): void {
       );
       return;
     }
-    const { chapter, reveal } = item;
-    const view: View =
-      item.view.type === "clues"
-        ? { ...item.view, clues: reveal.clues ?? item.view.clues, stepsMs: [], worth: undefined, lengths: undefined }
-        : item.view;
+    const { chapter } = item;
+    const { view, reveal } = practiceDeal(item);
     const progress = () =>
       h("p", { class: "practice-at" }, chip(chapter), h("b", null, `${at + 1} от ${batch.length}`));
     const locked = signal(false);
@@ -109,7 +106,7 @@ function open(missed: Reviewed[]): void {
           ),
           h("p", { class: "ask" }, wholeWords(view.text)),
           picture(view),
-          answered(view, { ...reveal, crowd: undefined }, given, right ? "right" : "wrong"),
+          answered(view, reveal, given, right ? "right" : "wrong"),
           fact(reveal.fact, reveal.day),
           reveal.credit ? pictureCredit(reveal.credit) : null,
           h(
