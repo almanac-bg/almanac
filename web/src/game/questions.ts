@@ -3,6 +3,7 @@
 
 import { append, type Child, effect, h, listen, onCleanup, type Signal, signal } from "../lib/dom.ts";
 import { ordinal } from "../lib/ordinal.ts";
+import { onResize } from "../lib/prefs.ts";
 import { play } from "../lib/sound.ts";
 import { hyphenate, keepShort, withWord } from "../lib/words.ts";
 import { formatNumber, formatValue, type VerdictKind } from "../ui.ts";
@@ -241,7 +242,7 @@ export function picture(view: View, fit = false): Child {
       img.style.setProperty("--fit", `${Math.max(pictureFloor, Math.floor(innerHeight - end - 16))}px`);
     };
     requestAnimationFrame(size);
-    listen(window, "resize", size);
+    onResize(size);
   }
   return img;
 }

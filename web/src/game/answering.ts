@@ -13,7 +13,8 @@
 //   a restart), and what's been put in when it runs out is the answer.
 
 import { ApiError, errorText, passing, tries } from "../lib/api.ts";
-import { append, effect, h, lifetime, listen, onCleanup, type Signal, signal, untracked } from "../lib/dom.ts";
+import { append, effect, h, lifetime, onCleanup, type Signal, signal, untracked } from "../lib/dom.ts";
+import { onResize } from "../lib/prefs.ts";
 import { pointsWords } from "../lib/words.ts";
 import { type VerdictKind, verdictSays } from "../ui.ts";
 import { type Asked, ask, spokenAnswer, wholeWords } from "./questions.ts";
@@ -315,6 +316,6 @@ function clamp(heading: HTMLElement, text: string): void {
   // Once it's on the screen, its fonts in; and again as the screen changes.
   requestAnimationFrame(() => requestAnimationFrame(fit));
   document.fonts?.ready.then(fit, () => {});
-  listen(window, "resize", fit);
+  onResize(fit);
   heading.addEventListener("refit", fit);
 }

@@ -1,6 +1,6 @@
 // The clock's sound and the pause after an answer are local choices. Motion and text size follow the device.
 
-import { signal } from "./dom.ts";
+import { listen, onCleanup, signal } from "./dom.ts";
 
 const tickKey = "almanac.tick";
 const nextKey = "almanac.autoNext";
@@ -62,6 +62,15 @@ export function setTick(on: boolean): void {
   keep(tickKey, on);
 }
 
+const textResizes = new Set<() => void>();
+
+/** Refit a question when the screen changes or its text alone grows or shrinks. */
+export function onResize(fit: () => void): void {
+  listen(window, "resize", fit);
+  textResizes.add(fit);
+  onCleanup(() => textResizes.delete(fit));
+}
+
 /** Follow changes to the window's size and to preferences shared with other tabs. */
 export function watchPreferences(): void {
   window.addEventListener("storage", ({ key }) => {
@@ -70,5 +79,20 @@ export function watchPreferences(): void {
   });
   measure();
   const app = document.getElementById("app");
-  if (app && typeof ResizeObserver === "function") new ResizeObserver(measure).observe(app);
+  if (!app || typeof ResizeObserver !== "function") return;
+  // A question can fill exactly the same screen after the text grows. Observe a rem of its own too,
+  // outside the frame that changes as we play.
+  const rem = document.createElement("span");
+  rem.className = "text-measure";
+  app.after(rem);
+  const sizes = new ResizeObserver((changes) => {
+    if (!changes.some((c) => c.target === rem)) return measure();
+    // Reflowing the text and fitting a picture can resize the very column we're observing.
+    requestAnimationFrame(() => {
+      measure();
+      for (const fit of textResizes) fit();
+    });
+  });
+  sizes.observe(app);
+  sizes.observe(rem);
 }

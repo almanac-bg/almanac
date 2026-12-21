@@ -14,7 +14,7 @@
 import { statementCards, sticker } from "../art/picture.ts";
 import { type ApiError, api, tries } from "../lib/api.ts";
 import { append, type Child, computed, effect, h, listen, onCleanup, type Signal, signal, slot } from "../lib/dom.ts";
-import { autoNext, calm, tickOn } from "../lib/prefs.ts";
+import { autoNext, calm, onResize, tickOn } from "../lib/prefs.ts";
 import { beforeLeaving, hold, release } from "../lib/router.ts";
 import { play, playAnswer, playCount } from "../lib/sound.ts";
 import { issueOf, pointsWords } from "../lib/words.ts";
@@ -1344,7 +1344,7 @@ function stays(...parts: Child[]): Head {
   };
   requestAnimationFrame(measure);
   listen(window, "scroll", check, { passive: true });
-  listen(window, "resize", measure);
+  onResize(measure);
   return {
     node,
     hold: (on) => {
