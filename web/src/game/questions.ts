@@ -449,6 +449,11 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
     play("tap");
     submit({ value: v });
   };
+  const sign = () => {
+    if (locked.peek()) return;
+    negative.update((n) => !n);
+    play("key");
+  };
   // The number as typed, with a space between thousands from 10 000 up (as the game writes numbers).
   const shown = () => {
     const [whole = "", part] = typed().split(",");
@@ -463,7 +468,7 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
     if (/^[0-9]$/.test(e.key)) press(e.key);
     else if (e.key === "Backspace") press("⌫");
     else if (e.key === "," || e.key === ".") press(",");
-    else if (e.key === "-" && view.signed) negative.update((n) => !n);
+    else if (e.key === "-" && view.signed) sign();
     else if (e.key === "Enter") send();
     else return;
     e.preventDefault();
@@ -473,7 +478,7 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
     { class: "number" },
     h(
       "div",
-      // Keys land here wherever focus is, so it always looks like a field in focus: a ring and a blinking caret.
+      // Keys land here wherever focus is. The hint is outside the live value and disappears on the first digit.
       { class: () => (locked() ? "number-out" : "number-out live") },
       view.signed
         ? h(
@@ -484,12 +489,13 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
               disabled: locked,
               "aria-pressed": negative,
               "aria-label": "Минус",
-              onclick: () => negative.update((n) => !n),
+              onclick: sign,
             },
             "−",
           )
         : null,
       h("output", { class: "typed", "aria-live": "polite", "aria-label": "Твоят отговор" }, shown),
+      () => (!typed() ? h("span", { class: "number-empty", "aria-hidden": "true" }, "Въведи число") : null),
       view.unit ? h("span", { class: "unit" }, view.unit) : null,
     ),
     h(
@@ -1421,7 +1427,14 @@ function clues(
     h(
       "li",
       { class: "clue" },
-      h("span", { class: "clue-worth", title: view.worth ? "точки" : undefined }, String(view.worth?.[i] ?? i + 1)),
+      h(
+        "span",
+        { class: "clue-worth" },
+        String(view.worth?.[i] ?? i + 1),
+        view.worth
+          ? [h("span", { class: "clue-unit", "aria-hidden": "true" }, " т."), h("span", { class: "sr" }, " точки")]
+          : null,
+      ),
       // The clue's room (as long as the clue, unseen) and, in the same place, the clue or the time to it.
       h(
         "span",
@@ -1440,7 +1453,9 @@ function clues(
       const later = text === undefined;
       row.className = `clue${later ? " later" : !all && i === out.length - 1 ? " now" : all ? "" : " past"}`;
       const left = Math.ceil(((now.stepsMs[i] ?? 0) - elapsed) / 1000);
-      (words[i] as HTMLElement).textContent = !later ? text : left > 0 ? `след ${left}\u00a0с` : "след миг";
+      const label = !later ? text : left > 0 ? `след ${left}\u00a0с` : "след миг";
+      const word = words[i] as HTMLElement;
+      if (word.textContent !== label) word.textContent = label;
     });
   };
   // In an untimed exercise all the clues are there from the start, with no clock and no point values.

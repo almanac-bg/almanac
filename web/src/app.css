@@ -2495,6 +2495,18 @@
     font: 800 1.375rem / 1 var(--font-sans);
   }
 
+  .number-empty {
+    flex: 1;
+    min-width: 0;
+    color: var(--ink-3);
+    font: 700 1.125rem / 1.2 var(--font-sans);
+  }
+
+  /* At very large text the unit and sign take priority, with the input itself named by the output. */
+  .tight .number-out:has(.unit, .sign-key) .number-empty {
+    display: none;
+  }
+
   .sign-key {
     flex: none;
     align-self: center;
@@ -3064,11 +3076,16 @@
 
   .clue-worth {
     flex: none;
-    width: 2.25rem;
+    width: 2.875rem;
     color: var(--ink);
     font: 900 1.375rem / 1 var(--font-numeral);
     font-variant-numeric: tabular-nums;
     text-align: right;
+    white-space: nowrap;
+  }
+
+  .clue-unit {
+    font: var(--t-fine);
   }
 
   /* The clue's room and the clue (or the time to it) in one place: the room, as long as the clue and unseen, keeps the
@@ -8229,7 +8246,7 @@
     /* A tall phone has space between a short question and the buttons. Give part of that space to the page
        itself. The answers stay at exactly the same height from question to question. */
     @media (min-height: 43.76rem) {
-      .run-question:not(.answered, :has(> .picture))[data-kind="choice"]:has(.choices) > .q-leaf {
+      .run-question:not(.answered, [data-kind="truefalse"], :has(> .picture, .pic-options)) > .q-leaf {
         flex-grow: 0.6;
         grid-template-rows: auto minmax(min-content, 1fr);
         align-items: center;
@@ -8282,7 +8299,7 @@
     }
 
     .run-question .clue-worth {
-      width: 2rem;
+      width: 2.5rem;
       font-size: 1.125rem;
     }
 
@@ -8767,11 +8784,13 @@
       padding: 14px 16px 18px;
     }
 
-    .run-question:not(.answered):has(.keypad) .chip {
+    .run-question:not(.answered):has(.keypad) .q-leaf:has(.hard-tag) .chip,
+    .tight .run-question:not(.answered):has(.keypad) .chip {
       padding-right: 3px;
     }
 
-    .run-question:not(.answered):has(.keypad) .chip-name {
+    .run-question:not(.answered):has(.keypad) .q-leaf:has(.hard-tag) .chip-name,
+    .tight .run-question:not(.answered):has(.keypad) .chip-name {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -8945,6 +8964,25 @@
 
     .run-question:not(.answered) .clue {
       padding-block: 4px;
+    }
+
+    /* On the shortest phones keep all four choices reachable while the three lines count down. */
+    @media (max-width: 22.5rem) {
+      .run-question:not(.answered):has(.clues) .answering .stack {
+        gap: 8px;
+      }
+
+      .run-question:not(.answered) :is(.clue-room, .clue-text) {
+        font: var(--t-label);
+      }
+
+      .run-question:not(.answered):has(.clues) .choices {
+        gap: 6px;
+      }
+
+      .run-question:not(.answered):has(.clues) .choices > .option {
+        --row: 2.75rem;
+      }
     }
 
     .run-question .number {

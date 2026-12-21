@@ -1134,6 +1134,11 @@ for (const viewport of [
       await page.getByRole("button", { name: "Веднага" }).click();
       const clues = page.locator("article.question .clue");
       await expect(clues).toHaveCount(3);
+      await expect(clues.locator(".clue-unit")).toHaveText(["т.", "т.", "т."]);
+      await expect(clues.locator(".clue-worth .sr")).toHaveText(["точки", "точки", "точки"]);
+      if (viewport.width === 320) {
+        await expect(page.locator("article.question .choices").first()).toBeInViewport({ ratio: 1 });
+      }
       await expect(clues.nth(1)).toHaveClass(/later/);
       await expect(clues.nth(1)).toContainText(/след \d+\sс/);
       const boxes = () =>
