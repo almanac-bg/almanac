@@ -130,6 +130,44 @@ test("the count waits for a visible page and can be silenced without starting th
   await expect(page.locator(".question-head .sound-button")).toHaveAttribute("aria-pressed", "false");
 });
 
+test("the system palette keeps the switches, time, exit, marks and number pad legible", async ({ page }) => {
+  const { q: choice } = kinds().find(({ name }) => name === "choice") ?? {};
+  const { q: number } = kinds().find(({ name }) => name === "number") ?? {};
+  if (!choice || !number) throw new Error("the sample needs a choice and a number");
+  const palette = (colorScheme: "light" | "dark") =>
+    page.emulateMedia({ forcedColors: "active", colorScheme, reducedMotion: "reduce" });
+  const fill = (selector: string, pseudo = "") =>
+    page.locator(selector).evaluate((el, pseudo) => getComputedStyle(el, pseudo || null).backgroundColor, pseudo);
+  await palette("dark");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Как се играе" }).click();
+  const auto = page.getByRole("switch", { name: "Автоматично напред" });
+  const ink = await auto.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const knob = auto.locator(".switch-knob");
+  const paper = await knob.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(ink).not.toBe(paper);
+  await auto.click();
+  await expect(auto).toHaveCSS("background-color", paper);
+  await expect(knob).toHaveCSS("background-color", ink);
+  await page.keyboard.press("Escape");
+
+  await dealt(page, "history", [choice.id, number.id]);
+  await page.goto("/play/history");
+  await startDay(page, "Продължи");
+  await expect(page.locator(".game-leave .i")).toHaveCSS("background-color", ink);
+  await expect(page.locator(".timer .track")).toHaveCSS("background-color", paper);
+  await expect(page.locator(".time-bar")).toHaveCSS("background-color", ink);
+  await answerAs(page, choice, "wrong");
+  await expect(page.locator(".up-next-go")).toHaveCSS("border-top-style", "solid");
+  expect(await fill(".option.right .sign", "::before")).toBe(ink);
+  expect(await fill(".option.wrong .sign", "::before")).toBe(ink);
+  await moveOn(page);
+  await palette("light");
+  const erase = await fill(".key.erase", "::before");
+  expect(erase).toBe(await fill(".game-leave .i"));
+  expect(erase).not.toBe(await fill(".timer .track"));
+});
+
 test("the running score keeps partial credit, a pause can resume, switching away holds the answer", async ({
   page,
 }) => {
