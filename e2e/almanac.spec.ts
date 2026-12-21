@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { dayAs, knows, ranked, readText } from "./play.ts";
+import { dayAs, knows, own, ranked, readText } from "./play.ts";
 import { expect, test } from "./test.ts";
 
 /** Every live question with a fact in the sample bank (in one chapter's file, `chapter`). */
@@ -74,6 +74,21 @@ test("a new player's ten chapters fit above the navigation on a tall phone", asy
   const nav = await page.locator(".places-foot").boundingBox();
   if (!last || !nav) throw new Error("Missing chapter or navigation");
   expect(nav.y - (last.y + last.height)).toBeGreaterThanOrEqual(8);
+});
+
+test("a tall phone shows all ten empty chapters below a player's two-line name", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.request.post("/api/guest", { data: {} });
+  const saved = await page.request.patch("/api/me", { data: { name: own("Сребриста лисица") } });
+  expect(saved.ok()).toBe(true);
+  await page.goto("/almanac");
+  await expect(page.locator(".book-head h1")).toHaveText(/лисица/);
+  await page.evaluate(() => document.fonts.ready);
+  const nav = await page.locator(".places-foot").boundingBox();
+  const last = await page.locator(".chapter-card").last().boundingBox();
+  if (!nav || !last) throw new Error("Missing chapter or navigation");
+  expect(nav.y - last.y - last.height).toBeGreaterThanOrEqual(8);
 });
 
 test("the book's contents: a chapter a row with its ink, and no count of it all", async ({ page }) => {
@@ -199,6 +214,36 @@ test("a new search clears stale results and can be retried, refined and cleared"
   await expect(entries).toHaveCount(facts.length);
   await expect(mark).toHaveCount(0);
   await expect(page).toHaveURL(/\/almanac\/geography$/);
+});
+
+test("the whole book finds words across chapters and returns to a marked fact and back", async ({ page }) => {
+  await page.goto("/");
+  await knows(page, [...sampleFacts("geography"), ...sampleFacts("history")]);
+  await page.goto("/almanac");
+  await page.getByRole("link", { name: "Търси във всички глави" }).click();
+  const field = page.getByRole("searchbox", { name: "Търси във всички глави" });
+  const hits = page.locator(".entry");
+  await expect(field).toBeFocused();
+  await expect(hits).toHaveCount(0);
+  await field.fill("а");
+  await expect(page.locator(".entry.ch-geography").first()).toBeVisible();
+  await expect(page.locator(".entry.ch-history").first()).toBeVisible();
+  await field.fill("Дунав");
+  await expect(hits.first().locator("mark").first()).toHaveText(/дунав/i);
+  const here = page.url();
+  const id = await hits.first().getAttribute("data-fact");
+  await hits.first().locator(".entry-chapter").click();
+  await expect(page.locator(".entry.lit")).toHaveAttribute("data-fact", id ?? "");
+  await page.goBack();
+  await expect(page).toHaveURL(here);
+  await expect(field).toHaveValue("Дунав");
+  await expect(hits.first()).toHaveAttribute("data-fact", id ?? "");
+  await field.press("Escape");
+  await expect(field).toHaveValue("");
+  await expect(page).toHaveURL(/\/almanac\?q=$/);
+  await expect(hits).toHaveCount(0);
+  await page.goBack();
+  await expect(page.locator(".chapters")).toBeVisible();
 });
 
 test("a chapter finds its facts by their words", async ({ page }) => {

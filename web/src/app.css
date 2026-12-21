@@ -5734,6 +5734,49 @@
     gap: var(--space-3);
   }
 
+  .book-find,
+  .entry-chapter {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    text-decoration: none;
+    color: var(--ink);
+    font-weight: 800;
+  }
+
+  .book-find {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--r-2);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 2px var(--line-2);
+  }
+
+  .book-find .i,
+  .entry-chapter .i {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  .entry-chapter {
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .book-find:hover {
+      box-shadow: inset 0 0 0 2px var(--ink);
+    }
+
+    .entry-chapter:hover .chip {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+
   /* The chapters: two to a row on a phone, five on a big screen, each a page of the book in its colour, its corner
      turned, in chapter order. */
   .chapters {
@@ -5857,8 +5900,26 @@
     }
   }
 
-  /* A narrow phone: the cards' numbers a size down. */
-  @media (max-width: 23.75rem) {
+  /* A phone's book leaves space for a two-line player name. Keep the chapter illustrations full size. */
+  @media (max-width: 47.99rem) {
+    .screen.book {
+      gap: var(--space-4);
+    }
+
+    .book-head {
+      gap: var(--space-2);
+    }
+
+    .book-head h1 {
+      font-size: calc(12px + 0.875rem);
+      line-height: 1.1;
+    }
+
+    .book-head .deck {
+      font-size: 1rem;
+      line-height: 1.35;
+    }
+
     .chapters {
       gap: 8px;
     }
@@ -5867,6 +5928,32 @@
       padding: 12px;
     }
 
+    .card-leaf:has(.card-ink):not(:has(.card-rank)) {
+      gap: 6px;
+      min-height: 0;
+      padding-block: 8px 10px;
+    }
+
+    .card-leaf:has(.card-ink):not(:has(.card-rank)) .card-top {
+      gap: 4px;
+      padding-bottom: 0;
+    }
+
+    .card-leaf:not(:has(.card-ink, .card-rank)) {
+      justify-content: center;
+    }
+
+    .card-leaf:not(:has(.card-rank)) .card-ink {
+      justify-content: center;
+      padding-inline: var(--space-2);
+    }
+
+    .card-leaf:not(:has(.card-rank)) .card-ink .num {
+      font-size: 1.75rem;
+    }
+  }
+
+  @media (max-width: 23.75rem) {
     .card-ink .num {
       font-size: 2.125rem;
     }
