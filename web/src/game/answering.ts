@@ -14,6 +14,7 @@
 
 import { ApiError, errorText, passing, tries } from "../lib/api.ts";
 import { append, effect, h, lifetime, listen, onCleanup, type Signal, signal, untracked } from "../lib/dom.ts";
+import { pointsWords } from "../lib/words.ts";
 import { type VerdictKind, verdictSays } from "../ui.ts";
 import { type Asked, ask, spokenAnswer, wholeWords } from "./questions.ts";
 import type { Answer, Reveal, View } from "./types.ts";
@@ -39,11 +40,17 @@ export function liveRegion(): { node: HTMLElement; say: Say } {
   };
 }
 
-/** A verdict as a screen reader says it, in the game's live region: „Не е това. Верният отговор е Бийтълс.“,
- * „Вярно!“ */
-export function spokenVerdict(kind: VerdictKind, view: View, reveal: Reveal): string {
-  const answer = kind === "right" || kind === "exact" ? "" : spokenAnswer(view, reveal);
-  return [verdictSays(kind, view.type), answer].filter(Boolean).join(" ");
+/** Say what was earned in this answer, once. A near enough number counts as right but still has its exact
+ * value to learn. Keep it with the verdict so it can be heard before the game moves on. */
+export function spokenVerdict(kind: VerdictKind, view: View, reveal: Reveal, points: number): string {
+  const exact = kind === "exact" || (kind === "right" && view.type !== "number");
+  return [
+    verdictSays(kind, view.type),
+    exact ? "" : spokenAnswer(view, reveal),
+    points ? `${pointsWords(points)}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** A question's seconds left, counting down with the clock: each second is worked out from when the time ends, so

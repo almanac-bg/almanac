@@ -177,7 +177,7 @@ export function spokenAnswer(view: View, reveal: Reveal): string {
   if (view.type === "truefalse") return reveal.truth ? "Твърдението е вярно." : "Твърдението е невярно.";
   const name = answerWords(view, reveal);
   if (!name) return "";
-  const words = `Верният отговор е ${view.type === "number" ? name : quoted(name)}`;
+  const words = view.type === "number" ? `Точното число е ${name}` : `Верният отговор е ${quoted(name)}`;
   return words.endsWith(".") ? words : `${words}.`;
 }
 

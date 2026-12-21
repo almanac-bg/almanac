@@ -909,7 +909,7 @@ function question(
         // Answered, a question cut to fit its rows is whole again (answering.ts, clamp).
         ans.heading.dispatchEvent(new Event("refit"));
       });
-      say(spokenVerdict(kind, q.view, res.reveal));
+      say(spokenVerdict(kind, q.view, res.reveal, res.points));
       advance.start();
     });
     at(beats.crowd, () => shows(crowd));

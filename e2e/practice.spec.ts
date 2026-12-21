@@ -1,6 +1,6 @@
 // A missed question can be tried locally, after the official result. The same interactions work in a review.
 import AxeBuilder from "@axe-core/playwright";
-import { answerAs, kinds } from "./kinds.ts";
+import { answerAs, closeable, kinds } from "./kinds.ts";
 import { dealt, moveOn, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
@@ -21,11 +21,16 @@ test("untimed practice works for every kind, costs nothing and leaves the origin
   await startDay(page, "Продължи");
   for (const [i, { q }] of all.entries()) {
     await expect(page.locator(".question-head")).toContainText(`${i + 1} от ${all.length}`);
-    await answerAs(page, q, q.type === "number" ? "close" : "wrong");
+    await answerAs(page, q, closeable(q) ? "close" : "wrong");
+    if (closeable(q))
+      await expect(page.locator(".verdict.partial .verdict-points")).toHaveText(
+        q.type === "number" ? "+25 точки" : "+50 точки",
+      );
     await moveOn(page);
   }
   const score = page.locator(".summary .score-n");
-  await expect(score).toHaveText("25");
+  await expect(score).toHaveText("175");
+  await expect(page.locator(".score-count > span")).toHaveText([`Верни отговори 0 от ${all.length}`, "Близо 4"]);
   await page.getByRole("button", { name: "Прегледай въпросите" }).click();
   await expect(page.locator(".reviewed")).toHaveCount(all.length);
   const original = await page.locator(".reviewed-says").allTextContents();
@@ -89,7 +94,7 @@ test("untimed practice works for every kind, costs nothing and leaves the origin
   expect(await page.locator(".reviewed-says").allTextContents()).toEqual(original);
   expect(calls).toEqual([]);
   await page.keyboard.press("Escape");
-  await expect(score).toHaveText("25");
+  await expect(score).toHaveText("175");
 });
 
 test("a second pass includes only misses, including a revealed answer, and never a withdrawn question", async ({
@@ -106,7 +111,15 @@ test("a second pass includes only misses, including a revealed answer, and never
   await startDay(page, "Продължи");
   for (const [i, { q }] of all.entries()) {
     await expect(page.locator(".question-head")).toContainText(`${i + 1} от ${all.length}`);
-    await answerAs(page, q, q.type === "number" ? "right" : "wrong");
+    if (q.type === "number") {
+      // One step short in this sample: a right answer, yet worth hearing the exact value and the 50 points.
+      await page.keyboard.type(String(Number(q.answer) - 1));
+      await page.keyboard.press("Enter");
+      const exact = await page.locator(".number-answer strong").textContent();
+      await expect(page.locator(".run > [role=status]")).toHaveText(
+        `Вярно! Точното число е ${exact?.replace(/\.$/, "")}. 50 точки.`,
+      );
+    } else await answerAs(page, q, "wrong");
     await moveOn(page);
   }
   await page.route("**/api/runs/*/review", async (route) => {

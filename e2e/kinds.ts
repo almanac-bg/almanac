@@ -6,11 +6,11 @@ import { bankQuestions, portrait, type Q, sampleIds, words } from "./bank.ts";
 
 export type { Q };
 
-/** How a question is answered: right, wrong, or close (a number near, pairs or groups partly right). */
+/** How a question is answered: right, wrong, or close (a number near, or some items in place). */
 export type How = "right" | "wrong" | "close";
 
-/** Whether a kind of question can be answered close: a number, or pairs or groups (an order is right or not). */
-export const closeable = (q: Q) => ["number", "match", "split"].includes(q.type);
+/** Whether a kind of question can earn points without a right answer. */
+export const closeable = (q: Q) => ["number", "order", "match", "split"].includes(q.type);
 
 /** One question of each kind, the longest the sample has: a choice, a choice of pictures, a choice under a picture,
  * „Вярно или невярно“, an order, pairs, groups, clues and a number; a choice under a portrait (the picture at its
@@ -115,14 +115,15 @@ export async function answerAs(page: Page, q: Q, how: How, mode: "run" | "practi
       return;
     }
     case "order": {
-      // All four are dealt, put here in their right order (or turned round: an order is right or not, never „близо“).
+      // Reversing all four puts none in place. Reversing just the last two leaves two in place, worth 50.
       const rows = ask.locator(".sortable-list > .option");
       await expect(rows).toHaveCount(q.items?.length ?? 4);
       const items = [...(q.items ?? [])].sort((a, b) =>
         q.direction === "desc" ? (b.value ?? 0) - (a.value ?? 0) : (a.value ?? 0) - (b.value ?? 0),
       );
       const want = items.map((i) => bare(i.text));
-      if (how !== "right") want.reverse();
+      if (how === "wrong") want.reverse();
+      if (how === "close") want.push(...want.splice(2).reverse());
       for (const [place, text] of want.entries()) {
         const now = await rows.evaluateAll((els) =>
           els.map((e) => (e.children[1]?.textContent ?? "").replaceAll("\u00ad", "").replaceAll("\u00a0", " ")),
