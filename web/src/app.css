@@ -7853,9 +7853,82 @@
     flex: 1 0 auto;
   }
 
-  /* Sharing today's issue with someone who doesn't play yet, under what a request by email does: its own width. */
-  .add-friend-invite {
-    justify-self: start;
+  .friend-invite {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .friend-invite .btn {
+    gap: 8px;
+  }
+
+  .friend-invite label {
+    display: grid;
+    gap: var(--space-2);
+    width: 100%;
+    font: var(--t-label);
+  }
+
+  .friend-invite textarea {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .duel-intro {
+    --fold: 32px;
+    gap: var(--space-2);
+    padding: 22px 18px 24px;
+    justify-items: center;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .duel-intro h3 {
+    font: 900 1.5rem / 1.1 var(--font-sans);
+  }
+
+  .duel-intro p {
+    max-width: 26rem;
+  }
+
+  /* The player's portrait and a second one on the facing card, like the two positions on a duel. */
+  .duel-pair {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 8px;
+  }
+
+  .duel-pair .avatar {
+    --size: clamp(52px, 16vw, 78px);
+    transform: rotate(-8deg);
+    box-shadow:
+      0 0 0 3px var(--surface),
+      0 4px 0 3px var(--on-sheet);
+  }
+
+  .duel-pair .avatar:last-child {
+    transform: rotate(8deg);
+  }
+
+  .duel-flash {
+    width: 28px;
+    height: 40px;
+    background: var(--on-sheet);
+    clip-path: polygon(55% 0, 100% 0, 62% 40%, 97% 40%, 12% 100%, 37% 56%, 2% 56%);
+  }
+
+  @media (min-width: 56.25rem) {
+    .duel-intro {
+      padding-block: 36px;
+      gap: var(--space-4);
+    }
+
+    .duel-intro h3 {
+      font-size: 1.875rem;
+    }
   }
 
   .waiting li {
