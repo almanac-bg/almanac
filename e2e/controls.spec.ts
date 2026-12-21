@@ -167,4 +167,5 @@ test("the running score keeps partial credit, a pause can resume, switching away
   await expect(score).toHaveText("125");
   await moveOn(page);
   await expect(page.locator(".summary .score-n")).toHaveText("125");
+  await expect(page.locator(".score-count > span")).toHaveText(["Верни отговори 1 от 2", "Близо 1"]);
 });

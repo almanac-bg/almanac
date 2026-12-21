@@ -18,7 +18,16 @@ import type { FriendDay } from "../game/knew.ts";
 import { news } from "../game/news.ts";
 import { percent, withOwn } from "../game/numbers.ts";
 import { answerWords } from "../game/questions.ts";
-import { land, opensReview, perfectHead, pointsNoun, reviewSheet } from "../game/results.ts";
+import {
+  land,
+  opensReview,
+  outOf,
+  perfectHead,
+  pointsNoun,
+  reviewFor,
+  reviewSheet,
+  scoreCount,
+} from "../game/results.ts";
 import { getReady, leftLine, playRun, shownHere, starting } from "../game/run.ts";
 import {
   cardFile,
@@ -122,19 +131,6 @@ export function sharedDay(): Child {
   go("/", true);
   return null;
 }
-
-/** Each day played's questions gone over (its review), asked for once: the tenth's line and the dialog „Прегледай
- * въпросите“ opens all read the one answer. */
-const reviews = new Map<number, Promise<Reviewed[]>>();
-const reviewOf = (run: number): Promise<Reviewed[]> => {
-  let r = reviews.get(run);
-  if (!r) {
-    r = api<{ questions: Reviewed[] }>("GET", `/api/runs/${run}/review`).then((x) => x.questions);
-    reviews.set(run, r);
-    r.catch(() => reviews.delete(run));
-  }
-  return r;
-};
 
 /** How many times Днес asks the day again after yesterday's issue's time is over and the day still offers it. */
 const lateAsks = 4;
@@ -541,9 +537,6 @@ function contents(t: Today, at: number): Child {
   );
 }
 
-/** How many a day's right answers are out of: all but those that count for nobody (Mark.void). */
-const outOf = (s: State) => s.total - (s.void ?? 0);
-
 /** The day played, as a page, in its budget's order, the HTML's order too; the day's board
  * last (dayBoard).
  *
@@ -564,7 +557,8 @@ function result(
   // The day's questions, once they're here (the tenth's line; none right, those missed): set before what waits for
   // them is drawn (known, below), so it's drawn with them.
   const questions = signal<Reviewed[] | null>(null);
-  const review = reviewOf(run.id);
+  const load = reviewFor(run.id);
+  const review = load();
   review.then(questions.set, () => {});
   // Just played, what goes under the score waits for what the game brings, each come or failed: the day as it stands
   // (its board), what it wrote in the book (news) and its questions
@@ -595,12 +589,12 @@ function result(
   const sharer = shared && !shared.mine ? askSharer(shared.link, sharerAsked) : null;
   // The day's board's tab, as the player chose it (none yet: dayBoard opens it).
   const among = signal<Among | null>(null);
-  // The day's questions in their dialog, at one of them (`at`: a tile's); asked again if they failed (reviewOf keeps
+  // The day's questions in their dialog, at one of them (`at`: a tile's); asked again if they failed (reviewFor keeps
   // only a review that came). With them, how the friends who finished the day did with each, asked each time it opens
   // (a friend may have played since); not asked of a player without friends.
   const openReview = (at?: number) =>
     reviewSheet({
-      load: () => reviewOf(run.id),
+      load,
       of: `Брой\u00a0${t.issue ?? issueOf(t.day)} · ${dateWords(t.day)} · ${pointsWords(run.points)}`,
       at,
       friends:
@@ -652,6 +646,7 @@ function result(
         `Брой\u00a0${t.issue ?? issueOf(t.day)}\u00a0· ${dateWords(t.day).replace(" ", "\u00a0")}`,
       ),
       score,
+      scoreCount(run),
       tiles(run.trail, order, run.total, undefined, openReview),
       // Under the tiles, with what goes under the score (known).
       when(known, () => [

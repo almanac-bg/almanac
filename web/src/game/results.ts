@@ -18,6 +18,21 @@ import { report } from "./report.ts";
 import { trail } from "./run.ts";
 import type { Answer, Reviewed, Score, State, TheirMark, View } from "./types.ts";
 
+/** Share one request among the result and its dialogs. A failed request can be retried, and a return visit
+ * gets fresh answers (a question may have been corrected in the meantime). */
+export function reviewFor(run: number): () => Promise<Reviewed[]> {
+  let asked: Promise<Reviewed[]> | undefined;
+  return () => {
+    if (!asked) {
+      asked = api<{ questions: Reviewed[] }>("GET", `/api/runs/${run}/review`).then((r) => r.questions);
+      asked.catch(() => {
+        asked = undefined;
+      });
+    }
+    return asked;
+  };
+}
+
 /** A finished run: the score as the screen's big number (its points), a line about it (the place), and the
  * marks; right under it what to do next (`next`: the gold action, then „Прегледай въпросите“ and the others, as
  * buttons, or with `quiet` as plain links in a line); then whatever the screen adds (`more`: what the game earned).
@@ -32,15 +47,7 @@ export function summary(
   moment = true,
   chapter = "",
 ): Child {
-  let asked: Promise<Reviewed[]> | null = null;
-  const load = () => {
-    asked ??= api<{ questions: Reviewed[] }>("GET", `/api/runs/${s.id}/review`).then((r) => r.questions);
-    // One that failed is asked again when the dialog next opens.
-    asked.catch(() => {
-      asked = null;
-    });
-    return asked;
-  };
+  const load = reviewFor(s.id);
   const of = `${chapter ? `${chapterName(chapter)} · ` : ""}${pointsWords(s.points)}`;
   const open = (at?: number) => reviewSheet({ load, of, at });
   const button = h(
@@ -91,6 +98,7 @@ export function scoreCard(s: State, line: Child) {
         h("span", { class: "score-of" }, h("span", { class: "num-word" }, pointsNoun(s.points))),
       ),
     ),
+    scoreCount(s),
     line,
     trail(s.trail, s.total),
   );
@@ -111,6 +119,7 @@ export function chapterCard(s: State, chapter: string, open?: (at: number) => vo
         h("b", { class: "score-n" }, String(s.points)),
         h("span", { class: "score-of" }, pointsNoun(s.points)),
       ),
+      scoreCount(s),
       tiles(
         s.trail,
         Array.from({ length: s.total }, () => chapter),
@@ -124,7 +133,20 @@ export function chapterCard(s: State, chapter: string, open?: (at: number) => vo
 }
 
 /** How many questions a game is of: all but those that count for nobody (Mark.void). */
-const outOf = (s: State) => s.total - (s.void ?? 0);
+export const outOf = (s: State) => s.total - (s.void ?? 0);
+
+/** Points alone don't say how many were right. A near answer earns points of its own. */
+export function scoreCount(s: State): Child {
+  const of = outOf(s);
+  if (!of || s.rights === of) return null; // the seal already says „Всички верни“
+  const near = s.trail.filter((m) => !m.void && m.close).length;
+  return h(
+    "p",
+    { class: "score-count" },
+    h("span", null, "Верни отговори ", h("b", null, `${s.rights} от ${of}`)),
+    near ? h("span", { class: "score-near" }, "Близо ", h("b", null, String(near))) : null,
+  );
+}
 
 /** The word beside a score's numeral: „точки“, „точка“ for one. */
 export const pointsNoun = (n: number) => (n === 1 ? "точка" : "точки");
@@ -136,26 +158,18 @@ const worthWord = (word: string, kind: Verdict, points?: number) =>
 /** What the game's feel (feel.ts) needs of the app, as it is now. */
 export const hands = () => ({ calm: calm.peek(), play, format: (n: number) => String(n) });
 
-/** Each game's result moment, while it plays: what waits for it to land. */
-const moments = new Map<number, Promise<void>>();
-
-/** When a game's result has landed: at once if it had no moment. */
-export const landed = (run: number): Promise<void> => moments.get(run) ?? Promise.resolve();
-
 /** A game's result as a moment as it ends (feel.ts: the pips, the score, the motif), once: never again on its way
  * back to the screen; the day's pips a little slower. */
 export function land(hero: HTMLElement, run: number, perfect: boolean, day: boolean): void {
-  const key = `almanac.landed.${run}`;
+  const key = "almanac.landed";
   try {
-    if (sessionStorage.getItem(key)) return;
-    sessionStorage.setItem(key, "1");
+    const seen: number[] = JSON.parse(sessionStorage.getItem(key) ?? "[]");
+    if (seen.includes(run)) return;
+    sessionStorage.setItem(key, JSON.stringify([...seen, run].slice(-40)));
   } catch {
     // no storage: the moment plays, as it would the first time
   }
-  moments.set(
-    run,
-    new Promise((done) => requestAnimationFrame(() => feel.result(hero, perfect, hands(), day ? 85 : 60).then(done))),
-  );
+  requestAnimationFrame(() => feel.result(hero, perfect, hands(), day ? 85 : 60));
 }
 
 /** Ten of ten, the result's one big moment besides a rank risen: the game's mark drawn large beside the score (feel.ts

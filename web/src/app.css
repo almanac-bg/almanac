@@ -6767,7 +6767,7 @@
   }
 
   /* The score: the cover's heavy numeral on the sheet of the issue's first chapter, the tiles under it, then how many
-     knew the tenth and how all of България did. It lands from a little bigger (feel.ts). */
+     knew the tenth and how all of България did. One pulse as the last tile lands (feel.ts). */
   .score-leaf {
     gap: 14px;
     padding: 20px 18px 20px;
@@ -6787,6 +6787,7 @@
   }
 
   .score-n {
+    transform-origin: center bottom;
     font: 900 min(calc(64px + 4rem), 34vw) / 0.82 var(--font-numeral);
     letter-spacing: -0.01em;
   }
@@ -6799,6 +6800,33 @@
   /* „точки“ in the type of the number beside it, not a word's smaller one. */
   .score-of > .num-word:first-child {
     font-size: 1em;
+  }
+
+  .score-count {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    align-items: baseline;
+    margin-bottom: -6px;
+    font: var(--t-label);
+  }
+
+  .score-count b {
+    margin-inline-start: 2px;
+    font-weight: 900;
+    white-space: nowrap;
+  }
+
+  .score-near::before {
+    content: "";
+    display: inline-block;
+    width: 0.85em;
+    height: 0.85em;
+    margin-inline-end: 5px;
+    vertical-align: -0.02em;
+    border: 1.5px solid currentColor;
+    border-radius: 0.25em;
+    background: linear-gradient(90deg, currentColor 50%, transparent 50%);
   }
 
   /* A faint wash of white and a faded outline keep hollow tiles quieter than right answers on the sheet. */

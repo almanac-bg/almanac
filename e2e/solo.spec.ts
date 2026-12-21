@@ -168,6 +168,7 @@ test("a void tile is empty as on the share card, but still opens its question", 
   });
   await page.goto("/");
   const tiles = page.locator(".result-score .tiles");
+  await expect(page.locator(".score-count")).toHaveText("Верни отговори 0 от 9");
   await expect(tiles.locator(".tile.wrong .pic:visible")).toHaveCount(9);
   await expect(tiles.locator(".tile.void .pic")).toBeHidden();
   await tiles.getByRole("button", { name: /^1\. .+: не се брои$/ }).click();
