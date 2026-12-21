@@ -1,7 +1,9 @@
 # АЛМАНАХ — almanac.bg
 
-Десет въпроса на ден, едни и същи за цяла България. Всеки верен отговор в броя пише факт с мастило в твоя
-Алманах, а печатът на всяка глава казва колко от нея държиш. Приятели, класация на деня и дуели, всеки по свое време.
+Десет въпроса на ден, едни и същи за цяла България. Имаш един опит. Можеш да играеш и без регистрация.
+Ако срещнеш въпрос за първи път в броя на деня и отговориш вярно, фактът към него влиза с мастило в твоя Алманах.
+След играта можеш да упражниш пропуснатото без часовник. Има още игри по теми, приятели, класация на деня
+и дуели, в които всеки играе по свое време.
 Играй на **[almanac.bg](https://almanac.bg)**.
 
 Свободен софтуер под [AGPL-3.0](LICENSE).
@@ -17,7 +19,8 @@
   шрифтовете и какъв е бюджетът му (пазен в CI), а играта се изпитва в Chromium, WebKit и Firefox (`e2e/`).
   Шрифтовете (Sofia Sans, с българските форми на буквите) са наши файлове: браузърът не пита никой друг за нищо.
 - **Въпросите** (`internal/bank`) са сърцето на играта: всеки вид въпрос (с избор, с число, за подреждане) сам се
-  проверява, раздава и оценява. Нов вид е нов файл тук и неговият изглед в клиента.
+  проверява, раздава и оценява. Изгледите са в `web/src/game/questions.ts`, а разбъркването и проверката
+  в упражнението са в `web/src/game/recall.ts`.
 
 ```
 cmd/almanac      програмата: serve, банката, копията, изтриване на играч (`almanac` без нищо изрежда командите)
@@ -59,6 +62,23 @@ go run ./cmd/almanac bank check -sample bank/sample   # извадката
 
 Истинската банка е в частното хранилище `almanac-bg/almanac-questions`, клонирано в `private/`. Без нея играта
 върви с извадката в `bank/sample`.
+
+### От въпроса до прегледа
+
+Сървърът отчита времето и точките. В `web/src/game/run.ts` часовникът за отговор и изчакването преди
+следващия въпрос са отделни. Играчът може да спре изчакването, за да прочете обяснението. Звукът, тиктакането
+и автоматичното продължаване се настройват от „Как се играе“ и „Настройки“ и се помнят в браузъра.
+
+Упражнението в `web/src/game/practice.ts` ползва само прегледа на приключилата игра. В него влизат
+пропуснатите въпроси и тези с грешен отговор, дори когато е донесъл част от точките. Отпадналите въпроси
+се прескачат. Отговорите в упражнението остават в отворения прозорец. Точките, мастилото и класирането
+се запазват.
+
+След `npm ci` можеш да провериш само тази част от играта с една команда.
+
+```bash
+npm run e2e -- e2e/controls.spec.ts e2e/practice.spec.ts e2e/answer.spec.ts
+```
 
 ## Сървърът
 
@@ -274,8 +294,9 @@ while health says `ok`, and the newer program, started on the copy, migrates it 
 
 ## In English
 
-ALMANAC (АЛМАНАХ) is a Bulgarian quiz game at [almanac.bg](https://almanac.bg): ten questions a day, the same for
-everyone in Bulgaria; each right answer writes its fact in ink in your book, and each chapter's seal says how much of it
-you hold; friends, the day's board and duels in each one's own time. One Go program (the standard library, a pure-Go
-SQLite driver, age and x/image) serves a plain TypeScript client with no framework. Run it with `go run ./cmd/build &&
-DEV=1 go run ./cmd/almanac serve`. Free software under the AGPL-3.0; issues and pull requests in English are welcome.
+ALMANAC (АЛМАНАХ) is a Bulgarian quiz game at [almanac.bg](https://almanac.bg). Everyone gets one attempt at the
+same ten questions each day. Answer a question correctly when you first encounter it in the daily issue and its fact
+goes into your book in ink. You can practise missed questions at your own pace, play by topic or challenge a friend.
+One Go program (the standard library, a pure-Go SQLite driver, age and x/image) serves a plain TypeScript client.
+Run it with `go run ./cmd/build && DEV=1 go run ./cmd/almanac serve`. Free software under the AGPL-3.0.
+Issues and pull requests in English are welcome.
