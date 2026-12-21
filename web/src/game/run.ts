@@ -1236,23 +1236,29 @@ function settle(page: HTMLElement, head: Head, after: HTMLElement, answers: Chil
   const keyAt = key.getBoundingClientRect();
   at(settling.duration, () => head.hold(false));
   if (calm.peek()) return;
+  // Read every destination before the first animation or temporary sheet changes the layout.
+  const shifts = parts.map((el, i) => ({ el, dy: (first[i] ?? 0) - el.getBoundingClientRect().top }));
+  const heads = headParts.map((el, i) => ({ el, a: headWas[i], b: el.getBoundingClientRect() }));
+  const leafNow = leafEl?.getBoundingClientRect().height ?? 0;
+  const radius = leafEl && leafWas - leafNow >= 1 ? getComputedStyle(leafEl).borderRadius : null;
+  const pops =
+    Math.abs(keyWas - keyAt.top) > keyAt.height / 2
+      ? key.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName === "pop")
+      : [];
   // From where it was, each part that moved glides to where it is; the panel, new, rises with the answers (from a
   // little below its place if they didn't move).
   let rise = 0;
-  parts.forEach((el, i) => {
-    const dy = (first[i] ?? 0) - el.getBoundingClientRect().top;
+  for (const { el, dy } of shifts) {
     rise = Math.max(rise, dy);
     if (Math.abs(dy) >= 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], settling);
-  });
+  }
   // The sheet made smaller (a phone's: the question alone) shrinks in the same movement, never in one frame: its
   // colour, drawn behind it from its height then to its height now (app.css, .leaf-ghost), as the answers come up
   // under it. Nothing is laid out anew meanwhile: the page stays where it was put.
-  const leafNow = leafEl?.getBoundingClientRect().height ?? 0;
-  if (leafEl && leafWas - leafNow >= 1) {
+  if (leafEl && radius !== null) {
     const ghost = h("span", { class: "leaf-ghost", "aria-hidden": "true" });
     // Clip a full-size sheet. Animating its height laid out the page every frame, and scaling it stretches
     // the rounded corners. The words are already in their final place.
-    const radius = getComputedStyle(leafEl).borderRadius;
     const crop = (bottom: number) => ({ clipPath: `inset(0px 0px ${bottom}px round ${radius})` });
     ghost.style.height = `${leafWas}px`;
     leafEl.classList.add("shrinking");
@@ -1266,11 +1272,10 @@ function settle(page: HTMLElement, head: Head, after: HTMLElement, answers: Chil
     shrink.oncancel = done;
   }
   // A head made smaller (stuck) has its count, pips and arrow go from where they were, at their size then.
-  headParts.forEach((el, i) => {
-    const [a, b] = [headWas[i], el.getBoundingClientRect()];
-    if (!a || !b.width || !b.height) return;
+  for (const { el, a, b } of heads) {
+    if (!a || !b.width || !b.height) continue;
     const [dx, dy, sx, sy] = [a.left - b.left, a.top - b.top, a.width / b.width, a.height / b.height];
-    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) return;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) continue;
     const from = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
     el.animate(
       [
@@ -1279,11 +1284,10 @@ function settle(page: HTMLElement, head: Head, after: HTMLElement, answers: Chil
       ],
       settling,
     );
-  });
+  }
   after.animate([{ transform: `translateY(${beside ? 16 : Math.max(24, rise)}px)` }, { transform: "none" }], settling);
   // The right answer's pop waits for it to arrive where it shows, when it comes from far.
-  if (Math.abs(keyWas - keyAt.top) > keyAt.height / 2) {
-    const pops = key.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName === "pop");
+  if (pops.length) {
     for (const a of pops) a.pause();
     at(settling.duration, () => {
       for (const a of pops) a.play();
