@@ -595,23 +595,44 @@ function result(
   const questions = signal<Reviewed[] | null>(null);
   const review = load();
   review.then(questions.set, () => {});
-  // Just played, what goes under the score waits for what the game brings, each come or failed: the day as it stands
-  // (its board), what it wrote in the book (news) and its questions
-  // (the tenth's line, those missed). Then it's drawn whole, so nothing under the score is pushed down as it comes:
-  // the one action stays where the thumb goes. On a later visit, the day is known, and it's drawn at once.
+  // The board can be asked for again on its own. A late reply (or a retry across midnight) belongs only to
+  // the issue it names. The score, questions and what the game wrote never have to be asked for again with it.
+  const boardState = signal<"waiting" | { error: unknown } | null>(null);
+  const askBoard = async () => {
+    boardState.set("waiting");
+    try {
+      const day = await api<Today>("GET", "/api/day");
+      if (day.day === t.day && day.run?.id === run.id) fresh.set(day);
+      boardState.set(null);
+    } catch (error) {
+      boardState.set({ error });
+    }
+  };
+  // Draw what goes under the score together so the one action stays where the thumb goes. Give the board
+  // a moment to join in with its average, then let the player go through the questions without waiting for it.
   const known = signal(!just);
+  const slow = signal(false);
   let newsIn = () => {};
-  if (just)
+  if (just) {
+    let timer = 0;
+    const waited = new Promise<void>((done) => {
+      timer = window.setTimeout(() => {
+        slow.set(true);
+        done();
+      }, 700);
+    });
+    onCleanup(() => clearTimeout(timer));
     Promise.allSettled([
-      t.late ? null : api<Today>("GET", "/api/day"),
+      t.late ? null : Promise.race([askBoard(), waited]),
       new Promise<void>((done) => {
         newsIn = done;
       }),
       review,
-    ]).then(([day]) => {
-      if (day.status === "fulfilled" && day.value) fresh.set(day.value);
+    ]).then(() => {
+      clearTimeout(timer);
       known.set(true);
     });
+  }
   const of = outOf(run);
   const perfect = of > 0 && run.rights === of; // every one right, whatever the points
   // None right: the questions missed and their facts, open right under the score, the rest a tap away.
@@ -688,7 +709,10 @@ function result(
         shareQuiet,
         tenthLine(questions),
         () => {
-          const board = fresh().board;
+          // A late average still appears on the board. Never insert a new line over a button already on screen.
+          const current = fresh.peek();
+          if (!current.run?.done) return null;
+          const board = current.board;
           // A zero average is omitted from the response even when the distribution is available.
           return board.average || board.spread?.length
             ? h("p", { class: "score-bg" }, `България днес: средно ${averageWords(board.average ?? 0)}`)
@@ -737,6 +761,10 @@ function result(
       "div",
       { class: "result-main page-1" },
       hero,
+      when(
+        () => slow() && !known(),
+        () => loading("Зареждане на подробностите…"),
+      ),
       when(known, () => [
         best,
         zero ? missed(missedList, reviewButton) : null,
@@ -753,7 +781,18 @@ function result(
       "div",
       { class: "result-side page-2" },
       // 5. The day's board (none for yesterday's issue finished late: Днес hasn't its board).
-      t.late ? null : () => dayBoard(fresh(), run, among, sharer),
+      () => {
+        if (t.late || !known()) return null;
+        const state = boardState();
+        if (!state) return dayBoard(fresh(), run, among, sharer);
+        if (state === "waiting") return loading("Зареждане на класацията…");
+        return h(
+          "section",
+          { class: "sect day-board" },
+          h("h2", null, "Класация"),
+          failure(state.error, askBoard, null),
+        );
+      },
     ),
   );
   return page;

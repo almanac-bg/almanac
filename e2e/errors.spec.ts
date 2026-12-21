@@ -2,7 +2,7 @@
 // help (and tries again by itself as the line comes back), and a way on; a run offline keeps its clock and its frame.
 
 import { kinds } from "./kinds.ts";
-import { answer, dealt, moveOn, openGame, startDay } from "./play.ts";
+import { answer, dealt, moveOn, openGame, playRun, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
 test("Днес that can't load tries again, by a tap", async ({ page }) => {
@@ -19,6 +19,53 @@ test("Днес that can't load tries again, by a tap", async ({ page }) => {
   await page.unroute("**/api/day");
   await page.getByRole("button", { name: "Опитай пак" }).click();
   await expect(page.locator(".issue")).toBeVisible();
+});
+
+test("a slow board never holds up the review and can be retried without moving it or replaying anything", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await startDay(page);
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  let asks = 0;
+  await page.route("**/api/day", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    if (++asks === 1) {
+      await held;
+      return route.abort("internetdisconnected");
+    }
+    const response = await route.fetch();
+    const day = await response.json();
+    day.board.average = 450;
+    await route.fulfill({ response, json: day });
+  });
+  const calls: string[] = [];
+  page.on("request", (r) => {
+    const path = new URL(r.url()).pathname;
+    if (/\/(answer|review|news)$/.test(path)) calls.push(path);
+  });
+  await playRun(page);
+  const read = page.getByRole("button", { name: "Прегледай въпросите" });
+  await expect(page.getByRole("status").filter({ hasText: "Зареждане на класацията" })).toBeVisible();
+  await expect(read).toBeVisible();
+  const top = () => read.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  const before = await top();
+  await read.click();
+  await expect(page.locator(".reviewed")).toHaveCount(10);
+  await page.keyboard.press("Escape");
+  const asked = [...calls];
+  release();
+  const board = page.locator(".day-board");
+  await expect(board.getByRole("alert")).toContainText("Няма връзка");
+  await board.getByRole("button", { name: "Опитай пак" }).click();
+  await expect(board.getByRole("tab", { name: "Всички" })).toBeVisible();
+  expect(asks).toBe(2);
+  expect(calls).toEqual(asked);
+  expect(await top()).toBeCloseTo(before, 0);
 });
 
 test("a page that isn't there says so, with a way on", async ({ page }) => {
