@@ -261,7 +261,8 @@ test("the duels to play, a row a friend, how many on the avatar, the first chall
   );
   await expect(a.locator(".friend").getByRole("button", { name: /^Дуел/ })).toBeDisabled();
   await expect(a.locator(".duel-count")).toHaveCount(0);
-  await send(c, "Цвети", 0);
+  const cy = own("Цвети");
+  await send(c, cy, 0);
 
   // Днес names none of them: the number on Приятели counts all four, on every page, until he plays them.
   await b.goto("/");
@@ -282,7 +283,7 @@ test("the duels to play, a row a friend, how many on the avatar, the first chall
   await expect(anas.locator(".friend-day")).toContainText("3 дуела");
   await expect(anas.locator(".duel-card-go")).toHaveClass(/\bprimary\b/);
   await expect(anas.locator(".duel-card-go")).toHaveAccessibleName(/^Играй първия от 3 дуела (с|със) /);
-  await expect(rows.nth(1).locator(".friend-name")).toHaveText("Цвети");
+  await expect(rows.nth(1).locator(".friend-name")).toHaveText(cy);
   await expect(rows.nth(1).locator(".duel-count")).toHaveCount(0);
   await expect(rows.nth(1).locator(".duel-card-go")).not.toHaveClass(/\bprimary\b/);
   await anas.getByRole("link", { name: /^Играй/ }).click();
