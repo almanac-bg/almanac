@@ -10,7 +10,7 @@ import type { Credit, Picture } from "../game/types.ts";
 import { api, lastOf, setIfNew } from "../lib/api.ts";
 import { dayInBulgaria } from "../lib/day.ts";
 import { type Child, h, lifetime, onCleanup, signal, when } from "../lib/dom.ts";
-import { rename, title } from "../lib/router.ts";
+import { entry as pageEntry, rename, title } from "../lib/router.ts";
 import { dateWords, searchWords } from "../lib/words.ts";
 import { chapters, user } from "../state.ts";
 import {
@@ -194,6 +194,7 @@ export function chapter([id = ""]: string[]): Child {
 function facts(id: string): Child {
   const across = !id;
   const name = across ? "Търсене в Алманаха" : nameOf(id);
+  const from = pageEntry().from;
   // Come to by a turn of this chapter's pages: the facts stay in sight once they're in.
   let toFacts = turned;
   turned = false;
@@ -281,12 +282,16 @@ function facts(id: string): Child {
         // The facts asked for, once they're drawn: marked, the first of them in sight.
         if (mark.length)
           requestAnimationFrame(() => {
-            if (life.aborted) return;
+            if (life.aborted || n !== asked) return;
             const lit = [...document.querySelectorAll<HTMLElement>(".entry[data-fact]")].filter((e) =>
               mark.includes(e.dataset.fact ?? ""),
             );
             for (const e of lit) e.classList.add("lit");
-            lit[0]?.scrollIntoView({ block: "center" });
+            const first = lit[0];
+            if (!first) return;
+            first.tabIndex = -1;
+            first.focus({ preventScroll: true });
+            first.scrollIntoView({ block: "center" });
           });
       },
       (err) => {
@@ -364,7 +369,7 @@ function facts(id: string): Child {
       : h(
           "div",
           { class: "chapter-side page-1" },
-          back("/almanac", "Алманах"),
+          from?.startsWith("/almanac?") ? back(from, "Към търсенето") : back("/almanac", "Алманах"),
           leaf(
             id,
             [

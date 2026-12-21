@@ -12,7 +12,7 @@ import { pointsWords } from "../lib/words.ts";
 import { avatar, chapterName, chip, fact, failure, type Look, leaf, loading, sheet, tiles, who } from "../ui.ts";
 import { type FriendDay, fewFriends, friendsLine, groupWords, markAt, shortName } from "./knew.ts";
 import { practice } from "./practice.ts";
-import { answered, crowdLine, picture } from "./questions.ts";
+import { answered, crowdLine, picture, spokenAnswer } from "./questions.ts";
 import { recalled } from "./recall.ts";
 import { report } from "./report.ts";
 import { trail } from "./run.ts";
@@ -220,7 +220,7 @@ export interface ReviewOf {
 /** A game's questions gone over, the one dialog for every game (the day's issue, a chapter's game, a duel), on the
  * game's sheet over the page: „Въпросите“ and „Затвори“ at its head, which stays as the list scrolls under it, whose
  * they are under it, then each question with its answers (the player's and the right one; in a duel how it went for
- * the other side too) and its fact (reviewed). Opened at a question (`at`), that one is at the top and tinted in its
+ * the other side too) and its fact (reviewed). Opened at a question (`at`), that one is at the top and marked in its
  * chapter's colour for a moment (app.css, .lit). Esc, „Затвори“ or a tap beside it puts it away. */
 export function reviewSheet(o: ReviewOf): void {
   const all = signal<Reviewed[] | null>(null);
@@ -247,9 +247,10 @@ export function reviewSheet(o: ReviewOf): void {
       requestAnimationFrame(() => {
         const q = box.querySelector<HTMLElement>(`[data-n="${o.at}"]`);
         const [panel, head] = [box.querySelector(".sheet-panel"), box.querySelector(".sheet-head")];
-        if (!q || !panel || !head) return;
+        if (!box.open || !q || !panel || !head) return;
         panel.scrollTop += q.getBoundingClientRect().top - head.getBoundingClientRect().bottom - 8;
         q.classList.add("lit");
+        q.querySelector<HTMLElement>(".ask")?.focus({ preventScroll: true });
       });
     }, error.set);
   }
@@ -337,7 +338,10 @@ function reviewed(all: Reviewed[], versus?: Versus, friends: FriendDay[] = []): 
                 word,
               ),
         ),
-        h("h3", { class: "ask" }, it.view.text),
+        h("h3", { class: "ask", tabindex: -1 }, it.view.text),
+        it.view.type === "choice" || it.view.type === "clues"
+          ? h("p", { class: "sr" }, spokenAnswer(it.view, it.reveal))
+          : null,
         versus
           ? h(
               "p",

@@ -234,6 +234,12 @@ test("the whole book finds words across chapters and returns to a marked fact an
   const id = await hits.first().getAttribute("data-fact");
   await hits.first().locator(".entry-chapter").click();
   await expect(page.locator(".entry.lit")).toHaveAttribute("data-fact", id ?? "");
+  await expect(page.locator(".entry.lit")).toBeFocused();
+  await page.getByRole("link", { name: "Към търсенето" }).click();
+  await expect(page).toHaveURL(here);
+  await expect(field).toHaveValue("Дунав");
+  await hits.first().locator(".entry-chapter").click();
+  await expect(page.locator(".entry.lit")).toBeFocused();
   await page.goBack();
   await expect(page).toHaveURL(here);
   await expect(field).toHaveValue("Дунав");

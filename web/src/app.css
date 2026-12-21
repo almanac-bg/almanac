@@ -4544,9 +4544,8 @@
     padding-top: var(--space-4);
   }
 
-  /* What a tap led to, marked for a moment: a question of the dialog (the tile tapped), a fact of a chapter (the
-     day's ink): a soft tint of its chapter's colour over it, which fades away; nothing moves. With less motion it
-     shows as long and then goes at once (the calm rules, at the end). */
+  /* The question, fact or duel a tap led to: colour the edge, so even grey type keeps its full contrast.
+     With less motion the edge shows as long and then goes at once (the calm rules, at the end). */
   .lit {
     position: relative;
   }
@@ -4556,7 +4555,8 @@
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: var(--tv, var(--ink));
+    outline: 3px solid color-mix(in srgb, var(--tv, var(--ink)) 75%, var(--ink));
+    outline-offset: -3px;
     opacity: 0;
     pointer-events: none;
     animation: lit 1.8s ease-out;
@@ -4566,7 +4566,7 @@
   @keyframes lit {
     0%,
     20% {
-      opacity: 0.22;
+      opacity: 1;
     }
 
     100% {
@@ -4892,6 +4892,7 @@
   /* The question's number, then its chapter's chip. */
   .reviewed-at {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
   }

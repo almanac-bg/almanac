@@ -373,7 +373,9 @@ function choice(view: ChoiceView, submit: (a: Answer) => void, locked: Signal<bo
         if (name) {
           const cell = names[i];
           if (cell) append(cell, [wholeWords(name)]);
-          b.setAttribute("aria-label", `${letters[i]}: ${name}`);
+          // With the caption in place the button's own words name it, including its letter and the player's mark.
+          b.removeAttribute("aria-label");
+          b.querySelector(".pic-letter")?.removeAttribute("aria-hidden");
         }
         // A choice's „ти“, share and ✓ or ✕ in one box after its words, in them: at the row's end, beside their last
         // line or together under it (app.css). A picture's in its corners and under its name.
@@ -701,21 +703,20 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
   const said = h("p", { class: "sr", "aria-live": "polite" });
   const rows = view.items.map((text, item) =>
     h(
-      "li",
+      "button",
       {
         class: () => (picked() === item ? "option sortable chosen" : "option sortable"),
-        role: "button",
-        tabindex: 0,
+        type: "button",
         "aria-disabled": locked,
         "aria-pressed": () => picked() === item,
         "aria-describedby": how,
       },
-      h("span", { class: "letter", "aria-hidden": "true" }),
+      h("span", { class: "letter" }),
       h("span", null, wholeWords(text)),
       display ? null : h("span", { class: "grip", "aria-hidden": "true" }),
     ),
   );
-  const list = h("ol", { class: "options sortable-list" });
+  const list = h("div", { class: "options sortable-list", role: "group", "aria-labelledby": how });
   list.addEventListener(
     "pointerdown",
     () => {
@@ -729,7 +730,6 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
       const row = rows[item] as HTMLElement;
       row.style.transform = "";
       (row.firstChild as HTMLElement).textContent = String(place + 1);
-      row.setAttribute("aria-label", `${place + 1}. ${view.items[item]}`);
     });
     list.append(...arrangement.map((i) => rows[i] as HTMLElement));
   };
@@ -862,12 +862,6 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
     };
     row.addEventListener("keydown", (e: KeyboardEvent) => {
       if (locked.peek()) return;
-      // A row is a button: Enter or Space taps it.
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        e.stopPropagation();
-        return tap(item);
-      }
       const at = arrangement.indexOf(item);
       const to = e.key === "ArrowUp" ? at - 1 : e.key === "ArrowDown" ? at + 1 : -1;
       if (to < 0 || to >= n) return;
@@ -916,31 +910,36 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
       const unit = reveal.unit ? ` ${reveal.unit}` : "";
       // Values that are only the places (1, 2, 3…) aren't said again beside the places' own numbers.
       const said = !!unit || (reveal.order ?? []).some((item, place) => reveal.values?.[item] !== place + 1);
-      list.replaceChildren(
-        ...(reveal.order ?? []).map((item, place) => {
-          const at = mine ? mine.indexOf(item) : -1;
-          const how = !mine ? "" : at === place ? " right" : " amiss";
-          return h(
-            "li",
-            { class: `option${how}` },
-            h("span", { class: "letter" }, String(place + 1)),
-            h(
-              "span",
-              { class: "row-words" },
-              wholeWords(view.items[item] ?? ""),
-              how === " amiss" && at >= 0
-                ? h("small", { class: "match-gave" }, `при теб: ${ordinal(at + 1, "n")}`)
-                : null,
-            ),
-            // The value and the ✓ or ✕ in one box: under the words, where they don't fit beside them, together.
-            h(
-              "span",
-              { class: "row-end" },
-              said ? h("span", { class: "value" }, `${formatValue(reveal.values?.[item] ?? 0)}${unit}`) : null,
-              how ? sign() : null,
-            ),
-          );
-        }),
+      // Only the answer is an ordered list. Before it each numbered row is a button.
+      list.replaceWith(
+        h(
+          "ol",
+          { class: "options sortable-list" },
+          (reveal.order ?? []).map((item, place) => {
+            const at = mine ? mine.indexOf(item) : -1;
+            const how = !mine ? "" : at === place ? " right" : " amiss";
+            return h(
+              "li",
+              { class: `option${how}` },
+              h("span", { class: "letter" }, String(place + 1)),
+              h(
+                "span",
+                { class: "row-words" },
+                wholeWords(view.items[item] ?? ""),
+                how === " amiss" && at >= 0
+                  ? h("small", { class: "match-gave" }, `при теб: ${ordinal(at + 1, "n")}`)
+                  : null,
+              ),
+              // The value and the ✓ or ✕ in one box: under the words, where they don't fit beside them, together.
+              h(
+                "span",
+                { class: "row-end" },
+                said ? h("span", { class: "value" }, `${formatValue(reveal.values?.[item] ?? 0)}${unit}`) : null,
+                how ? sign() : null,
+              ),
+            );
+          }),
+        ),
       );
     },
   };
@@ -1053,20 +1052,20 @@ function match(view: MatchView, submit: (a: Answer) => void, locked: Signal<bool
           const c = chosen();
           return !!c && c.side === side && c.i === i;
         },
-        "aria-label": () => {
-          const k = pairOf();
-          const other = side === "left" ? view.right[pairs()[i] ?? -1] : view.left[k];
-          return k >= 0 && other ? `${text}, свързано ${withWord(other)}` : text;
-        },
         onclick: () => tap(side, i),
       },
       // A left one is its letter; a right one, joined, takes its left one's: the pair is tied by the letter.
-      h("span", { class: "letter", "aria-hidden": "true" }, () => {
+      h("span", { class: "letter" }, () => {
         if (side === "left") return letters[i] ?? "";
         const k = pairOf();
         return k >= 0 ? (letters[k] ?? "") : "";
       }),
       h("span", null, wholeWords(text)),
+      h("span", { class: "sr" }, () => {
+        const k = pairOf();
+        const other = side === "left" ? view.right[pairs()[i] ?? -1] : view.left[k];
+        return k >= 0 && other ? `, свързано ${withWord(other)}` : "";
+      }),
     );
   };
   const lefts = view.left.map((t, i) => cell("left", i, t));

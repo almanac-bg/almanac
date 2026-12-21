@@ -49,12 +49,27 @@ test("untimed practice works for every kind, costs nothing and leaves the origin
       await expect(box.locator(".clue")).toHaveCount(3);
       await expect(box.locator(".clue.later, .clue.now")).toHaveCount(0);
     }
-    if (!i) {
+    if (!i || q.type === "order" || q.type === "match") {
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations.map((v) => v.id)).toEqual([]);
     }
+    if (q.type === "order") {
+      const rows = box.locator(".sortable-list").getByRole("button");
+      const first = rows.first();
+      await first.press("Space");
+      await expect(first).toHaveAttribute("aria-pressed", "true");
+      await first.press("Enter");
+      await expect(first).toHaveAttribute("aria-pressed", "false");
+      await first.press("ArrowDown");
+      await expect(rows.nth(1)).toBeFocused();
+      await expect(rows.nth(1)).toHaveAccessibleName(/^2/);
+    }
     await answerAs(page, q, "right", "practice");
     await expect(box.locator(".practice-solution .verdict-word")).toHaveText("Точно!");
+    if (q.pictures) {
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map((v) => v.id)).toEqual([]);
+    }
     await expect(box.locator(".verdict-points, .crowd")).toHaveCount(0);
     await box.getByRole("button", { name: /^(Напред|Завърши)$/ }).click();
   }
