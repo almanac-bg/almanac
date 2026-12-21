@@ -146,6 +146,9 @@ export function today() {
   const via = shared?.link ?? "";
   // Whoever shared it asked to be friends from here (askSharer): for the page's life, over every redraw of the result.
   const sharerAsked = signal(false);
+  // The last known result may be drawn before the new board comes in. Both drawings and all their
+  // dialogs share one review for this visit, even if the board changed in between.
+  let reviewed: { id: number; load: ReturnType<typeof reviewFor> } | undefined;
   // A profile just deleted, or a game just brought here, is said once, over the day.
   let bye = notice.peek();
   notice.set("");
@@ -363,7 +366,10 @@ export function today() {
     ];
     // Come by that day's shared link, the score shared stays on the result, beside the player's own (played just now,
     // or before the link was opened), for the page's life: nothing is kept of it.
-    if (run?.done) return result(t, run, just, notices, load, shared?.day === t.day ? shared : null, sharerAsked);
+    if (run?.done) {
+      if (reviewed?.id !== run.id) reviewed = { id: run.id, load: reviewFor(run.id) };
+      return result(t, run, just, notices, load, reviewed.load, shared?.day === t.day ? shared : null, sharerAsked);
+    }
     const first = !user.peek();
     const marks = run?.trail ?? [];
     const topics = contents(t, marks.length);
@@ -579,6 +585,7 @@ function result(
   just: boolean,
   notices: Child[],
   reload: () => void,
+  load: ReturnType<typeof reviewFor>,
   shared: Shared | null = null,
   sharerAsked = signal(false),
 ): Child {
@@ -586,7 +593,6 @@ function result(
   // The day's questions, once they're here (the tenth's line; none right, those missed): set before what waits for
   // them is drawn (known, below), so it's drawn with them.
   const questions = signal<Reviewed[] | null>(null);
-  const load = reviewFor(run.id);
   const review = load();
   review.then(questions.set, () => {});
   // Just played, what goes under the score waits for what the game brings, each come or failed: the day as it stands
