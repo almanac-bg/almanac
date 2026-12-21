@@ -1497,7 +1497,8 @@ function clues(
       paint();
       play("key");
       const n = next.clues.length;
-      tell(`Подсказка ${n}: ${next.clues[n - 1] ?? ""}`);
+      const worth = next.worth?.[n - 1];
+      tell(`Подсказка ${n}${worth ? ` за ${worth} точки` : ""}. ${next.clues[n - 1] ?? ""}`);
     },
     reveal(reveal, given, at = atOnce) {
       clearInterval(tick);

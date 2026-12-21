@@ -8,7 +8,7 @@ import { keepFresh } from "./fresh.ts";
 import { gameTools } from "./game/controls.ts";
 import { computed, effect, h, mount } from "./lib/dom.ts";
 import { reportErrors } from "./lib/errors.ts";
-import { watchSize } from "./lib/prefs.ts";
+import { watchPreferences } from "./lib/prefs.ts";
 import { preparePush } from "./lib/push.ts";
 import { path, start } from "./lib/router.ts";
 import { prepareSound } from "./lib/sound.ts";
@@ -35,7 +35,7 @@ const places: [href: string, label: string, icon: string, here: (p: string) => b
 ];
 
 reportErrors();
-watchSize();
+watchPreferences();
 keepFresh();
 
 /** The places as links (the bar's on a big screen, the foot's on a phone): the one here marked. On Приятели, a number

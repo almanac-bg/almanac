@@ -8426,7 +8426,7 @@
     }
 
     /* The line that fills while the answer shows runs along the panel's top edge, what it does said in small words
-       under its end (held, the way on instead: run.ts, stayOn), over the verdict's row. */
+       under its end (held, the way on instead: run.ts, upNext), over the verdict's row. */
     .run-question .after:has(> .up-next) {
       padding-top: calc(var(--space-4) + 1.0625rem);
     }

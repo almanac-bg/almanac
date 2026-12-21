@@ -2,6 +2,9 @@
 
 import { signal } from "./dom.ts";
 
+const tickKey = "almanac.tick";
+const nextKey = "almanac.autoNext";
+
 function read(key: string, fallback: boolean): boolean {
   try {
     const v = localStorage.getItem(key);
@@ -27,13 +30,13 @@ const calmQuery = typeof matchMedia === "function" ? matchMedia("(prefers-reduce
 export const calm = signal(!!calmQuery?.matches);
 calmQuery?.addEventListener("change", (e) => calm.set(e.matches));
 /** The clock's last seconds of a question (the other sounds have their own switch). */
-export const tickOn = signal(read("almanac.tick", true));
+export const tickOn = signal(read(tickKey, true));
 /** Only between questions. The clock of a question already on screen is the server's as always. */
-export const autoNext = signal(read("almanac.autoNext", true));
+export const autoNext = signal(read(nextKey, true));
 
 export function setAutoNext(on: boolean): void {
   autoNext.set(on);
-  keep("almanac.autoNext", on);
+  keep(nextKey, on);
 }
 
 /** How wide the page's column is in the text's own size (em): with large text on a phone, few words to a line. Under
@@ -56,11 +59,15 @@ export function measure(): void {
 
 export function setTick(on: boolean): void {
   tickOn.set(on);
-  keep("almanac.tick", on);
+  keep(tickKey, on);
 }
 
-/** Measure the column at startup and when its size changes. */
-export function watchSize(): void {
+/** Follow changes to the window's size and to preferences shared with other tabs. */
+export function watchPreferences(): void {
+  window.addEventListener("storage", ({ key }) => {
+    if (key === null || key === tickKey) tickOn.set(read(tickKey, true));
+    if (key === null || key === nextKey) autoNext.set(read(nextKey, true));
+  });
   measure();
   const app = document.getElementById("app");
   if (app && typeof ResizeObserver === "function") new ResizeObserver(measure).observe(app);

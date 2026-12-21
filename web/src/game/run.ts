@@ -659,6 +659,8 @@ function upNext(ms: number, label: string, button: string, next: () => void) {
     manual ? null : h("span", { class: "track" }, fill),
   );
   let time = 0;
+  let left = ms;
+  let started = 0;
   let motion: Animation | undefined;
   let paused = false;
   const toggle = h("button", {
@@ -680,15 +682,18 @@ function upNext(ms: number, label: string, button: string, next: () => void) {
     toggle.title = hold ? "Продължи автоматично" : "Пауза за четене";
     toggle.replaceChildren(controlIcon(hold ? "M7 4l12 8-12 8z" : "M8 5v14M16 5v14"));
     if (hold) {
+      if (time) left = Math.max(0, left - (performance.now() - started));
       clearTimeout(time);
       motion?.pause();
     } else {
-      stop();
-      motion = fill.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], {
-        duration: ms,
-        fill: "forwards",
-      });
-      time = window.setTimeout(next, ms);
+      if (motion) motion.play();
+      else
+        motion = fill.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], {
+          duration: ms,
+          fill: "forwards",
+        });
+      started = performance.now();
+      time = window.setTimeout(next, left);
     }
   };
   return {
@@ -745,8 +750,13 @@ function question(
   };
   document.addEventListener("visibilitychange", hidden);
   onCleanup(() => document.removeEventListener("visibilitychange", hidden));
+  effect(() => {
+    // Switched off in another tab. Switching back on can wait for the next answer.
+    if (!autoNext()) advance?.hold();
+  });
   listen(document, "keydown", (e) => {
-    if (["Tab", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key)) advance?.hold();
+    if (e.key === " " && e.target instanceof Element && e.target.closest("button")) return;
+    if (["Tab", " ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key)) advance?.hold();
   });
   onCleanup(() => {
     advance?.stop();

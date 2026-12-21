@@ -1151,6 +1151,7 @@ for (const viewport of [
       const before = await boxes();
       await expect(clues.nth(1)).not.toHaveClass(/later/, { timeout: 15_000 });
       await expect(clues.nth(1)).toContainText(q.clues?.[1] ?? "");
+      await expect(page.locator('.sr[role="status"]').filter({ hasText: "Подсказка 2 за 50 точки." })).toHaveCount(1);
       expect(await boxes()).toEqual(before);
     });
   });

@@ -108,6 +108,13 @@ function unlock(c: AudioContext): void {
  * may stop the audio again (a call, the game in the background), sometimes leaving it "running" but mute: so this keeps
  * listening, and as the game comes back to the screen it stops the audio and starts it again. */
 export function prepareSound(): void {
+  // A change elsewhere must reach this tab too. Only the tab that turned the sound on plays the sample.
+  window.addEventListener("storage", ({ key }) => {
+    if (key !== null && key !== offKey) return;
+    const on = readOn();
+    soundOn.set(on);
+    if (!on) quiet();
+  });
   const start = () => {
     if (!soundOn.peek()) return;
     const c = context();

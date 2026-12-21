@@ -169,3 +169,45 @@ test("the running score keeps partial credit, a pause can resume, switching away
   await expect(page.locator(".summary .score-n")).toHaveText("125");
   await expect(page.locator(".score-count > span")).toHaveText(["Верни отговори 1 от 2", "Близо 1"]);
 });
+
+test("sound and reading choices reach an open game, without starting a question in the other tab", async ({
+  page,
+  context,
+}) => {
+  const first = kinds().find(({ name }) => name === "choice")?.q;
+  const last = kinds().find(({ name }) => name === "number")?.q;
+  if (!first || !last) throw new Error("the sample needs a choice and a number");
+  await page.clock.install();
+  await page.goto("/");
+  await dealt(page, "history", [first.id, last.id]);
+  const other = await context.newPage();
+  await other.goto("/settings");
+  const sounds = other.getByRole("switch", { name: "Звуци" });
+  const tick = other.getByRole("switch", { name: "Тиктакане" });
+  const auto = other.getByRole("switch", { name: "Автоматично напред" });
+  await page.bringToFront();
+  await page.goto("/play/history");
+  await startDay(page, "Продължи");
+  const sound = page.locator(".question-head .sound-button");
+  await tick.click();
+  await sound.click();
+  await expect(sounds).toHaveAttribute("aria-checked", "false");
+  await expect(tick).toBeDisabled();
+  await sounds.click();
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+  await expect(tick).toHaveAttribute("aria-checked", "false");
+  await answerAs(page, first, "right");
+  const pause = page.locator(".read-pause");
+  await expect(pause).toHaveAttribute("aria-pressed", "false");
+  await auto.click();
+  await expect(pause).toHaveAttribute("aria-pressed", "true");
+  await auto.click();
+  await page.clock.runFor(16_000);
+  await expect(page.locator(".question-head")).toContainText("1 от 2");
+  await moveOn(page);
+  await expect(page.locator(".question-head")).toContainText("2 от 2");
+  await answerAs(page, last, "right");
+  await expect(pause).toHaveAttribute("aria-pressed", "false");
+  await moveOn(page);
+  await expect(page.locator(".summary .score-n")).toHaveText("200");
+});
