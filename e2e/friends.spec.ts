@@ -1,4 +1,15 @@
-import { befriend, linkedNames, own, playedBefore, playedFair, playRun, readText, startDay } from "./play.ts";
+import {
+  befriend,
+  dayAs,
+  givenUp,
+  linkedNames,
+  own,
+  playedBefore,
+  playedFair,
+  playRun,
+  readText,
+  startDay,
+} from "./play.ts";
 import { expect, type Locator, test } from "./test.ts";
 
 test("a direct invitation shares only my tag and the game, and works without a share sheet or a clipboard", async ({
@@ -38,6 +49,35 @@ test("a direct invitation shares only my tag and the game, and works without a s
   await expect(manual).not.toBeEditable();
   await expect(page.locator(".add-friend input")).toHaveValue("elsewhere@example.com");
   expect(requests).toEqual([]);
+});
+
+test("a late friend's result neither holds up a review nor moves the question opened from a tile", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.request.post("/api/guest", { data: {} });
+  const run = await (await page.request.post("/api/day", { data: {} })).json();
+  await givenUp(page, run.id);
+  await dayAs(page, (day) => {
+    day.befriended = true;
+  });
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route("**/api/runs/*/friends", async (route) => {
+    await held;
+    await route.fulfill({ json: { friends: [{ name: "Фен", avatar: "fox", marks: "1".repeat(10) }] } });
+  });
+  await page.goto("/");
+  await page.locator(".result-score .tiles .tile").nth(5).click();
+  const question = page.locator(".reviewed").nth(5);
+  const top = () => question.evaluate((el) => el.getBoundingClientRect().top);
+  await expect(question.locator(".ask")).toBeFocused();
+  await expect(question.locator(".friends-on")).toHaveCount(0);
+  const position = await top();
+  release();
+  await expect(question.locator(".friends-on")).toContainText("Фен");
+  await expect(question.locator(".ask")).toBeFocused();
+  expect(Math.abs((await top()) - position)).toBeLessThanOrEqual(1);
 });
 
 test("friends on the day: who has played it, and how each went", async ({ browser }) => {

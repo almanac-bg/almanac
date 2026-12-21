@@ -224,22 +224,37 @@ export interface ReviewOf {
  * chapter's colour for a moment (app.css, .lit). Esc, „Затвори“ or a tap beside it puts it away. */
 export function reviewSheet(o: ReviewOf): void {
   const all = signal<Reviewed[] | null>(null);
-  let friends: FriendDay[] = [];
+  const friends = signal<FriendDay[]>([]);
   const error = signal<unknown>(null);
   const box = sheet({ class: "review-sheet", title: "Въпросите" }, () => [
     h("p", { class: "muted review-of" }, o.of),
     () => {
       const list = all();
-      if (list) return [practice(list), reviewed(list, o.versus, friends)];
+      if (list) return [practice(list), reviewed(list, o.versus, o.friends ? friends : undefined)];
       return error() ? failure(error(), load, null) : loading();
     },
   ]);
-  // The friends with the questions, drawn once (nothing moves under the player's eye); questions without them if they
-  // didn't come.
+  // The questions may already be here. A friend's results must never hold them up or rebuild the cards.
+  // If the player has scrolled (or opened at a tile), keep the first part in sight exactly where it was.
+  o.friends?.().then(
+    (theirs) => {
+      if (!box.open || !theirs.length) return;
+      const panel = box.querySelector(".sheet-panel");
+      if (!panel?.scrollTop) return friends.set(theirs);
+      const top = box.querySelector(".sheet-head")?.getBoundingClientRect().bottom ?? 0;
+      const anchor = [...panel.querySelectorAll(".reviewed > :not(.sr)")].find(
+        (el) => el.getBoundingClientRect().bottom > top,
+      );
+      const before = anchor?.getBoundingClientRect().top ?? 0;
+      friends.set(theirs);
+      if (anchor) panel.scrollTop += Math.round(anchor.getBoundingClientRect().top - before);
+    },
+    () => {},
+  );
   function load() {
     error.set(null);
-    Promise.all([o.load(), o.friends?.().catch(() => []) ?? []]).then(([list, theirs]) => {
-      friends = theirs;
+    o.load().then((list) => {
+      if (!box.open) return;
       all.set(list);
       if (o.at === undefined) return;
       // Once the list is drawn: the question asked for right under the head, and marked. The list alone is moved
@@ -305,7 +320,7 @@ function side(name: string, look: string | undefined, kind: Verdict, word: strin
  * as they were given with the right one, how others answered, the fact behind it, and a word about the question if
  * something's wrong with it. A duel's (`versus`): how it went for the two side by side under the question, in place of
  * the one word. */
-function reviewed(all: Reviewed[], versus?: Versus, friends: FriendDay[] = []): Child {
+function reviewed(all: Reviewed[], versus?: Versus, friends?: () => FriendDay[]): Child {
   return h(
     "section",
     { class: "review" },
@@ -360,7 +375,7 @@ function reviewed(all: Reviewed[], versus?: Versus, friends: FriendDay[] = []): 
         picture(it.view),
         answered(it.view, it.reveal, it.given, it.right ? "right" : it.close ? "partial" : "wrong"),
         crowdLine(it.view.type, it.reveal.crowd, it.right),
-        friendsOn(friends, it.n, it.view),
+        friends ? () => friendsOn(friends(), it.n, it.view) : null,
         note,
         report(it.reveal.id),
       );
