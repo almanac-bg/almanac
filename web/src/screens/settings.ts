@@ -1,10 +1,10 @@
 // Настройки: the name and tag (saved as they're left), the account and its email, reminders, and the data the game
 // keeps; and this device's sound settings, with a profile or without one.
 
+import { gameSettings, switchRow } from "../game/controls.ts";
 import { type ApiError, api, errorText } from "../lib/api.ts";
 import { type Child, computed, effect, h, onCleanup, type Signal, signal, untracked, when } from "../lib/dom.ts";
 import { reportProblem } from "../lib/errors.ts";
-import { setTick, tickOn } from "../lib/prefs.ts";
 import {
   needsHomeScreen,
   type PushKind,
@@ -17,7 +17,6 @@ import {
   turnOn,
 } from "../lib/push.ts";
 import { go, title } from "../lib/router.ts";
-import { quietWhenSilent, setSound, soundOn } from "../lib/sound.ts";
 import { notice, type User, user } from "../state.ts";
 import { back, emailWords, inSight } from "../ui.ts";
 import { type MailPrefs, mailAsk } from "./keep.ts";
@@ -46,7 +45,7 @@ export function settings() {
           { class: "settings" },
           nameForm(),
           reminders(),
-          sounds(),
+          gameSettings(),
           account(),
           h(
             "section",
@@ -79,7 +78,7 @@ export function settings() {
                   ),
             signIn({ form: "settings", done: (said) => signedIn.set(said) }),
           ),
-          sounds(),
+          gameSettings(),
         ),
     ),
   );
@@ -264,59 +263,6 @@ function account(): Child {
         ),
         signIn({ form: "settings-keep", done: (said) => signedIn.set(said) }),
       ],
-    ),
-  );
-}
-
-let switches = 0;
-
-/** A setting kept on this device: its name, what it does, and a switch. The whole row is the switch's to tap (a
- * label), not only its knob. */
-function switchRow(
-  label: string,
-  about: Child,
-  on: () => boolean,
-  set: (v: boolean) => void,
-  disabled?: () => boolean,
-): Child {
-  const said = `switch-about-${++switches}`;
-  return h(
-    "label",
-    { class: "switch-row" },
-    h("span", { class: "switch-text" }, h("b", null, label), h("span", { class: "muted", id: said }, about)),
-    h(
-      "button",
-      {
-        class: "switch",
-        type: "button",
-        role: "switch",
-        disabled,
-        "aria-checked": on,
-        "aria-label": label,
-        "aria-describedby": said,
-        onclick: () => set(!on()),
-      },
-      h("span", { class: "switch-knob", "aria-hidden": "true" }),
-    ),
-  );
-}
-
-/** Sounds, the clock's last seconds among them: on or off, on this device. */
-function sounds(): Child {
-  return h(
-    "section",
-    null,
-    h("h2", null, "Звук на това устройство"),
-    quietWhenSilent()
-      ? h("p", { class: "muted" }, "В безшумен режим телефонът не възпроизвежда звуците на играта.")
-      : null,
-    switchRow("Звуци", "За отговорите, резултата и часовника.", soundOn, setSound),
-    switchRow(
-      "Тиктакане",
-      () => (soundOn() ? "В последните секунди на въпроса." : "Първо включи звуците."),
-      () => soundOn() && tickOn(),
-      setTick,
-      () => !soundOn(),
     ),
   );
 }

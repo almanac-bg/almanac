@@ -64,7 +64,20 @@ test("each screen asks the server for each thing once a visit, and a deploy load
   await once(page, "Приятели", () => tab(page, "/friends"));
   await once(page, "Алманах", () => tab(page, "/almanac"));
   await once(page, "Профил", () => tab(page, "/me"));
-  home(await once(page, "Днес, from Профил", () => tab(page, "/")));
+  // Someone joined the board while we were away. The last result and its redraw share the visit's one
+  // fresh review, regardless of how quickly the new board comes.
+  await page.route(
+    "**/api/day",
+    async (route) => {
+      const response = await route.fetch();
+      const day = await response.json();
+      day.board.players++;
+      await route.fulfill({ response, json: day });
+    },
+    { times: 1 },
+  );
+  const back = await once(page, "Днес, from Профил", () => tab(page, "/"));
+  expect(back.filter((p) => /^\/api\/runs\/\d+\/review$/.test(p))).toHaveLength(1);
   // Днес tapped on Днес opens it afresh: once more, not more than that.
   home(await once(page, "Днес, tapped again", () => tab(page, "/")));
   // A chapter, its game's count backed out of: back on the chapter.

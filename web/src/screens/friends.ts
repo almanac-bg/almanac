@@ -11,13 +11,15 @@ import { type ApiError, api, errorText, lastOf, setIfNew } from "../lib/api.ts";
 import { type Child, h, lifetime, onCleanup, type Signal, signal, when } from "../lib/dom.ts";
 import { go, title } from "../lib/router.ts";
 import { withWord } from "../lib/words.ts";
-import { checkNews, player, sawFriends, user } from "../state.ts";
+import { checkNews, look, player, sawFriends, user } from "../state.ts";
 import {
+  avatar,
   emailWords,
   failure,
   formatNumber,
   inSight,
   type Look,
+  leaf,
   loading,
   nameWords,
   playerRow,
@@ -60,6 +62,27 @@ interface Friends {
   requests: { in: Request[]; out: Request[] };
   /** A friend said yes to the player's request: told once (play.AcceptedOf). */
   accepted?: Accepted | null;
+}
+
+/** Before the first duel, show how two people can play without finding a time to meet. */
+function duelIntro(): Child {
+  const me = look() || "fox";
+  return leaf(
+    "general",
+    [
+      h(
+        "div",
+        { class: "duel-pair", "aria-hidden": "true" },
+        avatar(me),
+        h("span", { class: "duel-flash" }),
+        avatar(me === "fox" ? "bear" : "fox"),
+      ),
+      h("h3", null, "Десет въпроса за двама"),
+      h("p", null, "В дуела получавате едни и същи въпроси. Всеки играе, когато може. Печели този с повече точки."),
+    ],
+    "duel-intro",
+    {},
+  );
 }
 
 export function friends(): Child {
@@ -251,11 +274,10 @@ function page(wide: () => boolean): Child {
         "section",
         { class: "sect duels-none" },
         h("div", { class: "sect-head" }, h("h2", null, "Дуели")),
-        h(
-          "p",
-          { class: "muted" },
-          "Още нямаш дуели. Избери „Дуел“ до името на приятел. Тук ще виждаш поканите и резултатите ви.",
-        ),
+        duelIntro(),
+        data()?.friends.length
+          ? h("p", { class: "muted" }, "За да започнеш, избери „Дуел“ до името на приятел.")
+          : null,
       );
     };
   }
@@ -325,11 +347,7 @@ function page(wide: () => boolean): Child {
           return user()
             ? null
             : [
-                h(
-                  "p",
-                  { class: "muted friends-none" },
-                  "Можеш да предизвикваш приятели на дуел и да сравняваш резултатите си от броя на деня с техните.",
-                ),
+                duelIntro(),
                 h(
                   "p",
                   null,
@@ -371,11 +389,13 @@ function page(wide: () => boolean): Child {
                 ),
               ),
             )
-          : h(
-              "p",
-              { class: "muted friends-none" },
-              "Още нямаш приятели тук. Покани приятел на дуел с десет въпроса. Всеки играе, когато може.",
-            );
+          : wide()
+            ? h(
+                "p",
+                { class: "muted friends-none" },
+                "Добави приятел, за да играете дуели и да сравнявате резултатите си от броя на деня.",
+              )
+            : duelIntro();
       },
       // Outside the parts drawn again on each look (every 15 s): drawn again, its field would lose the focus mid-word.
       () => error() && errorAt() === "list" && h("p", { class: "bad", role: "alert" }, error()),
@@ -391,6 +411,7 @@ function page(wide: () => boolean): Child {
         { class: "sect friends-add" },
         h("div", { class: "sect-head" }, h("h2", null, "Добави приятел")),
         adder.form,
+        adder.invite,
       ),
       () => {
         const out = data()?.requests.out ?? [];
@@ -429,20 +450,35 @@ function page(wide: () => boolean): Child {
 
 /** Asking someone to be friends: by their tag (@tag) or their email, on a line, „Добави“ beside it; under it, the
  * player's own tag, for a friend to add them by. A request by email is seen only by a player with that address, in
- * the game: no letter goes to it (privacy: one player can't have the game mail a stranger). So it says so, and offers
- * what does bring someone who doesn't play yet: today's issue and the player's username, shared (invite). */
+ * the game: no letter goes to it (privacy: one player can't have the game mail a stranger). Sharing a player's own
+ * tag and the game is possible from the start, without entering anything about the friend. */
 function addFriend(reload: () => Promise<void>) {
   const to = signal("");
   const busy = signal(false);
-  const note = signal<{ text: string; bad?: boolean; invite?: boolean; play?: boolean } | null>(null);
-  // What came of sharing the invitation, said under it.
-  const sent = signal("");
+  const note = signal<{ text: string; bad?: boolean; play?: boolean } | null>(null);
+  const sharing = signal(false);
+  const copied = signal(false);
+  const manual = signal("");
   const invite = async () => {
+    if (sharing.peek()) return;
     const tag = user.peek()?.tag;
-    const r = await shareWordsOut(
-      `${tag ? `Кой от двама ни ще събере повече точки?\nДобави ме в АЛМАНАХ за дуел — @${tag}` : "Играй днешния брой на АЛМАНАХ"}\n${location.origin}/`,
-    );
-    sent.set(r === "copied" ? "Копирано." : typeof r === "object" ? r.text : "");
+    sharing.set(true);
+    copied.set(false);
+    manual.set("");
+    try {
+      const r = await shareWordsOut(
+        `${tag ? `Кой от двама ни ще събере повече точки?\nДобави ме в АЛМАНАХ за дуел — @${tag}` : "Играй днешния брой на АЛМАНАХ"}\n${location.origin}/`,
+      );
+      copied.set(r === "copied");
+      if (typeof r === "object") manual.set(r.text);
+    } finally {
+      sharing.set(false);
+    }
+  };
+  const quiet = () => {
+    note.set(null);
+    copied.set(false);
+    manual.set("");
   };
   let field: HTMLInputElement | undefined;
   const form = h(
@@ -464,14 +500,12 @@ function addFriend(reload: () => Promise<void>) {
         try {
           const r = await api<{ friends?: boolean; name?: string }>("POST", "/api/friends/requests", { to: who });
           const byEmail = who.includes("@") && !who.startsWith("@");
-          sent.set("");
           note.set(
             r.friends
               ? { text: `Вече сте приятели ${withWord(r.name ?? "")}.` }
               : byEmail
                 ? {
                     text: "Ако приятелят ти има профил с този имейл, ще види поканата в играта. Писмо не пращаме. Ако още няма профил, изпрати му връзка към днешния брой и потребителското си име.",
-                    invite: true,
                   }
                 : { text: `Поканата до ${r.name} е изпратена.` },
           );
@@ -499,7 +533,7 @@ function addFriend(reload: () => Promise<void>) {
         value: to,
         oninput: (e: Event) => {
           to.set((e.target as HTMLInputElement).value);
-          note.set(null);
+          quiet();
         },
         ref: (el) => {
           field = el as HTMLInputElement;
@@ -527,20 +561,36 @@ function addFriend(reload: () => Promise<void>) {
           h("a", { class: "btn", href: "/" }, "Към днешния брой"),
           noEmail ? null : h("a", { class: "link tap", href: "/signin" }, "Влез с имейл"),
         );
-      if (!n.invite) return said;
-      return [
-        said,
-        h("button", { class: "btn inline add-friend-invite", type: "button", onclick: invite }, "Сподели"),
-        () => sent() && h("p", { class: "muted", role: "status" }, sent()),
-      ];
+      return said;
     },
   );
-  // What was said of the last request goes once one is taken back: „Поканата до … е изпратена“ would no longer hold.
-  const quiet = () => {
-    note.set(null);
-    sent.set("");
-  };
-  return { form, quiet, focus: () => field?.focus() };
+  const share = h(
+    "div",
+    { class: "friend-invite" },
+    h(
+      "button",
+      { class: "btn inline", type: "button", onclick: invite, disabled: sharing },
+      h("span", { class: "i i-share", "aria-hidden": "true" }),
+      "Сподели покана",
+    ),
+    h("span", { class: "muted", role: "status" }, () =>
+      copied() ? h("span", { ref: inSight }, "Поканата е копирана.") : null,
+    ),
+    () =>
+      manual() &&
+      h(
+        "label",
+        { ref: inSight },
+        "Копирай поканата и я изпрати на приятел.",
+        h("textarea", {
+          readonly: true,
+          rows: 6,
+          value: manual,
+          onfocus: (e: FocusEvent) => (e.target as HTMLTextAreaElement).select(),
+        }),
+      ),
+  );
+  return { form, invite: share, quiet, focus: () => field?.focus() };
 }
 
 /** A friend: their name (with their @username only where another friend has the same name: `same`); under it the

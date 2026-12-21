@@ -14,8 +14,16 @@ test("the issue's topics can be read on a phone and stay open on a wide screen",
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await topics.click();
   await expect(list).toBeHidden();
+  const strip = page.getByRole("button", { name: "Към списъка с теми" });
+  await expect(page.locator(".issue-words")).toContainText("един опит на ден");
+  await strip.press("Enter");
+  await expect(topics).toBeFocused();
+  await expect(list.locator("li").last()).toBeInViewport();
+  await topics.press("Space");
+  await expect(list).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(topics).toBeHidden();
+  await expect(strip).toBeHidden();
   await expect(list).toBeVisible();
 });
 
@@ -96,6 +104,7 @@ test("the day: ten questions, the result, the review, and one try only", async (
   const seventh = review.locator(".reviewed").nth(6);
   await expect(seventh).toHaveClass(/\blit\b/);
   await expect(seventh.locator(".reviewed-n")).toHaveText("7");
+  await expect(seventh.locator(".ask")).toBeFocused();
   await expect(seventh.locator(".reviewed-head .chip")).toBeVisible();
   const [head, at] = [await review.locator(".sheet-head").boundingBox(), await seventh.boundingBox()];
   expect(Math.abs((at?.y ?? 0) - ((head?.y ?? 0) + (head?.height ?? 0)))).toBeLessThan(32);
@@ -168,6 +177,7 @@ test("a void tile is empty as on the share card, but still opens its question", 
   });
   await page.goto("/");
   const tiles = page.locator(".result-score .tiles");
+  await expect(page.locator(".score-count")).toHaveText("Верни отговори 0 от 9");
   await expect(tiles.locator(".tile.wrong .pic:visible")).toHaveCount(9);
   await expect(tiles.locator(".tile.void .pic")).toBeHidden();
   await tiles.getByRole("button", { name: /^1\. .+: не се брои$/ }).click();

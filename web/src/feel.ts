@@ -9,8 +9,8 @@
 //
 // The sounds are made here, in code (no files): every note is in one key, D major pentatonic (D E F♯ A B), so sounds
 // that follow each other sound like one piece. Four voices: a bell (two-operator FM) for what's earned, a wooden pluck
-// for the player's own touches, a soft thud for a wrong answer or none (same meaning as a buzzer, no punishment), and a
-// plain short beep for the clock. The game's motif, D–A–F♯–D (four petals, the last one gold, as in the logo), is its
+// for the player's own touches, a soft thud for a wrong answer, and a short beep for the clock (two descending
+// notes as time runs out). The game's motif, D–A–F♯–D (four petals, the last one gold, as in the logo), is its
 // audio logo: the end of a game, a perfect day, a win. The big ones get a little room (a reverb made of noise), and
 // everything goes through a compressor, so sounds that meet can't clip.
 
@@ -65,9 +65,16 @@ const cues: Record<SoundName, Cue> = {
     ],
   },
   partial: { notes: [["b", 2, 0, 0.3, 0.45]] },
-  // A wrong answer and none: a soft thud.
-  wrong: { notes: [["t", 0, 0, 0.2, 0.9]] },
-  time: { notes: [["t", 0, 0, 0.2, 0.9]] },
+  // The knock's two falling tones and noise sound together. Keep their combined attack below a right
+  // answer, even with the compressor fully released between questions.
+  wrong: { notes: [["t", 0, 0, 0.2, 0.32]] },
+  // The clock expiring has its own reply, a pair of softer, descending clock tones.
+  time: {
+    notes: [
+      ["s", 0, 0, 0.12, 0.4],
+      ["s", -2, 0.11, 0.24, 0.35],
+    ],
+  },
   // The end of a game: the motif. A perfect day: with a harmony, in the room.
   end: { notes: motifNotes(0.55) },
   perfect: { notes: motifNotes(0.55, true), room: true },
@@ -87,10 +94,9 @@ const cues: Record<SoundName, Cue> = {
       ["b", 5, 0.09, 0.3, 0.3],
     ],
   },
-  // The result's pips filling: a pluck on the scale for each right one (lifted to its place), a quieter thud for
-  // each that wasn't.
+  // The result's pips filling: plucks climb for the right answers. A missed one gets a quiet lower tap.
   pip: { notes: [["p", 0, 0, 0.05, 0.4]] },
-  dud: { notes: [["t", 0, 0, 0.12, 0.3]] },
+  dud: { notes: [["p", -6, 0, 0.055, 0.22]] },
 };
 
 /** A step of the scale from D5 as a pitch (Hz): D E F♯ A B in each octave. A fraction of a step detunes. */
@@ -106,9 +112,30 @@ export function length(name: SoundName): number {
   return Math.max(...cues[name].notes.map(([, , at, ring]) => at + ring));
 }
 
-/** The sounds' way out, made once for each audio: the level, then a compressor before the speakers, and the room
- * (a short reverb of decaying noise) beside it for the big sounds. */
-const buses = new WeakMap<BaseAudioContext, { dry: AudioNode; room: AudioNode; noise: AudioBuffer }>();
+interface Bus {
+  dry: GainNode;
+  out: DynamicsCompressorNode;
+  noise: AudioBuffer;
+  room?: ConvolverNode;
+}
+
+/** A bus lasts until mute or a hidden page. Anything already scheduled stays on its old, silent bus. */
+const buses = new WeakMap<BaseAudioContext, Bus>();
+
+export function quiet(c: AudioContext): void {
+  const b = buses.get(c);
+  if (!b) return;
+  buses.delete(c);
+  if (c.state !== "running") {
+    b.out.disconnect();
+    return;
+  }
+  // A short fade avoids a click even mid-note. Never reconnect queued notes when the player returns.
+  const now = c.currentTime;
+  b.dry.gain.setValueAtTime(b.dry.gain.value, now);
+  b.dry.gain.linearRampToValueAtTime(0, now + 0.012);
+  setTimeout(() => b.out.disconnect(), 32);
+}
 
 function bus(c: BaseAudioContext) {
   let b = buses.get(c);
@@ -122,7 +149,19 @@ function bus(c: BaseAudioContext) {
   const dry = c.createGain();
   dry.gain.value = 0.3; // quiet: the game is often played among people
   dry.connect(squeeze);
-  // The room: 0.8 s of stereo noise fading fast, mixed in at an eighth.
+  // The longest noise (the thud's knock) needs 60 ms.
+  const noise = c.createBuffer(1, Math.ceil(0.06 * c.sampleRate), c.sampleRate);
+  const n = noise.getChannelData(0);
+  for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
+  b = { dry, out: squeeze, noise };
+  buses.set(c, b);
+  return b;
+}
+
+/** The room: 0.8 s of stereo noise fading fast, mixed in at an eighth. Made only for a win or a perfect game,
+ * never in the path of a player's first tap. */
+function room(c: BaseAudioContext, b: Bus): ConvolverNode {
+  if (b.room) return b.room;
   const rate = c.sampleRate;
   const impulse = c.createBuffer(2, Math.round(0.8 * rate), rate);
   for (let ch = 0; ch < 2; ch++) {
@@ -133,14 +172,9 @@ function bus(c: BaseAudioContext) {
   verb.buffer = impulse;
   const wet = c.createGain();
   wet.gain.value = 0.12;
-  verb.connect(wet).connect(dry);
-  // White noise, for the pluck's click and the thud's knock.
-  const noise = c.createBuffer(1, Math.round(0.5 * rate), rate);
-  const n = noise.getChannelData(0);
-  for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
-  b = { dry, room: verb, noise };
-  buses.set(c, b);
-  return b;
+  verb.connect(wet).connect(b.dry);
+  b.room = verb;
+  return verb;
 }
 
 /** A gain that rises in `attack` s from silence to `loud` at `at`, then fades away over `ring` s. */
@@ -200,13 +234,15 @@ function bell(c: BaseAudioContext, f: number, t: number, ring: number, loud: num
 
 /** Plays a sound from `t0` (in the audio's time), `lift` steps of the scale higher. */
 export function sound(c: BaseAudioContext, name: SoundName, lift: number, t0: number): void {
-  const { dry, room, noise: white } = bus(c);
+  const b = bus(c);
+  const { dry, noise: white } = b;
   const cue = cues[name];
+  const voices = cue.room ? [dry, room(c, b)] : [dry];
   for (const [voice, step, at, ring, loud] of cue.notes) {
     const t = t0 + at;
     const f = hz(step + lift);
     const end = t + ring + 0.05;
-    if (voice === "b") bell(c, f, t, ring, loud, cue.room ? [dry, room] : [dry]);
+    if (voice === "b") bell(c, f, t, ring, loud, voices);
     else if (voice === "p") {
       // The pluck: a click of band-passed noise and the note, both gone at once, like a pencil's tick.
       const click = envelope(c, t, 0.001, 0.006, loud * 0.8);
@@ -253,44 +289,58 @@ export interface Hands {
   format: (n: number) => string;
 }
 
-/** A spring that overshoots a little, for things that land. */
-const spring = "cubic-bezier(0.2, 1.4, 0.4, 1)";
-const settleIn = "cubic-bezier(0.2, 0.8, 0.2, 1)";
-
-/** A token's value from the stylesheet (the theme's own colour, for a keyframe). */
+/** A token's value from the stylesheet, for a keyframe or its easing. */
 const token = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim();
+
+/** A short sequence runs only while its card is in view. A tap, key or change of page leaves the finished card
+ * immediately, without playing any of the sounds the player has skipped. All animations end at the drawn state. */
+function sequence(card: HTMLElement, settle?: () => void) {
+  const moving: Animation[] = [];
+  const timers: number[] = [];
+  const events = new AbortController();
+  const stop = () => {
+    events.abort();
+    for (const t of timers) clearTimeout(t);
+    for (const a of moving) a.cancel();
+    settle?.();
+  };
+  const at = (ms: number, fn: () => void) =>
+    timers.push(window.setTimeout(() => (card.isConnected && !document.hidden ? fn() : stop()), ms));
+  const options = { capture: true, signal: events.signal };
+  addEventListener("pointerdown", stop, options);
+  addEventListener("keydown", stop, options);
+  addEventListener("pagehide", stop, options);
+  document.addEventListener("visibilitychange", stop, options);
+  at(1600, stop);
+  return { moving, at };
+}
 
 /**
  * A game's result as a moment, once, as it opens (at most 1.6 s; a tap anywhere jumps to the end): the pips fill one
  * by one with a pluck on the scale for each right one, the score lands with the game's motif;
- * ten of ten sweeps the pips in gold and draws the seal petal by petal. Resolves once it's over. `gap` is the time
+ * ten of ten sweeps the pips in gold and draws the seal petal by petal. `gap` is the time
  * between two pips (the day's ten take it slower, 85 ms: it's the game of the day).
  */
-export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 60): Promise<void> {
+export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 60): void {
+  if (!hero.isConnected || document.hidden) return;
   const { play } = hands;
-  let ended = false;
-  const end = () => {
-    if (ended) return;
-    ended = true;
-    play(perfect ? "perfect" : "end");
-  };
-
+  const pips = [...hero.querySelectorAll<HTMLElement>(".trail li, .tiles .tile")];
+  // No points: a quiet page to read, without ten knocks in a row or a fanfare for an empty score.
+  if (!pips.some((li) => li.matches(".right, .near, .partial"))) return;
+  const end = () => play(perfect ? "perfect" : "end");
   if (hands.calm) {
     end();
-    return Promise.resolve();
+    return;
   }
-  const moving: Animation[] = [];
-  const timers: number[] = [];
-  const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
-  const pips = [...hero.querySelectorAll<HTMLElement>(".trail li, .tiles .tile")];
-  // Each pluck a step up the scale for each right answer before it: a good game climbs as its score does, a
-  // wrong one thuds where the climb stands. The score lands as the last pip fills.
+  const { moving, at } = sequence(hero);
+  const spring = token(hero, "--ease-spring") || "ease-out";
+  // Each pluck a step up the scale for each right answer before it. A void question sits out the melody.
   let rights = 0;
   pips.forEach((li, i) => {
     moving.push(
       li.animate(
         [
-          { transform: "scale(0.6)", opacity: 0 },
+          { transform: "scale(0.82)", opacity: 0.6 },
           { transform: "none", opacity: 1 },
         ],
         {
@@ -303,26 +353,18 @@ export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 
     );
     const lift = rights;
     if (li.classList.contains("right")) rights++;
-    at(i * gap, () => play(li.classList.contains("wrong") ? "dud" : "pip", lift));
+    if (!li.classList.contains("void")) at(i * gap, () => play(li.classList.contains("wrong") ? "dud" : "pip", lift));
   });
   const lands = Math.max(700, (pips.length - 1) * gap + 160);
-  // The numeral alone lands: „точки“ beside it is there from the start, the place it fills (the whole score hidden
-  // left a hole the size of the screen's biggest number for most of a second).
+  // The actual score is there on the first frame. One pulse on the last beat, without moving the baseline.
   const score = hero.querySelector(".score-n");
   if (score)
     moving.push(
-      score.animate(
-        [
-          { transform: "scale(1.15)", opacity: 0 },
-          { transform: "none", opacity: 1 },
-        ],
-        {
-          duration: 260,
-          delay: lands,
-          easing: spring,
-          fill: "backwards",
-        },
-      ),
+      score.animate([{}, { transform: "scale(1.06)", offset: 0.32 }, {}], {
+        duration: 260,
+        delay: lands,
+        easing: "ease-out",
+      }),
     );
   at(lands, end);
 
@@ -331,14 +373,14 @@ export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 
     for (const [i, li] of pips.entries())
       moving.push(
         li.animate([{}, { background: gold, boxShadow: `0 0 14px ${gold}` }, {}], {
-          duration: 400,
-          delay: lands + 200 + i * 40,
+          duration: 320,
+          delay: lands + 120 + i * 25,
         }),
       );
     const head = hero.querySelector(".perfect-words");
     if (head)
       moving.push(
-        head.animate([{ opacity: 0, transform: "translateY(6px)" }, {}], {
+        head.animate([{ opacity: 0.7, transform: "translateY(4px)" }, {}], {
           duration: 260,
           delay: lands + 200,
           fill: "backwards",
@@ -355,20 +397,6 @@ export function result(hero: HTMLElement, perfect: boolean, hands: Hands, gap = 
         ),
       );
   }
-  return new Promise((resolve) => {
-    const done = () => {
-      for (const t of timers) clearTimeout(t);
-      for (const a of moving) a.finish();
-      removeEventListener("pointerdown", done, true);
-      removeEventListener("keydown", done, true);
-
-      end();
-      resolve();
-    };
-    addEventListener("pointerdown", done, true);
-    addEventListener("keydown", done, true);
-    at(1600, done);
-  });
 }
 
 /** What a duel's moment needs besides its card (screens/duelcards.ts): each side's points question by question (the
@@ -384,31 +412,30 @@ export interface DuelPlan {
  * while the duel is gone through question by question, 75 ms apart, a pluck on the scale for each of the player's
  * answers worth points and a muted thud for each that wasn't; the two scores count up with them, so the lead changes hands as it
  * did, and the card's rows of marks fill pair by pair. Then the verdict (the chip, and the line under the marks) and
- * the scores land, with the end's sound (the motif over a low D for a win, a soft fall for a loss). Resolves once
- * it's over.
+ * the scores land, with the end's sound (the motif over a low D for a win, a soft fall for a loss).
  */
-export function duel(card: HTMLElement, plan: DuelPlan, hands: Hands): Promise<void> {
+export function duel(card: HTMLElement, plan: DuelPlan, hands: Hands): void {
+  if (!card.isConnected || document.hidden) return;
   const { play, format } = hands;
-  let ended = false;
-  const end = () => {
-    if (ended) return;
-    ended = true;
-    play(plan.end);
-  };
   if (hands.calm) {
-    end();
-    return Promise.resolve();
+    play(plan.end);
+    return;
   }
-  const moving: Animation[] = [];
-  const timers: number[] = [];
-  const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
+  const scores = [...card.querySelectorAll<HTMLElement>(".duel-score[data-n]")];
+  const finals = scores.map((p) => p.textContent);
+  const settle = () => {
+    scores.forEach((p, k) => {
+      if (p.textContent !== finals[k]) p.textContent = finals[k] ?? "";
+    });
+  };
+  const { moving, at } = sequence(card, settle);
+  const spring = token(card, "--ease-spring") || "ease-out";
+  const settleIn = token(card, "--ease-settle") || "ease-out";
   const rise = (el: Element | null, delay: number, from: Keyframe = { opacity: 0, transform: "translateY(6px)" }) => {
     if (el) moving.push(el.animate([from, {}], { duration: 240, delay, easing: settleIn, fill: "backwards" }));
   };
   const n = Math.max(plan.mine.length, plan.theirs.length);
   const rows = [...card.querySelectorAll(".duel-card-row .mini")].map((row) => [...row.children]);
-  const scores = [...card.querySelectorAll<HTMLElement>(".duel-score[data-n]")];
-  const finals = scores.map((p) => Number(p.dataset.n ?? 0));
   const sums = [0, 0];
   for (const p of scores) p.textContent = format(0);
   const first = 100;
@@ -449,24 +476,8 @@ export function duel(card: HTMLElement, plan: DuelPlan, hands: Hands): Promise<v
         { duration: 260, delay: landAt, easing: spring, fill: "backwards" },
       ),
     );
-  const settle = () => {
-    scores.forEach((p, k) => {
-      p.textContent = format(finals[k] ?? 0);
-    });
-    end();
-  };
-  at(landAt, settle);
-  return new Promise((resolve) => {
-    const done = () => {
-      for (const t of timers) clearTimeout(t);
-      for (const a of moving) a.finish();
-      removeEventListener("pointerdown", done, true);
-      removeEventListener("keydown", done, true);
-      settle();
-      resolve();
-    };
-    addEventListener("pointerdown", done, true);
-    addEventListener("keydown", done, true);
-    at(1600, done);
+  at(landAt, () => {
+    settle();
+    play(plan.end);
   });
 }

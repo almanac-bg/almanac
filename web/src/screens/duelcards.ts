@@ -362,7 +362,7 @@ function land(card: HTMLElement, d: DuelView): void {
   if (!ended(d) || !firstTime(`${d.id}:${d.state}`)) return;
   const end: SoundName = d.state === "won" ? "win" : d.state === "lost" ? "lose" : "end";
   const points = (s?: Side) => (s?.marks ?? []).map((m) => m.points ?? (m.right ? 100 : 0));
-  void feel.duel(card, { mine: points(d.you), theirs: points(d.opponent), end }, hands());
+  feel.duel(card, { mine: points(d.you), theirs: points(d.opponent), end }, hands());
 }
 
 /** One of the player's three groups of duels in Приятели (`which`: „Чакащи дуели“, theirs to play; „Изпратени дуели“,

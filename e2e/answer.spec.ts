@@ -247,9 +247,8 @@ async function aPictureChoice(page: Page, { dated = [] as number[], full = false
 }
 
 test.describe("on its side", () => {
-  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
-  // A phone on its side is a touch screen (a coarse pointer): Playwright's Firefox is a computer's.
-  test.skip(({ browserName }) => browserName === "firefox", "a computer's Firefox has no touch screen");
+  // The spread follows the screen's shape, including on a short window with a mouse.
+  test.use({ viewport: { width: 844, height: 390 } });
 
   test("a phone on its side has the question and its answers in the screen's height, the right one in sight, and a choice of pictures in a row", async ({
     page,

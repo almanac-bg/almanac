@@ -3,11 +3,10 @@
    in the book), never a paper texture; right and wrong carried by shape and fill, never by colour alone; one obvious
    action per screen. The tokens are at the top; every colour below is one of them. */
 
-/* ---- Fonts: our own files (the CSP allows no others, and players' browsers ask no one else for anything). Each
-   face is two files (web/src/fonts/subset.sh, whose ranges these are, word for word): one with all a page of
-   Bulgarian needs (Cyrillic, Latin letters and digits, the marks the texts use), the other with the rest of Latin,
-   Greek and other signs, loaded only where one shows. The weights are only those used here. Sofia Sans is asked for
-   by the page itself at once (server/pages.go: assets.FirstFonts). ---- */
+/* ---- Fonts: our own files (the CSP allows no others, and players' browsers ask no one else for anything). The first
+   text file covers Bulgarian and everyday Latin text. The rest of Latin, Greek and additional symbols load on
+   demand. The numeral face is only digits and signs, with units in the text face. The ranges are those of
+   fonts/subset.sh and both first files are preloaded (server/pages.go: assets.FirstFonts). ---- */
 
 @font-face {
   font-family: "Sofia Sans";
@@ -30,20 +29,12 @@
 @font-face {
   font-family: "Sofia Sans Extra Condensed";
   font-style: normal;
-  font-weight: 600 900;
+  font-weight: 700 900;
   font-display: swap;
   src: url("./fonts/sofia-sans-extra-condensed.woff2") format("woff2");
   unicode-range:
-    U+0020-007E, U+00A0, U+00A7, U+00A9, U+00AB, U+00AD, U+00AE, U+00B0-00B3, U+00B7, U+00B9, U+00BB-00BE, U+00D7, U+00F7, U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2009, U+2010-2015, U+2018-201E, U+2022, U+2026, U+202F, U+2030, U+2032-2033, U+2039-203A, U+20AC, U+2116, U+2190-2193, U+2212;
-}
-@font-face {
-  font-family: "Sofia Sans Extra Condensed";
-  font-style: normal;
-  font-weight: 600 900;
-  font-display: swap;
-  src: url("./fonts/sofia-sans-extra-condensed-rest.woff2") format("woff2");
-  unicode-range:
-    U+00A1-00A6, U+00A8, U+00AA, U+00AC, U+00AF, U+00B4-00B6, U+00B8, U+00BA, U+00BF-00D6, U+00D8-00F6, U+00F8-024F, U+0259, U+02B0-02FF, U+0300, U+0302-036F, U+0370-03FF, U+0460-048F, U+0492-04AF, U+04B2-052F, U+1E00-1EFF, U+2000-2008, U+200B-200F, U+2016-2017, U+201F-2021, U+2023-2025, U+2027-202E, U+2031, U+2034-2038, U+203B-209F, U+20A0-20AB, U+20AD-20CF, U+2100-2115, U+2117-218F, U+2194-21FF, U+2200-2211, U+2213-22FF, U+FB00-FB06;
+    U+0020, U+0025, U+002B-003A, U+00A0, U+00B0, U+00B7, U+00D7, U+2009, U+2013-2014, U+2026, U+202F, U+2030, U+2116,
+    U+2212;
 }
 
 /* The share of players who gave an answer, as a bar that fills in behind it (.option.crowd): registered, so that it
@@ -123,8 +114,19 @@
     --r-2: 16px;
     --r-3: 24px;
     --radius-full: 999px;
+    /* A finger's room. Controls with text can grow with the reader's type. */
+    --tap: 44px;
+    --tap-text: max(var(--tap), 2.75rem);
+    /* Press, change of state, arrival. The sheet, the marks and the settling answer have their own
+       curves, shared with the animations in feel.ts and game/run.ts. Clocks keep their actual time. */
+    --motion-press: 120ms ease;
+    --motion-change: 160ms ease;
+    --motion-enter: 200ms ease-out;
+    --ease-sheet: cubic-bezier(0.18, 0.75, 0.3, 1);
+    --ease-spring: cubic-bezier(0.2, 1.4, 0.4, 1);
+    --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
     --font-sans: "Sofia Sans", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-    --font-numeral: "Sofia Sans Extra Condensed", "Arial Narrow", "Sofia Sans", sans-serif;
+    --font-numeral: "Sofia Sans Extra Condensed", var(--font-sans);
     /* Text under the body's size has three looks, each a role: a sentence
        that says something under a thing, a short label, and the fine print of a compact card. */
     --t-note: 600 0.875rem / 1.4 var(--font-sans);
@@ -408,6 +410,15 @@
     padding-bottom: calc(var(--space-7) + 5.5rem + env(safe-area-inset-bottom));
   }
 
+  /* Observed by watchPreferences, even when the frame stays exactly as wide and as tall. */
+  .text-measure {
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 1rem;
+    height: 1rem;
+    visibility: hidden;
+  }
+
   .frame {
     max-width: calc(var(--page) + 2 * var(--gutter));
     margin: 0 auto;
@@ -427,7 +438,7 @@
   .brand {
     position: relative;
     width: min(146px, 44vw);
-    min-height: 44px;
+    min-height: var(--tap);
     background: url("./art/wordmark.svg") left center / contain no-repeat;
   }
 
@@ -452,23 +463,90 @@
   }
 
   .bar-me,
-  .bar-in {
+  .bar-in,
+  .game-tools {
     margin-left: auto;
+  }
+
+  .game-tools {
+    display: flex;
+    align-items: center;
+  }
+
+  .game-tools + :is(.bar-in, .bar-me) {
+    margin-left: 0;
+  }
+
+  .game-tool {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-width: var(--tap);
+    min-height: var(--tap);
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-2);
+    background: transparent;
+    color: var(--ink-2);
+    font: var(--t-label);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition:
+      background-color var(--motion-change),
+      transform var(--motion-press);
+  }
+
+  .game-tool svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .game-tool:active {
+    transform: scale(0.94);
+    background: var(--surface-3);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .game-tool:hover {
+      background: var(--surface);
+      color: var(--ink);
+    }
+  }
+
+  .game-tool.how span {
+    display: none;
+  }
+
+  @media (min-width: 68rem) {
+    .game-tool.how {
+      padding-inline: var(--space-3);
+    }
+
+    .game-tool.how span {
+      display: block;
+    }
   }
 
   /* The player's avatar (ui.ts, avatar). */
   .bar-me {
     display: grid;
     place-items: center;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--tap);
+    min-height: var(--tap);
     margin-right: -2px;
   }
 
   .bar-in {
     display: grid;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--tap);
     padding: 0 4px;
     color: var(--ink);
     font: 800 0.9375rem / 1 var(--font-sans);
@@ -643,7 +721,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      min-height: 44px;
+      min-height: var(--tap);
       padding: 0 18px;
       border-radius: 14px;
       color: var(--ink-3);
@@ -832,9 +910,9 @@
     text-decoration: none;
     cursor: pointer;
     transition:
-      transform 120ms ease,
-      background-color 160ms ease,
-      color 160ms ease;
+      transform var(--motion-press),
+      background-color var(--motion-change),
+      color var(--motion-change);
   }
 
   /* Only where a pointer hovers: on a touch screen hover sticks after the tap. */
@@ -961,7 +1039,7 @@
     display: inline-flex;
     align-items: center;
     justify-self: start;
-    min-height: 2.75rem;
+    min-height: var(--tap-text);
   }
 
   .link:disabled {
@@ -975,7 +1053,7 @@
     align-items: center;
     justify-self: start;
     gap: 6px;
-    min-height: 2.75rem;
+    min-height: var(--tap-text);
     margin: calc(-1 * var(--space-2)) 0 calc(-1 * var(--space-2)) -4px;
     color: var(--ink);
     font: 800 0.9375rem / 1 var(--font-sans);
@@ -1016,7 +1094,7 @@
     background: var(--surface);
     color: var(--ink);
     font: 600 1.0625rem / 1.3 var(--font-sans);
-    transition: border-color 160ms ease;
+    transition: border-color var(--motion-change);
   }
 
   /* A field is a button's height, so the two pair up side by side and one under the other. */
@@ -1578,7 +1656,96 @@
   .question-head {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .question-head .sound-button {
+    margin-block: -6px;
+  }
+
+  .key-hint,
+  .statement-cards {
+    display: none;
+  }
+
+  .statement-cards {
+    width: clamp(92px, 15dvh, 152px);
+    height: auto;
+  }
+
+  @media (min-width: 64rem) and (hover: hover) and (pointer: fine) {
+    .run-question:not(.answered) .key-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      margin-inline: var(--space-4);
+      color: var(--ink-2);
+      font: var(--t-label);
+    }
+
+    .key-hint kbd {
+      min-width: 1.625rem;
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-bottom-width: 3px;
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      text-align: center;
+    }
+  }
+
+  .live-score {
+    display: inline-flex;
+    flex: none;
+    align-items: baseline;
+    justify-content: center;
+    gap: 3px;
+    /* A score of 1000 takes no more room than 0. Keep the title and the exits still. */
+    min-width: 4.375rem;
+    padding: 3px 4px;
+    border-radius: var(--r-1);
+    background: var(--surface);
+    font: var(--t-label);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .live-score .num {
+    font-size: 1.375rem;
+    line-height: 1;
+    text-align: center;
+  }
+
+  .live-score.earned {
+    animation: earned 560ms ease-out;
+  }
+
+  @keyframes earned {
+    30% {
+      transform: translateY(-2px);
+      background: var(--tv);
+    }
+  }
+
+  .tight .live-score {
+    padding-inline: var(--space-1);
+  }
+
+  @media (max-width: 24rem) {
+    .question-head {
+      gap: var(--space-1);
+    }
+
+    .live-score {
+      min-width: 3.75rem;
+      font-size: 0.8125rem;
+    }
+
+    .live-score .num {
+      font-size: 1.125rem;
+    }
   }
 
   /* The way out of a game: a cross before what's played. */
@@ -1586,8 +1753,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: var(--tap-text);
+    height: var(--tap-text);
     margin: -6px 0 -6px -10px;
     border-radius: var(--radius-full);
     color: var(--ink);
@@ -1687,12 +1854,16 @@
   }
 
   /* Stuck, the cross keeps a thumb's room (44px), reaching past the smaller head's row. */
-  .stuck .game-leave {
+  .stuck :is(.game-leave, .sound-button) {
     margin-block: -0.5rem;
   }
 
+  .stuck .live-score .num {
+    font-size: 1.125rem;
+  }
+
   .trail li.fresh {
-    animation: pip 200ms cubic-bezier(0.2, 1.4, 0.4, 1);
+    animation: pip 200ms var(--ease-spring);
   }
 
   /* The clock: a bar under the pips, the seconds small at its end. Quiet while there's time; ink, heavier, for the
@@ -1701,6 +1872,17 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
+  }
+
+  .timer .sending {
+    color: var(--ink);
+    font: var(--t-label);
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .timer .sending:empty {
+    display: none;
   }
 
   .track {
@@ -1894,6 +2076,39 @@
     padding: 18px 20px 24px;
   }
 
+  /* The corner of the cover carries through to the question. Draw it inside the sheet, clear of the last word
+     even on four lines. A short screen or the compact answer uses the whole width for the words. */
+  @media (min-height: 43.76rem) {
+    .run-question .q-leaf::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 30px;
+      height: 30px;
+      border-top-left-radius: 8px;
+      background: linear-gradient(315deg, var(--bg) 49%, rgb(22 19 43 / 0.3) 50% 53%, rgb(255 255 255 / 0.55) 54%);
+      pointer-events: none;
+    }
+
+    .run-question:has(.clues, .keypad) .q-leaf::after {
+      width: 19px;
+      height: 19px;
+    }
+  }
+
+  /* Only the paper moves on entry. The text is readable at once, and the targets never move under a finger. */
+  .run-question:not(.answered) .q-leaf {
+    animation: open-leaf 220ms var(--ease-sheet);
+    transform-origin: left center;
+  }
+
+  @keyframes open-leaf {
+    from {
+      transform: perspective(900px) rotateY(-5deg);
+    }
+  }
+
   .q-tags {
     display: flex;
     flex-wrap: wrap;
@@ -1968,9 +2183,10 @@
     font: 800 1.125rem / 1.35 var(--font-sans);
     text-align: left;
     transition:
-      transform 120ms ease,
-      border-color 160ms ease,
-      background-color 160ms ease;
+      transform var(--motion-press),
+      box-shadow var(--motion-press),
+      border-color var(--motion-change),
+      background-color var(--motion-change);
   }
 
   /* An answer that can still be given is a pointer's; pressed, it gives under the finger; hovered (only where a pointer
@@ -1978,6 +2194,15 @@
      that only shows (an order's, a pair's or a group's answer, a review's) never moves. */
   :is(button, [role="button"]).option:not(:disabled, [aria-disabled="true"]) {
     cursor: pointer;
+  }
+
+  :is(.run-question, .practice-ask) :is(.choices, .tf-options, .pic-options) .option[aria-disabled="false"] {
+    box-shadow: 0 3px 0 var(--line);
+  }
+
+  :is(.run-question, .practice-ask) :is(.choices, .tf-options, .pic-options) .option[aria-disabled="false"]:active {
+    box-shadow: none;
+    transform: translateY(2px);
   }
 
   :is(button, [role="button"]).option:active:not(:disabled, [aria-disabled="true"]) {
@@ -1988,6 +2213,11 @@
   @media (hover: hover) and (pointer: fine) {
     :is(button, [role="button"]).option:hover:not(:disabled, [aria-disabled="true"], :active) {
       border-color: var(--ink);
+    }
+
+    :is(.run-question, .practice-ask) :is(.choices, .tf-options) .option[aria-disabled="false"]:hover:not(:active) {
+      background: color-mix(in srgb, var(--tv) 9%, var(--surface));
+      box-shadow: 0 3px 0 var(--ink);
     }
   }
 
@@ -2129,7 +2359,7 @@
     border-color: var(--ink);
     background: var(--ink);
     color: var(--bg);
-    animation: pop 360ms cubic-bezier(0.2, 1.4, 0.4, 1);
+    animation: pop 360ms var(--ease-spring);
   }
 
   .option.right.mine .letter {
@@ -2221,7 +2451,7 @@
   }
 
   /* The reviewed questions of a finished run sit still, their answers a step under the question, closer set. */
-  .reviewed .option {
+  :is(.reviewed, .practice-solution) .option {
     --row: 3rem;
     gap: var(--space-2);
     font-size: 1rem;
@@ -2230,7 +2460,7 @@
   }
 
   /* A long value wraps rather than push the card past the screen. */
-  .reviewed .option .value {
+  :is(.reviewed, .practice-solution) .option .value {
     white-space: normal;
     text-align: right;
   }
@@ -2297,11 +2527,23 @@
     font: 800 1.375rem / 1 var(--font-sans);
   }
 
+  .number-empty {
+    flex: 1;
+    min-width: 0;
+    color: var(--ink-3);
+    font: 700 1.125rem / 1.2 var(--font-sans);
+  }
+
+  /* At very large text the unit and sign take priority, with the input itself named by the output. */
+  .tight .number-out:has(.unit, .sign-key) .number-empty {
+    display: none;
+  }
+
   .sign-key {
     flex: none;
     align-self: center;
-    width: 44px;
-    height: 44px;
+    width: var(--tap);
+    height: var(--tap);
     border: 2px solid var(--line-2);
     border-radius: var(--r-1);
     background: var(--surface);
@@ -2338,7 +2580,7 @@
     touch-action: manipulation;
     transition:
       transform 80ms ease,
-      background-color 120ms ease;
+      background-color var(--motion-press);
   }
 
   .key:active:not(:disabled) {
@@ -2542,8 +2784,8 @@
     flex: none;
     display: grid;
     place-items: center end;
-    width: 44px;
-    height: 44px;
+    width: var(--tap);
+    height: var(--tap);
     margin: -12px 0 -12px auto;
     touch-action: none;
     cursor: grab;
@@ -2606,9 +2848,9 @@
     --crowd-fill: var(--surface-2);
     background-image: linear-gradient(to right, var(--crowd-fill) var(--share), transparent var(--share));
     transition:
-      --share 700ms cubic-bezier(0.2, 0.8, 0.2, 1),
-      border-color 160ms ease,
-      background-color 160ms ease;
+      --share 700ms var(--ease-settle),
+      border-color var(--motion-change),
+      background-color var(--motion-change);
   }
 
   .option.crowd.right.mine {
@@ -2679,7 +2921,7 @@
     display: grid;
     gap: var(--space-2);
     margin-top: var(--space-2);
-    animation: enter 200ms ease-out;
+    animation: enter var(--motion-enter);
   }
 
   .guesses.unseen {
@@ -2866,19 +3108,27 @@
 
   .clue-worth {
     flex: none;
-    width: 2.25rem;
+    width: 2.875rem;
     color: var(--ink);
     font: 900 1.375rem / 1 var(--font-numeral);
     font-variant-numeric: tabular-nums;
     text-align: right;
+    white-space: nowrap;
+  }
+
+  .clue-unit {
+    font: var(--t-fine);
   }
 
   /* The clue's room and the clue (or the time to it) in one place: the room, as long as the clue and unseen, keeps the
      height it will take from the start, and never gives it back (questions.ts, clues). */
   .clue-body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     flex: 1;
     min-width: 0;
+    /* A long word in a future clue's reserved space must wrap too, even at twice the text size. */
+    overflow-wrap: anywhere;
   }
 
   .clue-body > * {
@@ -3002,7 +3252,7 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     opacity: 0;
-    transition: opacity 120ms ease;
+    transition: opacity var(--motion-press);
   }
 
   .split-lean.on-left {
@@ -3075,7 +3325,7 @@
   .split-back {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--tap);
     margin: -6px calc(-1 * var(--space-2)) -6px 0;
     padding-inline: var(--space-2);
   }
@@ -3230,7 +3480,7 @@
      ---- */
 
   .after > * {
-    animation: enter 200ms ease-out;
+    animation: enter var(--motion-enter);
   }
 
   /* A part of an answer shown in beats (run.ts): in its place, unseen, until its beat. */
@@ -3451,10 +3701,44 @@
     bottom: 0;
     z-index: 1;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .run-question .after-foot:has(.read-pause) {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .game-tool.read-pause {
+    width: 52px;
+    border: 2px solid var(--line-2);
+    color: var(--ink);
+  }
+
+  .read-pause svg {
+    stroke-width: 3.5;
+  }
+
+  .read-pause[aria-pressed="true"] {
+    background: var(--surface-2);
+    border-color: var(--ink);
+  }
+
+  .read-pause[aria-pressed="true"] svg {
+    fill: currentColor;
+    stroke-width: 2;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .game-tool.read-pause:hover {
+      background: var(--surface-2);
+    }
   }
 
   /* On to the next question (run.ts, moveOn): at once, the panel's words go and „Напред“ stays pressed while it comes. */
-  .after.going > :not(.after-foot) {
+  .after.going > :not(.after-foot),
+  .after.going .read-pause {
+    pointer-events: none;
     opacity: 0;
     transition: opacity 120ms ease-out;
   }
@@ -3514,7 +3798,7 @@
     padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
     border-radius: var(--r-3) var(--r-3) 0 0;
     background: var(--surface);
-    animation: enter 200ms ease-out;
+    animation: enter var(--motion-enter);
   }
 
   .leave-text {
@@ -3551,12 +3835,57 @@
     text-align: center;
   }
 
+  .get-ready > .sound-button {
+    position: absolute;
+    top: max(var(--space-2), env(safe-area-inset-top));
+    right: max(var(--space-3), env(safe-area-inset-right));
+  }
+
+  .get-ready:not(.start-screen) .intro {
+    padding-inline: var(--space-7);
+  }
+
+  @media (min-width: 48rem) and (min-height: 30.01rem) {
+    .playing .get-ready:not(.start-screen) {
+      min-height: calc(100dvh - var(--space-1));
+      align-content: center;
+      padding-block: var(--space-6);
+    }
+
+    .playing #app:has(.get-ready:not(.start-screen)) {
+      padding-bottom: 0;
+    }
+  }
+
   .ready-clock {
     position: relative;
     display: grid;
     place-items: center;
     width: 168px;
     height: 168px;
+  }
+
+  /* The ring uncovers the ten chapter colours with the three beats of the count. */
+  .ready-clock::before {
+    content: "";
+    position: absolute;
+    inset: 3%;
+    border-radius: 50%;
+    background:
+      radial-gradient(closest-side, var(--surface) 82%, transparent 83%),
+      conic-gradient(
+        var(--t-general) 10%,
+        var(--t-sports) 10% 20%,
+        var(--t-history) 20% 30%,
+        var(--t-literature) 30% 40%,
+        var(--t-movies) 40% 50%,
+        var(--t-music) 50% 60%,
+        var(--t-geography) 60% 70%,
+        var(--t-science) 70% 80%,
+        var(--t-nature) 80% 90%,
+        var(--t-technology) 90%
+      );
+    box-shadow: var(--lift);
   }
 
   .ready-ring {
@@ -3574,7 +3903,7 @@
   }
 
   .ready-track {
-    stroke: var(--surface-2);
+    stroke: transparent;
   }
 
   .ready-arc {
@@ -3584,6 +3913,10 @@
     animation: ready-run var(--ready) linear forwards;
   }
 
+  .ready-clock.waiting .ready-arc {
+    animation-play-state: paused;
+  }
+
   @keyframes ready-run {
     to {
       stroke-dashoffset: 100;
@@ -3591,8 +3924,16 @@
   }
 
   .ready-n {
+    position: relative;
     font: 900 calc(36px + 2.25rem) / 1 var(--font-numeral);
     font-variant-numeric: tabular-nums;
+    animation: count-in 300ms var(--ease-spring);
+  }
+
+  @keyframes count-in {
+    from {
+      transform: scale(0.75) rotate(-5deg);
+    }
   }
 
   .get-ready .actions,
@@ -3803,7 +4144,7 @@
   /* Narrow enough for both and „Страница“ between them at 320px. */
   .pages > .btn {
     flex: none;
-    min-height: 2.75rem;
+    min-height: var(--tap-text);
     padding-inline: var(--space-3);
     white-space: nowrap;
   }
@@ -4060,7 +4401,7 @@
      duel's): the game's sheet, a reading column wide, never the whole height of a phone (the page shows over it, and
      a tap there puts it away); its head, „Въпросите“ and „Затвори“, stays as the questions scroll under it; under the
      head whose questions they are, then each question a card. */
-  :is(.review-sheet, .duels-all) .sheet-panel {
+  :is(.review-sheet, .duels-all, .guide, .practice) .sheet-panel {
     --pad: 20px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -4070,7 +4411,7 @@
     padding: 0 var(--pad) calc(var(--space-5) + env(safe-area-inset-bottom));
   }
 
-  :is(.review-sheet, .duels-all) .sheet-head {
+  :is(.review-sheet, .duels-all, .guide, .practice) .sheet-head {
     position: sticky;
     top: 0;
     z-index: 1;
@@ -4088,16 +4429,190 @@
   }
 
   @media (min-width: 56.25rem) {
-    :is(.review-sheet, .duels-all) .sheet-panel {
+    :is(.review-sheet, .duels-all, .guide, .practice) .sheet-panel {
       --pad: var(--space-6);
       max-height: calc(100% - 2 * var(--space-6));
       padding-bottom: var(--pad);
     }
   }
 
-  /* What a tap led to, marked for a moment: a question of the dialog (the tile tapped), a fact of a chapter (the
-     day's ink): a soft tint of its chapter's colour over it, which fades away; nothing moves. With less motion it
-     shows as long and then goes at once (the calm rules, at the end). */
+  /* The answers already in a review can be tried again in a separate, untimed exercise. */
+  .practice-invite {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .practice-start {
+    flex: 1 1 auto;
+  }
+
+  .practice-invite .muted {
+    flex: 2 1 15rem;
+    font: var(--t-note);
+  }
+
+  /* Keep the review and its scroll position, but show only one sheet and one „Затвори“. */
+  .review-sheet:has(~ .practice[open]) {
+    visibility: hidden;
+  }
+
+  /* Same place to close on a short question, a long explanation and the last page. */
+  .practice .sheet-panel {
+    height: min(48rem, 100%);
+    grid-template-rows: auto 1fr;
+    scroll-padding-top: 5rem;
+  }
+
+  .practice .sheet-head {
+    z-index: 3;
+  }
+
+  .practice .question {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .practice .question > * {
+    flex: none;
+  }
+
+  /* As in a live game, share spare height with the question and put the answers under the thumb. Keep
+     a picture or the number prompt with its answers. A long exercise scrolls as one, with nothing over it. */
+  .practice-ask .practice-leaf {
+    flex-grow: 0.6;
+    grid-template-rows: auto minmax(min-content, 1fr);
+    align-items: center;
+  }
+
+  .practice-ask .practice-leaf + *,
+  .practice-solution > .btn {
+    margin-top: auto;
+  }
+
+  .practice-leaf {
+    padding: var(--space-4);
+  }
+
+  .practice-at {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .practice-at .chip {
+    max-width: 100%;
+  }
+
+  .practice .ask {
+    padding: 0;
+    font-size: calc(10px + 0.75rem);
+  }
+
+  @media (min-height: 43.76rem) {
+    .practice-ask .ask:has(.statement-cards) {
+      text-align: center;
+      text-wrap: balance;
+    }
+
+    .practice-ask .statement-cards {
+      display: block;
+      margin: 0 auto var(--space-4);
+    }
+  }
+
+  .practice :is(.option, .option.tf) {
+    --row: 3.5rem;
+  }
+
+  .practice .clue {
+    min-height: 0;
+    padding: 8px 12px 8px 0;
+    gap: var(--space-2);
+  }
+
+  .practice .clue-worth {
+    width: 1.5rem;
+    font-size: 1.125rem;
+  }
+
+  .practice-show {
+    align-self: center;
+  }
+
+  .practice-end {
+    align-content: center;
+    display: grid;
+    gap: var(--space-4);
+    text-align: center;
+  }
+
+  .practice-end h3 {
+    font-size: 1.75rem;
+    line-height: 1.15;
+  }
+
+  .practice-topics {
+    display: flex;
+    justify-content: center;
+  }
+
+  .practice-topics .sticker {
+    width: 72px;
+    height: 72px;
+    margin-inline: -6px;
+    filter: drop-shadow(0 3px 1px rgb(22 19 43 / 0.18));
+    animation: count-in 300ms ease-out;
+  }
+
+  .guide .sheet-panel {
+    width: min(100%, 34rem);
+  }
+
+  .guide-intro {
+    padding: var(--space-4);
+    border-radius: var(--r-2);
+    background: var(--t-general);
+    color: var(--on-sheet);
+  }
+
+  .guide-intro h3 {
+    margin: 0 0 var(--space-1);
+    font-size: 1.25rem;
+  }
+
+  .points-help {
+    padding-inline: var(--space-4);
+    border-radius: var(--r-2);
+    background: var(--bg);
+  }
+
+  .points-help summary {
+    padding-block: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .points-help p {
+    padding-bottom: var(--space-3);
+    color: var(--ink-2);
+  }
+
+  .guide section {
+    display: grid;
+    gap: var(--space-4);
+    border-top: 1px solid var(--line);
+    padding-top: var(--space-4);
+  }
+
+  /* The question, fact or duel a tap led to: colour the edge, so even grey type keeps its full contrast.
+     With less motion the edge shows as long and then goes at once (the calm rules, at the end). */
   .lit {
     position: relative;
   }
@@ -4107,7 +4622,8 @@
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: var(--tv, var(--ink));
+    outline: 3px solid color-mix(in srgb, var(--tv, var(--ink)) 75%, var(--ink));
+    outline-offset: -3px;
     opacity: 0;
     pointer-events: none;
     animation: lit 1.8s ease-out;
@@ -4117,7 +4633,7 @@
   @keyframes lit {
     0%,
     20% {
-      opacity: 0.22;
+      opacity: 1;
     }
 
     100% {
@@ -4183,7 +4699,7 @@
     align-items: center;
     gap: var(--space-2);
     width: 100%;
-    min-height: 44px;
+    min-height: var(--tap);
     margin: 0;
     padding: 0;
     border: 0;
@@ -4443,6 +4959,7 @@
   /* The question's number, then its chapter's chip. */
   .reviewed-at {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
   }
@@ -5008,7 +5525,7 @@
   @media (hover: hover) and (pointer: fine) {
     .me-avatar-edit {
       opacity: 0;
-      transition: opacity 120ms ease;
+      transition: opacity var(--motion-press);
     }
 
     button.me-avatar:is(:hover, :focus-visible) .me-avatar-edit {
@@ -5385,6 +5902,49 @@
     gap: var(--space-3);
   }
 
+  .book-find,
+  .entry-chapter {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--tap);
+    text-decoration: none;
+    color: var(--ink);
+    font-weight: 800;
+  }
+
+  .book-find {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--r-2);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 2px var(--line-2);
+  }
+
+  .book-find .i,
+  .entry-chapter .i {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  .entry-chapter {
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .book-find:hover {
+      box-shadow: inset 0 0 0 2px var(--ink);
+    }
+
+    .entry-chapter:hover .chip {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+
   /* The chapters: two to a row on a phone, five on a big screen, each a page of the book in its colour, its corner
      turned, in chapter order. */
   .chapters {
@@ -5508,8 +6068,26 @@
     }
   }
 
-  /* A narrow phone: the cards' numbers a size down. */
-  @media (max-width: 23.75rem) {
+  /* A phone's book leaves space for a two-line player name. Keep the chapter illustrations full size. */
+  @media (max-width: 47.99rem) {
+    .screen.book {
+      gap: var(--space-4);
+    }
+
+    .book-head {
+      gap: var(--space-2);
+    }
+
+    .book-head h1 {
+      font-size: calc(12px + 0.875rem);
+      line-height: 1.1;
+    }
+
+    .book-head .deck {
+      font-size: 1rem;
+      line-height: 1.35;
+    }
+
     .chapters {
       gap: 8px;
     }
@@ -5518,6 +6096,32 @@
       padding: 12px;
     }
 
+    .card-leaf:has(.card-ink):not(:has(.card-rank)) {
+      gap: 6px;
+      min-height: 0;
+      padding-block: 8px 10px;
+    }
+
+    .card-leaf:has(.card-ink):not(:has(.card-rank)) .card-top {
+      gap: 4px;
+      padding-bottom: 0;
+    }
+
+    .card-leaf:not(:has(.card-ink, .card-rank)) {
+      justify-content: center;
+    }
+
+    .card-leaf:not(:has(.card-rank)) .card-ink {
+      justify-content: center;
+      padding-inline: var(--space-2);
+    }
+
+    .card-leaf:not(:has(.card-rank)) .card-ink .num {
+      font-size: 1.75rem;
+    }
+  }
+
+  @media (max-width: 23.75rem) {
     .card-ink .num {
       font-size: 2.125rem;
     }
@@ -5654,8 +6258,8 @@
     translate: 0 -50%;
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: var(--tap);
+    height: var(--tap);
     padding: 0;
     border: 0;
     border-radius: 50%;
@@ -6003,6 +6607,15 @@
   .issue-stack {
     position: absolute;
     inset: 0;
+    transform-origin: center top;
+    animation: open-issue 360ms var(--ease-sheet);
+  }
+
+  /* The nine sheets behind today's cover settle into place. Nothing to read or tap moves. */
+  @keyframes open-issue {
+    from {
+      transform: scaleY(0.88);
+    }
   }
 
   .stack-leaf {
@@ -6123,6 +6736,24 @@
   }
 
   /* The ten chapters of the issue, a glyph each, ringed in ink. */
+  .issue-icons {
+    position: relative;
+  }
+
+  .toc-open {
+    position: absolute;
+    inset: -12px -4px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-1);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .issue-icons:has(.toc-open:active) .glyph {
+    transform: translateY(2px);
+  }
+
   .issue-toc {
     display: grid;
     grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -6189,6 +6820,7 @@
 
   .contents-toggle .i {
     rotate: 90deg;
+    transition: rotate 180ms ease-out;
   }
 
   .contents-toggle[aria-expanded="true"] .i {
@@ -6251,7 +6883,7 @@
   }
 
   /* The score: the cover's heavy numeral on the sheet of the issue's first chapter, the tiles under it, then how many
-     knew the tenth and how all of България did. It lands from a little bigger (feel.ts). */
+     knew the tenth and how all of България did. One pulse as the last tile lands (feel.ts). */
   .score-leaf {
     gap: 14px;
     padding: 20px 18px 20px;
@@ -6271,6 +6903,7 @@
   }
 
   .score-n {
+    transform-origin: center bottom;
     font: 900 min(calc(64px + 4rem), 34vw) / 0.82 var(--font-numeral);
     letter-spacing: -0.01em;
   }
@@ -6283,6 +6916,33 @@
   /* „точки“ in the type of the number beside it, not a word's smaller one. */
   .score-of > .num-word:first-child {
     font-size: 1em;
+  }
+
+  .score-count {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    align-items: baseline;
+    margin-bottom: -6px;
+    font: var(--t-label);
+  }
+
+  .score-count b {
+    margin-inline-start: 2px;
+    font-weight: 900;
+    white-space: nowrap;
+  }
+
+  .score-near::before {
+    content: "";
+    display: inline-block;
+    width: 0.85em;
+    height: 0.85em;
+    margin-inline-end: 5px;
+    vertical-align: -0.02em;
+    border: 1.5px solid currentColor;
+    border-radius: 0.25em;
+    background: linear-gradient(90deg, currentColor 50%, transparent 50%);
   }
 
   /* A faint wash of white and a faded outline keep hollow tiles quieter than right answers on the sheet. */
@@ -6438,7 +7098,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 44px;
+    min-height: var(--tap);
     color: var(--ink);
     text-decoration: none;
   }
@@ -6512,7 +7172,7 @@
   }
 
   .rankup-seal {
-    animation: rankup 400ms cubic-bezier(0.2, 1.4, 0.4, 1);
+    animation: rankup 400ms var(--ease-spring);
   }
 
   @keyframes rankup {
@@ -6987,7 +7647,8 @@
       display: block;
     }
 
-    .contents-issue .contents-toggle {
+    .contents-issue .contents-toggle,
+    .toc-open {
       display: none;
     }
 
@@ -7184,7 +7845,7 @@
   }
 
   .btn.friend-act {
-    min-height: 2.75rem;
+    min-height: var(--tap-text);
     padding-inline: var(--space-4);
   }
 
@@ -7309,9 +7970,82 @@
     flex: 1 0 auto;
   }
 
-  /* Sharing today's issue with someone who doesn't play yet, under what a request by email does: its own width. */
-  .add-friend-invite {
-    justify-self: start;
+  .friend-invite {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .friend-invite .btn {
+    gap: 8px;
+  }
+
+  .friend-invite label {
+    display: grid;
+    gap: var(--space-2);
+    width: 100%;
+    font: var(--t-label);
+  }
+
+  .friend-invite textarea {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .duel-intro {
+    --fold: 32px;
+    gap: var(--space-2);
+    padding: 22px 18px 24px;
+    justify-items: center;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .duel-intro h3 {
+    font: 900 1.5rem / 1.1 var(--font-sans);
+  }
+
+  .duel-intro p {
+    max-width: 26rem;
+  }
+
+  /* The player's portrait and a second one on the facing card, like the two positions on a duel. */
+  .duel-pair {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 8px;
+  }
+
+  .duel-pair .avatar {
+    --size: clamp(52px, 16vw, 78px);
+    transform: rotate(-8deg);
+    box-shadow:
+      0 0 0 3px var(--surface),
+      0 4px 0 3px var(--on-sheet);
+  }
+
+  .duel-pair .avatar:last-child {
+    transform: rotate(8deg);
+  }
+
+  .duel-flash {
+    width: 28px;
+    height: 40px;
+    background: var(--on-sheet);
+    clip-path: polygon(55% 0, 100% 0, 62% 40%, 97% 40%, 12% 100%, 37% 56%, 2% 56%);
+  }
+
+  @media (min-width: 56.25rem) {
+    .duel-intro {
+      padding-block: 36px;
+      gap: var(--space-4);
+    }
+
+    .duel-intro h3 {
+      font-size: 1.875rem;
+    }
   }
 
   .waiting li {
@@ -7320,7 +8054,7 @@
     justify-content: space-between;
     gap: var(--space-3);
     min-width: 0;
-    min-height: 2.75rem;
+    min-height: var(--tap-text);
   }
 
   .waiting li > :first-child {
@@ -7489,13 +8223,15 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
-    min-height: 44px;
+    min-height: var(--tap);
     cursor: pointer;
     user-select: none;
   }
 
   .switch-text {
     display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
     gap: 2px;
   }
 
@@ -7535,7 +8271,7 @@
     border-radius: var(--radius-full);
     background: var(--on-action);
     box-shadow: 0 1px 3px rgb(22 19 43 / 0.3);
-    transition: transform 160ms ease;
+    transition: transform var(--motion-change);
   }
 
   .switch[aria-checked="true"] {
@@ -7607,6 +8343,47 @@
       margin-top: auto;
     }
 
+    /* A tall phone has space between a short question and the buttons. Give part of that space to the page
+       itself. The answers stay at exactly the same height from question to question. */
+    @media (min-height: 43.76rem) {
+      .run-question:not(.answered, [data-kind="truefalse"], :has(> .picture, .pic-options)) > .q-leaf {
+        flex-grow: 0.6;
+        grid-template-rows: auto minmax(min-content, 1fr);
+        align-items: center;
+      }
+
+      .run-question:not(.answered, :has(> .picture))[data-kind="truefalse"] > .q-leaf {
+        flex-grow: 0.75;
+        align-content: center;
+        justify-items: center;
+        gap: var(--space-5);
+        padding-block: var(--space-6);
+      }
+
+      .run-question:not(.answered) .statement-cards {
+        display: block;
+        animation: count-in 300ms ease-out;
+      }
+
+      .run-question:not(.answered) .q-leaf:has(> .statement-cards) .ask {
+        padding: 0;
+        font-size: calc(12px + 1rem);
+        text-align: center;
+        text-wrap: balance;
+      }
+
+      /* With no picture and only a few rows, keep the question present while the answer is being read.
+         A long fact or a big text setting takes the spare space back automatically. */
+      .run-question.answered:not(:has(> .picture, .clues)):has(.choices, .tf-options) > .q-leaf {
+        flex-grow: 0.6;
+        align-content: center;
+      }
+
+      .run-question.answered:not(:has(> .picture, .clues)):has(.choices, .tf-options) > .q-leaf .ask {
+        font-size: calc(10px + 0.625rem);
+      }
+    }
+
     /* The clues a size smaller, in a wider column, so that all three in their room and the four answers under them
        fit the screen at the start of the longest (questions.ts, clues). */
     .run-question .clues {
@@ -7620,7 +8397,7 @@
     }
 
     .run-question .clue-worth {
-      width: 2rem;
+      width: 2.5rem;
       font-size: 1.125rem;
     }
 
@@ -7715,7 +8492,7 @@
     }
 
     /* The line that fills while the answer shows runs along the panel's top edge, what it does said in small words
-       under its end (held, the way on instead: run.ts, stayOn), over the verdict's row. */
+       under its end (held, the way on instead: run.ts, upNext), over the verdict's row. */
     .run-question .after:has(> .up-next) {
       padding-top: calc(var(--space-4) + 1.0625rem);
     }
@@ -7725,6 +8502,7 @@
       top: 0;
       right: 22px;
       left: 22px;
+      min-height: 3px;
     }
 
     .run-question .after .up-next-label {
@@ -7947,7 +8725,7 @@
 
     .run-question .after .up-next-go {
       width: auto;
-      min-width: 12rem;
+      min-width: 8rem;
       box-shadow: none;
     }
 
@@ -8070,6 +8848,10 @@
       display: none;
     }
 
+    .run-question.answered .q-leaf::after {
+      display: none;
+    }
+
     .run-question.answered .q-mini {
       display: inline-grid;
       --g: 32px;
@@ -8100,11 +8882,13 @@
       padding: 14px 16px 18px;
     }
 
-    .run-question:not(.answered):has(.keypad) .chip {
+    .run-question:not(.answered):has(.keypad) .q-leaf:has(.hard-tag) .chip,
+    .tight .run-question:not(.answered):has(.keypad) .chip {
       padding-right: 3px;
     }
 
-    .run-question:not(.answered):has(.keypad) .chip-name {
+    .run-question:not(.answered):has(.keypad) .q-leaf:has(.hard-tag) .chip-name,
+    .tight .run-question:not(.answered):has(.keypad) .chip-name {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -8200,7 +8984,7 @@
     }
 
     .run-question .key {
-      min-height: 2.75rem;
+      min-height: var(--tap-text);
     }
 
     .run-question .option.tf {
@@ -8209,7 +8993,7 @@
 
     /* „Свържи“: its cells 44px, the right column's five and „Готово“ under the question. */
     .run-question .option.match-item {
-      --row: 2.75rem;
+      --row: var(--tap-text);
       padding-block: 3px;
       font-size: 0.9375rem;
       line-height: 1.125rem;
@@ -8268,12 +9052,43 @@
       gap: 8px;
     }
 
+    .run-question:not(.answered):has(.clues) {
+      gap: 8px;
+    }
+
+    .run-question:not(.answered):has(.clues) .answering {
+      gap: var(--space-2);
+    }
+
+    .run-question:not(.answered) .clue {
+      padding-block: 4px;
+    }
+
+    /* On the shortest phones keep all four choices reachable while the three lines count down. */
+    @media (max-width: 22.5rem) {
+      .run-question:not(.answered):has(.clues) .answering .stack {
+        gap: 8px;
+      }
+
+      .run-question:not(.answered) :is(.clue-room, .clue-text) {
+        font: var(--t-label);
+      }
+
+      .run-question:not(.answered):has(.clues) .choices {
+        gap: 6px;
+      }
+
+      .run-question:not(.answered):has(.clues) .choices > .option {
+        --row: var(--tap-text);
+      }
+    }
+
     .run-question .number {
       gap: 6px;
     }
 
     .run-question .number-out {
-      min-height: 2.75rem;
+      min-height: var(--tap-text);
       padding-bottom: 4px;
     }
 
@@ -8311,7 +9126,19 @@
       }
     }
 
-    .run-question:not(.answered) .ask[data-cut] {
+    .ask-expand {
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      letter-spacing: inherit;
+      text-align: inherit;
+      text-wrap: inherit;
+      text-decoration: underline dotted;
+      text-underline-offset: 3px;
       cursor: pointer;
     }
 
@@ -8325,7 +9152,7 @@
     }
 
     .run-question .sortable-list > .option {
-      --row: 2.75rem;
+      --row: var(--tap-text);
       font-size: 0.9375rem;
       line-height: 1.2;
     }
@@ -8342,7 +9169,7 @@
     }
 
     .run-question .option.match-item {
-      --row: 2.75rem;
+      --row: var(--tap-text);
       padding: 3px 8px;
       font-size: 0.875rem;
       line-height: 1.0625rem;
@@ -8390,8 +9217,8 @@
     }
   }
 
-  /* A laptop: the question is a spread, the page's width (as the mockups have it, 1180px). On the left the head, the
-     pips and the clock over the question's sheet (and its picture); on the right what answers it, level with the
+  /* A laptop: the question is a spread under a single clock and progress line. On the left the question's sheet
+     (and its picture); on the right what answers it, level with the
      sheet, and the answer under it as it comes (run.ts, settle, brings it into sight). The sheet spans the answers'
      row and the answer's, whose row (1fr) takes what the sheet has past the answers: the answer comes right under
      them, never over the question. */
@@ -8411,7 +9238,12 @@
     }
 
     .run-question > .question-top {
+      grid-column: 1 / -1;
       grid-row: 1;
+    }
+
+    .run-question .question-head .kicker {
+      font-size: 1.125rem;
     }
 
     .run-question > .q-leaf {
@@ -8479,6 +9311,21 @@
       padding: 32px 36px 40px;
     }
 
+    .run-question:not(:has(> .picture)) .q-leaf {
+      grid-template-rows: auto minmax(min-content, 1fr);
+      align-items: center;
+    }
+
+    .run-question:not(.answered) .tf-options {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-4);
+    }
+
+    .run-question:not(.answered) .option.tf {
+      --row: 10.75rem;
+      font-size: 1.75rem;
+    }
+
     .run-question .ask {
       font-size: calc(19px + 1.1875rem);
       line-height: 1.15;
@@ -8499,11 +9346,12 @@
 
     #main:has(.run-question) {
       max-width: calc(1180px + 2 * var(--space-6));
+      padding-top: clamp(4px, 50dvh - 21rem, 15dvh);
     }
   }
 
   /* A game on any screen has it to itself: the frame steps aside, the cross before the question is the way out. */
-  .playing .frame:has(~ main .run-question) {
+  .playing .frame:has(~ main :is(.run-question, .get-ready:not(.start-screen))) {
     display: none;
   }
 
@@ -8607,14 +9455,14 @@
   }
 
   /* Nor the row of its ten chapters' glyphs (the issue's contents are under it, „В броя“). */
-  .tight :is(.issue-time, .issue-toc) {
+  .tight :is(.issue-time, .issue-icons) {
     display: none;
   }
 
   /* A short wide screen (a phone on its side, a laptop at 200 % zoom): the cover without its glyphs and its time too,
      so that „Започни“ is in sight under it. */
   @media (orientation: landscape) and (max-height: 30rem) {
-    :is(.issue-time, .issue-toc) {
+    :is(.issue-time, .issue-icons) {
       display: none;
     }
   }
@@ -8665,6 +9513,30 @@
   .tight .question-head {
     flex-wrap: wrap;
     row-gap: var(--space-1);
+  }
+
+  /* At double text size a sticky title would take up half a phone. Keep its name for a reader, and leave the
+     score and the way out in the same short row as the sound and the question number. */
+  .tight .stuck .head-side {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .tight .question-head .game-leave {
+    width: var(--tap);
+    height: var(--tap);
+    margin-right: auto;
+  }
+
+  .tight .stuck .live-score {
+    min-width: 3.375rem;
+  }
+
+  .tight .stuck .question-head {
+    gap: var(--space-1);
   }
 
   /* The head's rows closer, an answer as tall as its words (a finger's room still): the four answers in sight. */
@@ -8743,6 +9615,21 @@
   /* An order's row with its ✓ or ✕ alone at its end (its values are its places): the sign beside the words. */
   .tight .sortable-list > .option:not(:has(.value)) {
     flex-wrap: nowrap;
+  }
+
+  /* At less than fourteen letters across, let each clue take the whole line under its points. */
+  .tighter .clue {
+    flex-direction: column;
+    align-items: start;
+  }
+
+  .tighter .clue .clue-worth {
+    width: auto;
+  }
+
+  .tighter .clue-body {
+    width: 100%;
+    flex: none;
   }
 
   /* A number with large text: the pad is taller than the screen, so what's typed stays in sight under the head while
@@ -8902,6 +9789,128 @@
 /* Hidden is hidden, whatever a component's display (unlayered: it beats the layer). */
 [hidden] {
   display: none;
+}
+
+/* In a system palette a mask loses its ink and an inset shadow disappears. Paint just those symbols
+   and diagrams with the player's system colours. Text, links, photographs and fields stay native. */
+@media (forced-colors: active) {
+  .i:not(.i-today, .i-book, .i-friends),
+  .grip::before,
+  .key.erase::before,
+  .number-out.live .typed::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+
+  .option .sign,
+  .verdict-sign,
+  .trail li,
+  .tile,
+  .mini > i,
+  .split-pips b,
+  .track,
+  .standing-bar,
+  .guess-bar,
+  .guess-swatch,
+  .spread-bars i {
+    forced-color-adjust: none;
+    --ink: CanvasText;
+    --ink-2: CanvasText;
+    --ink-3: CanvasText;
+    --bg: Canvas;
+    --line: Canvas;
+    --line-2: GrayText;
+    --surface-2: Canvas;
+    --tv: CanvasText;
+    --td: CanvasText;
+  }
+
+  .trail li.now {
+    background: Highlight;
+    outline-color: CanvasText;
+  }
+
+  .tile:is(.wrong, .void, .near) {
+    background-color: Canvas;
+    outline-color: CanvasText;
+    --half: CanvasText;
+  }
+
+  .tile:is(.right, .near) {
+    box-shadow: inset 0 0 0 2px CanvasText;
+  }
+
+  .score-near::before {
+    forced-color-adjust: none;
+    color: CanvasText;
+  }
+
+  .track,
+  .standing-bar > span {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  .time-bar,
+  .up-next-fill,
+  .standing-bar > span > i {
+    background: CanvasText;
+  }
+
+  .match-lines line,
+  .ready-arc {
+    forced-color-adjust: none;
+    stroke: CanvasText;
+  }
+
+  .btn.primary,
+  .up-next-go {
+    border: 2px solid ButtonText;
+  }
+
+  .switch {
+    forced-color-adjust: none;
+    background: Canvas;
+    box-shadow: inset 0 0 0 2px CanvasText;
+  }
+
+  .switch-knob {
+    background: CanvasText;
+    box-shadow: none;
+  }
+
+  .switch[aria-checked="true"] {
+    background: CanvasText;
+  }
+
+  .switch[aria-checked="true"] .switch-knob {
+    background: Canvas;
+  }
+
+  .option:is(.chosen, .picked),
+  .segmented [aria-selected="true"],
+  :is(.places, .places-foot) [aria-current="page"] {
+    outline: 2px solid currentColor;
+    outline-offset: -5px;
+  }
+
+  .option:is(.chosen, .picked, .joined) .letter {
+    forced-color-adjust: none;
+    background: ButtonText;
+    color: ButtonFace;
+  }
+
+  .sheet-panel,
+  .leaf,
+  .match-item .letter:not(:empty) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  :is(button, a, input, textarea, summary):focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 /* Less motion, the device's setting: no animation or transition anywhere, the server's own pages too (unlayered: it

@@ -79,9 +79,11 @@ test("while it asks, keys are the ask's: none answers the question behind it, of
   const four = page.locator(".keypad").getByRole("button", { name: "4", exact: true });
   // The pad's keys are disabled until the question opens for an answer: a key focused before that isn't focused at all.
   await expect(four).toBeEnabled();
+  await expect(page.locator(".number-empty")).toBeVisible();
   await four.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".number .typed")).toHaveText("4");
+  await expect(page.locator(".number-empty")).toHaveCount(0);
   await page.keyboard.type("2");
   await expect(page.locator(".number .typed")).toHaveText("42");
   await page.keyboard.press("Escape");

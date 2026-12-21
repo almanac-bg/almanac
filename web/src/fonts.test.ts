@@ -1,6 +1,5 @@
-// The fonts: each family's first file holds all a page of Bulgarian needs, so such a page asks for one file of each
-// family it shows, never two; the second holds the rest, and the style says which is which with the very ranges the
-// files were cut to (fonts/subset.sh).
+// The fonts: Bulgarian and numerals each take one file. Other scripts are loaded only as needed. The ranges
+// in the style are the very ones the files were cut to (fonts/subset.sh).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -25,18 +24,26 @@ function cut(name: string): string {
   return m[1].replace(/\\\n/g, "").replace(/,/g, ", ");
 }
 
-// A face is a family in a style, each with its own two files.
+// A face is a family in a style.
 const faces = [...css.matchAll(/@font-face \{([^}]*)\}/g)].map(([, body = ""]) => ({
   family: `${body.match(/font-family: "([^"]+)"/)?.[1] ?? ""} ${body.match(/font-style: ([a-z]+)/)?.[1] ?? "normal"}`,
   file: body.match(/url\("\.\/fonts\/([a-z-]+)\.woff2"\)/)?.[1] ?? "",
   range: (body.match(/unicode-range:\s*([^;]+);/)?.[1] ?? "").replace(/\s+/g, " ").trim(),
 }));
 
-test("each face is a file for Bulgarian and one for the rest, with the ranges they were cut to", () => {
+test("the text face covers Bulgarian and the rest, the numeral face only its figures and marks", () => {
   const families = new Set(faces.map((f) => f.family));
-  assert.ok(families.size >= 2, "the style has fewer font faces than it did: change this test with it");
+  assert.deepEqual([...families].sort(), ["Sofia Sans Extra Condensed normal", "Sofia Sans normal"]);
   for (const family of families) {
     const files = faces.filter((f) => f.family === family);
+    if (family === "Sofia Sans Extra Condensed normal") {
+      assert.equal(files.length, 1);
+      assert.equal(files[0]?.range, cut("numerals"));
+      const numerals = points(cut("numerals"));
+      for (const c of "0123456789−+- ,./:%…") assert.ok(numerals.has(c.charCodeAt(0)), c);
+      assert.equal(numerals.has("А".charCodeAt(0)), false);
+      continue;
+    }
     assert.equal(files.length, 2, `${family}: ${files.length} files`);
     const [main, rest] = files;
     assert.ok(main && rest);

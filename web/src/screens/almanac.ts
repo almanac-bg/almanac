@@ -10,12 +10,13 @@ import type { Credit, Picture } from "../game/types.ts";
 import { api, lastOf, setIfNew } from "../lib/api.ts";
 import { dayInBulgaria } from "../lib/day.ts";
 import { type Child, h, lifetime, onCleanup, signal, when } from "../lib/dom.ts";
-import { rename, title } from "../lib/router.ts";
+import { entry as pageEntry, rename, title } from "../lib/router.ts";
 import { dateWords, searchWords } from "../lib/words.ts";
 import { chapters, user } from "../state.ts";
 import {
   back,
   chapterName,
+  chip,
   failure,
   formatNumber,
   inkRule,
@@ -91,6 +92,7 @@ export function almanac(): Child {
   title("Алманах");
   // Not a player yet: the book as it starts, its chapters each a way to play one.
   if (!user.peek()) return book({ facts: [], found: 0, ink: {} });
+  if (new URLSearchParams(location.search).has("q")) return facts("");
   // Come back to, the book as it was last shown, at once, and anew in place if it has changed (api.ts, lastOf).
   const page = signal<Page | null>(lastOf<Page>("/api/almanac") ?? null);
   const failed = signal<unknown>(null);
@@ -132,6 +134,14 @@ function book(p: Page): Child {
         " ",
         Object.values(p.ink).some(Boolean) ? "Останалите факти са в сиво." : "Първият във всяка глава ти носи печат.",
       ),
+      p.found >= searchFrom
+        ? h(
+            "a",
+            { class: "book-find", href: "/almanac?q=" },
+            h("span", { class: "i i-search", "aria-hidden": "true" }),
+            "Търси във всички глави",
+          )
+        : null,
     ),
     h(
       "ol",
@@ -176,14 +186,22 @@ function card(id: string, ink: number, r: Rank | undefined): Child {
 export function chapter([id = ""]: string[]): Child {
   // A chapter the book doesn't have: the page that isn't there, not an empty chapter by that name.
   if (!chapterIds().includes(id)) return missing();
-  const name = nameOf(id);
+  return facts(id);
+}
+
+/** One search across all chapters (/almanac?q=…) uses the very same pages, highlights and history as a chapter.
+ * The book's table of contents stays in chapter order. An empty search leads to no combined feed. */
+function facts(id: string): Child {
+  const across = !id;
+  const name = across ? "Търсене в Алманаха" : nameOf(id);
+  const from = pageEntry().from;
   // Come to by a turn of this chapter's pages: the facts stay in sight once they're in.
   let toFacts = turned;
   turned = false;
   title(name);
   const at = new URLSearchParams(location.search);
   // The facts to open at, and mark: the latest of them (the last named) is the highest on its page.
-  let marked = at.getAll("fact");
+  let marked = across ? [] : at.getAll("fact");
   const requested = Number(at.get("page"));
   const page = signal(Number.isSafeInteger(requested) && requested > 0 ? requested - 1 : 0);
   const query = signal(at.get("q") ?? "");
@@ -200,6 +218,21 @@ export function chapter([id = ""]: string[]): Child {
   // The chapter's facts in all, unsearched: the search shows from `searchFrom` of them.
   const total = signal(query.peek().trim() ? 0 : (first.peek()?.found ?? 0));
   let asked = 0;
+  let typing = 0;
+  let field: HTMLInputElement | undefined;
+  let submitted = false;
+  // Enter takes the player to the first match. A slow reply must never take the cursor from someone who
+  // moved elsewhere or kept typing. With no matches the field stays ready for the next word.
+  const readMatch = () => {
+    if (!submitted || !data.peek()) return;
+    submitted = false;
+    if (document.activeElement !== field) return;
+    const match = document.querySelector<HTMLElement>(".chapter-facts .entry");
+    if (!match) return;
+    match.tabIndex = -1;
+    match.focus({ preventScroll: true });
+    match.scrollIntoView({ block: "nearest" });
+  };
   // The chapter gone, a page still on its way does nothing: renamed, the entry of the screen after would take its
   // address.
   const life = lifetime();
@@ -214,14 +247,23 @@ export function chapter([id = ""]: string[]): Child {
       },
       () => {},
     );
-  /** The address as the chapter shows now: its page and its search, so that back to it opens it as it was. */
-  const named = () => {
+  /** Back to the chapter or the search opens the page as it was. */
+  const pageHref = (to: number) => {
     const shown = new URLSearchParams();
-    if (page.peek()) shown.set("page", String(page.peek() + 1));
-    if (query.peek().trim()) shown.set("q", query.peek().trim());
-    rename(`/almanac/${id}${shown.toString() ? `?${shown}` : ""}`);
+    if (to) shown.set("page", String(to + 1));
+    if (across || query.peek().trim()) shown.set("q", query.peek().trim());
+    const path = across ? "/almanac" : `/almanac/${id}`;
+    return shown.toString() ? `${path}?${shown}` : path;
   };
+  const named = () => rename(pageHref(page.peek()));
   const load = () => {
+    clearTimeout(typing);
+    typing = 0;
+    if (across && !query.peek().trim()) {
+      page.set(0);
+      named();
+      return;
+    }
     const q = new URLSearchParams({ chapter: id, page: String(page.peek()) });
     if (query.peek().trim()) q.set("q", query.peek().trim());
     // Opened at facts: the page that holds the latest of them, whichever it is (play.AlmanacQuery.Fact).
@@ -247,18 +289,27 @@ export function chapter([id = ""]: string[]): Child {
           void loadFirst();
         }
         setIfNew(data, p);
+        readMatch();
         if (p.ranks) setIfNew(first, p);
         if (!q.has("q")) total.set(p.found);
-        if (toFacts) requestAnimationFrame(() => document.querySelector(".chapter-facts")?.scrollIntoView());
+        if (toFacts)
+          requestAnimationFrame(() => {
+            if (!life.aborted) document.querySelector(".chapter-facts")?.scrollIntoView();
+          });
         toFacts = false;
         // The facts asked for, once they're drawn: marked, the first of them in sight.
         if (mark.length)
           requestAnimationFrame(() => {
+            if (life.aborted || n !== asked) return;
             const lit = [...document.querySelectorAll<HTMLElement>(".entry[data-fact]")].filter((e) =>
               mark.includes(e.dataset.fact ?? ""),
             );
             for (const e of lit) e.classList.add("lit");
-            lit[0]?.scrollIntoView({ block: "center" });
+            const first = lit[0];
+            if (!first) return;
+            first.tabIndex = -1;
+            first.focus({ preventScroll: true });
+            first.scrollIntoView({ block: "center" });
           });
       },
       (err) => {
@@ -269,13 +320,13 @@ export function chapter([id = ""]: string[]): Child {
   };
   if (user.peek()) {
     // The first page has the chapter's rank: asked for once, apart, when the chapter opens on another page.
-    if (page.peek() || query.peek()) void loadFirst();
+    if (!across && (page.peek() || query.peek())) void loadFirst();
     load();
   }
-  let typing = 0;
   onCleanup(() => clearTimeout(typing));
   const search = (text: string) => {
     clearTimeout(typing);
+    submitted = false;
     // Invalidate immediately, even while typing. The same set of facts may need different highlights.
     asked++;
     data.set(null);
@@ -285,15 +336,7 @@ export function chapter([id = ""]: string[]): Child {
     if (text.trim()) typing = window.setTimeout(load, 300);
     else load();
   };
-  // Each page of the chapter is an entry of the history: back from page 3 comes to page 2, not out of the chapter.
-  const pageHref = (to: number) => {
-    const shown = new URLSearchParams();
-    if (to) shown.set("page", String(to + 1));
-    if (query.peek().trim()) shown.set("q", query.peek().trim());
-    return `/almanac/${id}${shown.toString() ? `?${shown}` : ""}`;
-  };
   const index = chapterIds().indexOf(id);
-  let field: HTMLInputElement | undefined;
   const finder = user.peek()
     ? h(
         "div",
@@ -301,20 +344,31 @@ export function chapter([id = ""]: string[]): Child {
         h("span", { class: "i i-search", "aria-hidden": "true" }),
         h("input", {
           type: "search",
-          "aria-label": "Търси във фактите",
-          placeholder: "Търси факт",
+          "aria-label": across ? "Търси във всички глави" : "Търси във фактите",
+          placeholder: across ? "Дума или израз" : "Търси факт",
           maxlength: 60,
           autocomplete: "off",
           enterkeyhint: "search",
           ref: (el) => {
             field = el as HTMLInputElement;
+            if (across && !query.peek()) queueMicrotask(() => field?.focus({ preventScroll: true }));
           },
           value: query,
           oninput: (e: Event) => search((e.target as HTMLInputElement).value),
+          onblur: () => {
+            submitted = false;
+          },
           onkeydown: (e: KeyboardEvent) => {
-            if (e.key !== "Escape" || !query.peek()) return;
-            e.preventDefault();
-            search("");
+            if (e.isComposing || e.repeat) return;
+            if (e.key === "Escape" && query.peek()) {
+              e.preventDefault();
+              search("");
+            } else if (e.key === "Enter" && query.peek().trim()) {
+              e.preventDefault();
+              submitted = true;
+              if (typing || failed.peek()) load();
+              else readMatch();
+            }
           },
         }),
         () =>
@@ -336,67 +390,74 @@ export function chapter([id = ""]: string[]): Child {
     : null;
   return h(
     "section",
-    { class: `screen chapter spread ch-${id}` },
-    h(
-      "div",
-      { class: "chapter-side page-1" },
-      back("/almanac", "Алманах"),
-      leaf(
-        id,
-        [
-          h(
-            "header",
-            { class: "chapter-head" },
-            sticker(id),
-            h(
-              "div",
-              { class: "chapter-title" },
-              h("p", { class: "kicker" }, `Глава ${index + 1}`),
-              h("h1", null, name),
-            ),
+    { class: across ? "screen book-search" : `screen chapter spread ch-${id}` },
+    across
+      ? h("div", { class: "intro" }, back("/almanac", "Алманах"), h("h1", null, name), finder)
+      : h(
+          "div",
+          { class: "chapter-side page-1" },
+          from?.startsWith("/almanac?") ? back(from, "Към търсенето") : back("/almanac", "Алманах"),
+          leaf(
+            id,
+            [
+              h(
+                "header",
+                { class: "chapter-head" },
+                sticker(id),
+                h(
+                  "div",
+                  { class: "chapter-title" },
+                  h("p", { class: "kicker" }, `Глава ${index + 1}`),
+                  h("h1", null, name),
+                ),
+              ),
+              // Nothing of where it stands until its numbers have come: drawn before them, it said „no ink yet“ for a moment,
+              // right after a day's „+1 с мастило“ led here.
+              () => {
+                const f = first();
+                return f || !user.peek()
+                  ? stand(
+                      id,
+                      f?.ranks?.find((r) => r.chapter === id),
+                      f?.ink[id] ?? 0,
+                    )
+                  : null;
+              },
+            ],
+            "chapter-leaf",
           ),
-          // Nothing of where it stands until its numbers have come: drawn before them, it said „no ink yet“ for a moment,
-          // right after a day's „+1 с мастило“ led here.
-          () => {
-            const f = first();
-            return f || !user.peek()
-              ? stand(
-                  id,
-                  f?.ranks?.find((r) => r.chapter === id),
-                  f?.ink[id] ?? 0,
-                )
-              : null;
-          },
-        ],
-        "chapter-leaf",
-      ),
-      h("div", { class: "chapter-play" }, h("a", { class: "btn primary", href: `/play/${id}` }, "Играй 10 въпроса")),
-    ),
+          h(
+            "div",
+            { class: "chapter-play" },
+            h("a", { class: "btn primary", href: `/play/${id}` }, "Играй 10 въпроса"),
+          ),
+        ),
     h(
       "section",
       { class: "sect chapter-facts page-2" },
-      h("div", { class: "sect-head" }, h("h2", null, "Фактите"), () => {
-        const p = data();
-        // A count at zero is hidden; one fact has no order to name.
-        return p && (p.found > 0 || query().trim())
-          ? h(
-              "span",
-              { class: "sect-note", role: "status" },
-              query().trim()
-                ? `намерени: ${formatNumber(p.found)}`
-                : p.found === 1
-                  ? "1\u00a0факт"
-                  : `${formatNumber(p.found)}\u00a0факта, най-новите първи`,
-            )
-          : null;
-      }),
+      h(
+        "div",
+        { class: "sect-head" },
+        h("h2", null, across ? "Намерени факти" : "Фактите"),
+        // Keep the live region mounted between searches, even when a count disappears while typing.
+        h("span", { class: "sect-note", role: "status", "aria-atomic": "true" }, () => {
+          const p = data();
+          if (!p || (across && !query().trim())) return null;
+          if (across) return [h("span", { class: "sr" }, "Намерени факти "), formatNumber(p.found)];
+          if (query().trim()) return `намерени: ${formatNumber(p.found)}`;
+          if (!p.found) return null;
+          return p.found === 1 ? "1\u00a0факт" : `${formatNumber(p.found)}\u00a0факта, най-новите първи`;
+        }),
+      ),
       // The search, once the chapter has facts enough to look through (or comes searched).
       when(
-        () => total() >= searchFrom || query().trim(),
+        () => !across && (total() >= searchFrom || query().trim()),
         () => finder,
       ),
       (): Child => {
         if (!user()) return h("p", { class: "entries-none" }, "Започни да играеш и тук ще видиш първите си факти.");
+        if (across && !query().trim())
+          return h("p", { class: "entries-none" }, "Напиши дума от въпрос, отговор или факт.");
         const p = data();
         if (!p) return failed() ? failure(failed(), load, null) : loading();
         if (!p.facts.length)
@@ -413,7 +474,7 @@ export function chapter([id = ""]: string[]): Child {
           h(
             "ol",
             { class: "entries" },
-            p.facts.map((f) => entry(f, find)),
+            p.facts.map((f) => entry(f, find, across)),
           ),
           pager(page(), Math.ceil(p.found / perPage), pageHref),
         ];
@@ -459,7 +520,7 @@ const entryPicSizes = "(min-width: 56.25rem) 112px, 88px";
  * outlined thin, lighter). A picture question's picture beside the question and headword (a tap shows it large:
  * showPicture), its credit at the foot. What
  * a search found (`find`) is marked. */
-function entry(f: Learned, find: string[]): Child {
+function entry(f: Learned, find: string[], across: boolean): Child {
   const im = f.image;
   const head = [
     h(
@@ -489,6 +550,14 @@ function entry(f: Learned, find: string[]): Child {
   return h(
     "li",
     { class: `entry ${f.ink ? "ink" : "met"}${im ? " pictured" : ""} ch-${f.chapter}`, "data-fact": f.id },
+    across
+      ? h(
+          "a",
+          { class: "entry-chapter", href: `/almanac/${f.chapter}?fact=${encodeURIComponent(f.id)}` },
+          chip(f.chapter),
+          h("span", { class: "i i-right", "aria-hidden": "true" }),
+        )
+      : null,
     im
       ? h(
           "button",

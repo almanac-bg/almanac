@@ -1,5 +1,84 @@
-import { befriend, linkedNames, own, playedBefore, playedFair, playRun, readText, startDay } from "./play.ts";
+import {
+  befriend,
+  dayAs,
+  givenUp,
+  linkedNames,
+  own,
+  playedBefore,
+  playedFair,
+  playRun,
+  readText,
+  startDay,
+} from "./play.ts";
 import { expect, type Locator, test } from "./test.ts";
+
+test("a direct invitation shares only my tag and the game, and works without a share sheet or a clipboard", async ({
+  page,
+}) => {
+  const me = await (await page.request.post("/api/guest", { data: {} })).json();
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", {
+      value: () => Promise.reject(new DOMException("Dismissed", "AbortError")),
+      configurable: true,
+    });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (s: string) => sessionStorage.setItem("copied", s) },
+    });
+  });
+  const requests: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() === "POST" && req.url().endsWith("/api/friends/requests")) requests.push(req.url());
+  });
+  await page.goto("/friends");
+  const share = page.getByRole("button", { name: "Сподели покана" });
+  await share.click();
+  const copied = () => page.evaluate(() => sessionStorage.getItem("copied"));
+  expect(await copied()).toBeNull(); // closing the sheet left the clipboard alone
+  await page.evaluate(() => Object.defineProperty(navigator, "share", { value: undefined }));
+  await page.locator(".add-friend input").fill("elsewhere@example.com");
+  await share.click();
+  await expect(page.getByRole("status").filter({ hasText: "Поканата е копирана." })).toBeVisible();
+  const text = await copied();
+  expect(text).toContain(`@${me.user.tag}\n${new URL(page.url()).origin}/`);
+  expect(text).not.toContain("elsewhere");
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  await share.click();
+  const manual = page.getByRole("textbox", { name: /Копирай поканата/ });
+  await expect(manual).toHaveValue(text ?? "");
+  await expect(manual).not.toBeEditable();
+  await expect(page.locator(".add-friend input")).toHaveValue("elsewhere@example.com");
+  expect(requests).toEqual([]);
+});
+
+test("a late friend's result neither holds up a review nor moves the question opened from a tile", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.request.post("/api/guest", { data: {} });
+  const run = await (await page.request.post("/api/day", { data: {} })).json();
+  await givenUp(page, run.id);
+  await dayAs(page, (day) => {
+    day.befriended = true;
+  });
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route("**/api/runs/*/friends", async (route) => {
+    await held;
+    await route.fulfill({ json: { friends: [{ name: "Фен", avatar: "fox", marks: "1".repeat(10) }] } });
+  });
+  await page.goto("/");
+  await page.locator(".result-score .tiles .tile").nth(5).click();
+  const question = page.locator(".reviewed").nth(5);
+  const top = () => question.evaluate((el) => el.getBoundingClientRect().top);
+  await expect(question.locator(".ask")).toBeFocused();
+  await expect(question.locator(".friends-on")).toHaveCount(0);
+  const position = await top();
+  release();
+  await expect(question.locator(".friends-on")).toContainText("Фен");
+  await expect(question.locator(".ask")).toBeFocused();
+  expect(Math.abs((await top()) - position)).toBeLessThanOrEqual(1);
+});
 
 test("friends on the day: who has played it, and how each went", async ({ browser }) => {
   test.setTimeout(240_000);
@@ -144,7 +223,7 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   // one first: a request is a player's.
   await b.goto("/friends");
   await b.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
-  await expect(b.getByText(/^Още нямаш приятели тук\. Покани приятел на дуел/)).toBeVisible();
+  await expect(b.getByRole("heading", { name: "Десет въпроса за двама" })).toBeVisible();
   // The field's hint is whole at every width: the button goes under the field before the hint is cut.
   const field = b.getByLabel("Потребителско име или имейл на приятел");
   for (const width of [320, 390, 430, 1366]) {
@@ -192,7 +271,7 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
     w.sent = [];
     navigator.share = async (d?: ShareData) => void w.sent.push(d?.text ?? "");
   });
-  await b.getByRole("button", { name: "Сподели", exact: true }).click();
+  await b.getByRole("button", { name: "Сподели покана" }).click();
   await expect
     .poll(() => b.evaluate(() => (window as unknown as { sent: string[] }).sent))
     .toEqual([
@@ -207,7 +286,7 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await expect(b.locator(".waiting")).not.toContainText("not-a-player@example.com");
   // What was said of the request goes with it: it no longer holds.
   await expect(b.locator(".add-friend")).not.toContainText("Писмо не пращаме.");
-  await expect(b.locator(".add-friend").getByRole("button", { name: "Сподели" })).toHaveCount(0);
+  await expect(b.getByRole("button", { name: "Сподели покана" })).toHaveCount(1);
   // Adding and the requests sent each a section, headed as every section of the page is.
   await expect(b.locator(".sect-head h2")).toContainText(["Добави приятел", "Изпратени покани (1)"]);
   // Its name a link as every player's name is: one rule for all of them, never underlined only in part.
@@ -306,7 +385,7 @@ test("a request turned down, a friend removed", async ({ browser }) => {
   await a.getByRole("dialog").getByRole("button", { name: "Премахни" }).click();
   await expect(a.locator(".friend")).toHaveCount(0);
   await b.reload();
-  await expect(b.getByText(/^Още нямаш приятели тук\. Покани приятел на дуел/)).toBeVisible();
+  await expect(b.getByRole("heading", { name: "Десет въпроса за двама" })).toBeVisible();
 });
 
 test("a friend just accepted is on the day's board at once", async ({ browser }) => {

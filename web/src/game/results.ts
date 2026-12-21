@@ -11,10 +11,27 @@ import { play } from "../lib/sound.ts";
 import { pointsWords } from "../lib/words.ts";
 import { avatar, chapterName, chip, fact, failure, type Look, leaf, loading, sheet, tiles, who } from "../ui.ts";
 import { type FriendDay, fewFriends, friendsLine, groupWords, markAt, shortName } from "./knew.ts";
-import { answered, crowdLine, picture } from "./questions.ts";
+import { practice } from "./practice.ts";
+import { answered, crowdLine, picture, spokenAnswer } from "./questions.ts";
+import { recalled } from "./recall.ts";
 import { report } from "./report.ts";
 import { trail } from "./run.ts";
 import type { Answer, Reviewed, Score, State, TheirMark, View } from "./types.ts";
+
+/** Share one request among the result and its dialogs. A failed request can be retried, and a return visit
+ * gets fresh answers (a question may have been corrected in the meantime). */
+export function reviewFor(run: number): () => Promise<Reviewed[]> {
+  let asked: Promise<Reviewed[]> | undefined;
+  return () => {
+    if (!asked) {
+      asked = api<{ questions: Reviewed[] }>("GET", `/api/runs/${run}/review`).then((r) => r.questions);
+      asked.catch(() => {
+        asked = undefined;
+      });
+    }
+    return asked;
+  };
+}
 
 /** A finished run: the score as the screen's big number (its points), a line about it (the place), and the
  * marks; right under it what to do next (`next`: the gold action, then „Прегледай въпросите“ and the others, as
@@ -30,15 +47,7 @@ export function summary(
   moment = true,
   chapter = "",
 ): Child {
-  let asked: Promise<Reviewed[]> | null = null;
-  const load = () => {
-    asked ??= api<{ questions: Reviewed[] }>("GET", `/api/runs/${s.id}/review`).then((r) => r.questions);
-    // One that failed is asked again when the dialog next opens.
-    asked.catch(() => {
-      asked = null;
-    });
-    return asked;
-  };
+  const load = reviewFor(s.id);
   const of = `${chapter ? `${chapterName(chapter)} · ` : ""}${pointsWords(s.points)}`;
   const open = (at?: number) => reviewSheet({ load, of, at });
   const button = h(
@@ -89,6 +98,7 @@ export function scoreCard(s: State, line: Child) {
         h("span", { class: "score-of" }, h("span", { class: "num-word" }, pointsNoun(s.points))),
       ),
     ),
+    scoreCount(s),
     line,
     trail(s.trail, s.total),
   );
@@ -109,6 +119,7 @@ export function chapterCard(s: State, chapter: string, open?: (at: number) => vo
         h("b", { class: "score-n" }, String(s.points)),
         h("span", { class: "score-of" }, pointsNoun(s.points)),
       ),
+      scoreCount(s),
       tiles(
         s.trail,
         Array.from({ length: s.total }, () => chapter),
@@ -122,7 +133,20 @@ export function chapterCard(s: State, chapter: string, open?: (at: number) => vo
 }
 
 /** How many questions a game is of: all but those that count for nobody (Mark.void). */
-const outOf = (s: State) => s.total - (s.void ?? 0);
+export const outOf = (s: State) => s.total - (s.void ?? 0);
+
+/** Points alone don't say how many were right. A near answer earns points of its own. */
+export function scoreCount(s: State): Child {
+  const of = outOf(s);
+  if (!of || s.rights === of) return null; // the seal already says „Всички верни“
+  const near = s.trail.filter((m) => !m.void && m.close).length;
+  return h(
+    "p",
+    { class: "score-count" },
+    h("span", null, "Верни отговори ", h("b", null, `${s.rights} от ${of}`)),
+    near ? h("span", { class: "score-near" }, "Близо ", h("b", null, String(near))) : null,
+  );
+}
 
 /** The word beside a score's numeral: „точки“, „точка“ for one. */
 export const pointsNoun = (n: number) => (n === 1 ? "точка" : "точки");
@@ -134,26 +158,18 @@ const worthWord = (word: string, kind: Verdict, points?: number) =>
 /** What the game's feel (feel.ts) needs of the app, as it is now. */
 export const hands = () => ({ calm: calm.peek(), play, format: (n: number) => String(n) });
 
-/** Each game's result moment, while it plays: what waits for it to land. */
-const moments = new Map<number, Promise<void>>();
-
-/** When a game's result has landed: at once if it had no moment. */
-export const landed = (run: number): Promise<void> => moments.get(run) ?? Promise.resolve();
-
 /** A game's result as a moment as it ends (feel.ts: the pips, the score, the motif), once: never again on its way
  * back to the screen; the day's pips a little slower. */
 export function land(hero: HTMLElement, run: number, perfect: boolean, day: boolean): void {
-  const key = `almanac.landed.${run}`;
+  const key = "almanac.landed";
   try {
-    if (sessionStorage.getItem(key)) return;
-    sessionStorage.setItem(key, "1");
+    const seen: number[] = JSON.parse(sessionStorage.getItem(key) ?? "[]");
+    if (seen.includes(run)) return;
+    sessionStorage.setItem(key, JSON.stringify([...seen, run].slice(-40)));
   } catch {
     // no storage: the moment plays, as it would the first time
   }
-  moments.set(
-    run,
-    new Promise((done) => requestAnimationFrame(() => feel.result(hero, perfect, hands(), day ? 85 : 60).then(done))),
-  );
+  requestAnimationFrame(() => feel.result(hero, perfect, hands(), day ? 85 : 60));
 }
 
 /** Ten of ten, the result's one big moment besides a rank risen: the game's mark drawn large beside the score (feel.ts
@@ -204,26 +220,41 @@ export interface ReviewOf {
 /** A game's questions gone over, the one dialog for every game (the day's issue, a chapter's game, a duel), on the
  * game's sheet over the page: „Въпросите“ and „Затвори“ at its head, which stays as the list scrolls under it, whose
  * they are under it, then each question with its answers (the player's and the right one; in a duel how it went for
- * the other side too) and its fact (reviewed). Opened at a question (`at`), that one is at the top and tinted in its
+ * the other side too) and its fact (reviewed). Opened at a question (`at`), that one is at the top and marked in its
  * chapter's colour for a moment (app.css, .lit). Esc, „Затвори“ or a tap beside it puts it away. */
 export function reviewSheet(o: ReviewOf): void {
   const all = signal<Reviewed[] | null>(null);
-  let friends: FriendDay[] = [];
+  const friends = signal<FriendDay[]>([]);
   const error = signal<unknown>(null);
   const box = sheet({ class: "review-sheet", title: "Въпросите" }, () => [
     h("p", { class: "muted review-of" }, o.of),
     () => {
       const list = all();
-      if (list) return reviewed(list, o.versus, friends);
+      if (list) return [practice(list), reviewed(list, o.versus, o.friends ? friends : undefined)];
       return error() ? failure(error(), load, null) : loading();
     },
   ]);
-  // The friends with the questions, drawn once (nothing moves under the player's eye); questions without them if they
-  // didn't come.
+  // The questions may already be here. A friend's results must never hold them up or rebuild the cards.
+  // If the player has scrolled (or opened at a tile), keep the first part in sight exactly where it was.
+  o.friends?.().then(
+    (theirs) => {
+      if (!box.open || !theirs.length) return;
+      const panel = box.querySelector(".sheet-panel");
+      if (!panel?.scrollTop) return friends.set(theirs);
+      const top = box.querySelector(".sheet-head")?.getBoundingClientRect().bottom ?? 0;
+      const anchor = [...panel.querySelectorAll(".reviewed > :not(.sr)")].find(
+        (el) => el.getBoundingClientRect().bottom > top,
+      );
+      const before = anchor?.getBoundingClientRect().top ?? 0;
+      friends.set(theirs);
+      if (anchor) panel.scrollTop += Math.round(anchor.getBoundingClientRect().top - before);
+    },
+    () => {},
+  );
   function load() {
     error.set(null);
-    Promise.all([o.load(), o.friends?.().catch(() => []) ?? []]).then(([list, theirs]) => {
-      friends = theirs;
+    o.load().then((list) => {
+      if (!box.open) return;
       all.set(list);
       if (o.at === undefined) return;
       // Once the list is drawn: the question asked for right under the head, and marked. The list alone is moved
@@ -231,9 +262,10 @@ export function reviewSheet(o: ReviewOf): void {
       requestAnimationFrame(() => {
         const q = box.querySelector<HTMLElement>(`[data-n="${o.at}"]`);
         const [panel, head] = [box.querySelector(".sheet-panel"), box.querySelector(".sheet-head")];
-        if (!q || !panel || !head) return;
+        if (!box.open || !q || !panel || !head) return;
         panel.scrollTop += q.getBoundingClientRect().top - head.getBoundingClientRect().bottom - 8;
         q.classList.add("lit");
+        q.querySelector<HTMLElement>(".ask")?.focus({ preventScroll: true });
       });
     }, error.set);
   }
@@ -267,7 +299,7 @@ type Verdict = keyof typeof verdicts;
  * player's own answer (`given`); a friend's right number is „Вярно“, true either way. */
 export function verdictWord(kind: Verdict, view: View, given?: Answer | null, value?: number): string {
   if (kind !== "right" || view.type !== "number") return verdicts[kind][1];
-  const exact = !!given && "value" in given && Math.abs(given.value - (value ?? Number.NaN)) <= view.step / 2 + 1e-9;
+  const exact = recalled(view, { value }, given ?? null);
   return exact ? verdicts.right[1] : "Вярно";
 }
 
@@ -288,7 +320,7 @@ function side(name: string, look: string | undefined, kind: Verdict, word: strin
  * as they were given with the right one, how others answered, the fact behind it, and a word about the question if
  * something's wrong with it. A duel's (`versus`): how it went for the two side by side under the question, in place of
  * the one word. */
-function reviewed(all: Reviewed[], versus?: Versus, friends: FriendDay[] = []): Child {
+function reviewed(all: Reviewed[], versus?: Versus, friends?: () => FriendDay[]): Child {
   return h(
     "section",
     { class: "review" },
@@ -321,7 +353,10 @@ function reviewed(all: Reviewed[], versus?: Versus, friends: FriendDay[] = []): 
                 word,
               ),
         ),
-        h("h3", { class: "ask" }, it.view.text),
+        h("h3", { class: "ask", tabindex: -1 }, it.view.text),
+        it.view.type === "choice" || it.view.type === "clues"
+          ? h("p", { class: "sr" }, spokenAnswer(it.view, it.reveal))
+          : null,
         versus
           ? h(
               "p",
@@ -340,7 +375,7 @@ function reviewed(all: Reviewed[], versus?: Versus, friends: FriendDay[] = []): 
         picture(it.view),
         answered(it.view, it.reveal, it.given, it.right ? "right" : it.close ? "partial" : "wrong"),
         crowdLine(it.view.type, it.reveal.crowd, it.right),
-        friendsOn(friends, it.n, it.view),
+        friends ? () => friendsOn(friends(), it.n, it.view) : null,
         note,
         report(it.reveal.id),
       );

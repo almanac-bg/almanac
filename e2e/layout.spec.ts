@@ -957,9 +957,8 @@ async function rightSaid(page: Page, q: Q): Promise<void> {
     .toHaveText(`Вярно е: ${q.answer}.`);
 }
 
-/** The browser's own text size (its setting, not the page's): in Chromium the font size it starts every page at,
- * which also sizes the rem of a media query, as a phone's large text does (#530); elsewhere the page's root, as
- * textAt (twice the text is the loop's above). */
+/** In Chromium the browser's default also sizes the rem of a media query, as a phone's large text does (#530).
+ * In the other browsers we can change the page's root. */
 async function browserTextAt(page: Page, px: number): Promise<void> {
   if (page.context().browser()?.browserType().name() !== "chromium") return textAt(page, (px / 16) * 100);
   const cdp = await page.context().newCDPSession(page);
@@ -967,26 +966,52 @@ async function browserTextAt(page: Page, px: number): Promise<void> {
   await cdp.send("Page.setFontSizes", { fontSizes: { standard: px, fixed: px } });
 }
 
-test.describe("every kind of question at a phone's own large text, 24 and 32px, on a 320px phone", () => {
-  test.use({ viewport: { width: 320, height: 640 } });
+test.describe("every kind of question at 24 and 32px on a 320px phone", () => {
+  test.use({ viewport: { width: 320, height: 640 }, bypassCSP: true }); // textAt's test stylesheet
 
   for (const px of [24, 32])
     test(`at ${px}px: its head, its answer's panel and „Напред“ on the screen, nothing sideways`, async ({
       page,
       browserName,
     }) => {
-      test.skip(browserName !== "chromium" && px === 32, "the page's twice the text, the loop's above");
       test.setTimeout(150_000);
-      await browserTextAt(page, px);
+      // The loop above already opens the page at twice the text. Without the browser setting, enlarge it here
+      // while the player is reading each question: the picture, heading and rows have already been measured.
+      const grow = browserName !== "chromium" && px === 32;
+      if (!grow) await browserTextAt(page, px);
       await aCrowd(page);
       const each = async (where: string) => {
         await expect(page.locator("article.question .answering")).toBeVisible({ timeout: 10_000 });
+        if (grow) {
+          await settled(page);
+          await textIs(page, 100);
+          await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%"));
+        }
+        await textIs(page, (px / 16) * 100);
+        await expect(page.locator("html")).toHaveClass(/\btight\b/);
         await settled(page);
-        expect([...(await crowded(page)), ...(await sideways(page))], `${where}, asked`).toEqual([]);
+        expect(
+          [...(await crowded(page)), ...(await sideways(page)), ...(await askedFits(page, true))],
+          `${where}, asked`,
+        ).toEqual([]);
+        if (grow) {
+          // A picture fitted at the old text size can leave answers below the fold. A scroll is only needed
+          // once it's down to its 120px minimum.
+          const spare = await page.evaluate(() => {
+            const pic = document.querySelector("article.question > .picture");
+            if (!pic || document.documentElement.scrollHeight <= innerHeight + 1) return 0;
+            return pic.getBoundingClientRect().height - 120;
+          });
+          expect(spare, `${where}, picture at twice the text`).toBeLessThanOrEqual(1);
+        }
         await answerAnyhow(page);
         await expect(page.locator(".after .up-next-go")).toBeVisible({ timeout: 40_000 });
         await settled(page);
         expect([...(await crowded(page)), ...(await sideways(page))], `${where}, answered`).toEqual([]);
+        if (grow) {
+          await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+          await expect(page.locator("html")).not.toHaveClass(/\btight\b/);
+        }
       };
       // The day's first question: its head has the issue and the clock.
       await page.goto("/");
@@ -1085,8 +1110,7 @@ test.describe("a number's pad on a 375 × 812 phone", () => {
 });
 
 test.describe("turned", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-  test.skip(({ browserName }) => browserName === "firefox", "a computer's Firefox has no touch screen");
+  test.use({ viewport: { width: 390, height: 844 } });
 
   test("a phone turned mid-question has the head small on its side, and its size back upright", async ({ page }) => {
     await page.goto("/");
@@ -1134,6 +1158,11 @@ for (const viewport of [
       await page.getByRole("button", { name: "Веднага" }).click();
       const clues = page.locator("article.question .clue");
       await expect(clues).toHaveCount(3);
+      await expect(clues.locator(".clue-unit")).toHaveText(["т.", "т.", "т."]);
+      await expect(clues.locator(".clue-worth .sr")).toHaveText(["точки", "точки", "точки"]);
+      if (viewport.width === 320) {
+        await expect(page.locator("article.question .choices").first()).toBeInViewport({ ratio: 1 });
+      }
       await expect(clues.nth(1)).toHaveClass(/later/);
       await expect(clues.nth(1)).toContainText(/след \d+\sс/);
       const boxes = () =>
@@ -1146,6 +1175,7 @@ for (const viewport of [
       const before = await boxes();
       await expect(clues.nth(1)).not.toHaveClass(/later/, { timeout: 15_000 });
       await expect(clues.nth(1)).toContainText(q.clues?.[1] ?? "");
+      await expect(page.locator('.sr[role="status"]').filter({ hasText: "Подсказка 2 за 50 точки." })).toHaveCount(1);
       expect(await boxes()).toEqual(before);
     });
   });

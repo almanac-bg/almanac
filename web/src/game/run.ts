@@ -11,13 +11,13 @@
 // A question given up by leaving shows its answer and fact once the run comes back, on this device, before the
 // next one: what the player missed, without points.
 
-import { sticker } from "../art/picture.ts";
+import { statementCards, sticker } from "../art/picture.ts";
 import { type ApiError, api, tries } from "../lib/api.ts";
 import { append, type Child, computed, effect, h, listen, onCleanup, type Signal, signal, slot } from "../lib/dom.ts";
-import { calm, tickOn } from "../lib/prefs.ts";
+import { autoNext, calm, onResize, tickOn } from "../lib/prefs.ts";
 import { beforeLeaving, hold, release } from "../lib/router.ts";
 import { play, playAnswer, playCount } from "../lib/sound.ts";
-import { issueOf } from "../lib/words.ts";
+import { issueOf, pointsWords } from "../lib/words.ts";
 import { playingWhile } from "../state.ts";
 import {
   chapterName,
@@ -26,6 +26,7 @@ import {
   failure,
   filed,
   glyph,
+  inSight,
   leaf,
   loading,
   pictureCredit,
@@ -34,6 +35,7 @@ import {
   verdictSays,
 } from "../ui.ts";
 import { answering, countdown, liveRegion, type Say, spokenVerdict } from "./answering.ts";
+import { controlIcon, soundButton } from "./controls.ts";
 import {
   answered,
   answerWords,
@@ -264,11 +266,15 @@ function givenUp(g: GivenUp, total: number, on: () => void): Child {
 export function getReady(what: string, start: () => void, cancel: () => void): Child {
   const seconds = 3;
   const left = signal(seconds);
+  const clock = readyClock(seconds * 1000, left);
   let gone = false;
+  let tick = 0;
+  let remaining = 1000;
+  let due = 0;
   const leave = (fn: () => void) => {
     if (gone) return;
     gone = true;
-    clearInterval(tick);
+    clearTimeout(tick);
     fn();
   };
   const begin = () =>
@@ -276,14 +282,38 @@ export function getReady(what: string, start: () => void, cancel: () => void): C
       play("go");
       start();
     });
-  const tick = setInterval(() => {
+  // Only the count *before* a game can wait. A question already dealt keeps the server's deadline.
+  const step = () => {
+    if (gone || document.hidden) return;
     left.update((n) => n - 1);
     if (left.peek() <= 0) begin();
-    else playCount(left.peek());
-  }, 1000);
+    else {
+      playCount(left.peek());
+      remaining = 1000;
+      schedule();
+    }
+  };
+  const schedule = () => {
+    due = performance.now() + remaining;
+    tick = window.setTimeout(step, remaining);
+  };
+  const visibility = () => {
+    clock.classList.toggle("waiting", document.hidden);
+    if (document.hidden) {
+      if (tick) remaining = Math.max(0, due - performance.now());
+      clearTimeout(tick);
+      tick = 0;
+    } else if (!gone && !tick) schedule();
+  };
   playingWhile();
-  onCleanup(() => clearInterval(tick));
-  playCount(seconds);
+  document.addEventListener("visibilitychange", visibility);
+  onCleanup(() => {
+    gone = true;
+    clearTimeout(tick);
+    document.removeEventListener("visibilitychange", visibility);
+  });
+  visibility();
+  if (!document.hidden) playCount(seconds);
   listen(document, "keydown", (e) => {
     if (e.key === "Escape") leave(cancel);
     // Enter starts, unless it's pressing a button of its own.
@@ -294,7 +324,8 @@ export function getReady(what: string, start: () => void, cancel: () => void): C
     "div",
     { class: "screen get-ready" },
     h("div", { class: "intro" }, h("p", { class: "kicker" }, what), h("h1", null, "Приготви се")),
-    readyClock(seconds * 1000, left),
+    clock,
+    soundButton(),
     h(
       "div",
       { class: "actions" },
@@ -359,7 +390,7 @@ export function leftLine(at: number, total: number, leftMs = 0): Child {
 /** The seconds before a start, big, in a ring that runs out with them (in CSS, over the same time, like a question's
  * time bar): before a run. `ms` is the time to the start, `left` the whole seconds
  * still to go. */
-export function readyClock(ms: number, left: () => number): Child {
+function readyClock(ms: number, left: () => number): HTMLElement {
   const ring = svg("svg", { class: "ready-ring", viewBox: "0 0 120 120", "aria-hidden": "true" });
   const circle = (cls: string) => svg("circle", { class: cls, cx: 60, cy: 60, r: 52, pathLength: 100 });
   ring.append(circle("ready-track"), circle("ready-arc"));
@@ -368,7 +399,7 @@ export function readyClock(ms: number, left: () => number): Child {
     "div",
     { class: "ready-clock", role: "timer", "aria-label": () => `Започва след ${Math.max(1, left())} с` },
     ring,
-    h("b", { class: "ready-n" }, () => String(Math.max(1, left()))),
+    () => h("b", { class: "ready-n" }, String(Math.max(1, left()))),
   );
 }
 
@@ -419,7 +450,7 @@ export function trail(marks: Mark[], total: number, now = -1, tone = ""): HTMLEl
  * costs (`text`), „Остани“ (gold: playing on is the one right answer) and „Излез“, which does `leave` (given the way
  * on) and goes. Esc stays too. The clock runs on meanwhile, in sight above the sheet. */
 export function guardLeaving(
-  text: string,
+  text: Child,
   costs: () => boolean,
   leave: (on: () => void) => void | Promise<void> = (on) => on(),
 ): Child {
@@ -508,6 +539,7 @@ export function questionHead(
   aside: string,
   versus: Child = null,
   out: [href: string, label: string] = ["/", "Към Днес"],
+  score: Child = null,
 ): Child {
   return h(
     "header",
@@ -523,6 +555,8 @@ export function questionHead(
       versus ? h("p", { class: "kicker versus" }, versus) : null,
       h("p", { class: "kicker" }, aside),
     ),
+    score,
+    soundButton(),
     // „4/10“ to the eye, „4 от 10“ read aloud and in the page's words.
     h(
       "p",
@@ -533,11 +567,36 @@ export function questionHead(
   );
 }
 
-/** The time left: a bar that runs out with the seconds beside it, muted, then gold for the last ten seconds and red
- * for the last five, grey once answered. The clock is silent until the last ten seconds: then a soft tick a second,
- * and for the last five a beep a second, a step higher each (a question of ten seconds or less sounds and turns red
- * only for those five; the floors are 20 s to a minute: play/play.go, Limit). */
-export function timer(leftMs: number, limitMs: number, left: () => number, locked: Signal<boolean>): Child {
+/** The keys that work without moving the focus to an answer. Order and pairs carry their instructions with them. */
+function keyHint(type: View["type"]): Child {
+  const key = (n: string) => h("kbd", null, n);
+  const hints =
+    type === "choice" || type === "clues"
+      ? ["Избери с ", key("1"), " – ", key("4")]
+      : type === "truefalse"
+        ? ["Вярно ", key("1"), " Невярно ", key("2")]
+        : type === "number"
+          ? ["Въведи число и натисни ", key("Enter")]
+          : null;
+  return hints ? h("span", { class: "key-hint" }, hints) : null;
+}
+
+/** The time left: a bar with the seconds beside it, heavier in the last seconds, grey once answered.
+ * A soft tick a second from ten, a rising note for the last five. The server stops the clock. */
+export function timer(
+  leftMs: number,
+  limitMs: number,
+  left: () => number,
+  locked: Signal<boolean>,
+  sending: () => boolean,
+): Child {
+  // Only for a slow reply. The player has already chosen and the controls are locked, but time still runs.
+  const slow = signal(false);
+  effect(() => {
+    if (!sending()) return slow.set(false);
+    const show = setTimeout(() => slow.set(true), 700);
+    onCleanup(() => clearTimeout(show));
+  });
   const bar = h("div", { class: "time-bar" });
   bar.style.transform = `scaleX(${leftMs / limitMs})`;
   // The bar runs from where the time is when it first can (a busy first frame starts it late, not behind), to the end.
@@ -565,7 +624,6 @@ export function timer(leftMs: number, limitMs: number, left: () => number, locke
   onCleanup(() => run?.cancel());
   return h(
     "div",
-    // Quiet while there's time, as the clock's sound is; gold from the last ten seconds, red for the last five.
     {
       class: () => {
         const n = left();
@@ -574,6 +632,7 @@ export function timer(leftMs: number, limitMs: number, left: () => number, locke
         return n <= 10 && limitMs > 10_000 ? "timer soon" : "timer";
       },
     },
+    h("span", { class: "sending", role: "status" }, () => (slow() ? "Изпращане…" : "")),
     h("div", { class: "track" }, bar),
     h(
       "span",
@@ -599,35 +658,63 @@ export function readingTime(text?: string): number {
   return text ? Math.min(9000, 1200 + 45 * text.length) : 0;
 }
 
-/** The game moving on by itself: a line that fills while the answer shows. */
-export function upNext(ms: number, label: string): Child {
+/** Only the time spent reading a marked answer can be paused. A tap or scroll holds this answer only.
+ * The preference in Настройки holds every answer until the player chooses to go on. */
+function upNext(ms: number, label: string, button: string, next: () => void) {
+  const manual = !autoNext.peek();
   const fill = h("i", { class: "up-next-fill" });
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      fill.style.transition = `transform ${ms}ms linear`;
-      fill.style.transform = "scaleX(1)";
-    }),
-  );
-  return h(
+  const words = h("span", { class: "up-next-label" }, label);
+  const line = h(
     "div",
     { class: "up-next", role: "status" },
-    h("span", { class: "up-next-label" }, label),
-    h("span", { class: "track" }, fill),
+    words,
+    manual ? null : h("span", { class: "track" }, fill),
   );
-}
-
-/** The game held from moving on by itself (a touch of the answer's panel): its line stops where it is, and says the
- * way on instead. */
-function stayOn(panel: HTMLElement): void {
-  const line = panel.querySelector<HTMLElement>(".up-next");
-  const fill = line?.querySelector<HTMLElement>(".up-next-fill");
-  if (!line || !fill) return;
-  const now = getComputedStyle(fill).transform;
-  fill.style.transition = "none";
-  fill.style.transform = now === "none" ? "" : now;
-  line.classList.add("held");
-  const label = line.querySelector(".up-next-label");
-  if (label) label.textContent = "Продължаваш с „Напред“.";
+  let time = 0;
+  let left = ms;
+  let started = 0;
+  let motion: Animation | undefined;
+  let paused = false;
+  const toggle = h("button", {
+    class: "game-tool read-pause",
+    type: "button",
+    "aria-label": "Пауза за четене",
+    onclick: () => set(!paused),
+  });
+  const stop = () => {
+    clearTimeout(time);
+    motion?.cancel();
+  };
+  const set = (hold: boolean) => {
+    if (paused && hold) return;
+    paused = hold;
+    line.classList.toggle("held", hold);
+    words.textContent = hold ? `Продължаваш с „${button}“.` : label;
+    toggle.setAttribute("aria-pressed", String(hold));
+    toggle.title = hold ? "Продължи автоматично" : "Пауза за четене";
+    toggle.replaceChildren(controlIcon(hold ? "M7 4l12 8-12 8z" : "M8 5v14M16 5v14"));
+    if (hold) {
+      if (time) left = Math.max(0, left - (performance.now() - started));
+      clearTimeout(time);
+      motion?.pause();
+    } else {
+      if (motion) motion.play();
+      else
+        motion = fill.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], {
+          duration: ms,
+          fill: "forwards",
+        });
+      started = performance.now();
+      time = window.setTimeout(next, left);
+    }
+  };
+  return {
+    line,
+    toggle: manual ? null : toggle,
+    start: () => set(manual || document.hidden),
+    hold: () => set(true),
+    stop,
+  };
 }
 
 /** A question of a run, asked and answered; `taken` hears where the run stands once its answer is in. */
@@ -656,31 +743,43 @@ function question(
   // Moving on, once the answer has shown for a while: never into a question nobody's looking at (a tab in the
   // background), as its time would run unseen.
   let due: (() => void) | null = null;
-  let advance = 0;
+  let advance: ReturnType<typeof upNext> | undefined;
   const shown: number[] = [];
   const moveOn = () => {
     if (!due || document.hidden) return;
     const go = due;
     due = null;
+    advance?.stop();
     // On its way at once, however slow the line: the answer's panel clears, „Напред“ pressed, while the next question
     // comes (it isn't asked for sooner: its time would start).
     after.classList.add("going");
-    after.querySelector(".up-next-go")?.setAttribute("aria-disabled", "true");
+    const button = after.querySelector(".up-next-go");
+    button?.setAttribute("aria-disabled", "true");
+    if (button)
+      shown.push(
+        window.setTimeout(() => {
+          button.textContent = "Зареждане…";
+        }, 700),
+      );
     go();
   };
-  // On by itself, once the answer has shown for its while (ripe), unless the player has taken hold of the answer (a
-  // touch, a scroll of its panel): then it waits for „Напред“. A page come back into view goes on only if that while
-  // is over: left a second after the answer and come back to, it still shows the answer, to be read.
-  let waits = false;
-  let ripe = false;
-  const onItsOwn = () => {
-    if (!waits && ripe) moveOn();
+  // Reading with a finger, keyboard or wheel, or switching away, leaves the answer to read on return.
+  const hidden = () => {
+    if (document.hidden) advance?.hold();
   };
-  document.addEventListener("visibilitychange", onItsOwn);
+  document.addEventListener("visibilitychange", hidden);
+  onCleanup(() => document.removeEventListener("visibilitychange", hidden));
+  effect(() => {
+    // Switched off in another tab. Switching back on can wait for the next answer.
+    if (!autoNext()) advance?.hold();
+  });
+  listen(document, "keydown", (e) => {
+    if (e.key === " " && e.target instanceof Element && e.target.closest("button")) return;
+    if (["Tab", " ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key)) advance?.hold();
+  });
   onCleanup(() => {
-    clearTimeout(advance);
+    advance?.stop();
     for (const t of shown) clearTimeout(t);
-    document.removeEventListener("visibilitychange", onItsOwn);
   });
 
   // A step of the answer's showing, `ms` after its first; with less motion, at once.
@@ -733,7 +832,12 @@ function question(
   const asked = ans.asked;
   effect(() => {
     const p = ans.problem();
-    problem.show(() => (p ? failure(p.err, p.retry ?? undefined, wayOut(p.err)) : null));
+    problem.show(() => {
+      if (!p) return null;
+      const notice = failure(p.err, p.retry ?? undefined, wayOut(p.err));
+      if (notice instanceof HTMLElement) inSight(notice);
+      return notice;
+    });
   });
 
   // The answer shows in beats: the player's own answer judged, its sound and its pip; the right
@@ -757,6 +861,7 @@ function question(
     now.children[q.n]?.classList.add("fresh");
     progress.replaceWith(now);
     progress = now;
+    updateScore(res.state.points);
     playAnswer(kind);
     // The fact behind the answer (and on its date, what happened that day), at the moment the player most wants it:
     // time to read it, or a tap to move on. The verdict comes with all that follows it in place, still hidden, so
@@ -770,6 +875,13 @@ function question(
     at(beats.right, () => {
       for (const step of marks) step();
       crowd = waiting(crowdLine(q.view.type, res.reveal.crowd, res.right));
+      const button = res.state.done ? (versus ? "Към дуела" : "Към резултата") : "Напред";
+      const label = res.state.done
+        ? versus
+          ? "Към дуела след малко…"
+          : "Резултатът идва след малко…"
+        : `Въпрос ${q.n + 2} идва след малко…`;
+      advance = upNext(lasts, label, button, moveOn);
       rest = [
         theirLine(them, res.state.against?.[q.n]),
         // Ink, said where it was written, as the server says it was (in the issue, met there first): grey isn't said.
@@ -777,31 +889,13 @@ function question(
         inkable(fact(res.reveal.fact, res.reveal.day), s.kind === "day" && !!res.reveal.fact, !!res.ink),
         res.reveal.credit ? pictureCredit(res.reveal.credit) : null,
         res.reveal.credits?.length ? h("p", { class: "credit" }, creditsWords(res.reveal.credits)) : null,
-        upNext(
-          lasts,
-          // A duel has no result page: its end is on its card in Приятели.
-          res.state.done
-            ? versus
-              ? "Към дуела след малко…"
-              : "Резултатът идва след малко…"
-            : `Въпрос ${q.n + 2} идва след малко…`,
-        ),
+        advance.line,
         // „Напред“ on a foot of its own, opaque to the panel's edge: what scrolls in the panel never shows under it.
         h(
           "div",
           { class: "after-foot" },
-          h(
-            "button",
-            {
-              class: "btn up-next-go",
-              type: "button",
-              onclick: () => {
-                clearTimeout(advance);
-                moveOn();
-              },
-            },
-            res.state.done ? (versus ? "Към дуела" : "Към резултата") : "Напред",
-          ),
+          advance.toggle,
+          h("button", { class: "btn up-next-go", type: "button", onclick: moveOn }, button),
         ),
       ].map(waiting);
       // The verdict is said once, in plain words, through the run's live region (not its own, made already full, nor
@@ -815,20 +909,8 @@ function question(
         // Answered, a question cut to fit its rows is whole again (answering.ts, clamp).
         ans.heading.dispatchEvent(new Event("refit"));
       });
-      say(spokenVerdict(kind, q.view, res.reveal));
-      advance = window.setTimeout(() => {
-        ripe = true;
-        onItsOwn();
-      }, lasts);
-      // The first touch or scroll of the panel (but „Напред“'s own) holds it: the line stops, and says the way on.
-      const holdIt = (e: Event) => {
-        if ((e.target as Element | null)?.closest?.(".up-next-go")) return;
-        for (const type of ["pointerdown", "wheel"]) after.removeEventListener(type, holdIt);
-        waits = true;
-        clearTimeout(advance);
-        stayOn(after);
-      };
-      for (const type of ["pointerdown", "wheel"]) after.addEventListener(type, holdIt, { passive: true });
+      say(spokenVerdict(kind, q.view, res.reveal, res.points));
+      advance.start();
     });
     at(beats.crowd, () => shows(crowd));
     at(beats.fact, () => {
@@ -869,12 +951,18 @@ function question(
   // the player comes back to it („Продължи“). Once the answer is in, leaving costs nothing and asks nothing. A
   // chapter's game left is over (tabRun): the ask says so, and nothing is given up, as nothing comes back to it.
   const chapter = s.kind === "chapter";
+  const unconfirmed = () => ans.sending() || !!ans.problem()?.retry;
   const leaveAsk = guardLeaving(
-    chapter ? "Ако излезеш сега, играта свършва." : "Ако излезеш сега, въпросът остава без отговор.",
+    () =>
+      unconfirmed()
+        ? "Ако излезеш сега, отговорът може да не се запази."
+        : chapter
+          ? "Ако излезеш сега, играта свършва."
+          : "Ако излезеш сега, въпросът остава без отговор.",
     // A run that can't go on (its day or its duel over: wayOut) costs nothing to leave: its way out just goes.
     () => {
       const p = ans.problem();
-      return !ans.locked() && !(p && wayOut(p.err));
+      return unconfirmed() || (!ans.locked() && !(p && wayOut(p.err)));
     },
     async (on) => {
       leaving = true;
@@ -892,13 +980,26 @@ function question(
     const own = (e.target as Element).closest?.("button:enabled:not([aria-disabled='true']), a, input");
     if (e.key !== "Enter" || !due || e.repeat || own) return;
     e.preventDefault();
-    clearTimeout(advance);
     moveOn();
   });
 
   // On a phone the question is a column the screen's height: the head, the pips and the clock at the top, the
   // question on its chapter's sheet under them, and what answers it at the foot, under the thumb (app.css).
   const chapterWords = q.onThisDay ? `${chapterName(q.chapter)} · На този ден` : chapterName(q.chapter);
+  // The server's total includes partial credit and ignores void questions. Never add up the pips here.
+  const points = h("b", { class: "num" }, s.points);
+  const score = h(
+    "span",
+    { class: "live-score", role: "img", "aria-label": pointsWords(s.points) },
+    points,
+    h("span", null, " т."),
+  );
+  const updateScore = (n: number) => {
+    if (n === s.points) return;
+    points.textContent = String(n);
+    score.setAttribute("aria-label", pointsWords(n));
+    score.classList.add("earned");
+  };
   const head = stays(
     questionHead(
       q.n,
@@ -906,13 +1007,14 @@ function question(
       s.kind === "day" && s.day ? `Брой ${issueOf(s.day)}` : chapterName(s.chapter ?? q.chapter),
       versus,
       s.kind === "chapter" && !versus ? ["/almanac", "Към Алманаха"] : undefined,
+      [keyHint(q.view.type), score],
     ),
     progress,
-    timer(q.leftMs, q.limitMs, ans.left, ans.stopped),
+    timer(q.leftMs, q.limitMs, ans.left, ans.stopped, ans.sending),
   );
   const page = h(
     "article",
-    { class: `question run-question ch-${q.chapter}` },
+    { class: `question run-question ch-${q.chapter}`, "data-kind": q.view.type },
     head.node,
     leaf(
       q.chapter,
@@ -927,6 +1029,7 @@ function question(
             : null,
         ),
         glyph(q.chapter, 32, "q-mini"),
+        q.view.type === "truefalse" && !q.view.image ? statementCards() : null,
         // It takes the focus as it opens, so a screen reader reads it first (no ring for it: app.css, h1).
         ans.heading,
       ],
@@ -937,6 +1040,14 @@ function question(
     after,
     leaveAsk,
   );
+  page.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!(e.target as Element).closest(".up-next-go, .read-pause, .sound-button")) advance?.hold();
+    },
+    { passive: true },
+  );
+  page.addEventListener("wheel", () => advance?.hold(), { passive: true });
   // The head's height as it is (smaller once stuck): what stays under it does so whole (app.css: a number's typed
   // field with large text, the sheet beside the answer on a laptop).
   const headSized = new ResizeObserver(() => page.style.setProperty("--head", `${head.node.offsetHeight}px`));
@@ -997,9 +1108,6 @@ function shows(part: Child): void {
   if (part instanceof HTMLElement) part.classList.remove("unseen");
 }
 
-/** How the answer comes into place: the panel's and the page's one movement. */
-const settling = { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
-
 /** Brings the answer into place, its panel shown by `show`, in one movement. The panel comes under the answers (on a
  * phone at the screen's foot, edge to edge; on a laptop beside the question, under what answered it: app.css), and
  * the page moves once, as little as it can: on a laptop just enough to show the panel whole, short of the right answer
@@ -1012,13 +1120,19 @@ const settling = { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
  * too, from their size then), the panel rising with it. The right answer brought up from out of sight pops once it's
  * there. With less motion, it's all simply there. */
 function settle(page: HTMLElement, head: Head, after: HTMLElement, answers: Child, at: Stage, show: () => void): void {
+  const settling = {
+    duration: 240,
+    easing: getComputedStyle(page).getPropertyValue("--ease-settle").trim() || "ease-out",
+  };
   const parts = [...page.children].filter(
     (el): el is HTMLElement =>
       el instanceof HTMLElement && el !== head.node && el !== after && getComputedStyle(el).display !== "none",
   );
   const first = parts.map((el) => el.getBoundingClientRect().top);
   // The head's own parts, where they are: stuck, it's smaller, and they go there in the same movement.
-  const headParts = [...head.node.querySelectorAll<HTMLElement>(".game-leave, .count, .trail")];
+  const headParts = [
+    ...head.node.querySelectorAll<HTMLElement>(".game-leave, .live-score, .sound-button, .count, .trail"),
+  ];
   const headWas = headParts.map((el) => el.getBoundingClientRect());
   const was = scrollY;
   const right = answers instanceof Element ? answers.querySelector("button.option.right") : null;
@@ -1081,7 +1195,10 @@ function settle(page: HTMLElement, head: Head, after: HTMLElement, answers: Chil
   head.hold(true);
   // The head's foot where it is, while it isn't stuck (it moves with the page); if the page moves past it, it's
   // stuck, and smaller, and its foot is the bottom of what's left of it at the screen's top.
-  let y = to(by(head.node.getBoundingClientRect().bottom));
+  // On the spread, a tall screen has a margin above the page. That margin can scroll away before the head
+  // sticks. Counting it as part of the fixed head cuts a long fact short under a row of pictures.
+  const top = head.node.getBoundingClientRect();
+  let y = to(by(beside ? Math.min(top.bottom, top.height) : top.bottom));
   if (head.stuckAt(y - was)) {
     head.stick(true);
     y = to(by(head.node.offsetHeight - 1));
@@ -1119,23 +1236,34 @@ function settle(page: HTMLElement, head: Head, after: HTMLElement, answers: Chil
   const keyAt = key.getBoundingClientRect();
   at(settling.duration, () => head.hold(false));
   if (calm.peek()) return;
+  // Read every destination before the first animation or temporary sheet changes the layout.
+  const shifts = parts.map((el, i) => ({ el, dy: (first[i] ?? 0) - el.getBoundingClientRect().top }));
+  const heads = headParts.map((el, i) => ({ el, a: headWas[i], b: el.getBoundingClientRect() }));
+  const leafNow = leafEl?.getBoundingClientRect().height ?? 0;
+  const radius = leafEl && leafWas - leafNow >= 1 ? getComputedStyle(leafEl).borderRadius : null;
+  const pops =
+    Math.abs(keyWas - keyAt.top) > keyAt.height / 2
+      ? key.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName === "pop")
+      : [];
   // From where it was, each part that moved glides to where it is; the panel, new, rises with the answers (from a
   // little below its place if they didn't move).
   let rise = 0;
-  parts.forEach((el, i) => {
-    const dy = (first[i] ?? 0) - el.getBoundingClientRect().top;
+  for (const { el, dy } of shifts) {
     rise = Math.max(rise, dy);
     if (Math.abs(dy) >= 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], settling);
-  });
+  }
   // The sheet made smaller (a phone's: the question alone) shrinks in the same movement, never in one frame: its
   // colour, drawn behind it from its height then to its height now (app.css, .leaf-ghost), as the answers come up
   // under it. Nothing is laid out anew meanwhile: the page stays where it was put.
-  const leafNow = leafEl?.getBoundingClientRect().height ?? 0;
-  if (leafEl && leafWas - leafNow >= 1) {
+  if (leafEl && radius !== null) {
     const ghost = h("span", { class: "leaf-ghost", "aria-hidden": "true" });
+    // Clip a full-size sheet. Animating its height laid out the page every frame, and scaling it stretches
+    // the rounded corners. The words are already in their final place.
+    const crop = (bottom: number) => ({ clipPath: `inset(0px 0px ${bottom}px round ${radius})` });
+    ghost.style.height = `${leafWas}px`;
     leafEl.classList.add("shrinking");
     leafEl.prepend(ghost);
-    const shrink = ghost.animate([{ height: `${leafWas}px` }, { height: `${leafNow}px` }], settling);
+    const shrink = ghost.animate([crop(0), crop(leafWas - leafNow)], settling);
     const done = () => {
       ghost.remove();
       leafEl.classList.remove("shrinking");
@@ -1144,11 +1272,10 @@ function settle(page: HTMLElement, head: Head, after: HTMLElement, answers: Chil
     shrink.oncancel = done;
   }
   // A head made smaller (stuck) has its count, pips and arrow go from where they were, at their size then.
-  headParts.forEach((el, i) => {
-    const [a, b] = [headWas[i], el.getBoundingClientRect()];
-    if (!a || !b.width || !b.height) return;
+  for (const { el, a, b } of heads) {
+    if (!a || !b.width || !b.height) continue;
     const [dx, dy, sx, sy] = [a.left - b.left, a.top - b.top, a.width / b.width, a.height / b.height];
-    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) return;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) continue;
     const from = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
     el.animate(
       [
@@ -1157,11 +1284,10 @@ function settle(page: HTMLElement, head: Head, after: HTMLElement, answers: Chil
       ],
       settling,
     );
-  });
+  }
   after.animate([{ transform: `translateY(${beside ? 16 : Math.max(24, rise)}px)` }, { transform: "none" }], settling);
   // The right answer's pop waits for it to arrive where it shows, when it comes from far.
-  if (Math.abs(keyWas - keyAt.top) > keyAt.height / 2) {
-    const pops = key.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName === "pop");
+  if (pops.length) {
     for (const a of pops) a.pause();
     at(settling.duration, () => {
       for (const a of pops) a.play();
@@ -1222,7 +1348,7 @@ function stays(...parts: Child[]): Head {
   };
   requestAnimationFrame(measure);
   listen(window, "scroll", check, { passive: true });
-  listen(window, "resize", measure);
+  onResize(measure);
   return {
     node,
     hold: (on) => {

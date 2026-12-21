@@ -18,7 +18,16 @@ import type { FriendDay } from "../game/knew.ts";
 import { news } from "../game/news.ts";
 import { percent, withOwn } from "../game/numbers.ts";
 import { answerWords } from "../game/questions.ts";
-import { land, opensReview, perfectHead, pointsNoun, reviewSheet } from "../game/results.ts";
+import {
+  land,
+  opensReview,
+  outOf,
+  perfectHead,
+  pointsNoun,
+  reviewFor,
+  reviewSheet,
+  scoreCount,
+} from "../game/results.ts";
 import { getReady, leftLine, playRun, shownHere, starting } from "../game/run.ts";
 import {
   cardFile,
@@ -47,6 +56,7 @@ import {
   failure,
   formatNumber,
   glyph,
+  inSight,
   leaf,
   loading,
   scoreRow,
@@ -123,19 +133,6 @@ export function sharedDay(): Child {
   return null;
 }
 
-/** Each day played's questions gone over (its review), asked for once: the tenth's line and the dialog „Прегледай
- * въпросите“ opens all read the one answer. */
-const reviews = new Map<number, Promise<Reviewed[]>>();
-const reviewOf = (run: number): Promise<Reviewed[]> => {
-  let r = reviews.get(run);
-  if (!r) {
-    r = api<{ questions: Reviewed[] }>("GET", `/api/runs/${run}/review`).then((x) => x.questions);
-    reviews.set(run, r);
-    r.catch(() => reviews.delete(run));
-  }
-  return r;
-};
-
 /** How many times Днес asks the day again after yesterday's issue's time is over and the day still offers it. */
 const lateAsks = 4;
 
@@ -149,6 +146,9 @@ export function today() {
   const via = shared?.link ?? "";
   // Whoever shared it asked to be friends from here (askSharer): for the page's life, over every redraw of the result.
   const sharerAsked = signal(false);
+  // The last known result may be drawn before the new board comes in. Both drawings and all their
+  // dialogs share one review for this visit, even if the board changed in between.
+  let reviewed: { id: number; load: ReturnType<typeof reviewFor> } | undefined;
   // A profile just deleted, or a game just brought here, is said once, over the day.
   let bye = notice.peek();
   notice.set("");
@@ -366,21 +366,25 @@ export function today() {
     ];
     // Come by that day's shared link, the score shared stays on the result, beside the player's own (played just now,
     // or before the link was opened), for the page's life: nothing is kept of it.
-    if (run?.done) return result(t, run, just, notices, load, shared?.day === t.day ? shared : null, sharerAsked);
+    if (run?.done) {
+      if (reviewed?.id !== run.id) reviewed = { id: run.id, load: reviewFor(run.id) };
+      return result(t, run, just, notices, load, reviewed.load, shared?.day === t.day ? shared : null, sharerAsked);
+    }
     const first = !user.peek();
     const marks = run?.trail ?? [];
+    const topics = contents(t, marks.length);
     // The issue and its action come first. The contents fold away on a phone.
     return h(
       "section",
       { class: first ? "screen today first spread" : "screen today spread" },
       h("div", { class: "notices" }, notices),
-      issue(t, marks, shared?.day === t.day ? shared : null, first),
+      issue(t, marks, shared?.day === t.day ? shared : null, first, topics?.show),
       h(
         "div",
         { class: "today-side page-2" },
         issueGo(start(t), marks.length, failed, first),
         first ? null : untold(t),
-        contents(t, marks.length),
+        topics?.node,
       ),
     );
   }
@@ -391,7 +395,7 @@ export function today() {
  * large, „Десет въпроса за днес“, the ten chapters' glyphs, and how long it takes; left half-way (`marks`), where the
  * player stopped and its tiles so far. Come by a shared day's link (`shared`), whoever shared it and how they did, and
  * the question is the player's. Before play there's no shape: it would measure nothing yet. */
-function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean): Child {
+function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean, topics?: () => void): Child {
   const players = t.board.players;
   const at = marks.length;
   // A question of it with its time running (shown on another device, or left): the line says so (leftLine).
@@ -451,9 +455,29 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean): 
               ? h("div", { class: "shared-score" }, tiles(sharedMarks, order, sharedMarks.length))
               : order.length
                 ? h(
-                    "ol",
-                    { class: "issue-toc", "aria-label": "В броя" },
-                    order.map((id, i) => h("li", { "aria-label": `${i + 1}. ${chapterName(id)}` }, glyph(id, 36))),
+                    "div",
+                    { class: "issue-icons" },
+                    h(
+                      "ol",
+                      { class: "issue-toc", "aria-label": "В броя" },
+                      order.map((id, i) =>
+                        h(
+                          "li",
+                          { "aria-label": `${i + 1}. ${chapterName(id)}`, title: chapterName(id) },
+                          glyph(id, 36),
+                        ),
+                      ),
+                    ),
+                    // A single, finger-sized target over the strip where the names aren't already beside it.
+                    topics
+                      ? h("button", {
+                          type: "button",
+                          class: "toc-open",
+                          "aria-label": "Към списъка с теми",
+                          "aria-controls": "issue-topics",
+                          onclick: topics,
+                        })
+                      : null,
                   )
                 : null,
           h(
@@ -463,7 +487,7 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean): 
             t.late
               ? `Вчерашният брой. Довърши го до ${clockAt(t.late.until)}.`
               : at
-                ? "Довърши броя до полунощ."
+                ? [t.run ? h("b", null, `${pointsWords(t.run.points)} · `) : null, "Довърши броя до полунощ."]
                 : // Who has played today, once enough have for it to say something.
                   players >= crowdFrom
                   ? [
@@ -497,32 +521,38 @@ function issueGo(start: () => void, at: number, error: string, first: boolean): 
           "div",
           { class: "issue-words" },
           h("h2", null, "Едни и същи въпроси за цяла България."),
-          h("p", { class: "deck" }, "Всеки ден има нов брой с по един въпрос от всяка тема. Играй без регистрация."),
+          h("p", { class: "deck" }, "По един въпрос от всяка тема. Имаш един опит на ден. Играй без регистрация."),
         )
       : null,
   ];
 }
 
 /** The issue's chapters in order. On a phone the names open under the action, on a wider screen they're always there. */
-function contents(t: Today, at: number): Child {
+function contents(t: Today, at: number) {
   const list = t.chapters ?? [];
   if (list.length < 2) return null;
   const open = signal(false);
-  return h(
+  const show = () => {
+    open.set(true);
+    toggle.focus({ preventScroll: true });
+    inSight(node);
+  };
+  const toggle = h(
+    "button",
+    {
+      type: "button",
+      class: "more contents-toggle",
+      "aria-controls": "issue-topics",
+      "aria-expanded": open,
+      onclick: () => (open.peek() ? open.set(false) : show()),
+    },
+    "Темите в броя",
+    h("span", { class: "i i-right", "aria-hidden": "true" }),
+  );
+  const node = h(
     "section",
     { class: "sect contents-issue" },
-    h(
-      "button",
-      {
-        type: "button",
-        class: "more contents-toggle",
-        "aria-controls": "issue-topics",
-        "aria-expanded": open,
-        onclick: () => open.update((v) => !v),
-      },
-      "Темите в броя",
-      h("span", { class: "i i-right", "aria-hidden": "true" }),
-    ),
+    toggle,
     h("div", { class: "sect-head" }, h("h2", null, "В броя"), h("span", { class: "sect-note" }, "от лесни към трудни")),
     h(
       "ol",
@@ -539,10 +569,8 @@ function contents(t: Today, at: number): Child {
       ),
     ),
   );
+  return { node, show };
 }
-
-/** How many a day's right answers are out of: all but those that count for nobody (Mark.void). */
-const outOf = (s: State) => s.total - (s.void ?? 0);
 
 /** The day played, as a page, in its budget's order, the HTML's order too; the day's board
  * last (dayBoard).
@@ -557,6 +585,7 @@ function result(
   just: boolean,
   notices: Child[],
   reload: () => void,
+  load: ReturnType<typeof reviewFor>,
   shared: Shared | null = null,
   sharerAsked = signal(false),
 ): Child {
@@ -564,25 +593,46 @@ function result(
   // The day's questions, once they're here (the tenth's line; none right, those missed): set before what waits for
   // them is drawn (known, below), so it's drawn with them.
   const questions = signal<Reviewed[] | null>(null);
-  const review = reviewOf(run.id);
+  const review = load();
   review.then(questions.set, () => {});
-  // Just played, what goes under the score waits for what the game brings, each come or failed: the day as it stands
-  // (its board), what it wrote in the book (news) and its questions
-  // (the tenth's line, those missed). Then it's drawn whole, so nothing under the score is pushed down as it comes:
-  // the one action stays where the thumb goes. On a later visit, the day is known, and it's drawn at once.
+  // The board can be asked for again on its own. A late reply (or a retry across midnight) belongs only to
+  // the issue it names. The score, questions and what the game wrote never have to be asked for again with it.
+  const boardState = signal<"waiting" | { error: unknown } | null>(null);
+  const askBoard = async () => {
+    boardState.set("waiting");
+    try {
+      const day = await api<Today>("GET", "/api/day");
+      if (day.day === t.day && day.run?.id === run.id) fresh.set(day);
+      boardState.set(null);
+    } catch (error) {
+      boardState.set({ error });
+    }
+  };
+  // Draw what goes under the score together so the one action stays where the thumb goes. Give the board
+  // a moment to join in with its average, then let the player go through the questions without waiting for it.
   const known = signal(!just);
+  const slow = signal(false);
   let newsIn = () => {};
-  if (just)
+  if (just) {
+    let timer = 0;
+    const waited = new Promise<void>((done) => {
+      timer = window.setTimeout(() => {
+        slow.set(true);
+        done();
+      }, 700);
+    });
+    onCleanup(() => clearTimeout(timer));
     Promise.allSettled([
-      t.late ? null : api<Today>("GET", "/api/day"),
+      t.late ? null : Promise.race([askBoard(), waited]),
       new Promise<void>((done) => {
         newsIn = done;
       }),
       review,
-    ]).then(([day]) => {
-      if (day.status === "fulfilled" && day.value) fresh.set(day.value);
+    ]).then(() => {
+      clearTimeout(timer);
       known.set(true);
     });
+  }
   const of = outOf(run);
   const perfect = of > 0 && run.rights === of; // every one right, whatever the points
   // None right: the questions missed and their facts, open right under the score, the rest a tap away.
@@ -595,12 +645,12 @@ function result(
   const sharer = shared && !shared.mine ? askSharer(shared.link, sharerAsked) : null;
   // The day's board's tab, as the player chose it (none yet: dayBoard opens it).
   const among = signal<Among | null>(null);
-  // The day's questions in their dialog, at one of them (`at`: a tile's); asked again if they failed (reviewOf keeps
+  // The day's questions in their dialog, at one of them (`at`: a tile's); asked again if they failed (reviewFor keeps
   // only a review that came). With them, how the friends who finished the day did with each, asked each time it opens
   // (a friend may have played since); not asked of a player without friends.
   const openReview = (at?: number) =>
     reviewSheet({
-      load: () => reviewOf(run.id),
+      load,
       of: `Брой\u00a0${t.issue ?? issueOf(t.day)} · ${dateWords(t.day)} · ${pointsWords(run.points)}`,
       at,
       friends:
@@ -652,13 +702,17 @@ function result(
         `Брой\u00a0${t.issue ?? issueOf(t.day)}\u00a0· ${dateWords(t.day).replace(" ", "\u00a0")}`,
       ),
       score,
+      scoreCount(run),
       tiles(run.trail, order, run.total, undefined, openReview),
       // Under the tiles, with what goes under the score (known).
       when(known, () => [
         shareQuiet,
         tenthLine(questions),
         () => {
-          const board = fresh().board;
+          // A late average still appears on the board. Never insert a new line over a button already on screen.
+          const current = fresh.peek();
+          if (!current.run?.done) return null;
+          const board = current.board;
           // A zero average is omitted from the response even when the distribution is available.
           return board.average || board.spread?.length
             ? h("p", { class: "score-bg" }, `България днес: средно ${averageWords(board.average ?? 0)}`)
@@ -707,6 +761,10 @@ function result(
       "div",
       { class: "result-main page-1" },
       hero,
+      when(
+        () => slow() && !known(),
+        () => loading("Зареждане на подробностите…"),
+      ),
       when(known, () => [
         best,
         zero ? missed(missedList, reviewButton) : null,
@@ -723,7 +781,18 @@ function result(
       "div",
       { class: "result-side page-2" },
       // 5. The day's board (none for yesterday's issue finished late: Днес hasn't its board).
-      t.late ? null : () => dayBoard(fresh(), run, among, sharer),
+      () => {
+        if (t.late || !known()) return null;
+        const state = boardState();
+        if (!state) return dayBoard(fresh(), run, among, sharer);
+        if (state === "waiting") return loading("Зареждане на класацията…");
+        return h(
+          "section",
+          { class: "sect day-board" },
+          h("h2", null, "Класация"),
+          failure(state.error, askBoard, null),
+        );
+      },
     ),
   );
   return page;

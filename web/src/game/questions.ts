@@ -3,6 +3,7 @@
 
 import { append, type Child, effect, h, listen, onCleanup, type Signal, signal } from "../lib/dom.ts";
 import { ordinal } from "../lib/ordinal.ts";
+import { onResize } from "../lib/prefs.ts";
 import { play } from "../lib/sound.ts";
 import { hyphenate, keepShort, withWord } from "../lib/words.ts";
 import { formatNumber, formatValue, type VerdictKind } from "../ui.ts";
@@ -177,7 +178,7 @@ export function spokenAnswer(view: View, reveal: Reveal): string {
   if (view.type === "truefalse") return reveal.truth ? "Твърдението е вярно." : "Твърдението е невярно.";
   const name = answerWords(view, reveal);
   if (!name) return "";
-  const words = `Верният отговор е ${view.type === "number" ? name : quoted(name)}`;
+  const words = view.type === "number" ? `Точното число е ${name}` : `Верният отговор е ${quoted(name)}`;
   return words.endsWith(".") ? words : `${words}.`;
 }
 
@@ -241,7 +242,7 @@ export function picture(view: View, fit = false): Child {
       img.style.setProperty("--fit", `${Math.max(pictureFloor, Math.floor(innerHeight - end - 16))}px`);
     };
     requestAnimationFrame(size);
-    listen(window, "resize", size);
+    onResize(size);
   }
   return img;
 }
@@ -286,6 +287,7 @@ function shortcut(e: KeyboardEvent): boolean {
 
 /** Keys 1–4 press the answer they mark, and so do its letter's keys, А–Г (a Bulgarian keyboard). */
 function answerKeys(buttons: HTMLElement[], locked: Signal<boolean>): void {
+  for (const [i, b] of buttons.entries()) b.setAttribute("aria-keyshortcuts", `${i + 1} ${letters[i]}`);
   listen(document, "keydown", (e: KeyboardEvent) => {
     if (locked.peek() || e.repeat || !shortcut(e)) return;
     const i = /^[1-4]$/.test(e.key) ? Number(e.key) - 1 : letters.indexOf(e.key.toUpperCase());
@@ -372,7 +374,9 @@ function choice(view: ChoiceView, submit: (a: Answer) => void, locked: Signal<bo
         if (name) {
           const cell = names[i];
           if (cell) append(cell, [wholeWords(name)]);
-          b.setAttribute("aria-label", `${letters[i]}: ${name}`);
+          // With the caption in place the button's own words name it, including its letter and the player's mark.
+          b.removeAttribute("aria-label");
+          b.querySelector(".pic-letter")?.removeAttribute("aria-hidden");
         }
         // A choice's „ти“, share and ✓ or ✕ in one box after its words, in them: at the row's end, beside their last
         // line or together under it (app.css). A picture's in its corners and under its name.
@@ -448,6 +452,11 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
     play("tap");
     submit({ value: v });
   };
+  const sign = () => {
+    if (locked.peek()) return;
+    negative.update((n) => !n);
+    play("key");
+  };
   // The number as typed, with a space between thousands from 10 000 up (as the game writes numbers).
   const shown = () => {
     const [whole = "", part] = typed().split(",");
@@ -462,7 +471,7 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
     if (/^[0-9]$/.test(e.key)) press(e.key);
     else if (e.key === "Backspace") press("⌫");
     else if (e.key === "," || e.key === ".") press(",");
-    else if (e.key === "-" && view.signed) negative.update((n) => !n);
+    else if (e.key === "-" && view.signed) sign();
     else if (e.key === "Enter") send();
     else return;
     e.preventDefault();
@@ -472,7 +481,7 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
     { class: "number" },
     h(
       "div",
-      // Keys land here wherever focus is, so it always looks like a field in focus: a ring and a blinking caret.
+      // Keys land here wherever focus is. The hint is outside the live value and disappears on the first digit.
       { class: () => (locked() ? "number-out" : "number-out live") },
       view.signed
         ? h(
@@ -483,12 +492,13 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
               disabled: locked,
               "aria-pressed": negative,
               "aria-label": "Минус",
-              onclick: () => negative.update((n) => !n),
+              onclick: sign,
             },
             "−",
           )
         : null,
       h("output", { class: "typed", "aria-live": "polite", "aria-label": "Твоят отговор" }, shown),
+      () => (!typed() ? h("span", { class: "number-empty", "aria-hidden": "true" }, "Въведи число") : null),
       view.unit ? h("span", { class: "unit" }, view.unit) : null,
     ),
     h(
@@ -694,21 +704,20 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
   const said = h("p", { class: "sr", "aria-live": "polite" });
   const rows = view.items.map((text, item) =>
     h(
-      "li",
+      "button",
       {
         class: () => (picked() === item ? "option sortable chosen" : "option sortable"),
-        role: "button",
-        tabindex: 0,
+        type: "button",
         "aria-disabled": locked,
         "aria-pressed": () => picked() === item,
         "aria-describedby": how,
       },
-      h("span", { class: "letter", "aria-hidden": "true" }),
+      h("span", { class: "letter" }),
       h("span", null, wholeWords(text)),
       display ? null : h("span", { class: "grip", "aria-hidden": "true" }),
     ),
   );
-  const list = h("ol", { class: "options sortable-list" });
+  const list = h("div", { class: "options sortable-list", role: "group", "aria-labelledby": how });
   list.addEventListener(
     "pointerdown",
     () => {
@@ -722,7 +731,6 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
       const row = rows[item] as HTMLElement;
       row.style.transform = "";
       (row.firstChild as HTMLElement).textContent = String(place + 1);
-      row.setAttribute("aria-label", `${place + 1}. ${view.items[item]}`);
     });
     list.append(...arrangement.map((i) => rows[i] as HTMLElement));
   };
@@ -855,12 +863,6 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
     };
     row.addEventListener("keydown", (e: KeyboardEvent) => {
       if (locked.peek()) return;
-      // A row is a button: Enter or Space taps it.
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        e.stopPropagation();
-        return tap(item);
-      }
       const at = arrangement.indexOf(item);
       const to = e.key === "ArrowUp" ? at - 1 : e.key === "ArrowDown" ? at + 1 : -1;
       if (to < 0 || to >= n) return;
@@ -909,31 +911,36 @@ function order(view: OrderView, submit: (a: Answer) => void, locked: Signal<bool
       const unit = reveal.unit ? ` ${reveal.unit}` : "";
       // Values that are only the places (1, 2, 3…) aren't said again beside the places' own numbers.
       const said = !!unit || (reveal.order ?? []).some((item, place) => reveal.values?.[item] !== place + 1);
-      list.replaceChildren(
-        ...(reveal.order ?? []).map((item, place) => {
-          const at = mine ? mine.indexOf(item) : -1;
-          const how = !mine ? "" : at === place ? " right" : " amiss";
-          return h(
-            "li",
-            { class: `option${how}` },
-            h("span", { class: "letter" }, String(place + 1)),
-            h(
-              "span",
-              { class: "row-words" },
-              wholeWords(view.items[item] ?? ""),
-              how === " amiss" && at >= 0
-                ? h("small", { class: "match-gave" }, `при теб: ${ordinal(at + 1, "n")}`)
-                : null,
-            ),
-            // The value and the ✓ or ✕ in one box: under the words, where they don't fit beside them, together.
-            h(
-              "span",
-              { class: "row-end" },
-              said ? h("span", { class: "value" }, `${formatValue(reveal.values?.[item] ?? 0)}${unit}`) : null,
-              how ? sign() : null,
-            ),
-          );
-        }),
+      // Only the answer is an ordered list. Before it each numbered row is a button.
+      list.replaceWith(
+        h(
+          "ol",
+          { class: "options sortable-list" },
+          (reveal.order ?? []).map((item, place) => {
+            const at = mine ? mine.indexOf(item) : -1;
+            const how = !mine ? "" : at === place ? " right" : " amiss";
+            return h(
+              "li",
+              { class: `option${how}` },
+              h("span", { class: "letter" }, String(place + 1)),
+              h(
+                "span",
+                { class: "row-words" },
+                wholeWords(view.items[item] ?? ""),
+                how === " amiss" && at >= 0
+                  ? h("small", { class: "match-gave" }, `при теб: ${ordinal(at + 1, "n")}`)
+                  : null,
+              ),
+              // The value and the ✓ or ✕ in one box: under the words, where they don't fit beside them, together.
+              h(
+                "span",
+                { class: "row-end" },
+                said ? h("span", { class: "value" }, `${formatValue(reveal.values?.[item] ?? 0)}${unit}`) : null,
+                how ? sign() : null,
+              ),
+            );
+          }),
+        ),
       );
     },
   };
@@ -959,6 +966,7 @@ function truefalse(
         class: "option tf",
         type: "button",
         "aria-disabled": locked,
+        "aria-keyshortcuts": display ? null : truth ? "1" : "2",
         onclick: () => pick(truth),
       },
       h("span", { class: "tf-line" }, h("span", { class: "tf-word" }, truth ? "Вярно" : "Невярно")),
@@ -1045,20 +1053,20 @@ function match(view: MatchView, submit: (a: Answer) => void, locked: Signal<bool
           const c = chosen();
           return !!c && c.side === side && c.i === i;
         },
-        "aria-label": () => {
-          const k = pairOf();
-          const other = side === "left" ? view.right[pairs()[i] ?? -1] : view.left[k];
-          return k >= 0 && other ? `${text}, свързано ${withWord(other)}` : text;
-        },
         onclick: () => tap(side, i),
       },
       // A left one is its letter; a right one, joined, takes its left one's: the pair is tied by the letter.
-      h("span", { class: "letter", "aria-hidden": "true" }, () => {
+      h("span", { class: "letter" }, () => {
         if (side === "left") return letters[i] ?? "";
         const k = pairOf();
         return k >= 0 ? (letters[k] ?? "") : "";
       }),
       h("span", null, wholeWords(text)),
+      h("span", { class: "sr" }, () => {
+        const k = pairOf();
+        const other = side === "left" ? view.right[pairs()[i] ?? -1] : view.left[k];
+        return k >= 0 && other ? `, свързано ${withWord(other)}` : "";
+      }),
     );
   };
   const lefts = view.left.map((t, i) => cell("left", i, t));
@@ -1419,7 +1427,14 @@ function clues(
     h(
       "li",
       { class: "clue" },
-      h("span", { class: "clue-worth", title: "точки" }, String(view.worth?.[i] ?? i + 1)),
+      h(
+        "span",
+        { class: "clue-worth" },
+        String(view.worth?.[i] ?? i + 1),
+        view.worth
+          ? [h("span", { class: "clue-unit", "aria-hidden": "true" }, " т."), h("span", { class: "sr" }, " точки")]
+          : null,
+      ),
       // The clue's room (as long as the clue, unseen) and, in the same place, the clue or the time to it.
       h(
         "span",
@@ -1438,15 +1453,21 @@ function clues(
       const later = text === undefined;
       row.className = `clue${later ? " later" : !all && i === out.length - 1 ? " now" : all ? "" : " past"}`;
       const left = Math.ceil(((now.stepsMs[i] ?? 0) - elapsed) / 1000);
-      (words[i] as HTMLElement).textContent = !later ? text : left > 0 ? `след ${left}\u00a0с` : "след миг";
+      const label = !later ? text : left > 0 ? `след ${left}\u00a0с` : "след миг";
+      const word = words[i] as HTMLElement;
+      if (word.textContent !== label) word.textContent = label;
     });
   };
-  paint();
+  // In an untimed exercise all the clues are there from the start, with no clock and no point values.
+  const together = view.stepsMs.length === 0;
+  paint(together ? view.clues : undefined);
   // Shown only (display), the clues still come: it's never locked out of them by an answer of its own.
   const open = () => display || !locked.peek();
-  const tick = setInterval(() => {
-    if (open()) paint();
-  }, 1000);
+  const tick = together
+    ? undefined
+    : setInterval(() => {
+        if (open()) paint();
+      }, 1000);
   onCleanup(() => clearInterval(tick));
   const buttons = view.choices.map((text, i) =>
     h(
@@ -1476,7 +1497,8 @@ function clues(
       paint();
       play("key");
       const n = next.clues.length;
-      tell(`Подсказка ${n}: ${next.clues[n - 1] ?? ""}`);
+      const worth = next.worth?.[n - 1];
+      tell(`Подсказка ${n}${worth ? ` за ${worth} точки` : ""}. ${next.clues[n - 1] ?? ""}`);
     },
     reveal(reveal, given, at = atOnce) {
       clearInterval(tick);
