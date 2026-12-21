@@ -233,18 +233,43 @@ export function answering<R>(spec: AnswerSpec<R>): Answering<R> {
  * with „…“, as the screen opens and as its size changes. Cut, it's marked `data-cut`, and a tap on it reads it all
  * (`whole`), another cuts it again. A screen reader has it all either way (its label). */
 function clamp(heading: HTMLElement, text: string): void {
+  // When the text has to fold, the whole line is a native button. The heading keeps the full question as its name.
+  const toggle = h("button", { class: "ask-expand", type: "button" });
+  const offer = (expanded: boolean) => {
+    const label = expanded ? "Съкрати въпроса" : "Покажи целия въпрос";
+    toggle.title = label;
+    toggle.setAttribute("aria-label", label);
+    toggle.setAttribute("aria-expanded", String(expanded));
+    heading.setAttribute("aria-label", text);
+    heading.setAttribute("data-cut", "");
+    if (!heading.contains(toggle)) {
+      toggle.replaceChildren(...heading.childNodes);
+      heading.append(toggle);
+    }
+  };
+  const unfold = () => {
+    if (!heading.contains(toggle)) return;
+    const focused = document.activeElement === toggle;
+    heading.replaceChildren(...toggle.childNodes);
+    heading.removeAttribute("aria-label");
+    heading.removeAttribute("data-cut");
+    heading.classList.remove("whole");
+    if (focused) heading.focus({ preventScroll: true });
+  };
+  // Keep the button in the document while measuring. Fonts can settle or the screen resize during a keystroke.
   const show = (s: string) => {
-    heading.replaceChildren();
-    append(heading, [wholeWords(s, true)]);
+    const node = heading.contains(toggle) ? toggle : heading;
+    node.replaceChildren();
+    append(node, [wholeWords(s, true)]);
   };
   const fit = () => {
     if (!heading.isConnected) return;
     const style = getComputedStyle(heading);
     const whole = heading.classList.contains("whole");
     show(text);
-    heading.removeAttribute("aria-label");
-    if (!style.getPropertyValue("--clamp").trim() || whole) {
-      heading.toggleAttribute("data-cut", whole);
+    if (!style.getPropertyValue("--clamp").trim()) return unfold();
+    if (whole) {
+      offer(true);
       return;
     }
     // Whole, how far „Готово“ under the rows goes past the screen's foot (the page at its top, as a question opens),
@@ -252,10 +277,7 @@ function clamp(heading: HTMLElement, text: string): void {
     const action = heading.closest("article")?.querySelector(".answering .btn.primary.big");
     const foot = Number.parseFloat(getComputedStyle(document.getElementById("main") ?? heading).paddingBottom) || 0;
     const under = (action ? action.getBoundingClientRect().bottom + scrollY : 0) + foot - innerHeight;
-    if (under <= 0) {
-      heading.removeAttribute("data-cut");
-      return;
-    }
+    if (under <= 0) return unfold();
     const line = Number.parseFloat(style.lineHeight) || 20;
     const most = Math.max(2, Math.round(heading.offsetHeight / line) - Math.ceil(under / line)) * line + 1;
     // The most words that fit in those lines with „…“ after them.
@@ -273,8 +295,7 @@ function clamp(heading: HTMLElement, text: string): void {
       else hi = mid - 1;
     }
     show(cut(best));
-    heading.setAttribute("aria-label", text);
-    heading.setAttribute("data-cut", "");
+    offer(false);
   };
   heading.addEventListener("click", () => {
     if (!heading.hasAttribute("data-cut")) return;

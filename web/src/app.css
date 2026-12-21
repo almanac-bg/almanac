@@ -1643,6 +1643,34 @@
     margin-block: -6px;
   }
 
+  .key-hint,
+  .statement-cards {
+    display: none;
+  }
+
+  @media (min-width: 64rem) and (hover: hover) and (pointer: fine) {
+    .run-question:not(.answered) .key-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      margin-inline: var(--space-4);
+      color: var(--ink-2);
+      font: var(--t-label);
+    }
+
+    .key-hint kbd {
+      min-width: 1.625rem;
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-bottom-width: 3px;
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      text-align: center;
+    }
+  }
+
   .live-score {
     display: inline-flex;
     flex: none;
@@ -2012,6 +2040,39 @@
     padding: 18px 20px 24px;
   }
 
+  /* The corner of the cover carries through to the question. Draw it inside the sheet, clear of the last word
+     even on four lines. A short screen or the compact answer uses the whole width for the words. */
+  @media (min-height: 43.76rem) {
+    .run-question .q-leaf::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 30px;
+      height: 30px;
+      border-top-left-radius: 8px;
+      background: linear-gradient(315deg, var(--bg) 49%, rgb(22 19 43 / 0.3) 50% 53%, rgb(255 255 255 / 0.55) 54%);
+      pointer-events: none;
+    }
+
+    .run-question:has(.clues, .keypad) .q-leaf::after {
+      width: 19px;
+      height: 19px;
+    }
+  }
+
+  /* Only the paper moves on entry. The text is readable at once, and the targets never move under a finger. */
+  .run-question:not(.answered) .q-leaf {
+    animation: open-leaf 220ms cubic-bezier(0.18, 0.75, 0.3, 1);
+    transform-origin: left center;
+  }
+
+  @keyframes open-leaf {
+    from {
+      transform: perspective(900px) rotateY(-5deg);
+    }
+  }
+
   .q-tags {
     display: flex;
     flex-wrap: wrap;
@@ -2098,6 +2159,20 @@
     cursor: pointer;
   }
 
+  :is(.run-question, .practice-ask) :is(.choices, .tf-options, .pic-options) .option[aria-disabled="false"] {
+    box-shadow: 0 3px 0 var(--line);
+    transition:
+      transform 110ms ease,
+      box-shadow 110ms ease,
+      border-color 140ms ease,
+      background-color 140ms ease;
+  }
+
+  :is(.run-question, .practice-ask) :is(.choices, .tf-options, .pic-options) .option[aria-disabled="false"]:active {
+    box-shadow: none;
+    transform: translateY(2px);
+  }
+
   :is(button, [role="button"]).option:active:not(:disabled, [aria-disabled="true"]) {
     border-color: var(--ink);
     transform: scale(0.985);
@@ -2106,6 +2181,11 @@
   @media (hover: hover) and (pointer: fine) {
     :is(button, [role="button"]).option:hover:not(:disabled, [aria-disabled="true"], :active) {
       border-color: var(--ink);
+    }
+
+    :is(.run-question, .practice-ask) :is(.choices, .tf-options) .option[aria-disabled="false"]:hover:not(:active) {
+      background: color-mix(in srgb, var(--tv) 9%, var(--surface));
+      box-shadow: 0 3px 0 var(--ink);
     }
   }
 
@@ -8045,6 +8125,49 @@
       margin-top: auto;
     }
 
+    /* A tall phone has space between a short question and the buttons. Give part of that space to the page
+       itself. The answers stay at exactly the same height from question to question. */
+    @media (min-height: 43.76rem) {
+      .run-question:not(.answered, :has(> .picture))[data-kind="choice"]:has(.choices) > .q-leaf {
+        flex-grow: 0.6;
+        grid-template-rows: auto minmax(min-content, 1fr);
+        align-items: center;
+      }
+
+      .run-question:not(.answered, :has(> .picture))[data-kind="truefalse"] > .q-leaf {
+        flex-grow: 0.75;
+        align-content: center;
+        justify-items: center;
+        gap: var(--space-5);
+        padding-block: var(--space-6);
+      }
+
+      .run-question:not(.answered) .statement-cards {
+        display: block;
+        width: clamp(92px, 15dvh, 152px);
+        height: auto;
+        animation: count-in 300ms ease-out;
+      }
+
+      .run-question:not(.answered) .q-leaf:has(> .statement-cards) .ask {
+        padding: 0;
+        font-size: calc(12px + 1rem);
+        text-align: center;
+        text-wrap: balance;
+      }
+
+      /* With no picture and only a few rows, keep the question present while the answer is being read.
+         A long fact or a big text setting takes the spare space back automatically. */
+      .run-question.answered:not(:has(> .picture, .clues)):has(.choices, .tf-options) > .q-leaf {
+        flex-grow: 0.6;
+        align-content: center;
+      }
+
+      .run-question.answered:not(:has(> .picture, .clues)):has(.choices, .tf-options) > .q-leaf .ask {
+        font-size: calc(10px + 0.625rem);
+      }
+    }
+
     /* The clues a size smaller, in a wider column, so that all three in their room and the four answers under them
        fit the screen at the start of the longest (questions.ts, clues). */
     .run-question .clues {
@@ -8509,6 +8632,10 @@
       display: none;
     }
 
+    .run-question.answered .q-leaf::after {
+      display: none;
+    }
+
     .run-question.answered .q-mini {
       display: inline-grid;
       --g: 32px;
@@ -8762,7 +8889,19 @@
       }
     }
 
-    .run-question:not(.answered) .ask[data-cut] {
+    .ask-expand {
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      letter-spacing: inherit;
+      text-align: inherit;
+      text-wrap: inherit;
+      text-decoration: underline dotted;
+      text-underline-offset: 3px;
       cursor: pointer;
     }
 
@@ -8841,8 +8980,8 @@
     }
   }
 
-  /* A laptop: the question is a spread, the page's width (as the mockups have it, 1180px). On the left the head, the
-     pips and the clock over the question's sheet (and its picture); on the right what answers it, level with the
+  /* A laptop: the question is a spread under a single clock and progress line. On the left the question's sheet
+     (and its picture); on the right what answers it, level with the
      sheet, and the answer under it as it comes (run.ts, settle, brings it into sight). The sheet spans the answers'
      row and the answer's, whose row (1fr) takes what the sheet has past the answers: the answer comes right under
      them, never over the question. */
@@ -8862,7 +9001,12 @@
     }
 
     .run-question > .question-top {
+      grid-column: 1 / -1;
       grid-row: 1;
+    }
+
+    .run-question .question-head .kicker {
+      font-size: 1.125rem;
     }
 
     .run-question > .q-leaf {
@@ -8930,6 +9074,21 @@
       padding: 32px 36px 40px;
     }
 
+    .run-question:not(:has(> .picture)) .q-leaf {
+      grid-template-rows: auto minmax(min-content, 1fr);
+      align-items: center;
+    }
+
+    .run-question:not(.answered) .tf-options {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-4);
+    }
+
+    .run-question:not(.answered) .option.tf {
+      --row: 10.75rem;
+      font-size: 1.75rem;
+    }
+
     .run-question .ask {
       font-size: calc(19px + 1.1875rem);
       line-height: 1.15;
@@ -8950,6 +9109,7 @@
 
     #main:has(.run-question) {
       max-width: calc(1180px + 2 * var(--space-6));
+      padding-top: clamp(4px, 50dvh - 21rem, 15dvh);
     }
   }
 

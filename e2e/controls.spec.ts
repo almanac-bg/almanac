@@ -55,6 +55,30 @@ test("the guide costs no attempt, and sound and reading preferences follow a gue
   await expect(page.getByRole("switch", { name: "Звуци" })).toHaveAttribute("aria-checked", "true");
 });
 
+test("a folded question can be read in full with a keyboard", async ({ page }) => {
+  const q = kinds().find(({ name }) => name === "match-asked")?.q ?? kinds().find(({ name }) => name === "match")?.q;
+  if (!q) throw new Error("the sample needs a match");
+  await page.setViewportSize({ width: 375, height: 435 });
+  await page.goto("/");
+  await dealt(page, "history", [q.id]);
+  await page.goto("/play/history");
+  await startDay(page, "Продължи");
+  const full = page.getByRole("button", { name: "Покажи целия въпрос" });
+  await expect(full).toBeVisible();
+  await full.press("Enter");
+  const shown = page.getByRole("button", { name: "Съкрати въпроса" });
+  await expect(shown).toBeFocused();
+  await expect(shown).toHaveAttribute("aria-expanded", "true");
+  const words = await shown.textContent();
+  const plain = (s: string) => s.replaceAll("\u00ad", "").replace(/\s+/g, " ").trim();
+  expect(plain(words ?? "")).toEqual(plain(q.text));
+  await shown.press("Space");
+  await expect(full).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".ask-expand")).toHaveCount(0);
+  await expect(page.locator(".question-head")).toContainText("1 от 1");
+});
+
 test("the count waits for a visible page and can be silenced without starting the game", async ({ page }) => {
   await page.clock.install();
   await page.goto("/");

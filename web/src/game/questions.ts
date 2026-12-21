@@ -286,6 +286,7 @@ function shortcut(e: KeyboardEvent): boolean {
 
 /** Keys 1–4 press the answer they mark, and so do its letter's keys, А–Г (a Bulgarian keyboard). */
 function answerKeys(buttons: HTMLElement[], locked: Signal<boolean>): void {
+  for (const [i, b] of buttons.entries()) b.setAttribute("aria-keyshortcuts", `${i + 1} ${letters[i]}`);
   listen(document, "keydown", (e: KeyboardEvent) => {
     if (locked.peek() || e.repeat || !shortcut(e)) return;
     const i = /^[1-4]$/.test(e.key) ? Number(e.key) - 1 : letters.indexOf(e.key.toUpperCase());
@@ -959,6 +960,7 @@ function truefalse(
         class: "option tf",
         type: "button",
         "aria-disabled": locked,
+        "aria-keyshortcuts": display ? null : truth ? "1" : "2",
         onclick: () => pick(truth),
       },
       h("span", { class: "tf-line" }, h("span", { class: "tf-word" }, truth ? "Вярно" : "Невярно")),

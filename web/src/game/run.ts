@@ -11,7 +11,7 @@
 // A question given up by leaving shows its answer and fact once the run comes back, on this device, before the
 // next one: what the player missed, without points.
 
-import { sticker } from "../art/picture.ts";
+import { statementCards, sticker } from "../art/picture.ts";
 import { type ApiError, api, tries } from "../lib/api.ts";
 import { append, type Child, computed, effect, h, listen, onCleanup, type Signal, signal, slot } from "../lib/dom.ts";
 import { autoNext, calm, tickOn } from "../lib/prefs.ts";
@@ -566,6 +566,20 @@ export function questionHead(
   );
 }
 
+/** The keys that work without moving the focus to an answer. Order and pairs carry their instructions with them. */
+function keyHint(type: View["type"]): Child {
+  const key = (n: string) => h("kbd", null, n);
+  const hints =
+    type === "choice" || type === "clues"
+      ? ["Избери с ", key("1"), " – ", key("4")]
+      : type === "truefalse"
+        ? ["Вярно ", key("1"), " Невярно ", key("2")]
+        : type === "number"
+          ? ["Въведи число и натисни ", key("Enter")]
+          : null;
+  return hints ? h("span", { class: "key-hint" }, hints) : null;
+}
+
 /** The time left: a bar that runs out with the seconds beside it, muted, then gold for the last ten seconds and red
  * for the last five, grey once answered. The clock is silent until the last ten seconds: then a soft tick a second,
  * and for the last five a beep a second, a step higher each (a question of ten seconds or less sounds and turns red
@@ -953,14 +967,14 @@ function question(
       s.kind === "day" && s.day ? `Брой ${issueOf(s.day)}` : chapterName(s.chapter ?? q.chapter),
       versus,
       s.kind === "chapter" && !versus ? ["/almanac", "Към Алманаха"] : undefined,
-      score,
+      [keyHint(q.view.type), score],
     ),
     progress,
     timer(q.leftMs, q.limitMs, ans.left, ans.stopped),
   );
   const page = h(
     "article",
-    { class: `question run-question ch-${q.chapter}` },
+    { class: `question run-question ch-${q.chapter}`, "data-kind": q.view.type },
     head.node,
     leaf(
       q.chapter,
@@ -975,6 +989,7 @@ function question(
             : null,
         ),
         glyph(q.chapter, 32, "q-mini"),
+        q.view.type === "truefalse" && !q.view.image ? statementCards() : null,
         // It takes the focus as it opens, so a screen reader reads it first (no ring for it: app.css, h1).
         ans.heading,
       ],
@@ -1137,7 +1152,10 @@ function settle(page: HTMLElement, head: Head, after: HTMLElement, answers: Chil
   head.hold(true);
   // The head's foot where it is, while it isn't stuck (it moves with the page); if the page moves past it, it's
   // stuck, and smaller, and its foot is the bottom of what's left of it at the screen's top.
-  let y = to(by(head.node.getBoundingClientRect().bottom));
+  // On the spread, a tall screen has a margin above the page. That margin can scroll away before the head
+  // sticks. Counting it as part of the fixed head cuts a long fact short under a row of pictures.
+  const top = head.node.getBoundingClientRect();
+  let y = to(by(beside ? Math.min(top.bottom, top.height) : top.bottom));
   if (head.stuckAt(y - was)) {
     head.stick(true);
     y = to(by(head.node.offsetHeight - 1));
