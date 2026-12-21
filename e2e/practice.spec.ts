@@ -35,14 +35,22 @@ test("untimed practice works for every kind, costs nothing and leaves the origin
     if (path.startsWith("/api/runs/") || path === "/api/day" || path === "/api/play") calls.push(path);
   });
   const launch = page.getByRole("button", { name: `Упражни ${all.length} въпроса` });
+  const review = page.locator(".review-sheet");
+  const scroll = () => review.locator(".sheet-panel").evaluate((el) => el.scrollTop);
+  const was = await scroll();
   await launch.press("Enter");
   const box = page.getByRole("dialog", { name: "Упражнение" });
   await expect(box.locator(".ask")).toBeFocused();
+  await expect(review).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(launch).toBeFocused();
+  expect(await scroll()).toBe(was);
   await launch.click();
+  const closeAt = () => box.getByRole("button", { name: "Затвори" }).evaluate((el) => el.getBoundingClientRect().top);
+  const top = await closeAt();
   for (const [i, { q }] of all.entries()) {
     await expect(box.locator(".practice-ask .ask")).toBeFocused();
+    expect(await closeAt()).toBeCloseTo(top, 0);
     await expect(box.locator(".practice-at")).toContainText(`${i + 1} от ${all.length}`);
     await expect(box.locator(".timer, .up-next, .verdict-points, .crowd")).toHaveCount(0);
     if (q.type === "clues") {
@@ -74,8 +82,10 @@ test("untimed practice works for every kind, costs nothing and leaves the origin
     await box.getByRole("button", { name: /^(Напред|Завърши)$/ }).click();
   }
   await expect(box.locator(".practice-end")).toContainText(`${all.length} от ${all.length}`);
+  expect(await closeAt()).toBeCloseTo(top, 0);
   await box.getByRole("button", { name: "Към прегледа" }).click();
-  await expect(launch).toBeVisible();
+  await expect(launch).toBeFocused();
+  expect(await scroll()).toBe(was);
   expect(await page.locator(".reviewed-says").allTextContents()).toEqual(original);
   expect(calls).toEqual([]);
   await page.keyboard.press("Escape");

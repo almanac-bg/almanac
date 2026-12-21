@@ -1,6 +1,6 @@
 // A second look at the questions missed, only inside a completed game's review. The deal, pictures, clues and key
 // are already here. A fresh exercise is local to this dialog and never touches a run, the book or the board.
-import { sticker } from "../art/picture.ts";
+import { statementCards, sticker } from "../art/picture.ts";
 import { type Child, h, signal, slot } from "../lib/dom.ts";
 import { play, playAnswer } from "../lib/sound.ts";
 import { chip, fact, leaf, pictureCredit, sheet, verdict } from "../ui.ts";
@@ -19,7 +19,16 @@ export function practice(review: Reviewed[]): Child {
     { class: "practice-invite" },
     h(
       "button",
-      { type: "button", class: "btn practice-start", "aria-haspopup": "dialog", onclick: () => open(missed) },
+      {
+        type: "button",
+        class: "btn practice-start",
+        "aria-haspopup": "dialog",
+        onclick: (event: MouseEvent) => {
+          // A button tapped in Safari doesn't get focus. Give the dialog the same place to return as with Enter.
+          if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true });
+          open(missed);
+        },
+      },
       `Упражни ${count(missed.length)}`,
     ),
     h("p", { class: "muted" }, "Само сгрешените и пропуснатите. Без часовник и без промяна на резултата."),
@@ -130,7 +139,15 @@ function open(missed: Reviewed[]): void {
         { class: `question practice-ask ch-${chapter}` },
         leaf(
           chapter,
-          [progress(), h("h3", { class: "ask", tabindex: -1, "data-focus": true }, wholeWords(view.text))],
+          [
+            progress(),
+            h(
+              "h3",
+              { class: "ask", tabindex: -1, "data-focus": true },
+              view.type === "truefalse" && !view.image ? statementCards() : null,
+              wholeWords(view.text),
+            ),
+          ],
           "practice-leaf",
         ),
         picture(view),

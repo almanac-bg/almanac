@@ -57,6 +57,7 @@ test("the guide costs no attempt, and sound and reading preferences follow a gue
   const help = page.getByRole("button", { name: "Как се играе" });
   await help.press("Enter");
   const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("упражниш пропуснатото без часовник");
   await dialog.locator("summary").click();
   await expect(dialog).toContainText("100 точки");
   await expect(dialog.getByRole("switch", { name: "Тиктакане" })).toBeDisabled();

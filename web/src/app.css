@@ -1659,6 +1659,11 @@
     display: none;
   }
 
+  .statement-cards {
+    width: clamp(92px, 15dvh, 152px);
+    height: auto;
+  }
+
   @media (min-width: 64rem) and (hover: hover) and (pointer: fine) {
     .run-question:not(.answered) .key-hint {
       display: inline-flex;
@@ -4441,9 +4446,15 @@
     font: var(--t-note);
   }
 
+  /* Keep the review and its scroll position, but show only one sheet and one „Затвори“. */
+  .review-sheet:has(~ .practice[open]) {
+    visibility: hidden;
+  }
+
+  /* Same place to close on a short question, a long explanation and the last page. */
   .practice .sheet-panel {
-    align-content: start;
-    min-height: min(41rem, 90dvh);
+    height: min(48rem, 100%);
+    grid-template-rows: auto 1fr;
     scroll-padding-top: 5rem;
   }
 
@@ -4452,7 +4463,26 @@
   }
 
   .practice .question {
+    display: flex;
+    flex-direction: column;
     gap: var(--space-3);
+  }
+
+  .practice .question > * {
+    flex: none;
+  }
+
+  /* As in a live game, share spare height with the question and put the answers under the thumb. Keep
+     a picture or the number prompt with its answers. A long exercise scrolls as one, with nothing over it. */
+  .practice-ask .practice-leaf {
+    flex-grow: 0.6;
+    grid-template-rows: auto minmax(min-content, 1fr);
+    align-items: center;
+  }
+
+  .practice-ask .practice-leaf + *,
+  .practice-solution > .btn {
+    margin-top: auto;
   }
 
   .practice-leaf {
@@ -4476,6 +4506,18 @@
     font-size: calc(10px + 0.75rem);
   }
 
+  @media (min-height: 43.76rem) {
+    .practice-ask .ask:has(.statement-cards) {
+      text-align: center;
+      text-wrap: balance;
+    }
+
+    .practice-ask .statement-cards {
+      display: block;
+      margin: 0 auto var(--space-4);
+    }
+  }
+
   .practice :is(.option, .option.tf) {
     --row: 3.5rem;
   }
@@ -4492,14 +4534,13 @@
   }
 
   .practice-show {
-    justify-self: center;
+    align-self: center;
   }
 
   .practice-end {
     align-content: center;
     display: grid;
     gap: var(--space-4);
-    min-height: min(27rem, 55dvh);
     text-align: center;
   }
 
@@ -4523,7 +4564,6 @@
 
   .guide .sheet-panel {
     width: min(100%, 34rem);
-    gap: var(--space-4);
   }
 
   .guide-intro {
@@ -8313,8 +8353,6 @@
 
       .run-question:not(.answered) .statement-cards {
         display: block;
-        width: clamp(92px, 15dvh, 152px);
-        height: auto;
         animation: count-in 300ms ease-out;
       }
 
