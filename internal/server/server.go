@@ -212,6 +212,8 @@ func (s *Server) routes() http.Handler {
 	api("PATCH /api/me", s.rename)
 	api("DELETE /api/me", s.deleteAccount)
 	api("GET /api/me/stats", s.stats)
+	api("GET /api/me/statistics", s.statistics)
+	api("GET /api/me/statistics/card", s.statisticsCard)
 	api("POST /api/me/news", s.news)
 	api("PATCH /api/me/look", s.setLook)
 	api("POST /api/push", s.subscribe)
@@ -332,6 +334,11 @@ func (s *Server) Run(ctx context.Context, grace time.Duration) error {
 		// as it closes, not when its player next looks (play.SettleLeft).
 		if err := s.game.SettleLeft(ctx, 0); err != nil && ctx.Err() == nil {
 			slog.Error("settling the day's runs", "err", err)
+			return // a sum is made once: never with a run still to settle
+		}
+		// Then a day that's over is counted whole, once (play.SumDays).
+		if err := s.game.SumDays(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("the days' sums", "err", err)
 		}
 	})
 	go safe.Every(ctx, "after the runs", time.Minute, func() {

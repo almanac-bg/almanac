@@ -103,6 +103,8 @@ var (
 	ErrDayOver = errors.New("the run's day is over")
 	// ErrReviewOver is a game gone over after its day (Review: never a duel).
 	ErrReviewOver = errors.New("the game's review is over")
+	// ErrNoPeriod is a period statistics aren't of (IsPeriod).
+	ErrNoPeriod = errors.New("no such period")
 )
 
 // Game plays runs.

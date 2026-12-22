@@ -698,6 +698,7 @@ for (const size of sizes)
           `/friends?duel=${kept.duel}`,
           "/admin",
           "/settings",
+          "/stats",
         ];
         // At twice the text on the narrowest phone, the game's own largest size too (150 %).
         for (const percent of size.width === 320 && big ? [200, 150] : [text]) {

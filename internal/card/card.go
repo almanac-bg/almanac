@@ -1,5 +1,6 @@
 // Package card draws an anonymous result for link previews and vertical stories.
 // Both show the same score, issue and chapter tiles, never a name or an answer.
+// It draws a player's statistics too, one thing to a card (stat.go), with their name if they ask for it.
 // The type is Sofia Sans (fonts/OFL.txt), the chapter glyphs the client's (glyph.go).
 package card
 
@@ -123,7 +124,6 @@ func Draw(c Card) ([]byte, error) {
 	if c.Points == 1000 {
 		call = perfect
 	}
-	const bold, heavy, number = "sofia-sans-800", "sofia-sans-900", "sofia-sans-extra-condensed-900"
 	if c.Story {
 		// Leave room above and below for the story viewer's controls.
 		wordmark(p.img, 321, 244, 438)

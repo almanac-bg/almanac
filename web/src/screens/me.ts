@@ -1,7 +1,7 @@
 // Профил: who you are in the game, in its budget's order: your avatar (a tap on it, its pencil on
 // it, opens the animals on a sheet: screens/avatar.ts), your name and tag, as
 // another's page has them; your seals, one list, a row a chapter with its rank, its progress to the next and its ink, the
-// most ink first, the book's whole ink beside „Печати“; and Настройки, last. One column, on a big screen too. A guest
+// most ink first, the book's whole ink beside „Печати“; Статистики (screens/statistics.ts), and Настройки, last. One column, on a big screen too. A guest
 // is asked to keep their game, and the way in for a profile from elsewhere is apart from it (the sign-in page:
 // screens/signin.ts, signInPage). Nobody on this device yet: that page instead. No lifetime totals but
 // the book's ink (ink, summed, earned only by the day's issue). No way to the page
@@ -85,18 +85,8 @@ export function me() {
           h(
             "div",
             { class: "me-side" },
-            h(
-              "a",
-              { class: "me-settings", href: "/settings" },
-              h("span", { class: "i i-gear", "aria-hidden": "true" }),
-              h(
-                "span",
-                { class: "me-settings-text" },
-                h("strong", null, "Настройки"),
-                h("span", { class: "muted" }, "Име, известия, звук и имейл"),
-              ),
-              h("span", { class: "i i-right me-settings-i", "aria-hidden": "true" }),
-            ),
+            sideRow("/stats", "i-stats", "Статистики", "Твоята роза на знанията, рекорди и сравнения"),
+            sideRow("/settings", "i-gear", "Настройки", "Име, известия, звук и имейл"),
           ),
         ];
       },
@@ -105,6 +95,16 @@ export function me() {
     ),
   );
 }
+
+/** A row to a page of one's own: Статистики, Настройки. */
+const sideRow = (href: string, icon: string, name: string, about: string): Child =>
+  h(
+    "a",
+    { class: "me-settings", href },
+    h("span", { class: `i ${icon}`, "aria-hidden": "true" }),
+    h("span", { class: "me-settings-text" }, h("strong", null, name), h("span", { class: "muted" }, about)),
+    h("span", { class: "i i-right me-settings-i", "aria-hidden": "true" }),
+  );
 
 /** Who you are: your avatar, and a pencil on it (a tap on the avatar opens the animals: `pick`); your name and tag.
  * The same head as another's page (ui.ts, profileHead). */
