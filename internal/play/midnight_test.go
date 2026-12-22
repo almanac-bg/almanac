@@ -112,6 +112,88 @@ func TestUnfinishedAfterMidnight(t *testing.T) {
 	}
 }
 
+// The picture was asked for before the close. It may arrive after it, and its answer still gets its full time.
+func TestPictureLoadingAtClose(t *testing.T) {
+	for _, kind := range []string{"day", "duel"} {
+		t.Run(kind, func(t *testing.T) {
+			w := setup(t)
+			ctx := t.Context()
+			u := w.user()
+			var run, duel, other int64
+			var closes time.Time
+			if kind == "day" {
+				s, err := w.g.StartDay(ctx, u)
+				if err != nil {
+					t.Fatal(err)
+				}
+				run = s.ID
+				_, end := dayBounds(s.Day)
+				closes = time.UnixMilli(end).Add(DayGrace)
+			} else {
+				other = w.user()
+				w.befriend(u, other)
+				id, err := w.g.DuelFriend(ctx, u, other)
+				if err != nil {
+					t.Fatal(err)
+				}
+				duel = id
+				run = w.playSide(u, duel, nil)
+				closes = w.clock.now().Add(DuelFor)
+			}
+			picks := w.picks(run)
+			picks[0] = Pick{ID: "geo-901", Seed: 1}
+			raw, _ := json.Marshal(picks)
+			if _, err := w.db.Write.Exec("UPDATE runs SET questions = ? WHERE id = ?", string(raw), run); err != nil {
+				t.Fatal(err)
+			}
+			w.clock.set(closes.Add(-time.Second))
+			shown, err := w.g.Show(ctx, u, run)
+			if err != nil || shown.Question == nil || shown.Question.StartsMs != PictureWait.Milliseconds() {
+				t.Fatalf("waiting for the picture: %+v %v", shown.Question, err)
+			}
+			w.wait(3 * time.Second)
+			if err := w.g.SettleDue(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if kind == "duel" {
+				if got, err := w.g.PlayDuel(ctx, u, duel); err != nil || got != run {
+					t.Errorf("can't return to the picture: %d %v", got, err)
+				}
+				if got, err := w.g.DuelFriend(ctx, u, other); err != nil || got != duel {
+					t.Errorf("a different duel while the question is open: %d %v", got, err)
+				}
+			}
+			started, err := w.g.Start(ctx, u, run, 0)
+			if q := started.Question; err != nil || q == nil || q.StartsMs != 0 || q.LeftMs != q.LimitMs {
+				t.Fatalf("the picture arrived after the close: %+v %v", q, err)
+			}
+			w.wait(Limit(w.question(run, 0)) - time.Second)
+			if res, err := w.answer(u, run, 0, w.right(run, 0)); err != nil || !res.Right {
+				t.Fatalf("a right answer in time: %+v %v", res, err)
+			}
+			if _, err := w.g.Show(ctx, u, run); !errors.Is(err, ErrDayOver) && !errors.Is(err, ErrDuelOver) {
+				t.Fatalf("the next question after the close: %v", err)
+			}
+		})
+	}
+}
+
+// A refresh can settle a question shown before the day closed. It can't start the next one after it closed.
+func TestShowAfterTheDayCloses(t *testing.T) {
+	w := setup(t)
+	u := w.user()
+	s, err := w.g.StartDay(t.Context(), u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.at(13, 0, 14, 59)
+	w.show(u, s.ID)
+	w.wait(Limit(w.question(s.ID, 0)) + LateGrace + time.Second)
+	if next, err := w.g.Show(t.Context(), u, s.ID); !errors.Is(err, ErrDayOver) {
+		t.Fatalf("new question after the day closed: %+v %v", next.Question, err)
+	}
+}
+
 // A day's run left with its last question showing counts by its own clock, never by when it's next looked at (audit
 // 2026-11-24, C-14, and its reviews): one whose time ran out in its run's time, before its day closed (DayGrace after
 // midnight) or, shown before the close, after it, is finished, kept on its own day, at any later look (a tab woken on

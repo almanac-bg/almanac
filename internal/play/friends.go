@@ -518,7 +518,7 @@ func (g *Game) FriendsOf(ctx context.Context, userID int64) ([]Friend, error) {
 		return nil, err
 	}
 	rows.Close()
-	rows, err = db.QueryContext(ctx, fullSQL, userID, DuelsToOne)
+	rows, err = db.QueryContext(ctx, fullSQL, duelArgs(g.Now(), userID, DuelsToOne)...)
 	if err != nil {
 		return nil, err
 	}
@@ -543,13 +543,14 @@ func (g *Game) FriendsOf(ctx context.Context, userID int64) ([]Friend, error) {
 	return list, rows.Err()
 }
 
-// fullSQL is whom a player (?1) has sent ?2 duels or more that wait for them to play (Friend.Full). It goes by the
-// player's own duels: the `+` on b_id is no typo, it keeps the planner off everyone's duels in b_id's order (duels_b),
+// fullSQL is whom a player (?4) has sent ?5 duels or more that still wait for them to play (Friend.Full, duelExpired).
+// It goes by the player's own duels: the `+` on b_id keeps the planner off everyone's duels in b_id's order (duels_b),
 // which it otherwise takes once the first players' many duels make each player's look many in the statistics
 // (`PRAGMA optimize` samples an index's first rows): 13 ms a request against 0.3 with 29 500 duels, for every open
 // Приятели every quarter minute (TestFriendsGoByThePlayer).
-const fullSQL = `SELECT +b_id AS b FROM duels WHERE a_id = ?1 AND +b_id IS NOT NULL AND ended_at IS NULL
-	GROUP BY b HAVING count(*) >= ?2 AND count(*) FILTER (WHERE sent_at IS NULL) = 0`
+const fullSQL = `SELECT +d.b_id AS b FROM duels d LEFT JOIN runs r ON r.id = CASE WHEN d.sent_at IS NULL THEN d.a_run ELSE d.b_run END
+	WHERE d.a_id = ?4 AND +d.b_id IS NOT NULL AND d.ended_at IS NULL AND NOT ` + duelExpired + `
+	GROUP BY b HAVING count(*) >= ?5 AND count(*) FILTER (WHERE d.sent_at IS NULL) = 0`
 
 // FriendsBoard is the day's board among a player and their friends: everyone of them who finished it, best first,
 // placed as the day's board is (placed: equal ones share a place, the player first among their equals).

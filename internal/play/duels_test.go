@@ -288,7 +288,7 @@ func TestDuelLapses(t *testing.T) {
 	w.playSide(bo, halfway, repeat(w.right, 3))
 	// One Ana never finishes.
 	left, _ := w.g.DuelFriend(ctx, bo, ana)
-	w.playSide(bo, left, repeat(w.right, 2))
+	abandoned := w.playSide(bo, left, repeat(w.right, 2))
 
 	w.wait(DuelFor - time.Minute)
 	settle()
@@ -313,8 +313,83 @@ func TestDuelLapses(t *testing.T) {
 	if there, _ := w.g.DuelExists(ctx, left); there {
 		t.Fatal("a duel never sent is still there")
 	}
+	if _, err := w.g.Show(ctx, bo, abandoned); !errors.Is(err, ErrDuelOver) {
+		t.Fatalf("the old tab could play the duel again after the sweep: %v", err)
+	}
 	if d, _ := w.g.DuelsOf(ctx, bo); len(d.Yours)+len(d.Theirs) != 0 {
 		t.Fatalf("open duels left: %+v", d)
+	}
+}
+
+// The first player can finish just as the duel's week ends. A restart can leave the send for AfterDue:
+// SettleDue running first mustn't discard the finished side as one that was abandoned.
+func TestDuelFinishedBeforeTheSend(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	a, b := w.user(), w.user()
+	w.befriend(a, b)
+	id, err := w.g.DuelFriend(ctx, a, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := w.playSide(a, id, repeat(w.right, Length-1))
+	w.wait(DuelFor - 30*time.Second)
+	if _, err := w.db.Write.Exec(`CREATE TEMP TRIGGER stop BEFORE UPDATE OF sent_at ON duels
+		BEGIN SELECT RAISE(ABORT, 'stopped'); END`); err != nil {
+		t.Fatal(err)
+	}
+	w.playOn(a, run, Length-1, w.right)
+	w.g.AftersDone(ctx)
+	if _, err := w.db.Write.Exec("DROP TRIGGER stop"); err != nil {
+		t.Fatal(err)
+	}
+	w.wait(afterOwn)
+	if err := w.g.SettleDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.g.AfterDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := w.g.DuelOf(ctx, b, id); err != nil || d.State != DuelYours || d.Until != store.Ms(w.clock.now().Add(DuelFor)) {
+		t.Fatalf("the second player didn't get their week: %+v %v", d, err)
+	}
+}
+
+// Between the end of a duel and the sweep, a new challenge should be playable straight away.
+func TestNewDuelBeforeSweep(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	a, b := w.user(), w.user()
+	w.befriend(a, b)
+	id, err := w.g.DuelFriend(ctx, a, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.playSide(a, id, repeat(w.right, 1))
+	w.wait(DuelFor)
+	next, err := w.g.DuelFriend(ctx, a, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.g.PlayDuel(ctx, a, next); err != nil {
+		t.Fatalf("new challenge returned an expired duel: %v", err)
+	}
+}
+
+// At the limit too: the list and the game agree there's room as soon as the week ends.
+func TestDuelLimitBeforeSweep(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	a, b := w.user(), w.user()
+	for range DuelsToOne {
+		w.duel(a, b, repeat(w.right, Length), nil)
+	}
+	w.wait(DuelFor)
+	if friends, err := w.g.FriendsOf(ctx, a); err != nil || len(friends) != 1 || friends[0].Full {
+		t.Errorf("the button is still blocked by expired duels: %+v %v", friends, err)
+	}
+	if _, err := w.g.DuelFriend(ctx, a, b); err != nil {
+		t.Fatalf("the game is blocked by expired duels: %v", err)
 	}
 }
 
@@ -841,6 +916,9 @@ func TestDuelGivesItsLastQuestionItsTime(t *testing.T) {
 		d.w.clock.set(d.ends.Add(3 * time.Second))
 		if state, _ := standing(t, d); state != DuelYours {
 			t.Fatalf("the sweep, a question in its time: %s", state)
+		}
+		if got, err := d.w.g.PlayDuel(t.Context(), d.bo, d.id); err != nil || got != d.run {
+			t.Fatalf("returning to the last question in its time: %d %v", got, err)
 		}
 		d.w.clock.set(d.ends.Add(d.limit - 10*time.Second))
 		if res, err := d.w.answer(d.bo, d.run, Length-1, d.w.right(d.run, Length-1)); err != nil || res.TimedOut ||

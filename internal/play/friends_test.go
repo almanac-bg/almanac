@@ -476,10 +476,11 @@ func TestFriendsGoByThePlayer(t *testing.T) {
 		t.Helper()
 		var id, parent, unused int
 		var plan string
-		if err := db.QueryRow("EXPLAIN QUERY PLAN "+fullSQL, 1, DuelsToOne).Scan(&id, &parent, &unused, &plan); err != nil {
+		if err := db.QueryRow("EXPLAIN QUERY PLAN "+fullSQL, duelArgs(w.g.Now(), 1, DuelsToOne)...).
+			Scan(&id, &parent, &unused, &plan); err != nil {
 			t.Fatal(err)
 		}
-		if plan != "SEARCH duels USING INDEX duels_a (a_id=?)" {
+		if plan != "SEARCH d USING INDEX duels_a (a_id=?)" {
 			t.Errorf("%s: whom a player has sent enough goes by everyone's duels: %s", stats, plan)
 		}
 	}

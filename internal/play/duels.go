@@ -145,6 +145,17 @@ func (g *Game) midnight() time.Time {
 	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, Bulgaria)
 }
 
+// duelExpired is pastClose for a duel d and the run r being played. The sweep, the friends list and a player
+// coming back must see it alike. A question requested before the close gets its full time (lastClose).
+const duelExpired = `(d.expires_at <= ?1 AND NOT coalesce(r.finished_at IS NULL
+	AND r.shown_at < d.expires_at + ?3 AND r.shown_at + ?2 >= ?1, 0))`
+
+// duelArgs gives duelExpired its clock (?1), the longest time an answer has (?2) and the wait for pictures
+// (?3), then the query's own arguments.
+func duelArgs(at time.Time, args ...any) []any {
+	return append([]any{store.Ms(at), (LongestLimit + LateGrace).Milliseconds(), PictureWait.Milliseconds()}, args...)
+}
+
 // DuelFriend starts a duel with a friend: ten questions drawn for the two of them, and the player's run of them. One
 // with them the player started and left unfinished is gone on with instead. ErrNotFriends unless they're friends;
 // ErrDuelsToOne, ErrDuelsADay past the limits. It says the duel's id.
@@ -163,15 +174,19 @@ func (g *Game) DuelFriend(ctx context.Context, userID, friendID int64) (int64, e
 		if !friends {
 			return ErrNotFriends
 		}
+		// Go back to an open question, but not a duel that only waits for the sweep.
+		at := g.Now()
 		err := tx.QueryRow(`SELECT d.id FROM duels d JOIN runs r ON r.id = d.a_run
-			WHERE d.a_id = ? AND d.b_id = ? AND d.ended_at IS NULL AND r.finished_at IS NULL
-			ORDER BY d.id DESC LIMIT 1`, userID, friendID).Scan(&id)
+			WHERE d.a_id = ?4 AND d.b_id = ?5 AND d.ended_at IS NULL AND r.finished_at IS NULL AND NOT `+duelExpired+`
+			ORDER BY d.id DESC LIMIT 1`, duelArgs(at, userID, friendID)...).Scan(&id)
 		if err == nil || !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		var open, today int
-		if err := tx.QueryRow(`SELECT count(*) FILTER (WHERE b_id = ?2 AND ended_at IS NULL), count(*) FILTER (WHERE created_at >= ?3)
-			FROM duels WHERE a_id = ?1`, userID, friendID, store.Ms(g.midnight())).
+		if err := tx.QueryRow(`SELECT count(*) FILTER (WHERE d.b_id = ?5 AND d.ended_at IS NULL AND NOT `+duelExpired+`),
+			count(*) FILTER (WHERE d.created_at >= ?6) FROM duels d LEFT JOIN runs r ON r.id = d.b_run
+			WHERE d.a_id = ?4 AND (d.created_at >= ?6 OR d.b_id = ?5 AND d.ended_at IS NULL)`,
+			duelArgs(at, userID, friendID, store.Ms(g.midnight()))...).
 			Scan(&open, &today); err != nil {
 			return err
 		}
@@ -210,8 +225,10 @@ func (g *Game) PlayDuel(ctx context.Context, userID, duelID int64) (int64, error
 	err := g.DB.Tx(ctx, func(tx *sql.Tx) error {
 		var a, b, aRun, bRun sql.NullInt64
 		var sent, ended bool
-		err := tx.QueryRow(`SELECT a_id, b_id, a_run, b_run, sent_at IS NOT NULL, ended_at IS NOT NULL OR expires_at <= ?
-			FROM duels WHERE id = ?`, store.Ms(g.Now()), duelID).Scan(&a, &b, &aRun, &bRun, &sent, &ended)
+		err := tx.QueryRow(`SELECT d.a_id, d.b_id, d.a_run, d.b_run, d.sent_at IS NOT NULL, d.ended_at IS NOT NULL OR `+duelExpired+`
+			FROM duels d LEFT JOIN runs r ON r.id = CASE WHEN d.a_id = ?5 THEN d.a_run ELSE d.b_run END WHERE d.id = ?4`,
+			duelArgs(g.Now(), duelID, userID)...).
+			Scan(&a, &b, &aRun, &bRun, &sent, &ended)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			return ErrDuelGone
@@ -430,11 +447,12 @@ func (g *Game) SettleDue(ctx context.Context) error {
 	if err := g.dropUnbegun(ctx); err != nil {
 		return err
 	}
+	// A finished first side can still be waiting for AfterDue to send it after a restart.
 	rows, err := g.DB.Read.QueryContext(ctx, `SELECT d.id, d.sent_at IS NOT NULL, coalesce(d.b_run, 0)
 		FROM duels d LEFT JOIN runs r ON r.id = CASE WHEN d.sent_at IS NULL THEN d.a_run ELSE d.b_run END
-		WHERE d.ended_at IS NULL AND d.expires_at <= ?1 AND NOT coalesce(r.finished_at IS NULL
-			AND r.shown_at < d.expires_at AND r.shown_at + ?2 >= ?1, 0)`,
-		store.Ms(g.Now()), (LongestLimit + LateGrace).Milliseconds())
+		WHERE d.ended_at IS NULL AND `+duelExpired+`
+		AND (d.sent_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM runs_after WHERE run_id = d.a_run))`,
+		duelArgs(g.Now())...)
 	if err != nil {
 		return err
 	}
@@ -490,7 +508,8 @@ func (g *Game) duelOver(tx *sql.Tx, r *run) (bool, error) {
 		return false, nil
 	}
 	closes, err := duelCloses(tx, r.id)
-	return err == nil && !closes.IsZero() && r.pastClose(closes, g.Now()), err
+	// The sweep deletes an unfinished first side's duel. Its run stays in the player's history only.
+	return err == nil && (closes.IsZero() || r.pastClose(closes, g.Now())), err
 }
 
 // duelCloses is when a duel's run closes: the duel's time, while the duel is on (zero for none: ended, or gone).
