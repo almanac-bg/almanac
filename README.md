@@ -31,7 +31,7 @@ internal/account гости, вход с код по имейл, сесии, и�
 internal/mail    пощата: опашка в базата, SMTP
 internal/play    играта: броят, мастилото и печатите, главите, приятелите, дуелите, класацията
 internal/push    известията (Web Push)
-internal/card    картинката на споделен ден и на сайта (PNG)
+internal/card    картинките (PNG): на споделен ден, на сайта и на статистиките
 marketing        лого, корица, аватар и материали за социалните мрежи
 internal/backup  копията на базата в R2
 internal/server  HTTP: API, страницата на приложението, файловете
@@ -82,6 +82,19 @@ go run ./cmd/almanac bank check -sample bank/sample   # извадката
 
 ```bash
 npm run e2e -- e2e/controls.spec.ts e2e/practice.spec.ts e2e/answer.spec.ts e2e/feel.spec.ts
+```
+
+### Статистиките
+
+„Статистики“ в профила (`web/src/screens/statistics.ts`) се смятат при всяко отваряне от отговорите на играча
+(`internal/play/statistics.go`). Сравнението с всички е само по същите въпроси, от броеве, чийто ден е свършил: час
+след края му сървърът записва сбора на деня в `day_sums` (`internal/play/sums.go`) без имена. Така годишната
+равносметка може да се направи и след време, без да се броят наново всички игри. Кое изречение кога може да се каже
+решава `web/src/lib/statwords.ts`, а кое животно си в играта — `internal/play/animal.go`. Картинките за споделяне
+рисува `internal/card/stat.go`. Животните в тях идват от `web/src/art/pictures.ts`; след промяна там:
+
+```bash
+WRITE_GLYPHS=1 npm test
 ```
 
 ## Сървърът

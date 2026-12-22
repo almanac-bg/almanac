@@ -21,6 +21,7 @@ import { chapter } from "./screens/play.ts";
 import { playerProfile } from "./screens/player.ts";
 import { settings } from "./screens/settings.ts";
 import { signInPage } from "./screens/signin.ts";
+import { statistics } from "./screens/statistics.ts";
 import { sharedDay, today } from "./screens/today.ts";
 import { cover, friendsNews, friendsWaiting, look, playing, user, watchNews } from "./state.ts";
 import { avatar } from "./ui.ts";
@@ -98,7 +99,7 @@ function draw(root: HTMLElement): void {
           h("span", { class: "sr" }, "АЛМАНАХ"),
         ),
         h("nav", { class: "places", "aria-label": "Основна навигация" }, placeLinks()),
-        () => (["/signin", "/settings", "/me"].includes(path()) ? null : gameTools()),
+        () => (["/signin", "/settings", "/me", "/stats"].includes(path()) ? null : gameTools()),
         () => {
           const c = corner();
           if (c === "in") return h("a", { class: "bar-in", href: "/signin" }, "Вход");
@@ -122,6 +123,7 @@ function draw(root: HTMLElement): void {
       { path: /^\/settings$/, view: settings },
       { path: /^\/d\/([0-9]{1,5})-([a-z2-9]{8})$/, view: sharedDay },
       { path: /^\/me$/, view: me },
+      { path: /^\/stats$/, view: statistics },
       { path: /^\/signin$/, view: signInPage },
       { path: /^\/players\/([A-Za-z0-9_.]{3,20})$/, view: playerProfile },
     ],

@@ -363,10 +363,11 @@ test("Профил names Настройки in words, and says nothing of a name
   await daysPlayed(page, 1);
   await page.goto("/me");
   await expect(page.locator(".me-head")).not.toContainText("наслуки");
-  await expect(page.locator(".me-settings strong")).toHaveText("Настройки");
-  await expect(page.locator(".me-settings")).not.toContainText("Изглед");
-  await expect(page.locator(".me-settings")).toHaveAttribute("href", "/settings");
-  await page.locator(".me-settings").click();
+  await expect(page.locator(".me-settings strong")).toHaveText(["Статистики", "Настройки"]);
+  const row = page.locator(".me-settings", { hasText: "Настройки" });
+  await expect(row).not.toContainText("Изглед");
+  await expect(row).toHaveAttribute("href", "/settings");
+  await row.click();
   await expect(page.getByLabel("Име", { exact: true })).toBeVisible();
   // Известия are there wherever notifications can't come, and say why.
   await expect(page.locator("section.stack", { has: page.getByRole("heading", { name: "Известия" }) })).toContainText(

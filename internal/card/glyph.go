@@ -48,39 +48,51 @@ func readGlyphs(b []byte) (map[string][]layer, error) {
 	out := map[string][]layer{}
 	palette := inks(vivid["mix"], false)
 	for id, svg := range raw {
-		for _, m := range pathTag.FindAllStringSubmatch(svg, -1) {
-			attrs := map[string]string{}
-			for _, a := range attr.FindAllStringSubmatch(m[1], -1) {
-				attrs[a[1]] = a[2]
-			}
-			l := layer{ink: attrs["class"]}
-			if fill, ok := attrs["fill"]; ok {
-				rgb, err := strconv.ParseUint(strings.TrimPrefix(fill, "#"), 16, 24)
-				if err != nil || len(fill) != 7 || fill[0] != '#' || l.ink != "" {
-					return nil, fmt.Errorf("card: glyph %s: invalid accent %q", id, fill)
-				}
-				l.accent = hex(uint32(rgb))
-			} else if palette[l.ink] == nil {
-				return nil, fmt.Errorf("card: glyph %s: unknown ink %q", id, l.ink)
-			}
-			if strings.HasPrefix(l.ink, "l") {
-				l.width = 2
-				if w, err := strconv.ParseFloat(attrs["stroke-width"], 64); err == nil {
-					l.width = w
-				}
-			}
-			at, err := transform(attrs["transform"])
-			if err != nil {
-				return nil, fmt.Errorf("card: glyph %s: %w", id, err)
-			}
-			if l.lines, l.closed, err = flatten(attrs["d"], at); err != nil {
-				return nil, fmt.Errorf("card: glyph %s: %w", id, err)
-			}
-			if l.width > 0 {
-				l.width *= math.Sqrt(math.Abs(at[0]*at[3] - at[1]*at[2]))
-			}
-			out[id] = append(out[id], l)
+		layers, err := readArt(svg, palette)
+		if err != nil {
+			return nil, fmt.Errorf("card: glyph %s: %w", id, err)
 		}
+		out[id] = layers
+	}
+	return out, nil
+}
+
+// readArt reads a drawing's paths, in the inks of a palette.
+func readArt(svg string, palette map[string]color.Color) ([]layer, error) {
+	var out []layer
+	for _, m := range pathTag.FindAllStringSubmatch(svg, -1) {
+		attrs := map[string]string{}
+		for _, a := range attr.FindAllStringSubmatch(m[1], -1) {
+			attrs[a[1]] = a[2]
+		}
+		// „fine“ marks what drops out of a small portrait: here they're all large.
+		l := layer{ink: strings.TrimSuffix(attrs["class"], " fine")}
+		if fill, ok := attrs["fill"]; ok {
+			rgb, err := strconv.ParseUint(strings.TrimPrefix(fill, "#"), 16, 24)
+			if err != nil || len(fill) != 7 || fill[0] != '#' || l.ink != "" {
+				return nil, fmt.Errorf("invalid accent %q", fill)
+			}
+			l.accent = hex(uint32(rgb))
+		} else if palette[l.ink] == nil {
+			return nil, fmt.Errorf("unknown ink %q", l.ink)
+		}
+		if strings.HasPrefix(l.ink, "l") {
+			l.width = 2
+			if w, err := strconv.ParseFloat(attrs["stroke-width"], 64); err == nil {
+				l.width = w
+			}
+		}
+		at, err := transform(attrs["transform"])
+		if err != nil {
+			return nil, err
+		}
+		if l.lines, l.closed, err = flatten(attrs["d"], at); err != nil {
+			return nil, err
+		}
+		if l.width > 0 {
+			l.width *= math.Sqrt(math.Abs(at[0]*at[3] - at[1]*at[2]))
+		}
+		out = append(out, l)
 	}
 	return out, nil
 }

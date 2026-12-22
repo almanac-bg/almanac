@@ -61,10 +61,13 @@ func fillLines(dst draw.Image, x, y, w, h float64, c color.Color, lines [][]pt, 
 	})
 }
 
-func wordmark(dst draw.Image, x, y, width float64) {
+func wordmark(dst draw.Image, x, y, width float64) { wordmarkIn(dst, x, y, width, light, gold) }
+
+// wordmarkIn is the wordmark in a colour, its rosette's one petal in another.
+func wordmarkIn(dst draw.Image, x, y, width float64, c, first color.Color) {
 	k := width / 732
-	fillLines(dst, x, y, 632*k, 100*k, light, letterLines, matrix{k, 0, 0, k, 0, 0})
-	rosette(dst, x+632*k, y, 100*k, light, gold)
+	fillLines(dst, x, y, 632*k, 100*k, c, letterLines, matrix{k, 0, 0, k, 0, 0})
+	rosette(dst, x+632*k, y, 100*k, c, first)
 }
 
 func rosette(dst draw.Image, x, y, size float64, petals, first color.Color) {

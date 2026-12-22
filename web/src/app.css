@@ -146,6 +146,7 @@
     --i-share: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 14V3M7 8L12 3L17 8M4 13V18Q4 21 7 21H17Q20 21 20 18V13'/%3E%3C/svg%3E");
     --i-nib: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill-rule='evenodd'%3E%3Cpath d='M11 1L4 13L8 18H16L20 13L13 1V9A2.5 2.5 0 1 1 11 9ZM7 20H17V23H7Z'/%3E%3C/svg%3E");
     --i-gear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill-rule='evenodd'%3E%3Cpath d='M10 1H14L15 4L17 5L20 4L22 8L20 10V14L22 16L20 20L17 19L15 20L14 23H10L9 20L7 19L4 20L2 16L4 14V10L2 8L4 4L7 5L9 4ZM7.4 12A4.6 4.6 0 1 1 16.6 12A4.6 4.6 0 1 1 7.4 12Z'/%3E%3C/svg%3E");
+    --i-stats: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3.6 12H5.8Q7.4 12 7.4 13.6V20.4Q7.4 22 5.8 22H3.6Q2 22 2 20.4V13.6Q2 12 3.6 12ZM10.9 2H13.1Q14.7 2 14.7 3.6V20.4Q14.7 22 13.1 22H10.9Q9.3 22 9.3 20.4V3.6Q9.3 2 10.9 2ZM18.2 7.5H20.4Q22 7.5 22 9.1V20.4Q22 22 20.4 22H18.2Q16.6 22 16.6 20.4V9.1Q16.6 7.5 18.2 7.5Z'/%3E%3C/svg%3E");
     --i-pencil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill-rule='evenodd'%3E%3Cpath d='M3 15L14 4L20 10L9 21L2 22ZM16 2Q18 0 21 3Q24 6 22 8ZM5 16L4.5 19.5L8 19Z'/%3E%3C/svg%3E");
   }
 
@@ -376,6 +377,10 @@
 
   .i-gear {
     --i: var(--i-gear);
+  }
+
+  .i-stats {
+    --i: var(--i-stats);
   }
 
   .i-pencil {
@@ -5785,6 +5790,1743 @@
     }
   }
 
+  /* ---- Статистики (screens/statistics.ts): the rose on an ink ground, from edge to edge on a phone; under it a
+     section a thing, a rule between two of them, each a sentence, a chart and its numbers. On a big screen the rose
+     stands beside whose it is, and the sections are cards in columns. ---- */
+
+  .statistics {
+    gap: 0;
+  }
+
+  .stat-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    margin-inline: calc(-1 * var(--gutter));
+    padding: var(--space-4) var(--gutter) var(--space-5);
+    border-radius: 0 0 var(--r-3) var(--r-3);
+    background: var(--ink);
+    color: #fff;
+  }
+
+  .stat-hero :is(a, button, select):focus-visible,
+  .petal:focus-visible {
+    outline-color: var(--t-general);
+  }
+
+  .stat-top {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .stat-hero .back {
+    color: #fff;
+  }
+
+  /* The periods, and what can be shared: a line of choices, longer than a phone is wide. */
+  .stat-tabs {
+    display: flex;
+    gap: var(--space-2);
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 4px var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+
+  .stat-tab {
+    appearance: none;
+    flex: none;
+    min-height: var(--tap-text);
+    padding: 0 18px;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: rgb(255 255 255 / 0.13);
+    color: #fff;
+    font: 800 0.9375rem / 1 var(--font-sans);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--motion-change);
+  }
+
+  .stat-tab[aria-pressed="true"],
+  .stat-tab.picked {
+    background: #fff;
+    color: var(--ink);
+  }
+
+  .stat-picker {
+    flex-wrap: wrap;
+  }
+
+  .stat-picker select {
+    max-width: 100%;
+    padding-right: 6px;
+    appearance: auto;
+  }
+
+  .stat-picker option {
+    background: var(--surface);
+    color: var(--ink);
+  }
+
+  .stat-share .stat-tabs {
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-inline: 0;
+    padding: 2px;
+    overflow: visible;
+  }
+
+  .stat-share .stat-tab {
+    flex: 1 1 26%;
+    padding: 0 12px;
+    background: var(--surface-2);
+    color: var(--ink);
+    white-space: normal;
+  }
+
+  .stat-share .stat-tabs:has(> :nth-child(5)) .stat-tab:nth-child(n + 4) {
+    flex-basis: 38%;
+  }
+
+  .stat-share .stat-tab[aria-pressed="true"] {
+    background: var(--ink);
+    color: #fff;
+  }
+
+  /* The rose. */
+  .stat-rose {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: var(--space-2);
+    text-align: center;
+  }
+
+  @media (max-width: 47.99rem) {
+    .stat-hero .rose {
+      width: min(100%, clamp(17.5rem, 100svh - 33.5rem, 27rem));
+    }
+
+    .stat-hero .stat-tab {
+      padding-inline: clamp(10px, 4vw, 18px);
+    }
+
+    .stat-hero .stat-picker .stat-tab {
+      padding-inline: 10px;
+    }
+
+    .stat-hero .stat-picker select.stat-tab {
+      padding-right: 4px;
+    }
+  }
+
+  .rose {
+    width: min(100%, 27rem);
+    height: auto;
+    overflow: visible;
+    font-family: var(--font-numeral);
+    font-weight: 900;
+  }
+
+  .petal {
+    cursor: pointer;
+  }
+
+  .petal:focus-visible {
+    outline: none;
+  }
+
+  .petal-tap {
+    fill: transparent;
+  }
+
+  .petal-ring {
+    fill: rgb(255 255 255 / 0.12);
+    transition: fill var(--motion-change);
+  }
+
+  .petal:focus-visible .petal-ring {
+    stroke: var(--t-general);
+    stroke-width: 3;
+  }
+
+  .petal-body,
+  .petal-dot {
+    fill: var(--tv);
+  }
+
+  .petal-body.none {
+    fill: rgb(255 255 255 / 0.3);
+  }
+
+  .petal-dot.none {
+    fill: none;
+    stroke: rgb(255 255 255 / 0.55);
+    stroke-width: 2.5;
+  }
+
+  .petal-all {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+
+  .petal-all.under {
+    stroke: var(--ink);
+    stroke-width: 7;
+  }
+
+  .rose-n {
+    fill: var(--ink);
+    font-size: 21px;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+
+  .rose-n.out {
+    fill: #fff;
+  }
+
+  .rose .sticker {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 260ms var(--ease-spring);
+  }
+
+  .petal:active .petal-ring {
+    fill: rgb(255 255 255 / 0.24);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .petal:hover .petal-ring {
+      fill: rgb(255 255 255 / 0.24);
+    }
+
+    .stat-hero .stat-tab:hover:not([aria-pressed="true"], .picked) {
+      background: rgb(255 255 255 / 0.24);
+    }
+  }
+
+  .rose-total {
+    fill: #fff;
+    font-size: 38px;
+  }
+
+  .rose-word {
+    fill: #fff;
+    font: 800 14px / 1 var(--font-sans);
+  }
+
+  .stat-who {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .stat-me {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .stat-me > .avatar {
+    --size: 52px;
+  }
+
+  .stat-me > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .stat-me strong {
+    font: 900 1.125rem / 1.2 var(--font-sans);
+  }
+
+  .stat-me p,
+  .stat-hint {
+    color: #cbc8dd;
+    font: var(--t-note);
+    text-wrap: pretty;
+  }
+
+  .stat-news:empty {
+    display: none;
+  }
+
+  /* Another period's numbers on their way: those here are pale, and say nothing meanwhile. */
+  .stale :is(.stat-rose, .stat-who, .stat-sections) {
+    opacity: 0.35;
+    pointer-events: none;
+    transition: opacity var(--motion-change) 150ms;
+  }
+
+  .stat-standing {
+    font: 900 1.125rem / 1.35 var(--font-sans);
+    text-wrap: pretty;
+  }
+
+  .stat-hero .stat-figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 0;
+  }
+
+  .stat-hero .stat-figures span {
+    color: #cbc8dd;
+  }
+
+  .stat-hero .stat-figures b {
+    font-size: calc(12px + 1.125rem);
+  }
+
+  .tight .stat-hero .stat-figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stat-empty {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .stat-empty .btn.primary {
+    margin-top: var(--space-2);
+    background: var(--t-general);
+    color: var(--ink);
+  }
+
+  .stat-share-go {
+    appearance: none;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 1.25rem;
+    cursor: pointer;
+    transition: transform var(--motion-press);
+  }
+
+  .stat-hero .stat-share-go {
+    background: rgb(255 255 255 / 0.16);
+    color: #fff;
+  }
+
+  .stat-share-go:active {
+    transform: scale(0.94);
+  }
+
+  .stat-share-go.labeled {
+    display: flex;
+    gap: var(--space-2);
+    width: auto;
+    padding-inline: 16px;
+    font: 800 0.9375rem / 1 var(--font-sans);
+  }
+
+  .stat-share-go.labeled .i {
+    font-size: 1.125rem;
+  }
+
+  .tight .stat-me {
+    flex-wrap: wrap;
+  }
+
+  .tight .stat-me > div {
+    flex-basis: calc(100% - 70px);
+  }
+
+  /* Everyone's share: a short white line edged in ink, on whatever it crosses. */
+  .stat-key {
+    display: inline-block;
+    width: 16px;
+    height: 4px;
+    margin-right: 6px;
+    border-radius: 2px;
+    background: currentColor;
+    vertical-align: middle;
+  }
+
+  /* A section. */
+  .stat {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-3);
+    padding-block: var(--space-5) var(--space-6);
+  }
+
+  .stat + .stat {
+    border-top: 2px solid var(--ink);
+  }
+
+  .stat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .stat-head:has(button) {
+    margin-block: -6px;
+  }
+
+  .stat-name {
+    color: var(--ink-3);
+    font: 800 0.9375rem / 1.2 var(--font-sans);
+  }
+
+  /* The sentence, and in it what matters on a colour. */
+  .tell {
+    font: 900 calc(14px + 0.875rem) / 1.36 var(--font-sans);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  .tell mark {
+    padding: 0.02em 0.24em 0.06em;
+    border-radius: 0.26em;
+    background: var(--tv, var(--hl, var(--t-general)));
+    color: var(--ink);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  /* A number and its words stay on a line; a long topic may part, and so may anything in large text. */
+  .tell mark:not([class]) {
+    white-space: nowrap;
+  }
+
+  /* A colour parted at a line's end goes a little past it. */
+  .tight .tell {
+    padding-right: 0.3em;
+  }
+
+  .tight .tell mark {
+    white-space: normal;
+  }
+
+  .st-general {
+    --hl: var(--t-general);
+    --deep: var(--d-general);
+  }
+  .st-science {
+    --hl: var(--t-science);
+    --deep: var(--d-science);
+  }
+  .st-history {
+    --hl: var(--t-history);
+    --deep: var(--d-history);
+  }
+  .st-geography {
+    --hl: var(--t-geography);
+    --deep: var(--d-geography);
+  }
+  .st-movies {
+    --hl: var(--t-movies);
+    --deep: var(--d-movies);
+  }
+  .st-music {
+    --hl: var(--t-music);
+    --deep: var(--d-music);
+  }
+  .st-sports {
+    --hl: var(--t-sports);
+    --deep: var(--d-sports);
+  }
+  .st-technology {
+    --hl: var(--t-technology);
+    --deep: var(--d-technology);
+  }
+  .st-literature {
+    --hl: var(--t-literature);
+    --deep: var(--d-literature);
+  }
+  .st-nature {
+    --hl: var(--t-nature);
+    --deep: var(--d-nature);
+  }
+
+  .stat-say {
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+
+  .stat-sub {
+    color: var(--ink-3);
+    font: var(--t-label);
+  }
+
+  .stat-legend {
+    color: var(--ink-3);
+    font: var(--t-fine);
+  }
+
+  /* What's picked in a chart, in words: as tall for the longest as for the shortest. */
+  .stat-read {
+    color: var(--ink);
+    font: 800 0.9375rem / 1.35 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat-read :is(.stat-when, strong, .stat-mean) {
+    display: block;
+  }
+
+  .stat-read strong {
+    font: 900 1.0625rem / 1.35 var(--font-sans);
+  }
+
+  .stat-when,
+  .stat-mean {
+    color: var(--ink-3);
+    font: var(--t-note);
+  }
+
+  .stat-ten {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .stat-ten i {
+    aspect-ratio: 1;
+    border-radius: 26%;
+    box-shadow: inset 0 0 0 2px var(--line-2);
+  }
+
+  .stat-ten i.on {
+    background: var(--ink);
+    box-shadow: none;
+  }
+
+  .stat-figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: var(--space-4) var(--space-3);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stat-figures li {
+    display: grid;
+    gap: 4px;
+    align-content: start;
+  }
+
+  .stat-figures b {
+    font-size: calc(18px + 1.125rem);
+    line-height: 0.9;
+  }
+
+  .stat-figures span {
+    color: var(--ink-2);
+    font: var(--t-note);
+  }
+
+  /* Rows of bars. */
+  .stat-rows {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stat-row {
+    appearance: none;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) 3rem;
+    column-gap: 12px;
+    align-items: center;
+    width: 100%;
+    min-height: var(--tap);
+    padding: 5px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+
+  button.stat-row {
+    border-radius: var(--r-1);
+    cursor: pointer;
+  }
+
+  .stat-row > :is(.glyph, svg) {
+    grid-row: 1 / span 2;
+  }
+
+  .stat-row > .stat-row-name {
+    font: 800 0.9375rem / 1.2 var(--font-sans);
+  }
+
+  .topics .stat-row > .stat-row-name {
+    grid-column: 2 / -1;
+  }
+
+  .stat-sample,
+  .stat-pair {
+    display: block;
+    font: var(--t-fine);
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .topics .stat-gap > .stat-row-name {
+    grid-column: 2;
+  }
+
+  .stat-gap .stat-pair {
+    grid-column: 2;
+  }
+
+  .topics .stat-gap > .num {
+    grid-area: 1 / 3 / span 2;
+    padding-block: 4px;
+    text-align: center;
+    border-radius: var(--r-1);
+    background: var(--surface-2);
+  }
+
+  .topics .stat-gap > .gain {
+    background: var(--tv);
+  }
+
+  .stat .segmented {
+    justify-self: stretch;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    button.stat-row:hover {
+      background: color-mix(in srgb, var(--tv) 12%, transparent);
+    }
+  }
+
+  .stat-row > .num {
+    font-size: 1.375rem;
+    line-height: 1;
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  .named .stat-row {
+    grid-template-columns: minmax(0, 7.25rem) minmax(0, 1fr) 3rem;
+    min-height: 2.25rem;
+  }
+
+  .stat-few {
+    grid-column: 2 / -1;
+    color: var(--ink-3);
+    font: var(--t-note);
+  }
+
+  .stat-bar {
+    position: relative;
+    height: 14px;
+    border-radius: var(--radius-full);
+    background: var(--line);
+  }
+
+  .stat-bar > i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    min-width: 6px;
+    border-radius: inherit;
+    background: var(--tv, var(--hl, var(--ink)));
+  }
+
+  .stat-bar > em {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 4px;
+    margin-left: -2px;
+    border-radius: 2px;
+    background: var(--ink);
+    box-shadow: 0 0 0 2px var(--ground, var(--bg));
+  }
+
+  .stat-legend .stat-key {
+    width: 4px;
+    height: 16px;
+    background: var(--ink);
+  }
+
+  .stat-legend .stat-key.across {
+    width: 16px;
+    height: 4px;
+  }
+
+  .stat-hero .stat-key {
+    background: #fff;
+  }
+
+  /* Three ways to look at the answers, one at a time. */
+  .stat-ways > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-3);
+  }
+
+  .stat-ways > div:not(.on) {
+    display: none;
+  }
+
+  /* The shares by month: a column each, its number and its month under it. */
+  .stat-cols {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: var(--space-3) 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stat-cols li {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    justify-items: center;
+    min-width: 0;
+  }
+
+  .stat-col {
+    position: relative;
+    display: flex;
+    align-items: end;
+    width: 100%;
+    height: 112px;
+    border-radius: 6px;
+    background: var(--line);
+  }
+
+  .stat-col i {
+    width: 100%;
+    border-radius: inherit;
+    background: var(--tv, var(--hl));
+  }
+
+  .stat-col em {
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: 4px;
+    margin-bottom: -2px;
+    border-radius: 2px;
+    background: var(--ink);
+    box-shadow: 0 0 0 1.5px var(--ground, var(--bg));
+  }
+
+  .stat-cols .num {
+    font-size: 1.125rem;
+    line-height: 1;
+  }
+
+  .stat-cols li > span:not(.stat-col, .sr) {
+    color: var(--ink-3);
+    font: var(--t-fine);
+  }
+
+  .tight .stat-cols {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3rem), 1fr));
+  }
+
+  /* The issues, a bar each, everyone's average across it. */
+  .stat-days,
+  .stat-hours {
+    display: flex;
+    height: 160px;
+    cursor: pointer;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .stat-hours {
+    height: 120px;
+    border-bottom: 2px solid var(--line-2);
+  }
+
+  :is(.stat-days, .stat-hours) > span {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    align-items: end;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  :is(.stat-days, .stat-hours) i {
+    width: calc(100% - 2px);
+    max-width: 28px;
+    border-radius: 4px 4px 0 0;
+    background: var(--hl);
+    transition: background-color var(--motion-change);
+  }
+
+  .stat-days i {
+    border-radius: 4px;
+  }
+
+  .stat-days .under i {
+    background: color-mix(in srgb, var(--hl) 42%, #fff);
+  }
+
+  .stat-days .waiting i {
+    background: repeating-linear-gradient(135deg, var(--hl) 0 4px, var(--line) 4px 7px);
+  }
+
+  .stat-days em {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 4px;
+    margin: 0 auto -2px;
+    max-width: 32px;
+    border-radius: 2px;
+    background: var(--ink);
+    box-shadow: 0 0 0 1.5px var(--ground, var(--bg));
+  }
+
+  .stat-hours i {
+    background: color-mix(in srgb, var(--hl) 42%, #fff);
+  }
+
+  .stat-hours .mine i {
+    background: var(--deep);
+  }
+
+  /* The one picked: a dot under it. */
+  .stat-days {
+    margin-bottom: 8px;
+  }
+
+  :is(.stat-days, .stat-hours) .at::after {
+    content: "";
+    position: absolute;
+    bottom: -11px;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    margin-left: -3px;
+    border-radius: 50%;
+    background: var(--ink);
+  }
+
+  .stat-ticks {
+    position: relative;
+    height: 1rem;
+    margin-top: 0;
+  }
+
+  .stat-ticks span {
+    position: absolute;
+    transform: translateX(-50%);
+    color: var(--ink-3);
+    font: var(--t-fine);
+  }
+
+  /* The animal: on its own colour, as its portrait is. */
+  .stat-animal {
+    position: relative;
+    justify-items: center;
+    margin-block: var(--space-5);
+    padding: var(--space-5) var(--space-4);
+    border-radius: var(--r-3);
+    background: var(--tone);
+    --hl: var(--ink);
+  }
+
+  .stat + .stat-animal,
+  .stat-animal + .stat {
+    border-top: 0;
+  }
+
+  .stat-animal > div:last-child {
+    display: grid;
+    gap: var(--space-2);
+    justify-self: stretch;
+  }
+
+  .stat-animal .avatar.l {
+    --size: 168px;
+  }
+
+  .stat-animal :is(.stat-name, .stat-say) {
+    color: var(--ink);
+  }
+
+  .stat-animal .tell mark {
+    background: var(--ink);
+    color: #fff;
+  }
+
+  .stat-animal .stat-share-go {
+    background: rgb(255 255 255 / 0.55);
+  }
+
+  .stat-animal.night :is(.stat-name, .stat-say, .tell) {
+    color: #fff;
+  }
+
+  .stat-animal.night .tell mark {
+    background: var(--t-general);
+    color: var(--ink);
+  }
+
+  .stat-wear-said:empty {
+    position: absolute;
+  }
+
+  .stat-wear {
+    margin-top: var(--space-2);
+    border-color: transparent;
+    background: #fff;
+    color: var(--ink);
+  }
+
+  .stat-animal.waiting {
+    background: var(--surface-2);
+  }
+
+  .stat-animal.waiting .avatar-tile {
+    background: var(--ink);
+  }
+
+  .stat-animal.waiting .avatar-pic {
+    filter: brightness(0) invert(0.28);
+  }
+
+  /* Facts few knew. */
+  .stat-rares {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stat-rare summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--tap);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .stat-rare summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .stat-rare-n {
+    display: grid;
+    flex: none;
+    align-self: start;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 28%;
+    background: var(--tv);
+    color: var(--ink);
+    font-size: 1.5rem;
+  }
+
+  .stat-rare-words {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .stat-rare-words > span {
+    color: var(--ink-3);
+    font: var(--t-fine);
+    text-wrap: pretty;
+  }
+
+  .stat-rare-words > strong {
+    font: 900 1rem / 1.25 var(--font-sans);
+  }
+
+  .stat-rare .i-right {
+    transition: transform var(--motion-change);
+  }
+
+  .stat-rare[open] .i-right {
+    transform: rotate(90deg);
+  }
+
+  .stat-rare-fact {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-2) 0 var(--space-3) calc(3.5rem + var(--space-3));
+    color: var(--ink-2);
+  }
+
+  .stat-answer-line {
+    display: block;
+  }
+
+  .stat-rare-fact img {
+    width: 100%;
+    height: auto;
+    max-height: 16rem;
+    object-fit: contain;
+    border-radius: var(--r-1);
+  }
+
+  /* Records. */
+  .stat-records {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stat-records li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+  }
+
+  .stat-records li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  .stat-records li > span:first-child {
+    display: grid;
+    min-width: 0;
+  }
+
+  .stat-records strong {
+    font: 900 1rem / 1.25 var(--font-sans);
+  }
+
+  .stat-records span > span {
+    color: var(--ink-3);
+    font: var(--t-fine);
+  }
+
+  .stat-records li > span:last-child {
+    flex: none;
+    text-align: right;
+  }
+
+  .stat-records .num {
+    font-size: 1.875rem;
+    line-height: 1;
+  }
+
+  /* Duels: won in ink, drawn and lost paler. */
+  .stat:has(.stat-duel-total) {
+    container: duels / inline-size;
+  }
+
+  .stat-duel-total,
+  .stat-rivals {
+    --score-width: clamp(9.25rem, 52%, 12rem);
+  }
+
+  .stat-duel-total {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--score-width);
+    gap: var(--space-2);
+    align-items: center;
+    font-weight: 800;
+  }
+
+  .stat-outcomes {
+    display: grid;
+    container-type: inline-size;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-1) 0;
+    text-align: center;
+  }
+
+  .stat-outcomes > span,
+  .stat-outcomes .zero {
+    color: var(--ink-3);
+  }
+
+  .stat-outcomes > span {
+    font: var(--t-label);
+  }
+
+  .stat-outcomes .num {
+    line-height: 1;
+    white-space: nowrap;
+    font-size: min(1.25rem, 16cqi);
+  }
+
+  .stat-duel-total .num {
+    font-size: min(1.75rem, 16cqi);
+    line-height: 1;
+  }
+
+  .stat-outcomes.long .num {
+    font-size: min(1.25rem, 11cqi);
+  }
+
+  .stat-score {
+    display: flex;
+    grid-column: 1 / -1;
+    height: 15px;
+    border-radius: var(--r-1);
+    overflow: hidden;
+  }
+
+  .stat-score i {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .stat-score .won {
+    background: var(--ink);
+    color: #fff;
+  }
+
+  .stat-score .drawn {
+    background: #b9b6cd;
+  }
+
+  .stat-score .lost {
+    background: var(--line);
+  }
+
+  .stat-rivals {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stat-rivals a {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) var(--score-width);
+    align-items: center;
+    gap: var(--space-2);
+    padding-block: var(--space-1);
+    min-height: 3.25rem;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .stat-rival {
+    font: 800 0.9375rem / 1.2 var(--font-sans);
+  }
+
+  .stat-rivals li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  .stat-rivals .stat-score {
+    height: 6px;
+  }
+
+  /* At larger text sizes even a desktop column can be too narrow for a name and three scores on one line. */
+  @container duels (width < 18rem) {
+    .stat-duel-total {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .stat-rivals a {
+      grid-template-columns: auto minmax(0, 1fr);
+      padding-block: var(--space-2);
+    }
+
+    .stat-rivals .stat-outcomes {
+      grid-column: 1 / -1;
+    }
+
+    .stat-outcomes .num {
+      font-size: min(1.125rem, 16cqi);
+    }
+  }
+
+  /* The calendar: a month a block, a day a square, darker for more points. */
+  .stat-date {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 4.5rem;
+    padding-block: 4px;
+    background: var(--ground, var(--bg));
+  }
+
+  .stat-date .stat-read {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .stat-date button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .stat-date button[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  /* The selected day's numbers stay in sight while the rest of the year is scrolled past. */
+  @media (min-height: 36rem) {
+    html:not(.tight) .stat-date.pinned {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+  }
+
+  .stat-months {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+    gap: var(--space-4) var(--space-4);
+  }
+
+  .stat-months.few {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  }
+
+  .stat-months.few .stat-month {
+    max-width: 14rem;
+  }
+
+  .stat-months.few .stat-month:only-child {
+    justify-self: center;
+    width: min(100%, 22rem);
+    max-width: none;
+  }
+
+  .stat-month:only-child i {
+    display: grid;
+    place-items: center;
+    font: 800 0.9375rem / 1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat-month:only-child :is(.p3, .p4) {
+    color: #fff;
+  }
+
+  .stat-month > span {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--ink-3);
+    font: var(--t-fine);
+  }
+
+  .stat-month > div {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .stat-month i {
+    aspect-ratio: 1;
+    border-radius: 24%;
+  }
+
+  .stat-month .weekday {
+    text-align: center;
+    font: var(--t-fine);
+    color: var(--ink-3);
+  }
+
+  .stat-month i.skipped {
+    box-shadow: inset 0 0 0 1.5px #b9b6cd;
+  }
+
+  .stat-month i.out {
+    background: radial-gradient(circle, var(--line) 0 1.5px, transparent 2px);
+  }
+
+  .stat-months:focus-visible {
+    outline-offset: 6px;
+  }
+
+  .stat-month i[data-day] {
+    scroll-margin-block: 6rem;
+    cursor: pointer;
+  }
+
+  .stat-month i.at {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+  }
+
+  .stat .p0 {
+    background: #bfeed3;
+  }
+  .stat .p1 {
+    background: #7fdfab;
+  }
+  .stat .p2 {
+    background: #33bd6f;
+  }
+  .stat .p3 {
+    background: #0f8148;
+  }
+  .stat .p4 {
+    background: #08432a;
+  }
+
+  .stat-legend.shades {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .stat-legend.shades span {
+    display: flex;
+    gap: 3px;
+  }
+
+  .stat-legend.shades i {
+    width: 14px;
+    height: 14px;
+    border-radius: 24%;
+  }
+
+  .stat-games {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stat-games button {
+    display: grid;
+    width: 100%;
+    padding: var(--space-1) 0;
+    border: 0;
+    border-radius: var(--r-2);
+    background: transparent;
+    color: inherit;
+    gap: 4px;
+    justify-items: center;
+    cursor: pointer;
+  }
+
+  .stat-games button:focus-visible {
+    background: var(--surface-2);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .stat-games button:hover {
+      background: var(--surface-2);
+    }
+  }
+
+  .stat-games .num {
+    font-size: 1.375rem;
+    line-height: 1;
+  }
+
+  .stat-foot {
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-4);
+    border-top: 2px solid var(--ink);
+    text-wrap: pretty;
+  }
+
+  .stat-foot summary {
+    line-height: var(--tap);
+    color: var(--ink);
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .stat-foot details p {
+    max-width: 46rem;
+    margin-bottom: var(--space-3);
+    font: 600 1rem / 1.5 var(--font-sans);
+    color: var(--ink-2);
+  }
+
+  /* A topic from near. */
+  .stat-topic .sheet-panel {
+    --ground: var(--surface);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .stat-topic .sheet-head {
+    align-items: center;
+  }
+
+  .stat-topic .sheet-head h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .stat-topic h3 {
+    margin-top: var(--space-3);
+  }
+
+  .stat-topic-top {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .stat-topic-top > .num {
+    padding: 0.14em 0.2em 0.1em;
+    border-radius: 0.2em;
+    background: var(--tv);
+    font-size: calc(24px + 1.5rem);
+    line-height: 0.9;
+  }
+
+  .stat-topic-top p {
+    display: grid;
+    gap: 2px;
+    color: var(--ink-2);
+  }
+
+  .stat-topic-top strong {
+    color: var(--ink);
+    font-weight: 900;
+  }
+
+  .stat-topic-ways {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+
+  /* The picture as it'll go. */
+  .stat-format {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--tap);
+    gap: var(--space-2);
+    align-items: center;
+  }
+
+  .stat-format > button {
+    display: grid;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    border: 0;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--ink);
+    font-size: 1.375rem;
+    cursor: zoom-in;
+  }
+
+  .stat-format > button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .stat-card-box {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    height: clamp(150px, 100dvh - 26rem, 370px);
+  }
+
+  .stat-card {
+    max-width: 100%;
+    max-height: 100%;
+    min-height: 0;
+    border-radius: var(--r-2);
+    box-shadow: 0 0 0 1px var(--line);
+    cursor: zoom-in;
+  }
+
+  .stat-full[open] {
+    align-items: center;
+    background: rgb(22 19 43 / 0.94);
+  }
+
+  .stat-full .sheet-panel {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-3);
+    width: fit-content;
+    max-width: 100%;
+    padding: var(--space-3) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+    border-radius: var(--r-3);
+  }
+
+  .stat-full .sheet-head {
+    width: 100%;
+  }
+
+  .stat-full .stat-card {
+    max-width: calc(100vw - 2 * var(--space-3));
+    max-height: max(150px, 100dvh - 7.5rem - env(safe-area-inset-bottom));
+    cursor: zoom-out;
+  }
+
+  .stat-share .switch-row {
+    padding-block: 0;
+  }
+
+  .stat-share .sheet-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stat-share .share-ways {
+    gap: var(--space-2);
+  }
+
+  /* In large text a row gives its bar a line of its own, and its number stands under its words. */
+  .tight .stat-top h1 {
+    font-size: min(calc(14px + 1.125rem), 12.5vw);
+  }
+
+  .tight .named .stat-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .tight .named .stat-row > :is(.stat-row-name, .stat-few) {
+    grid-column: 1 / -1;
+  }
+
+  .tight .stat-records li {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .tight .stat-records li > span:last-child {
+    text-align: left;
+  }
+
+  .tight .stat-rare .i-right {
+    display: none;
+  }
+
+  .tight .stat-rare-fact {
+    padding-left: 0;
+  }
+
+  /* As a section is scrolled to, its bars grow from nothing. */
+  @keyframes stat-wide {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes stat-tall {
+    from {
+      transform: scaleY(0);
+    }
+  }
+
+  @keyframes stat-pop {
+    from {
+      transform: scale(0.4);
+      opacity: 0;
+    }
+  }
+
+  .arrived .stat-bar > i {
+    transform-origin: left;
+    animation: stat-wide 700ms var(--ease-sheet) backwards;
+  }
+
+  .arrived :is(.stat-days, .stat-hours, .stat-cols) i {
+    transform-origin: bottom;
+    animation: stat-tall 600ms var(--ease-sheet) backwards;
+  }
+
+  .arrived .stat-ten i.on,
+  .arrived .stat-animal-face .avatar {
+    animation: stat-pop 420ms var(--ease-spring) backwards;
+  }
+
+  .stat-ten i:nth-child(n + 4) {
+    animation-delay: 90ms;
+  }
+
+  .stat-ten i:nth-child(n + 7) {
+    animation-delay: 180ms;
+  }
+
+  /* From a tablet up the ink ground is a card. */
+  @media (min-width: 48rem) {
+    .stat-hero {
+      margin-inline: 0;
+      padding: var(--space-5) var(--space-6);
+      border-radius: var(--r-3);
+    }
+
+    .stat-tabs {
+      flex-wrap: wrap;
+    }
+
+    .stat-hero .stat-tabs {
+      margin-inline: 0;
+      padding-inline: 0;
+    }
+
+    .stat-topic-ways {
+      grid-template-columns: 1fr 1fr;
+      align-items: stretch;
+    }
+  }
+
+  @media (min-width: 56.25rem) {
+    #main:has(.statistics) {
+      max-width: calc(var(--page) + 2 * var(--gutter));
+    }
+
+    main > .statistics {
+      max-width: none;
+    }
+
+    .stat-hero {
+      grid-template: "top rose" auto "tabs rose" auto "news rose" auto "who rose" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-3) var(--space-6);
+      padding: var(--space-6) var(--space-7);
+    }
+
+    .stat-hero:not(:has(> .stat-tabs)) {
+      grid-template: "top rose" auto "news rose" auto "who rose" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .stat-top {
+      grid-area: top;
+    }
+
+    .stat-top h1 {
+      font-size: calc(24px + 1.75rem);
+    }
+
+    .stat-hero > .stat-tabs {
+      grid-area: tabs;
+      align-self: start;
+    }
+
+    .stat-news {
+      grid-area: news;
+    }
+
+    .stat-rose {
+      grid-area: rose;
+    }
+
+    .stat-hero .rose {
+      width: min(100%, 28rem);
+    }
+
+    .stat-hero .stat-figures b {
+      font-size: calc(20px + 1.25rem);
+    }
+
+    .stat-standing {
+      font-size: 1.375rem;
+    }
+
+    .stat-who {
+      grid-area: who;
+      align-self: center;
+      gap: var(--space-4);
+    }
+
+    .stat-hero .stat-figures {
+      padding-top: var(--space-4);
+      border-top: 1px solid rgb(255 255 255 / 0.22);
+    }
+
+    .stat-me > .avatar {
+      --size: 72px;
+    }
+
+    .stat-me strong {
+      font-size: 1.5rem;
+    }
+
+    /* Each column remains in place when a fact opens (statistics.ts, stacks). */
+    .stat-sections {
+      margin-top: var(--space-5);
+    }
+
+    .stat-deck {
+      --stacks: 2;
+      display: grid;
+      grid-template-columns: repeat(var(--stacks), minmax(0, 1fr));
+      align-items: start;
+      gap: var(--space-5);
+    }
+
+    .stat-stack {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-5);
+    }
+
+    .stat,
+    .stat-animal {
+      --ground: var(--surface);
+      padding: var(--space-4) var(--space-5) var(--space-5);
+      border-radius: var(--r-3);
+    }
+
+    .stat:not(.stat-animal) {
+      background: var(--surface);
+    }
+
+    .stat + .stat {
+      border-top: 0;
+    }
+
+    .stat-animal {
+      padding-top: var(--space-5);
+    }
+
+    .stat-animal .stat-head {
+      margin-block: 0;
+    }
+
+    .stat .stat-share-go {
+      background: var(--surface-2);
+    }
+
+    .stat-foot {
+      padding-block: var(--space-5) 0;
+      border-top: 0;
+    }
+  }
+
+  @media (min-width: 75rem) {
+    .stat-deck {
+      --stacks: 3;
+    }
+  }
+
   /* A game's news in lines (news.ts), each in one quiet style: the facts it put in the Алманах, a tap from them; a
      seal it raised. */
 
@@ -9817,6 +11559,91 @@
 /* In a system palette a mask loses its ink and an inset shadow disappears. Paint just those symbols
    and diagrams with the player's system colours. Text, links, photographs and fields stay native. */
 @media (forced-colors: active) {
+  .rose,
+  .stat-ten i,
+  .stat-bar,
+  .stat-col,
+  .stat-days,
+  .stat-hours,
+  .stat-key,
+  .stat-score,
+  .stat-months i,
+  .stat-legend.shades i {
+    forced-color-adjust: none;
+    --ink: CanvasText;
+    --bg: Canvas;
+    --ground: Canvas;
+    --line: Canvas;
+    --line-2: GrayText;
+    --hl: CanvasText;
+    --deep: Highlight;
+    --tv: CanvasText;
+  }
+
+  .stat-bar,
+  .stat-col,
+  .stat-ten i {
+    outline: 1px solid CanvasText;
+  }
+
+  .stat-bar > em,
+  .stat-col > em,
+  .stat-days em,
+  .stat-key {
+    background: Highlight;
+  }
+
+  .stat-days .under i,
+  .stat-hours i {
+    background: GrayText;
+  }
+
+  .stat-hours .mine i {
+    background: Highlight;
+  }
+
+  .stat-score .won {
+    background: CanvasText;
+    color: Canvas;
+  }
+
+  .stat-score :is(.drawn, .lost) {
+    background: Canvas;
+    color: CanvasText;
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  .stat-tab[aria-pressed="true"],
+  .stat-tab.picked {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+
+  .petal-ring {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .petal-all {
+    stroke: Highlight;
+  }
+
+  .petal-all.under {
+    stroke: Canvas;
+  }
+
+  /* On its petal's own colour, which stays. */
+  .rose-n {
+    fill: #000;
+  }
+
+  .rose-n.out,
+  .rose-total,
+  .rose-word {
+    fill: CanvasText;
+  }
+
   .i:not(.i-today, .i-book, .i-friends),
   .grip::before,
   .key.erase::before,

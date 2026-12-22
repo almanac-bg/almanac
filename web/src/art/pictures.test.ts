@@ -88,3 +88,21 @@ test("the server's card has the chapters' glyphs as pictures.ts draws them", () 
   if (process.env.WRITE_GLYPHS) writeFileSync(file, want);
   assert.equal(read("internal/card/glyphs.json"), want, "internal/card/glyphs.json is old: WRITE_GLYPHS=1 npm test");
 });
+
+// A player's statistics are shared as cards too (internal/card/stat.go), with an animal on some: kept the same way, in
+// internal/card/animals.json, each with its tile's colour and its own inks as app.css has them.
+test("the server's card has the animals as pictures.ts draws them", () => {
+  const css = read("web/src/app.css");
+  const animals = Object.fromEntries(
+    goList(play(), "Shapes").map((id) => {
+      const tone = new RegExp(`\\.tone-natural\\.sh-${id} \\{\\s*--tone: (#[0-9a-f]{6});`).exec(css)?.[1];
+      const own = new RegExp(`\\.tone-natural\\.sh-${id} \\.avatar-pic \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+      const inks = Object.fromEntries([...own.matchAll(/--(k\w): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]]));
+      return [id, { tone: tone ?? assert.fail(`${id} has no tile colour`), inks, art: pictures[id] ?? "" }];
+    }),
+  );
+  const want = `${JSON.stringify(animals, null, 2)}\n`;
+  const file = join(root, "internal/card/animals.json");
+  if (process.env.WRITE_GLYPHS) writeFileSync(file, want);
+  assert.equal(read("internal/card/animals.json"), want, "internal/card/animals.json is old: WRITE_GLYPHS=1 npm test");
+});

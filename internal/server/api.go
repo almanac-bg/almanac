@@ -49,6 +49,7 @@ var playerErrors = map[error]*apiError{
 	play.ErrSelf:        {http.StatusConflict, "self", "Това си ти. Добави друг играч."},
 	play.ErrNotFriends:  {http.StatusNotFound, "not_friends", "Не сте приятели в играта."},
 	play.ErrManyFriends: {http.StatusConflict, "many_friends", "Списъкът с приятели е пълен. Всеки играч може да има до 200 приятели."},
+	play.ErrNoPeriod:    {http.StatusBadRequest, "no_period", "Няма статистики за такъв период."},
 	play.ErrNoAvatar:    {http.StatusBadRequest, "no_avatar", "Няма такъв аватар."},
 	play.ErrNoPlayer:    {http.StatusNotFound, "no_player", "Няма играч с такова потребителско име."},
 	play.ErrNoDuel:      {http.StatusNotFound, "no_duel", "Дуелът не е в този профил."},

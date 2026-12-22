@@ -74,7 +74,20 @@ const months = [
 ];
 
 /** The months as a short date writes them (an entry's in the Алманах: „19 ноем.“). */
-const shortMonths = ["ян.", "февр.", "март", "апр.", "май", "юни", "юли", "авг.", "септ.", "окт.", "ноем.", "дек."];
+export const shortMonths = [
+  "ян.",
+  "февр.",
+  "март",
+  "апр.",
+  "май",
+  "юни",
+  "юли",
+  "авг.",
+  "септ.",
+  "окт.",
+  "ноем.",
+  "дек.",
+];
 
 /** A day (YYYY-MM-DD) as the game writes it: „17 ноември“, the month in lower case; `short`, „17 ноем.“, the two
  * never parted at a line's end. */

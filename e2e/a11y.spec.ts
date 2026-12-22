@@ -31,6 +31,7 @@ for (const path of [
   "/me",
   "/friends",
   "/settings",
+  "/stats",
   "/almanac",
   "/almanac/history",
   "/privacy",
