@@ -29,8 +29,8 @@ const f = (v: number) => Math.round(v * 100) / 100;
 // Raise the medal to clear the ribbon on Том and Летопис.
 const center = (rank: number) => (rank >= 5 ? 21 : 23.5);
 
-/** Where the glyph goes on the 48 grid. */
-export const glyphBox = (rank: number) => ({ x: 11, y: center(rank) - 13, size: 26 });
+/** Where the glyph goes on the 48 grid: its corners (a ray, the tip of the quill) stay inside the white centre. */
+export const glyphBox = (rank: number) => ({ x: 12.5, y: center(rank) - 11.5, size: 23 });
 
 /** One curve per scallop. Its tips meet in a valley, with the arc halfway to the control point at its crown. */
 function scallops(cy: number, n: number, radius: number, depth: number): string {

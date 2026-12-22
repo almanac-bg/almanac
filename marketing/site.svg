@@ -2,7 +2,7 @@
 <g transform="translate(671 89) scale(4.05)">
   <g fill="#16132b">
     <g transform="rotate(-13 60 56)">
-      <rect x="22" y="23" width="79" height="79" rx="6"/>
+      <rect x="21.5" y="23" width="79.5" height="79" rx="6.5"/>
       <rect x="23" y="23" width="75" height="75" rx="5" fill="#22ccc4" stroke="#16132b" stroke-width="3"/>
       <path fill="#8ef9cf" d="M25 30L75 25L27 80Z"/>
     </g>

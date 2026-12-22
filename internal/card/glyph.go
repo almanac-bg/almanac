@@ -144,6 +144,47 @@ func glyph(dst draw.Image, chapter string, tone color.RGBA, x, y, size float64, 
 	return nil
 }
 
+// cutOut paints the white edge under a chapter's glyph size across at (x, y): the silhouette, 4.5 of its 64 wider, as
+// the client's stickers have it (web/src/art/picture.ts). A glint or a shadow has no edge of its own.
+func cutOut(dst draw.Image, chapter string, x, y, size float64) error {
+	all, err := glyphs()
+	if err != nil {
+		return err
+	}
+	k := size / 64
+	edge := 4.5 * k
+	for _, l := range all[chapter] {
+		if l.ink == "kh" || l.ink == "ks" {
+			continue
+		}
+		for i, line := range l.lines {
+			shape(dst, x-edge, y-edge, x+size+edge, y+size+edge, surf, func(z *vector.Rasterizer, ox, oy float64) {
+				placed := make([]pt, len(line))
+				for j, p := range line {
+					placed[j] = pt{x + p.x*k - ox, y + p.y*k - oy}
+				}
+				band(z, placed, l.width == 0 || l.closed[i], l.width*k+edge, true)
+			})
+			if l.width > 0 {
+				continue
+			}
+			// The inside apart from the edge: drawn as one, the two could turn against each other and cancel.
+			shape(dst, x-edge, y-edge, x+size+edge, y+size+edge, surf, func(z *vector.Rasterizer, ox, oy float64) {
+				for j, p := range line {
+					px, py := float32(x+p.x*k-ox), float32(y+p.y*k-oy)
+					if j == 0 {
+						z.MoveTo(px, py)
+					} else {
+						z.LineTo(px, py)
+					}
+				}
+				z.ClosePath()
+			})
+		}
+	}
+	return nil
+}
+
 // paint paints a glyph's layers size across at (x, y), at opacity a.
 func paint(dst draw.Image, layers []layer, ink map[string]color.Color, x, y, size, a float64) {
 	if layers == nil {

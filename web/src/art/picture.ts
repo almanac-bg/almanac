@@ -32,28 +32,40 @@ export function picture(id: string, cls = "", width?: number): SVGSVGElement {
   const full = pictures[id] ?? "";
   const small = smallPictures[id];
   if (!small) svg.innerHTML = full;
-  else if (width !== undefined) svg.innerHTML = width <= 24 ? small : full;
+  else if (width !== undefined) svg.innerHTML = width < 23 ? small : full;
   else svg.innerHTML = `<g class="pic-full">${full}</g><g class="pic-small">${small}</g>`;
   return svg;
 }
 
-/** On a sheet of its own colour, cut the illustration out with a white edge. Stroke a copy of the
- * silhouette underneath so the glints, markings and seams inside keep their original widths. */
-export function sticker(chapter: string): SVGSVGElement {
-  const svg = picture(`chapter-${chapter}`, `sticker ch-${chapter}`, 64);
+/** Cut a drawing out with a white edge, `extra` of the 64 wide on both sides together. Stroke a copy of the silhouette
+ * underneath so the glints, markings and seams inside keep their original widths. */
+function cutOut(art: SVGElement, extra: number): void {
   const rim = document.createElementNS(svgNS, "g");
   rim.setAttribute("stroke", "white");
   rim.setAttribute("stroke-linejoin", "round");
   rim.setAttribute("stroke-linecap", "round");
-  for (const path of svg.querySelectorAll("path:not(.kh, .ks)")) {
+  for (const path of art.querySelectorAll("path:not(.kh, .ks)")) {
     const edge = path.cloneNode() as SVGPathElement;
     const line = path.classList[0]?.startsWith("l");
     const width = line ? Number(path.getAttribute("stroke-width") ?? 2) : 0;
     edge.removeAttribute("class");
-    edge.setAttribute("stroke-width", String(width + 4.5));
+    edge.setAttribute("stroke-width", String(width + extra));
     edge.setAttribute("fill", line ? "none" : "white");
     rim.append(edge);
   }
-  svg.prepend(rim);
+  art.prepend(rim);
+}
+
+/** A chapter's drawing on a sheet of its own colour, with a white edge. */
+export function sticker(chapter: string): SVGSVGElement {
+  const svg = picture(`chapter-${chapter}`, `sticker ch-${chapter}`, 64);
+  cutOut(svg, 4.5);
+  return svg;
+}
+
+/** The same for a tile half in its own colour. The small drawing's edge is wider, to be about a pixel there. */
+export function tileSticker(chapter: string): SVGSVGElement {
+  const svg = picture(`chapter-${chapter}`);
+  for (const art of svg.querySelectorAll<SVGGElement>(":scope > g")) cutOut(art, art.matches(".pic-small") ? 7.5 : 4.5);
   return svg;
 }

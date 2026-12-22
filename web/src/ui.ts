@@ -1,7 +1,7 @@
 // The pieces several screens draw with: the verdict and the fact, numbers with what they count, and each
 // chapter's colour. The stylesheet draws them; these only say what to draw.
 
-import { picture } from "./art/picture.ts";
+import { picture, tileSticker } from "./art/picture.ts";
 import type { Credit, Score } from "./game/types.ts";
 import { errorText, passing } from "./lib/api.ts";
 import { append, type Child, h, listen, scope } from "./lib/dom.ts";
@@ -173,7 +173,7 @@ export function tiles(
       return h(
         "li",
         { class: `tile ${state} ch-${chapter}`, "aria-label": tap ? undefined : says },
-        h("span", { class: "tile-pic" }, picture(`chapter-${chapter}`)),
+        h("span", { class: "tile-pic" }, state === "near" ? tileSticker(chapter) : picture(`chapter-${chapter}`)),
         tap ? h("button", { class: "tile-tap", type: "button", "aria-label": says, onclick: () => open(i) }) : null,
       );
     }),
