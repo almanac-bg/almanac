@@ -243,8 +243,8 @@ func TestBoardTrails(t *testing.T) {
 func TestBoardAverage(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
-	stale := boardStale
-	t.Cleanup(func() { boardStale = stale })
+	patience, stale := boardPatience, boardStale
+	t.Cleanup(func() { boardPatience, boardStale = patience, stale })
 	boardStale = 0
 	today := w.g.Today()
 	for i := range DayCrowdFrom {
@@ -268,9 +268,47 @@ func TestBoardAverage(t *testing.T) {
 		if i == DayCrowdFrom-1 && b.Average != 290 {
 			t.Fatalf("the average of %d players: %v", i+1, b.Average)
 		}
-		if want := []int{2, 2, 1, 1, 1, 1, 1, 1, 0, 0, 0}; i == DayCrowdFrom-1 && !slices.Equal(b.Spread, want) {
-			t.Fatalf("the spread: %v, want %v", b.Spread, want)
+		if i == DayCrowdFrom-1 {
+			want := []int{2, 2, 1, 1, 1, 1, 1, 1, 0, 0, 0}
+			if !slices.Equal(b.Spread, want) {
+				t.Fatalf("the spread: %v, want %v", b.Spread, want)
+			}
+			boardPatience, boardStale = 1<<30, time.Hour
+			b.Spread[0]++
+			if again, err := w.g.BoardOf(ctx, today, user); err != nil || !slices.Equal(again.Spread, want) {
+				t.Fatalf("another viewer's spread: %v, want %v (%v)", again.Spread, want, err)
+			}
 		}
+	}
+}
+
+// The cost of showing an already counted board, including its spread, on a busy day.
+func BenchmarkCachedBoard(b *testing.B) {
+	w := setup(b)
+	ctx, today := b.Context(), w.g.Today()
+	const players = 30_000
+	if _, err := w.db.Write.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < ?)
+		INSERT INTO users (name, tag, created_at, seen_at) SELECT 'P'||i, 't'||i, 0, 0 FROM n`, players); err != nil {
+		b.Fatal(err)
+	}
+	if _, err := w.db.Write.Exec(`INSERT INTO runs (user_id, kind, day, questions, points, started_at, finished_at)
+		SELECT id, 'day', ?, '[]', id*37%1001, 0, 1000 FROM users`, today); err != nil {
+		b.Fatal(err)
+	}
+	patience, stale := boardPatience, boardStale
+	b.Cleanup(func() { boardPatience, boardStale = patience, stale })
+	boardPatience, boardStale = 1<<30, time.Hour
+	if _, err := w.g.dayBoard(ctx, today); err != nil {
+		b.Fatal(err)
+	}
+	for name, viewer := range map[string]int64{"guest": 0, "player": 10_000} {
+		b.Run(name, func(b *testing.B) {
+			for b.Loop() {
+				if board, err := w.g.BoardOf(ctx, today, viewer); err != nil || board.Players != players || len(board.Spread) != Length+1 {
+					b.Fatalf("the day's board: %+v, %v", board, err)
+				}
+			}
+		})
 	}
 }
 

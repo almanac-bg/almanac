@@ -438,3 +438,21 @@ func inkTotal(ink map[string]int) int {
 	}
 	return n
 }
+
+// The profile's count for a player who has met 3,000 questions, a quarter of them in ink.
+func BenchmarkBookInk(b *testing.B) {
+	w := setup(b)
+	w.use(biggerSample(b, 18))
+	user := w.user()
+	all := make([]answered, 3000)
+	for i, q := range w.b.Live("", "")[:len(all)] {
+		all[i] = answered{q.Base().ID, i%4 == 0}
+	}
+	w.dayHistory(user, all)
+	ctx := b.Context()
+	for b.Loop() {
+		if _, err := w.g.InkOf(ctx, user); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

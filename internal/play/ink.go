@@ -132,27 +132,33 @@ type written struct {
 
 // written calls fn with every fact in a player's book that it shows (writtenShows), in the order they were written.
 func (g *Game) written(ctx context.Context, userID int64, fn func(q bank.Question, w written)) error {
-	return writtenIn(ctx, g.DB.Read, g.Bank(), userID, time.Time{}, fn)
+	return writtenIn(ctx, g.DB.Read, g.Bank(), userID, time.Time{}, false, fn)
 }
 
 // writtenIn is written, read by db (a transaction that has just written the book again, or the database) by bank b;
 // with a time (asOf), only what was written by games that can't be played on then: finished, or left (an issue past
 // its day: dayOver), not a game still being played, which writes as it goes. An issue left unfinished counts once its
-// day is over, as its answers stay (it counts for nothing else: not on the board).
-func writtenIn(ctx context.Context, db querier, b *bank.Bank, userID int64, asOf time.Time,
+// day is over, as its answers stay (it counts for nothing else: not on the board). Counts (inkOnly) need no order,
+// and can leave grey entries out before looking up the games that wrote them.
+func writtenIn(ctx context.Context, db querier, b *bank.Bank, userID int64, asOf time.Time, inkOnly bool,
 	fn func(q bank.Question, w written)) error {
-	rows, err := db.QueryContext(ctx, `SELECT f.question_id, f.ink, f.at, coalesce(r.kind, ''),
+	query := `SELECT f.question_id, f.ink, f.at, coalesce(r.kind, ''),
 			coalesce(r.day, ''), r.id IS NULL OR r.finished_at IS NOT NULL, r.shown_at
 		FROM facts f LEFT JOIN runs r ON r.id = f.run_id
-		WHERE f.user_id = ?1
-		ORDER BY f.at, f.question_id`, userID)
+		WHERE f.user_id = ?1`
+	if inkOnly {
+		query += ` AND f.ink`
+	} else {
+		query += ` ORDER BY f.at, f.question_id`
+	}
+	rows, err := db.QueryContext(ctx, query, userID)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
+	var w written
+	var r run
 	for rows.Next() {
-		var w written
-		var r run
 		if err := rows.Scan(&w.id, &w.ink, &w.at.at, &w.at.kind, &w.at.day, &r.finished, &r.shownAt); err != nil {
 			return err
 		}
@@ -180,10 +186,8 @@ func (g *Game) InkOf(ctx context.Context, userID int64) (map[string]int, error) 
 // ranks are counted from: an issue still being played counts as it finishes, or once its day is over: writtenIn).
 func inkIn(ctx context.Context, db querier, b *bank.Bank, userID int64, asOf time.Time) (map[string]int, error) {
 	ink := map[string]int{}
-	err := writtenIn(ctx, db, b, userID, asOf, func(q bank.Question, w written) {
-		if w.ink {
-			countIn(ink, q)
-		}
+	err := writtenIn(ctx, db, b, userID, asOf, true, func(q bank.Question, _ written) {
+		countIn(ink, q)
 	})
 	return ink, err
 }

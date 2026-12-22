@@ -473,8 +473,11 @@ func (c *counting) answers(ctx context.Context, tx *sql.Tx, userID int64, from, 
 		// The score belongs to the issue. A claim about what the player knew must also
 		// belong to a question the book still shows, in the version they answered.
 		same := ok && (p.V == "" || bank.Version(q) == p.V)
-		if !ok {
-			if q, ok = c.g.question(tx, p); !ok {
+		if !same {
+			// Count the kind and topic the player actually answered, even when the id still exists.
+			if played, found := c.g.question(tx, p); found {
+				q = played
+			} else if !ok {
 				continue
 			}
 		}
@@ -561,8 +564,8 @@ func tallyIn(by map[string]*Tally, id string) *Tally {
 func (c *counting) outside(ctx context.Context, tx *sql.Tx, userID int64, from, to string) error {
 	start, _ := dayBounds(from)
 	_, end := dayBounds(to)
-	if err := writtenIn(ctx, tx, c.b, userID, c.g.Now(), func(_ bank.Question, w written) {
-		if w.ink && w.at.day >= from && w.at.day <= to {
+	if err := writtenIn(ctx, tx, c.b, userID, c.g.Now(), true, func(_ bank.Question, w written) {
+		if w.at.day >= from && w.at.day <= to {
 			c.out.Ink++
 		}
 	}); err != nil {
