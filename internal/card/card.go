@@ -252,8 +252,11 @@ func (p *picture) tiles(chapters []string, shape string, x0, y0, size, gap float
 		if right {
 			g = size * 0.64
 		} else if near {
-			// As in app.css (.tile.near), the picture needs a darker tone than the filled half.
-			tone = mix(tone, ink, 0.6)
+			// As on the client (picture.ts, tileSticker), a white edge parts the picture from its own colour.
+			g = size * 0.68
+			if err := cutOut(p.img, chapter, x+(size-g)/2, y+(size-g)/2, g); err != nil {
+				return err
+			}
 		}
 		if err := glyph(p.img, chapter, tone, x+(size-g)/2, y+(size-g)/2, g, !right && !near); err != nil {
 			return err

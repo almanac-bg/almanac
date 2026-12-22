@@ -1380,9 +1380,8 @@
     background-image: linear-gradient(to bottom right, var(--half, var(--ink)) 50%, transparent 50%);
   }
 
-  /* Neither a near nor a miss has a white disc. Keep the picture distinct from its own colour
-     on the filled half and on the score sheet. */
-  .tile:is(.near, .wrong) {
+  /* A miss has no white disc. Keep the picture distinct from its own colour on the score sheet. */
+  .tile.wrong {
     --tone: color-mix(in srgb, var(--tv) 60%, #16132b);
   }
 
@@ -1396,6 +1395,12 @@
     width: 60%;
     height: 60%;
     background: none;
+  }
+
+  /* Its own colours, cut out with a white edge (picture.ts, tileSticker), so that none is lost on the filled half. */
+  .tile.near .tile-pic {
+    width: 72%;
+    height: 72%;
   }
 
   .tile:is(.near, .wrong) .tile-pic .pic {
