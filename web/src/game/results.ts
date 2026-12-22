@@ -5,7 +5,7 @@
 import { perfect } from "../art/mark.ts";
 import * as feel from "../feel.ts";
 import { api } from "../lib/api.ts";
-import { type Child, h, signal } from "../lib/dom.ts";
+import { type Child, h, signal, when } from "../lib/dom.ts";
 import { calm } from "../lib/prefs.ts";
 import { play } from "../lib/sound.ts";
 import { pointsWords } from "../lib/words.ts";
@@ -460,17 +460,21 @@ function friendsGroup(list: FriendDay[], knew: boolean, n: number): Child {
     h(
       "ul",
       { class: knew ? "friends-list right" : "friends-list", id, hidden: () => !open() },
-      list.map((f) => {
-        const close = markAt(f, n) === "close";
-        return h(
-          "li",
-          { class: "friends-chip" },
-          avatar(f.avatar, { size: "s", name: f.name }),
-          close ? h("span", { class: "duel-q-sign", "aria-hidden": "true" }, verdicts.close[0]) : null,
-          f.name,
-          close ? h("span", { class: "sr" }, `: ${verdicts.close[1]}`) : null,
-        );
-      }),
+      // Drawn as it opens: every friend's face in each of the ten questions' lists at once is some 240 elements a
+      // friend that nobody may look at.
+      when(open, () =>
+        list.map((f) => {
+          const close = markAt(f, n) === "close";
+          return h(
+            "li",
+            { class: "friends-chip" },
+            avatar(f.avatar, { size: "s", name: f.name }),
+            close ? h("span", { class: "duel-q-sign", "aria-hidden": "true" }, verdicts.close[0]) : null,
+            f.name,
+            close ? h("span", { class: "sr" }, `: ${verdicts.close[1]}`) : null,
+          );
+        }),
+      ),
     ),
   );
 }

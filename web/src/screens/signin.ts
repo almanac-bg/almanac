@@ -4,12 +4,12 @@
 // email has (which the guest's game here then joins): what came of it is said (lib/keep.ts, keptWords) to `done`.
 
 import { type ApiError, api } from "../lib/api.ts";
-import { type Child, h, onCleanup, signal, when } from "../lib/dom.ts";
+import { type Child, h, lifetime, onCleanup, signal, when } from "../lib/dom.ts";
 import { embedded } from "../lib/embedded.ts";
 import { keptWords } from "../lib/keep.ts";
 import { pushable, pushOn } from "../lib/push.ts";
 import { entry, go, leave, title } from "../lib/router.ts";
-import { notice, setLook, type User, user } from "../state.ts";
+import { notice, playing, setLook, type User, user } from "../state.ts";
 import { back, emailWords, inSight } from "../ui.ts";
 
 export interface SignInOptions {
@@ -47,6 +47,7 @@ export function signInPage(): Child {
     return null;
   }
   const from = entry().from ?? "/";
+  const life = lifetime();
   return h(
     "section",
     { class: "screen narrow" },
@@ -57,12 +58,19 @@ export function signInPage(): Child {
       done: (said) => {
         if (/^\/(me)?([?#]|$)/.test(from)) notice.set(said);
         // Once the player is set (signIn sets them after this), so that the page come back to draws them as they are.
-        queueMicrotask(() => leave(from));
+        // Gone elsewhere while the code was on its way, they stay there.
+        queueMicrotask(() => (life.aborted ? redraw() : leave(from)));
       },
     }),
     // Where an email is asked for, what's kept and why is a tap away, a guest's too (Настройки has it for a player).
     h("p", null, h("a", { class: "link tap", href: "/privacy?from=signin" }, "Какво пазим и защо")),
   );
+}
+
+/** The screen shown drawn again, for the player just signed in: the one the code was put in on, or the one gone to
+ * while it was on its way; never a game under way. */
+export function redraw(): void {
+  if (!playing.peek()) go(location.pathname + location.search, true);
 }
 
 /** Signing in by email, with a code (SignInOptions). Never in Meta's or TikTok's own browsers (lib/embedded.ts,

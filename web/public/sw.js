@@ -33,12 +33,14 @@ self.addEventListener("notificationclick", (event) => {
   const url = new URL(data.url || "/", self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (windows) => {
+      // A window's url is the one it was opened at, not where its page has gone since (pushState): the page is always
+      // told, and knows itself whether it's there already.
       const w = windows.find((w) => w.url === url) ?? windows[0];
       if (!w) return self.clients.openWindow(url);
       await w.focus();
       // The page goes there itself (lib/push.ts → router's navigate), as a tapped link would: a game under way asks
       // first, never left in the middle of a question by a load from here.
-      if (w.url !== url) w.postMessage({ open: url });
+      w.postMessage({ open: url });
     }),
   );
 });

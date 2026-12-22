@@ -621,8 +621,9 @@ function pager(now: number, pages: number, href: (to: number) => string): Child 
           {
             class: "btn inline",
             href: href(to),
-            onclick: () => {
-              turned = true;
+            // Opened in another tab, the page here isn't turned.
+            onclick: (e: MouseEvent) => {
+              turned = !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
             },
           },
           label,

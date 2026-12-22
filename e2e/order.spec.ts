@@ -19,6 +19,7 @@ async function anOrder(page: Page, tall: number): Promise<void> {
   await page.getByRole("button", { name: "Веднага" }).click();
   const rows = page.locator(".sortable-list > .option");
   await expect(rows.first()).toBeVisible();
+  await expect(page.locator("article.question")).not.toHaveClass(/arriving/); // no finger moves it before (run.ts)
   await rows.nth(tall).evaluate((row) => {
     const words = row.children[1] as HTMLElement;
     words.textContent = `${words.textContent} ${words.textContent} и още много думи, колкото на три реда`;

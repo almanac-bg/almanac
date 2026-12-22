@@ -101,8 +101,9 @@ export function playRun(
   // Once the run's screen is gone, a step on its way (a reply come late, a retry as the line comes back) does nothing:
   // it would draw into a screen nobody sees, or take the history's entry of another page.
   let last = initial;
+  // The line can come back while the page is out of view: the step waits for the player then, as every one does.
   const stuck = (err: unknown, retry: () => void) => {
-    if (!gone) screen.show(() => stuckAt(last, err, retry));
+    if (!gone) screen.show(() => stuckAt(last, err, () => whenSeen(retry)));
   };
   const next = async () => {
     if (gone) return;
@@ -147,8 +148,10 @@ export function playRun(
   onCleanup(() => {
     gone = true;
     if (seen) document.removeEventListener("visibilitychange", seen);
-    // A chapter's game left for another page is over: no longer this tab's to come back to (a reload never gets here).
-    if (initial.kind === "chapter" && tabRun() === initial.id) {
+    // Left for another page, its question is no longer the one this tab shows (a reload never gets here): a chapter's
+    // game is over, and Днес waits for „Продължи“, never straight back into a question „Излез“ has just left, its
+    // answer or its giving up not in yet.
+    if (tabRun() === initial.id) {
       try {
         sessionStorage.removeItem(showingKey);
       } catch {
@@ -968,9 +971,11 @@ function question(
       leaving = true;
       if (chapter) return on();
       // Given up (unless an answer is on its way or in): its time runs out on the server all the same if this
-      // doesn't get through.
-      const res = await ans.send(null);
-      if (res && !res.state.done) keepGivenUp(s.id, q, res.reveal);
+      // doesn't get through. A line that hangs doesn't keep the player: gone in a moment, what comes later is kept.
+      const given = ans.send(null).then((res) => {
+        if (res && !res.state.done) keepGivenUp(s.id, q, res.reveal);
+      });
+      await Promise.race([given, new Promise((late) => setTimeout(late, leaveMs))]);
       on();
     },
   );
@@ -1014,7 +1019,7 @@ function question(
   );
   const page = h(
     "article",
-    { class: `question run-question ch-${q.chapter}`, "data-kind": q.view.type },
+    { class: `question run-question arriving ch-${q.chapter}`, "data-kind": q.view.type },
     head.node,
     leaf(
       q.chapter,
@@ -1040,6 +1045,11 @@ function question(
     after,
     leaveAsk,
   );
+  // A second tap on „Напред“ (a double tap), or one a moment after the game went on by itself, was never meant for the
+  // question that has just come in its place: a finger answers nothing till it could have been seen (app.css,
+  // .arriving). The keys do: none is where „Напред“ was.
+  const arrived = window.setTimeout(() => page.classList.remove("arriving"), arrivingMs);
+  onCleanup(() => clearTimeout(arrived));
   page.addEventListener(
     "pointerdown",
     (e) => {
@@ -1094,6 +1104,12 @@ function inkable(part: Child, day: boolean, ink: boolean): Child {
   if (day && part instanceof HTMLElement) part.classList.add(ink ? "ink" : "grey");
   return part;
 }
+
+/** How long a question just come takes no finger or mouse: less than it takes to see it. */
+const arrivingMs = 350;
+
+/** How long „Излез“ waits at most for the question given up to reach the server. */
+const leaveMs = 3000;
 
 /** How long what the player chose stays chosen before the answer shows, however quick the line. */
 const holdMs = 280;

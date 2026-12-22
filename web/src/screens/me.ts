@@ -15,6 +15,7 @@ import { look, notice, user } from "../state.ts";
 import { avatar, type ChapterRank, failure, inkRule, nameWords, profileHead, sealsSection } from "../ui.ts";
 import { pickAvatar } from "./avatar.ts";
 import { keepGame } from "./keep.ts";
+import { redraw } from "./signin.ts";
 import { loadStats, type Stats } from "./stats.ts";
 
 export function me() {
@@ -79,7 +80,7 @@ export function me() {
             },
             // A guest keeps their game with an email, or signs in to a profile they have elsewhere: one line of ways
             // (not loose ones before anything else). Either way in, Профил again, as the profile has it.
-            () => (user()?.email ? null : keepGame(() => go("/me", true))),
+            () => (user()?.email ? null : keepGame(redraw)),
             () => seals(ranks(), data()),
           ),
           h(

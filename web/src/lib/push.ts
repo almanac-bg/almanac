@@ -25,7 +25,7 @@ export function preparePush(): void {
   navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
   navigator.serviceWorker.addEventListener("message", (e: MessageEvent) => {
     const open = (e.data as { open?: unknown } | null)?.open;
-    if (typeof open === "string") navigate(open);
+    if (typeof open === "string" && open !== location.href) navigate(open);
   });
   navigator.serviceWorker.startMessages();
 }

@@ -626,6 +626,7 @@ for (const size of sizes)
               timeout: 10_000,
             });
             await expect(page.locator("article.question .answering")).toBeVisible();
+            await expect(page.locator("article.question")).not.toHaveClass(/arriving/); // taps nothing before (run.ts)
             await settled(page);
             if (how === "right") await shot(`${name}-before`);
             if (n === 3 && how === "right" && browserName === "chromium")
