@@ -84,6 +84,16 @@ var mergeSteps = []mergeStep{
 		sql: `UPDATE OR IGNORE friend_requests SET from_id = ?1 WHERE from_id = ?2 AND (to_id IS NULL OR to_id <> ?1)`},
 	{sql: `UPDATE OR IGNORE friend_requests SET to_id = ?1 WHERE to_id = ?2 AND from_id <> ?1`},
 	{sql: `DELETE FROM friend_requests WHERE from_id = ?2 OR to_id = ?2`},
+	// One between the account and a friend it has now has nothing left to ask: by tag, it goes; by a link or an address,
+	// it stays in its sender's list, as after a no (Withdraw), and is asked of nobody.
+	{sql: `DELETE FROM friend_requests WHERE to_id IS NOT NULL AND via_issue IS NULL
+		AND (from_id = ?1 AND to_id IN (SELECT friend_id FROM friends WHERE user_id = ?1)
+			OR to_id = ?1 AND from_id IN (SELECT friend_id FROM friends WHERE user_id = ?1))`},
+	{sql: `UPDATE friend_requests SET declined = 1
+		WHERE (to_id = ?1 OR to_email = (SELECT email FROM users WHERE id = ?1))
+			AND from_id IN (SELECT friend_id FROM friends WHERE user_id = ?1)
+		OR from_id = ?1 AND (to_id IN (SELECT friend_id FROM friends WHERE user_id = ?1)
+			OR to_email IN (SELECT u.email FROM friends f JOIN users u ON u.id = f.friend_id WHERE f.user_id = ?1))`},
 	// The links the guest has asked by (AskSharer), still asked by: asking again by one takes no more of it.
 	{carries: []string{"share_asks.from_id"}, sql: `UPDATE OR IGNORE share_asks SET from_id = ?1 WHERE from_id = ?2`},
 	{sql: `DELETE FROM share_asks WHERE from_id = ?2`},

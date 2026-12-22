@@ -108,7 +108,9 @@ func (q *Number) Closeness(guess float64) float64 {
 	if math.IsNaN(off) || math.IsInf(off, 0) {
 		return 0
 	}
-	return math.Max(0, 1-off)
+	// Rounded, or a guess on the edge of a step falls on either side of it by the noise of its decimals: 6,9 for 6,5 is
+	// 0,40000000000000036 off, and would be a hair over a fifth of a tolerance of 2 (RightFrom).
+	return math.Max(0, math.Round((1-off)*1e9)/1e9)
 }
 
 // A number question is an estimate: a year, or a quantity of more than EstimateFrom

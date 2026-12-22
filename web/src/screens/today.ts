@@ -37,6 +37,7 @@ import {
   shareDay,
   shareText,
   shareLink as shareURL,
+  shareWords,
 } from "../game/share.ts";
 import type { Board, Mark, Reviewed, Score, State } from "../game/types.ts";
 import { api, errorText, keepAnswer, lastOf, serverNow } from "../lib/api.ts";
@@ -1150,20 +1151,25 @@ function shareSheet(run: State, t: Today): void {
       said.set(errorText(err));
     }
   };
+  const takes = (file: File) => typeof navigator.share === "function" && !!navigator.canShare?.({ files: [file] });
   // The card on its own, where the device's share sheet takes a picture: the text with its link goes by „Сподели“
-  // (an app that takes both keeps only the picture: WhatsApp on an iPhone).
-  function pictureAction(file: File, vertical: boolean): Child {
-    if (typeof navigator.share === "function" && navigator.canShare?.({ files: [file] })) {
+  // (an app that takes both keeps only the picture: WhatsApp on an iPhone). Off while the card is on its way, in the
+  // place it will have: come only with it, it pushed the others up from under the finger, itself where „Копирай
+  // текста“ had been. What it will do is guessed by an empty picture till then; the card itself decides.
+  function pictureAction(file: File | undefined, vertical: boolean): Child {
+    const shares = takes(file ?? new File([], "almanah.png", { type: "image/png" }));
+    if (!file || shares) {
       return h(
         "button",
         {
           class: vertical ? "btn primary" : "btn",
           type: "button",
+          disabled: !file,
           onclick: async () => {
-            if ((await shareCard(file)) === "shared") close();
+            if (file && (await shareCard(file)) === "shared") close();
           },
         },
-        vertical ? "Сподели сторито" : "Сподели картинката",
+        `${shares ? "Сподели" : "Свали"} ${vertical ? "сторито" : "картинката"}`,
       );
     }
     return h(
@@ -1220,34 +1226,37 @@ function shareSheet(run: State, t: Today): void {
               width: vertical ? 1080 : 1200,
               height: vertical ? 1920 : 630,
             })
-          : vertical
-            ? h(
-                "p",
-                { class: "share-note", role: "status" },
-                file === null ? "Сторито не се зареди." : "Подготвяме сторито…",
-              )
-            : tiles(run.trail, t.chapters ?? []),
+          : // The card's room from the start, so that nothing moves as it comes.
+            h(
+              "div",
+              { class: vertical ? "share-card share-story share-wait" : "share-card share-wait" },
+              vertical
+                ? h(
+                    "p",
+                    { class: "share-note", role: "status" },
+                    file === null ? "Сторито не се зареди." : "Подготвяме сторито…",
+                  )
+                : tiles(run.trail, t.chapters ?? []),
+            ),
       );
     },
-    () => (story() ? null : h("pre", { class: "share-text" }, () => text() || "…")),
+    () => (story() ? null : h("pre", { class: "share-text" }, () => text() || shareWords(day, "…"))),
     h("div", { class: "share-ways" }, () => {
       if (story()) {
         const file = portrait();
         if (file === null)
           return h("button", { class: "btn", type: "button", onclick: () => load(true) }, "Опитай пак");
-        return file
-          ? [
-              pictureAction(file, true),
-              h("button", { class: "link tap", type: "button", onclick: copyStoryLink }, "Копирай връзка"),
-            ]
-          : null;
+        return [
+          pictureAction(file, true),
+          h("button", { class: "link tap", type: "button", onclick: copyStoryLink }, "Копирай връзка"),
+        ];
       }
       return [
         canShare ? h("button", { class: "btn primary", type: "button", onclick: send }, "Сподели") : null,
         h("button", { class: canShare ? "btn" : "btn primary", type: "button", onclick: copy }, "Копирай текста"),
         () => {
           const file = card();
-          return file ? pictureAction(file, false) : null;
+          return file === null ? null : pictureAction(file, false);
         },
       ];
     }),

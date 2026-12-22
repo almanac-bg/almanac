@@ -735,8 +735,15 @@ export function sheet(
     heading.id = `sheet-title-${++sheets}`;
     box.setAttribute("aria-labelledby", heading.id);
   }
+  // A tap beside the panel, begun there too: a selection dragged out of a field ends in a click on the box, which is
+  // what the two places share, and would put away the sheet with what's written in it.
+  let beganInside = false;
+  box.addEventListener("pointerdown", (e) => {
+    beganInside = e.target !== box;
+  });
   box.addEventListener("click", (e) => {
-    if (e.target === box) close();
+    if (e.target === box && !beganInside) close();
+    beganInside = false;
   });
   box.addEventListener("close", () => {
     box.remove();

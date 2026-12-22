@@ -1,0 +1,57 @@
+package server
+
+import (
+	"fmt"
+	"testing"
+	"time"
+)
+
+// A duel sent at night and played back before the morning: at 08:00 the friend isn't called to a duel they've played.
+func TestNightDuelPlayedBeforeMorning(t *testing.T) {
+	s, g, fake, subscribe := pushWorld(t)
+	ana, anaID := g.guest()
+	bo, boID := g.guest()
+	subscribe(bo, "/bo")
+	if _, err := g.db.Write.Exec(`INSERT INTO friends (user_id, friend_id, since, asked) VALUES (?1, ?2, 0, 1), (?2, ?1, 0, 0)`,
+		anaID, boID); err != nil {
+		t.Fatal(err)
+	}
+	clock := time.Date(2030, 1, 7, 23, 0, 0, 0, bulgaria())
+	s.game.Now = func() time.Time { return clock }
+	_, out := ana.call("POST", "/api/duels", map[string]any{"friend": boID})
+	duel := out["duel"].(map[string]any)
+	playRun(ana, map[string]any{"id": duel["runId"]})
+	_, out = bo.call("POST", fmt.Sprintf("/api/duels/%v/play", duel["id"]), map[string]any{})
+	playRun(bo, map[string]any{"id": out["duel"].(map[string]any)["runId"]})
+	_, out = bo.call("GET", fmt.Sprintf("/api/duels/%v", duel["id"]), nil)
+	t.Logf("before the morning the duel is %v", out["duel"].(map[string]any)["state"])
+	clock = time.Date(2030, 1, 8, 8, 0, 0, 0, bulgaria())
+	s.sendQueued(t.Context())
+	if n := fake.count("/bo"); n != 0 {
+		t.Fatalf("called at 08:00 to a duel played at night: %d pushes", n)
+	}
+}
+
+// A friend request made at night and called off before the morning isn't told of.
+func TestNightRequestCalledOff(t *testing.T) {
+	s, g, fake, subscribe := pushWorld(t)
+	ana, _ := g.guest()
+	bo, _ := g.guest()
+	subscribe(bo, "/bo")
+	played(ana)
+	clock := time.Date(2030, 1, 7, 23, 0, 0, 0, bulgaria())
+	s.game.Now = func() time.Time { return clock }
+	if st, out := ana.call("POST", "/api/friends/requests", map[string]any{"to": "@" + tagOf(bo)}); st != 200 {
+		t.Fatal(st, out)
+	}
+	_, out := ana.call("GET", "/api/friends", nil)
+	id := out["requests"].(map[string]any)["out"].([]any)[0].(map[string]any)["id"]
+	if st, out := ana.call("DELETE", fmt.Sprintf("/api/friends/requests/%v", id), nil); st != 200 {
+		t.Fatal(st, out)
+	}
+	clock = time.Date(2030, 1, 8, 8, 0, 0, 0, bulgaria())
+	s.sendQueued(t.Context())
+	if n := fake.count("/bo"); n != 0 {
+		t.Fatalf("told at 08:00 of a request called off: %d pushes", n)
+	}
+}

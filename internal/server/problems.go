@@ -118,6 +118,21 @@ func (p *problems) take() (map[string]*problem, [sources]int) {
 	return news, over
 }
 
+// putBack takes back what take gave, its mail not kept: it's told the next time.
+func (p *problems) putBack(news map[string]*problem, over [sources]int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for k, was := range news {
+		if n := p.news[k]; n != nil { // seen again meanwhile
+			was.count += n.count
+		}
+		p.news[k] = was
+	}
+	for i, n := range over {
+		p.over[i] += n
+	}
+}
+
 // toldKey is the kv row that keeps what was told today (problemsTold) over a restart.
 const toldKey = "problems_told"
 
@@ -225,6 +240,7 @@ func (s *Server) tellProblems(ctx context.Context, to Alerts) {
 	}
 	told, err := s.problems.toldToday()
 	if err != nil {
+		s.problems.putBack(news, over)
 		slog.Error("mailing problems", "err", err)
 		return
 	}
@@ -236,6 +252,7 @@ func (s *Server) tellProblems(ctx context.Context, to Alerts) {
 		return s.outbox.Enqueue(tx, mail.Message{To: to.Email, Subject: subject, Text: text})
 	})
 	if err != nil {
+		s.problems.putBack(news, over)
 		slog.Error("mailing problems", "err", err)
 		return
 	}

@@ -437,6 +437,9 @@ function exec(file, argv, { cwd, env, input, timeout, run, save } = {}) {
     const sink = save ? fs.createWriteStream(save) : null;
     let stdout = "";
     let stderr = "";
+    // Decoded across chunks: a Cyrillic letter is two bytes, and a long answer is cut between them.
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
     child.stdout.on("data", (d) => {
       stdout += d;
       sink?.write(d);

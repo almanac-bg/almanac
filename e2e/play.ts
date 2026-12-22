@@ -25,6 +25,7 @@ export const readText = (l: Locator): Promise<string> =>
  * for each); or a split, swiping the first thing left and sending the rest left too. */
 export async function answer(page: Page): Promise<void> {
   const q = page.locator("article.question");
+  await expect(q).not.toHaveClass(/arriving/); // it takes no finger till it could have been seen (run.ts)
   await expect(q.locator(".split, .options, .keypad, .tf-options, .match").first()).toBeVisible();
   if (await q.locator(".keypad").count()) {
     for (const k of "1900") await q.locator(".keypad").getByRole("button", { name: k, exact: true }).click();

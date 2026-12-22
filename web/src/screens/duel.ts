@@ -182,7 +182,10 @@ export function duelOne(params: string[]) {
         ),
       );
     };
-    if (tap && !s?.at) return begin();
+    // Begun: a question answered, or the first one's time running (shown on another device, or its tab closed): no count
+    // over it, as its time is the server's.
+    const begun = s && (s.at || s.question) ? s : null;
+    if (tap && !begun) return begin();
     const lead = d.first
       ? `Отговори на десет въпроса. После ${d.opponent?.name ?? "приятелят ти"} ще получи същите въпроси.`
       : `Играете с едни и същи десет въпроса. След всеки твой отговор виждаш и този на ${d.opponent?.name ?? "приятеля ти"}.`;
@@ -197,8 +200,8 @@ export function duelOne(params: string[]) {
       startScreen(
         name,
         lead,
-        s?.at ? { at: s.at, total: s.total, marks: s.trail, leftMs: s.question?.leftMs } : null,
-        () => (s?.at ? void start(d) : begin()),
+        begun ? { at: begun.at, total: begun.total, marks: begun.trail, leftMs: begun.question?.leftMs } : null,
+        () => (begun ? void start(d) : begin()),
         undefined,
         "",
         faces,

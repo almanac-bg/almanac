@@ -195,14 +195,19 @@ func DiskLow(path string) (low bool, room string) {
 	return float64(free) < LowFree*float64(total) || free < 3*size, room
 }
 
-// PruneCopies removes the copies of the database at path that lie beside it (every other *.db file there) once they're
-// older than CopiesKept, and the copies KeepCopy makes beyond the latest KeptCopies. The server runs it hourly, so a
-// month is a month even with no release.
+// PruneCopies removes the copies of the database at path that lie beside it (every other *.db file there, and what a
+// copy cut short left) once they're older than CopiesKept, and the copies KeepCopy makes beyond the latest KeptCopies.
+// The server runs it hourly, so a month is a month even with no release.
 func PruneCopies(path string) error {
 	dir, live := filepath.Dir(path), filepath.Base(path)
-	paths, err := filepath.Glob(filepath.Join(dir, "*.db"))
-	if err != nil {
-		return err
+	var paths []string
+	// The copies, and those cut short: KeepCopy's (.part), and a restore's into place (.restoring, .restoring.partial).
+	for _, pattern := range []string{"*.db", "*.db.part", "*.db.restoring", "*.db.restoring.partial"} {
+		found, err := filepath.Glob(filepath.Join(dir, pattern))
+		if err != nil {
+			return err
+		}
+		paths = append(paths, found...)
 	}
 	type kept struct {
 		path string
@@ -219,7 +224,7 @@ func PruneCopies(path string) error {
 		switch {
 		case time.Since(c.at) > CopiesKept:
 			errs = append(errs, remove(c.path))
-		case strings.HasPrefix(filepath.Base(p), "before-v"):
+		case strings.HasPrefix(filepath.Base(p), "before-v") && strings.HasSuffix(p, ".db"):
 			before = append(before, c)
 		}
 	}
@@ -230,11 +235,11 @@ func PruneCopies(path string) error {
 	return errors.Join(errs...)
 }
 
-// remove removes a copy, and its log and shared memory if it has them.
+// remove removes a copy, and its log, shared memory and journal if it has them.
 func remove(path string) error {
 	slog.Info("removing a copy of the database", "path", path)
 	errs := []error{os.Remove(path)}
-	for _, f := range []string{path + "-wal", path + "-shm"} {
+	for _, f := range []string{path + "-wal", path + "-shm", path + "-journal"} {
 		if err := os.Remove(f); !errors.Is(err, fs.ErrNotExist) {
 			errs = append(errs, err)
 		}

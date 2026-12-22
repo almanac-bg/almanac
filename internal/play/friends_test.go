@@ -466,3 +466,34 @@ func TestAccepted(t *testing.T) {
 		t.Fatalf("a stranger: %v", err)
 	}
 }
+
+// Приятели goes by the player's own duels, never by everyone's (fullSQL), whatever the statistics say: with none, and
+// with the first players' many duels standing for each player's.
+func TestFriendsGoByThePlayer(t *testing.T) {
+	w := setup(t)
+	db := w.db.Write // one connection: the statistics set below are the ones it plans by
+	check := func(stats string) {
+		t.Helper()
+		var id, parent, unused int
+		var plan string
+		if err := db.QueryRow("EXPLAIN QUERY PLAN "+fullSQL, 1, DuelsToOne).Scan(&id, &parent, &unused, &plan); err != nil {
+			t.Fatal(err)
+		}
+		if plan != "SEARCH duels USING INDEX duels_a (a_id=?)" {
+			t.Errorf("%s: whom a player has sent enough goes by everyone's duels: %s", stats, plan)
+		}
+	}
+	check("no statistics")
+	for _, s := range []string{
+		`ANALYZE`,
+		`DELETE FROM sqlite_stat1`,
+		`INSERT INTO sqlite_stat1 (tbl, idx, stat) VALUES ('duels', 'duels_a', '30000 700 2'),
+			('duels', 'duels_b', '30000 4 1'), ('duels', 'duels_due', '2000 1')`,
+		`ANALYZE sqlite_schema`, // read again
+	} {
+		if _, err := db.Exec(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check("the first players' many duels")
+}

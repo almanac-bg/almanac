@@ -22,9 +22,13 @@ const behind = (why: "version" | "session") => {
   if (!stale.peek()) stale.set(why);
 };
 
-/** A moment a reload costs nothing: no game under way, and nothing being written in a dialog (a question's report:
- * the player may have gone to look up a source, and comes back to finish it). */
-const quiet = () => !playing.peek() && !document.querySelector<HTMLTextAreaElement>("dialog[open] textarea")?.value;
+/** A moment a reload costs nothing: no game under way, no exercise (its answers are only in its dialog:
+ * game/practice.ts), and nothing being written in a dialog (a question's report: the player may have gone to look up a
+ * source, and comes back to finish it). */
+const quiet = () =>
+  !playing.peek() &&
+  !document.querySelector("dialog.practice[open]") &&
+  ![...document.querySelectorAll<HTMLTextAreaElement>("dialog[open] textarea")].some((field) => field.value);
 
 /** Loads the page anew if it's behind and the moment is quiet. */
 function catchUp(): void {

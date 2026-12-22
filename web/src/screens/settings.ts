@@ -3,7 +3,7 @@
 
 import { gameSettings, switchRow } from "../game/controls.ts";
 import { type ApiError, api, errorText } from "../lib/api.ts";
-import { type Child, computed, effect, h, onCleanup, type Signal, signal, untracked, when } from "../lib/dom.ts";
+import { type Child, effect, h, onCleanup, type Signal, signal, untracked, when } from "../lib/dom.ts";
 import { reportProblem } from "../lib/errors.ts";
 import {
   needsHomeScreen,
@@ -87,16 +87,21 @@ export function settings() {
 function nameForm(): Child {
   const name = signal("");
   const tag = signal("");
+  const busy = signal(false);
   // The account's, and again when it's another (a guest who signs in to the account they had): never the last one's.
-  const id = computed(() => user()?.id);
+  // Changed elsewhere meanwhile (another tab, another device: fresh.ts), a field not typed in takes the new one: left
+  // with the old, it would be saved back over it as the screen is left (saveIfChanged).
+  let had: User | null = null;
   effect(() => {
-    id();
+    const u = user();
     untracked(() => {
-      name.set(user()?.name ?? "");
-      tag.set(user()?.tag ?? "");
+      const other = u?.id !== had?.id;
+      const takes = (typed: string, was?: string) => other || (!busy.peek() && typed.trim() === was);
+      if (takes(name.peek(), had?.name)) name.set(u?.name ?? "");
+      if (takes(tag.peek(), had?.tag)) tag.set(u?.tag ?? "");
+      had = u;
     });
   });
-  const busy = signal(false);
   const note = signal<{ text: string; bad?: boolean } | null>(null);
   let form: HTMLFormElement | null = null;
   let nameField: HTMLInputElement | undefined;

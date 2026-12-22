@@ -3740,6 +3740,11 @@
     }
   }
 
+  /* A question just come: a tap meant for „Напред“, where its answers are now, answers nothing (run.ts, arrivingMs). */
+  .run-question.arriving > .answering {
+    pointer-events: none;
+  }
+
   /* On to the next question (run.ts, moveOn): at once, the panel's words go and „Напред“ stays pressed while it comes. */
   .after.going > :not(.after-foot),
   .after.going .read-pause {
@@ -7542,6 +7547,7 @@
 
   .share-sheet .sheet-panel {
     display: grid;
+    grid-auto-rows: max-content; /* the card's room whole on a short screen too: the panel scrolls */
     gap: var(--space-3);
   }
 
@@ -7556,6 +7562,18 @@
     height: auto;
     border-radius: var(--r-2);
     box-shadow: 0 0 0 1px var(--line);
+  }
+
+  /* Its room while it's on its way. */
+  .share-wait {
+    display: grid;
+    align-content: center;
+    padding: var(--space-3);
+    aspect-ratio: 1200 / 630;
+  }
+
+  .share-story.share-wait {
+    aspect-ratio: 1080 / 1920;
   }
 
   .share-story {
