@@ -112,6 +112,35 @@ test("a folded question can be read in full with a keyboard", async ({ page }) =
   await expect(page.locator(".question-head")).toContainText("1 от 1");
 });
 
+test("a question opening on a slow phone doesn't take the focus back from its own button", async ({ page }) => {
+  const q = kinds().find(({ name }) => name === "match-asked")?.q ?? kinds().find(({ name }) => name === "match")?.q;
+  if (!q) throw new Error("the sample needs a match");
+  // The page's frames, held while `held`: the question's words can be cut (its fonts in) before its first frame.
+  await page.addInitScript(() => {
+    const w = window as unknown as { held: boolean; go: () => void };
+    const frame = window.requestAnimationFrame.bind(window);
+    const waiting: FrameRequestCallback[] = [];
+    window.requestAnimationFrame = (fn) => (w.held ? waiting.push(fn) : frame(fn));
+    w.go = () => {
+      w.held = false;
+      for (const fn of waiting.splice(0)) frame(fn);
+    };
+  });
+  await page.setViewportSize({ width: 375, height: 435 });
+  await page.goto("/");
+  await dealt(page, "history", [q.id]);
+  await page.goto("/play/history");
+  await expect(page.getByRole("button", { name: "Продължи" })).toBeVisible();
+  await page.evaluate(() => Object.assign(window, { held: true }));
+  await startDay(page, "Продължи");
+  await page.getByRole("button", { name: "Покажи целия въпрос" }).press("Enter");
+  const shown = page.getByRole("button", { name: "Съкрати въпроса" });
+  await expect(shown).toBeFocused();
+  await page.evaluate(() => (window as unknown as { go: () => void }).go());
+  await page.waitForTimeout(300);
+  await expect(shown).toBeFocused();
+});
+
 test("the count waits for a visible page and can be silenced without starting the game", async ({ page }) => {
   await page.clock.install();
   await page.goto("/");

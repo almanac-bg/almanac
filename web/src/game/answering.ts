@@ -222,7 +222,8 @@ export function answering<R>(spec: AnswerSpec<R>): Answering<R> {
   clamp(heading, spec.view.text);
   if (spec.focus)
     requestAnimationFrame(() => {
-      if (heading.isConnected) heading.focus({ preventScroll: true });
+      // Not from its own button (clamp), reached before a slow first frame.
+      if (heading.isConnected && !heading.contains(document.activeElement)) heading.focus({ preventScroll: true });
     });
 
   const problem = () => (taken() ? null : st.problem());
