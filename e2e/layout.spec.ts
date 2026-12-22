@@ -91,6 +91,13 @@ const sizes = [
   { width: 1366, height: 900, go: 900 },
 ];
 
+/** How far „Започни“ or „Продължи“ sticks under the places at the foot, or below the screen. */
+const issueOverflow = (page: Page) =>
+  page.locator(".issue-go").evaluate((go) => {
+    const bar = document.querySelector(".places-foot")?.getBoundingClientRect();
+    return go.getBoundingClientRect().bottom - (bar?.height ? bar.top : innerHeight);
+  });
+
 /** The text at `percent` of its size from the page's start, as a phone set to large text gives it (a style the page's
  * own rules can't undo; CSP lets the test add it). A later size for the same page: `textNow`. */
 async function textAt(page: Page, percent: number): Promise<void> {
@@ -716,12 +723,7 @@ for (const size of sizes)
             expect.soft(await placeFlaws(page), `${path}${at}`).toEqual([]);
             if (path === "/") {
               // „Започни“ (or „Продължи“) on the first screen, over the places' bar, at every text size.
-              const go = await page.evaluate(() => {
-                const bar = document.querySelector(".places-foot")?.getBoundingClientRect();
-                const go = document.querySelector(".issue-go")?.getBoundingClientRect();
-                return go ? go.bottom - (bar?.height ? bar.top : innerHeight) : 0;
-              });
-              expect.soft(go, `„Започни“ under the places' bar${at}`).toBeLessThanOrEqual(1);
+              expect.soft(await issueOverflow(page), `„Започни“ under the places' bar${at}`).toBeLessThanOrEqual(1);
             }
           }
           // A new visitor's cover: the mark where the bar always has it, the name and „Вход“ apart; the sign-in page
@@ -763,7 +765,9 @@ for (const size of sizes)
         await dayAs(page, (day) => {
           day.national = longestNational;
           const run = day.run as { total: number; rights: number; points: number; trail: unknown[] } | null;
-          if (run)
+          // A busy issue adds the number who played it to the cover, even on a fresh test database.
+          if (!run) (day.board as { players: number }).players = 34_657;
+          else
             [run.rights, run.points, run.trail] = [
               run.total,
               run.total * 100,
@@ -801,6 +805,7 @@ for (const size of sizes)
           const at = big ? `, ${percent} %` : "";
           await page.goto("/");
           await expect(page.locator(".issue-national")).toHaveText(longestNational);
+          await expect(page.locator(".issue-meta")).toContainText("Днес играха");
           await expect(page.locator(".place-count:visible")).toHaveText("99+");
           await textIs(page, percent);
           await settled(page);
@@ -863,6 +868,56 @@ for (const size of sizes)
         }
       });
     });
+
+// The last question ticking in another tab: its clock, the day's points and its ten tiles on the cover.
+// The way back to that question needs to be in reach at once, also on turning the phone.
+test.describe("an issue in progress on a phone", () => {
+  test.use({ viewport: { width: 320, height: 568 }, bypassCSP: true });
+
+  test("Продължи stays above the navigation beside a running clock", async ({ page }) => {
+    await textAt(page, 200);
+    await page.request.post("/api/guest", { data: {} });
+    await dayAs(page, (day) => {
+      day.day = "2026-09-28"; // Monday, the longest month
+      day.national = longestNational;
+      day.run = {
+        id: 1,
+        kind: "day",
+        day: day.day,
+        at: 9,
+        total: 10,
+        points: 900,
+        trail: Array.from({ length: 9 }, () => ({ right: true, points: 100 })),
+        question: { n: 9, leftMs: 30_000 },
+      };
+    });
+    await page.goto("/");
+    for (const [width, height] of [
+      [320, 568],
+      [568, 320],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator(".issue-deck")).toContainText("Времето за въпрос 10 тече");
+      await expect(page.locator(".issue-meta")).toContainText("900 точки");
+      await expect(page.locator(".issue .tile:visible")).toHaveCount(10);
+      await textIs(page, 200);
+      await settled(page);
+      expect.soft(await placeFlaws(page), `Днес at ${width}px`).toEqual([]);
+      await expect(page.getByRole("button", { name: "Продължи", exact: true })).toBeVisible();
+      expect.soft(await issueOverflow(page), `„Продължи“ under the places at ${width}px`).toBeLessThanOrEqual(1);
+    }
+
+    // At the usual size the points fit a single line, bringing the last tile closest to the fold.
+    await textNow(page, 100);
+    await page.setViewportSize({ width: 390, height: 664 });
+    await page.reload();
+    await textIs(page, 100);
+    await settled(page);
+    const tile = await page.locator(".issue .tile").last().boundingBox();
+    const fold = await page.locator(".issue .fold").boundingBox();
+    expect(tile && fold && tile.y + tile.height <= fold.y, "the last tile clear of the fold").toBe(true);
+  });
+});
 
 /** Where the page landed for an answer with large text on a phone (the panel under the answers, „Напред“ stuck at
  * the screen's foot over what scrolls under it): the head's foot between two parts, never across one; the verdict
@@ -1269,12 +1324,7 @@ test.describe("a short wide window with a mouse, 640 × 400", () => {
   test("„Започни“ in sight, nothing over it; a question within the height", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(".issue-go")).toBeVisible();
-    const go = await page.evaluate(() => {
-      const bar = document.querySelector(".places-foot")?.getBoundingClientRect();
-      const go = document.querySelector(".issue-go")?.getBoundingClientRect();
-      return go ? go.bottom - (bar?.height ? bar.top : innerHeight) : 0;
-    });
-    expect(go, "„Започни“ under the places or the screen's foot").toBeLessThanOrEqual(1);
+    expect(await issueOverflow(page), "„Започни“ under the places or the screen's foot").toBeLessThanOrEqual(1);
     expect(await sideways(page)).toEqual([]);
     await startDay(page);
     await expect(page.locator(".question-head")).toContainText("1 от 10");
