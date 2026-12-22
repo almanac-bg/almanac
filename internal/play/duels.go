@@ -344,12 +344,12 @@ func (g *Game) seenAmong(ctx context.Context, players []int64) (map[string]int, 
 
 // settleRun does what a just-finished run's duel needs: the first side of a friend's duel played, it's sent (the
 // friend's time runs from now, and they're told); the second, the duel's result.
-func (g *Game) settleRun(ctx context.Context, runID int64) error {
+func (g *Game) settleRun(ctx context.Context, userID, runID int64) error {
 	var duelID int64
 	var first, sent bool
-	var a, b sql.NullInt64
-	err := g.DB.Read.QueryRowContext(ctx, `SELECT id, a_run = ?1, sent_at IS NOT NULL, a_id, b_id FROM duels
-		WHERE (a_run = ?1 OR b_run = ?1) AND ended_at IS NULL`, runID).Scan(&duelID, &first, &sent, &a, &b)
+	err := g.DB.Read.QueryRowContext(ctx, `SELECT id, a_run = ?1, sent_at IS NOT NULL FROM duels
+		WHERE (a_run = ?1 OR b_run = ?1) AND ended_at IS NULL
+			AND CASE WHEN a_run = ?1 THEN a_id ELSE b_id END = ?2`, runID, userID).Scan(&duelID, &first, &sent)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -359,18 +359,24 @@ func (g *Game) settleRun(ctx context.Context, runID int64) error {
 	if !first {
 		return g.settleDuel(ctx, duelID, false)
 	}
-	if sent || !b.Valid {
+	if sent {
 		return nil
 	}
+	// Either player may have signed in since the read. AfterDue picks up a run that changed hands.
+	// Tell the friend who owns the other side now.
 	now := g.Now()
-	res, err := g.DB.Write.ExecContext(ctx, `UPDATE duels SET sent_at = ?, expires_at = ? WHERE id = ? AND sent_at IS NULL
-		AND ended_at IS NULL`, store.Ms(now), store.Ms(now.Add(DuelFor)), duelID)
+	var to int64
+	err = g.DB.Write.QueryRowContext(ctx, `UPDATE duels SET sent_at = ?, expires_at = ? WHERE id = ? AND sent_at IS NULL
+		AND ended_at IS NULL AND a_run = ? AND a_id = ? AND b_id IS NOT NULL
+		AND EXISTS (SELECT 1 FROM runs WHERE id = duels.a_run AND finished_at IS NOT NULL)
+		RETURNING b_id`, store.Ms(now), store.Ms(now.Add(DuelFor)), duelID, runID, userID).Scan(&to)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	if n, _ := res.RowsAffected(); n == 1 {
-		g.duelNews(ctx, DuelNews{DuelID: duelID, From: a.Int64, To: b.Int64})
-	}
+	g.duelNews(ctx, DuelNews{DuelID: duelID, From: userID, To: to})
 	return nil
 }
 
@@ -485,17 +491,19 @@ type due struct {
 }
 
 // endOne ends a duel whose time is up, as SettleDue says. Each write repeats what chose it, so that a duel read a
-// moment before (sent, or begun, since) is left for the next look.
+// moment before (sent, or begun, since) is left for the next look. A new duel with the same id after a deletion
+// has a new week to play in.
 func (g *Game) endOne(ctx context.Context, d due) error {
 	var err error
 	switch {
 	case d.bRun != 0:
 		err = g.endDue(ctx, d.id, d.bRun)
 	case d.sent:
-		_, err = g.DB.Write.ExecContext(ctx, `UPDATE duels SET ended_at = ?, outcome = 'expired' WHERE id = ?
-			AND ended_at IS NULL AND b_run IS NULL`, store.Ms(g.Now()), d.id)
+		_, err = g.DB.Write.ExecContext(ctx, `UPDATE duels SET ended_at = ?1, outcome = 'expired' WHERE id = ?2
+			AND ended_at IS NULL AND sent_at IS NOT NULL AND b_run IS NULL AND expires_at <= ?1`, store.Ms(g.Now()), d.id)
 	default:
-		_, err = g.DB.Write.ExecContext(ctx, `DELETE FROM duels WHERE id = ? AND ended_at IS NULL AND sent_at IS NULL`, d.id)
+		_, err = g.DB.Write.ExecContext(ctx, `DELETE FROM duels WHERE id = ? AND ended_at IS NULL AND sent_at IS NULL
+			AND expires_at <= ?`, d.id, store.Ms(g.Now()))
 	}
 	return err
 }
@@ -530,11 +538,12 @@ func duelCloses(tx *sql.Tx, runID int64) (time.Time, error) {
 // made one, then „Отказ“ or away), and their runs: nothing of them was played, nor sent (the friend never knew of it).
 // Each is looked at again as it goes, in one write: a question shown meanwhile keeps it.
 func (g *Game) dropUnbegun(ctx context.Context) error {
-	const unbegun = `r.finished_at IS NULL AND r.at = 0 AND r.shown_at IS NULL
+	before := store.Ms(g.Now().Add(-DuelUnbegun))
+	const unbegun = `d.ended_at IS NULL AND d.sent_at IS NULL AND d.created_at <= ?
+		AND r.finished_at IS NULL AND r.at = 0 AND r.shown_at IS NULL
 		AND NOT EXISTS (SELECT 1 FROM answers WHERE run_id = r.id)`
 	rows, err := g.DB.Read.QueryContext(ctx, `SELECT d.id FROM duels d JOIN runs r ON r.id = d.a_run
-		WHERE d.ended_at IS NULL AND d.sent_at IS NULL AND d.created_at <= ? AND `+unbegun,
-		store.Ms(g.Now().Add(-DuelUnbegun)))
+		WHERE `+unbegun, before)
 	if err != nil {
 		return err
 	}
@@ -555,7 +564,7 @@ func (g *Game) dropUnbegun(ctx context.Context) error {
 		for _, id := range due {
 			var run int64
 			err := tx.QueryRow(`SELECT r.id FROM duels d JOIN runs r ON r.id = d.a_run
-				WHERE d.id = ? AND d.ended_at IS NULL AND d.sent_at IS NULL AND `+unbegun, id).Scan(&run)
+				WHERE d.id = ? AND `+unbegun, id, before).Scan(&run)
 			if errors.Is(err, sql.ErrNoRows) {
 				continue // begun meanwhile
 			}
@@ -573,30 +582,31 @@ func (g *Game) dropUnbegun(ctx context.Context) error {
 	})
 }
 
-// endDue settles a duel whose time is up, its last side finished where it stood (run; 0: played already).
+// endDue settles a duel whose time is up, its last side finished where it stood. Check that the run still
+// belongs to this duel in the same write that finishes it.
 func (g *Game) endDue(ctx context.Context, duelID, runID int64) error {
 	ended := false
-	if runID != 0 {
-		err := g.DB.Tx(ctx, func(tx *sql.Tx) error {
-			r, err := scanRun(tx.QueryRow(`SELECT `+runColumns+` FROM runs WHERE id = ?`, runID))
-			if err != nil || r.finished {
-				return err
-			}
-			ended = true
-			return g.finish(tx, r, g.Now())
-		})
-		if err != nil {
+	var user int64
+	err := g.DB.Tx(ctx, func(tx *sql.Tx) error {
+		r, err := scanRun(tx.QueryRow(`SELECT `+runColumns+` FROM runs WHERE id = ? AND id =
+			(SELECT b_run FROM duels WHERE id = ? AND ended_at IS NULL AND expires_at <= ?)`, runID, duelID, store.Ms(g.Now())))
+		if err != nil || r.finished {
 			return err
 		}
+		ended, user = true, r.userID
+		return g.finish(tx, r, g.Now())
+	})
+	if errors.Is(err, ErrNoRun) {
+		return nil // the duel went with a player, or has already ended
+	}
+	if err != nil {
+		return err
 	}
 	if err := g.settleDuel(ctx, duelID, ended); err != nil {
 		return err
 	}
 	if ended { // what follows the run, as a run ended by its last answer has
-		var user int64
-		if err := g.DB.Read.QueryRowContext(ctx, `SELECT user_id FROM runs WHERE id = ?`, runID).Scan(&user); err == nil {
-			g.afterLater(user, runID, true)
-		}
+		g.afterLater(user, runID, true)
 	}
 	return nil
 }

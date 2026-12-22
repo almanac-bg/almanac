@@ -857,6 +857,8 @@ func TestFriendsWaiting(t *testing.T) {
 		t.Fatal(err)
 	}
 	waiting(bo, 1, "the request said no to")
+	w.wait(DuelFor)
+	waiting(bo, 0, "time up, before the next sweep")
 }
 
 // A duel's question shown before its week ends gets its full time, as a day's does (pastClose): an answer in time is
@@ -919,6 +921,9 @@ func TestDuelGivesItsLastQuestionItsTime(t *testing.T) {
 		}
 		if got, err := d.w.g.PlayDuel(t.Context(), d.bo, d.id); err != nil || got != d.run {
 			t.Fatalf("returning to the last question in its time: %d %v", got, err)
+		}
+		if n, err := d.w.g.FriendsWaiting(t.Context(), d.bo); err != nil || n != 1 {
+			t.Fatalf("the open last question should still be waiting: %d %v", n, err)
 		}
 		d.w.clock.set(d.ends.Add(d.limit - 10*time.Second))
 		if res, err := d.w.answer(d.bo, d.run, Length-1, d.w.right(d.run, Length-1)); err != nil || res.TimedOut ||

@@ -340,8 +340,9 @@ func (g *Game) FriendsWaiting(ctx context.Context, userID int64) (int, error) {
 	err := g.DB.Read.QueryRowContext(ctx, `SELECT
 		(SELECT count(*) FROM friend_requests r WHERE (r.to_id = u.id OR r.to_email = u.email) AND NOT r.declined)
 		+ (SELECT count(*) FROM duels d LEFT JOIN runs r ON r.id = d.b_run
-			WHERE d.b_id = u.id AND d.sent_at IS NOT NULL AND d.ended_at IS NULL AND r.finished_at IS NULL)
-		FROM users u WHERE u.id = ?`, userID).Scan(&n)
+			WHERE d.b_id = u.id AND d.sent_at IS NOT NULL AND d.ended_at IS NULL AND r.finished_at IS NULL
+				AND NOT `+duelExpired+`)
+		FROM users u WHERE u.id = ?4`, duelArgs(g.Now(), userID)...).Scan(&n)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}

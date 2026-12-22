@@ -54,7 +54,7 @@ func (g *Game) afterDue(tx *sql.Tx, runID int64) error {
 func (g *Game) finished(ctx context.Context, userID, runID int64) {
 	settle, cancel := context.WithTimeout(context.WithoutCancel(ctx), afterFor)
 	defer cancel()
-	err := g.settleRun(settle, runID)
+	err := g.settleRun(settle, userID, runID)
 	if err != nil {
 		slog.Error("after a run: settling it", "run", runID, "err", err)
 	}
@@ -174,17 +174,22 @@ func (g *Game) AftersDone(ctx context.Context) {
 
 // after does what follows a finished run, and once it's all done, crosses it off.
 func (g *Game) after(ctx context.Context, userID, runID int64) error {
-	if err := g.settleRun(ctx, runID); err != nil {
+	if err := g.settleRun(ctx, userID, runID); err != nil {
 		return err
 	}
 	return g.afterSettled(ctx, userID, runID)
 }
+
+// The player may have gone while work was under way. SQLite can give the same run id to another player.
+// When a guest signs in, AfterDue picks up their work under the account that owns the game now.
+const afterOwner = `EXISTS (SELECT 1 FROM runs WHERE id = runs_after.run_id AND user_id = ?)`
 
 // afterSettled does what follows a finished run once it's settled, and crosses it off.
 func (g *Game) afterSettled(ctx context.Context, userID, runID int64) error {
 	p, err := g.playedOf(ctx, userID, runID)
 	switch {
 	case errors.Is(err, ErrNoRun): // gone with its player: nothing to keep
+		return nil
 	case err != nil:
 		return err
 	default:
@@ -192,7 +197,7 @@ func (g *Game) afterSettled(ctx context.Context, userID, runID int64) error {
 			return err
 		}
 	}
-	_, err = g.DB.Write.ExecContext(ctx, `DELETE FROM runs_after WHERE run_id = ?`, runID)
+	_, err = g.DB.Write.ExecContext(ctx, `DELETE FROM runs_after WHERE run_id = ? AND `+afterOwner, runID, userID)
 	return err
 }
 
@@ -256,7 +261,8 @@ func (g *Game) AfterDue(ctx context.Context) error {
 	for _, d := range list {
 		if d.tries >= afterTries {
 			slog.Error("after a run: given up", "run", d.run, "user", d.user, "tries", d.tries)
-			if _, err := g.DB.Write.ExecContext(ctx, `DELETE FROM runs_after WHERE run_id = ?`, d.run); err != nil {
+			if _, err := g.DB.Write.ExecContext(ctx, `DELETE FROM runs_after WHERE run_id = ? AND tries >= ? AND `+afterOwner,
+				d.run, afterTries, d.user); err != nil {
 				return err
 			}
 			continue
@@ -265,7 +271,7 @@ func (g *Game) AfterDue(ctx context.Context) error {
 		// nothing else has meanwhile (single writer: one of two sweeps gets it).
 		wait := afterOwn << d.tries
 		res, err := g.DB.Write.ExecContext(ctx, `UPDATE runs_after SET due = ?, tries = tries + 1
-			WHERE run_id = ? AND tries = ? AND due <= ?`, store.Ms(now.Add(wait)), d.run, d.tries, store.Ms(now))
+			WHERE run_id = ? AND tries = ? AND due <= ? AND `+afterOwner, store.Ms(now.Add(wait)), d.run, d.tries, store.Ms(now), d.user)
 		if err != nil {
 			return err
 		}
