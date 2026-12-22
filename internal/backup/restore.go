@@ -24,11 +24,23 @@ type Restored struct {
 	Rows      map[string]int64
 }
 
+// A new database needs a fresh name, including the files SQLite might read beside it.
+func restoreTarget(path string) error {
+	for _, file := range []string{path, path + "-wal", path + "-shm", path + "-journal"} {
+		if _, err := os.Lstat(file); err == nil {
+			return fmt.Errorf("%s is there already: restore to a new path (or with -into-place)", file)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
 // Restore writes the copy stored under key to path, as a database file: decrypted with open's keys if it's
 // encrypted, taken unencrypted only if open says so, and unzipped, as it comes. It refuses to overwrite a file.
 func Restore(ctx context.Context, s *Store, key, path string, open Opening) (*Restored, error) {
-	if _, err := os.Stat(path); err == nil {
-		return nil, fmt.Errorf("%s is there already: restore to a new path (or with -into-place)", path)
+	if err := restoreTarget(path); err != nil {
+		return nil, err
 	}
 	body, header, err := s.Get(ctx, key)
 	if err != nil {
@@ -45,27 +57,32 @@ func Restore(ctx context.Context, s *Store, key, path string, open Opening) (*Re
 	if err != nil {
 		return nil, fmt.Errorf("unzipping: %w", err)
 	}
-	tmp := path + ".partial"
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	// A cut-short download mustn't block another. The file stays on the same filesystem as its
+	// destination, with a name both removeLeftovers and store.PruneCopies recognise.
+	f, err := os.CreateTemp(filepath.Dir(path), "copy-*.db.part")
 	if err != nil {
 		return nil, err
 	}
-	fail := func(err error) (*Restored, error) {
-		f.Close()
-		os.Remove(tmp)
+	tmp := f.Name()
+	defer os.Remove(tmp)
+	if _, err = io.Copy(f, zr); err == nil {
+		err = f.Sync()
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
 		return nil, err
 	}
-	if _, err := io.Copy(f, zr); err != nil {
-		return fail(err)
-	}
-	if err := f.Sync(); err != nil {
-		return fail(err)
-	}
-	if err := f.Close(); err != nil {
-		os.Remove(tmp)
+	// The download may have taken minutes. Check the logs again. Linking the complete file, unlike
+	// renaming it, refuses to replace even a destination created between this check and the link.
+	if err := restoreTarget(path); err != nil {
 		return nil, err
 	}
-	return r, os.Rename(tmp, filepath.Clean(path))
+	if err := os.Link(tmp, path); err != nil {
+		return nil, err
+	}
+	return r, nil
 }
 
 // Drill brings back the copy stored under key as a restore would (into a new file in dir, removed after) and checks

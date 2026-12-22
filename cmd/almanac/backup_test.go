@@ -178,6 +178,55 @@ func TestBackupsAside(t *testing.T) {
 	if _, err := os.Stat(path + ".restoring"); err == nil {
 		t.Fatal("left the copy beside it")
 	}
+	t.Run("game restarted while downloading", func(t *testing.T) {
+		dir := t.TempDir()
+		target := filepath.Join(dir, "game.db")
+		if err := os.WriteFile(target, []byte("live"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		// Inactive for both units on the first check. The game starts just after that.
+		t.Setenv("PATH", dir)
+		t.Setenv("RUNNING", filepath.Join(dir, "running"))
+		if err := os.WriteFile(filepath.Join(dir, "systemctl"), []byte(`#!/bin/sh
+[ -f "$RUNNING" ] && exit 0
+if [ "$3" = almanac.service ]; then : > "$RUNNING"; fi
+exit 3
+`), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		err := restoreInPlace(t.Context(), s, key, target, backup.Opening{IDs: ids}, key)
+		if got, _ := os.ReadFile(target); err == nil || !strings.Contains(err.Error(), "running") || string(got) != "live" {
+			t.Fatalf("replaced a running game's database: %v", err)
+		}
+	})
+	t.Run("interrupted restore", func(t *testing.T) {
+		target := filepath.Join(t.TempDir(), "game.db")
+		if err := os.WriteFile(target+".restoring.partial", []byte("old"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := restoreInPlace(t.Context(), s, key, target, backup.Opening{IDs: ids}, key); err != nil {
+			t.Fatalf("couldn't restart the restore: %v", err)
+		}
+	})
+	t.Run("cannot clear shared memory", func(t *testing.T) {
+		target := filepath.Join(t.TempDir(), "game.db")
+		if err := os.Mkdir(target+"-shm", 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for _, suffix := range []string{"", "-wal", "-shm/busy"} {
+			if err := os.WriteFile(target+suffix, []byte("old"+suffix), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := restoreInPlace(t.Context(), s, key, target, backup.Opening{IDs: ids}, key); err == nil {
+			t.Fatal("replaced despite a failure clearing shared memory")
+		}
+		for _, suffix := range []string{"", "-wal"} {
+			if got, err := os.ReadFile(target + suffix); err != nil || string(got) != "old"+suffix {
+				t.Errorf("the original database or its log went missing: %v", err)
+			}
+		}
+	})
 	// As README's line runs it: the secret key on the input, and the copy's name typed back with -confirm, before the
 	// name (the flags stop at it), as `systemd-run --pipe` gives no terminal to ask on.
 	keyFile := filepath.Join(t.TempDir(), "key.txt")
@@ -223,6 +272,28 @@ func TestBackupsAside(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(dir, "almanac.db.*")); len(left) > 0 {
 		t.Fatalf("left %v", left)
+	}
+}
+
+// A failure of the last rename must leave the original database and its log together under their old names.
+func TestInstallRestoreRollback(t *testing.T) {
+	dir := t.TempDir()
+	path, kept := filepath.Join(dir, "game.db"), filepath.Join(dir, "replaced.db")
+	for _, suffix := range []string{"", "-wal"} {
+		if err := os.WriteFile(path+suffix, []byte("old"+suffix), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := installRestore(filepath.Join(dir, "missing"), path, kept); err == nil {
+		t.Fatal("installed a missing file")
+	}
+	for _, suffix := range []string{"", "-wal"} {
+		if got, err := os.ReadFile(path + suffix); err != nil || string(got) != "old"+suffix {
+			t.Errorf("the original database or its log went missing: %v", err)
+		}
+		if _, err := os.Lstat(kept + suffix); !os.IsNotExist(err) {
+			t.Errorf("left a second name for the live database or its log: %v", err)
+		}
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -429,15 +430,17 @@ func restoreInPlace(ctx context.Context, s *backup.Store, key, path string, open
 		return err
 	}
 	dir := filepath.Dir(path)
-	tmp := path + ".restoring"
-	os.Remove(tmp)
+	// Each attempt has a name of its own, still cleared by store.PruneCopies after an interruption.
+	tmp := filepath.Join(dir, "restore-"+rand.Text()+".db.restoring")
 	restored, err := backup.Restore(ctx, s, key, tmp, open)
 	if err != nil {
 		return err
 	}
+	for _, file := range []string{tmp, tmp + "-wal", tmp + "-shm", tmp + "-journal"} {
+		defer os.Remove(file)
+	}
 	counts, err := backup.Check(ctx, tmp)
 	if err != nil {
-		os.Remove(tmp)
 		return fmt.Errorf("%s came back damaged, and the database is as it was: %w", key, err)
 	}
 	kind := "encrypted"
@@ -447,34 +450,68 @@ func restoreInPlace(ctx context.Context, s *backup.Store, key, path string, open
 	fmt.Printf("%q: %s, stored %s, rows as stored %q\n", key, kind, restored.Modified.UTC().Format(time.RFC3339), restored.Meta)
 	printCounts("it holds", counts)
 	if err := confirmed(key, confirm); err != nil {
-		os.Remove(tmp)
 		return err
 	}
 	if err := ownAs(tmp, dir); err != nil {
-		os.Remove(tmp)
 		return err
 	}
-	if _, err := os.Stat(path); err == nil {
-		kept := filepath.Join(dir, "replaced-"+time.Now().UTC().Format("2006-01-02T150405Z")+".db")
-		if err := os.Rename(path, kept); err != nil {
-			os.Remove(tmp)
-			return err
-		}
-		if err := os.Rename(path+"-wal", kept+"-wal"); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
+	// Downloading, checking and waiting for confirmation can take a long time.
+	if err := gameStopped(); err != nil {
+		return err
+	}
+	kept := filepath.Join(dir, "replaced-"+time.Now().UTC().Format("2006-01-02T150405.000000000Z")+".db")
+	if err := installRestore(tmp, path, kept); err != nil {
+		return err
+	}
+	if _, err := os.Stat(kept); err == nil {
 		fmt.Println("the database it replaces is kept as", kept)
-	}
-	for _, f := range []string{path + "-wal", path + "-shm"} {
-		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		return err
 	}
 	printCounts(key+" restored in place of "+path+" and whole", counts)
 	fmt.Println("start the game: systemctl start almanac.socket almanac")
+	return nil
+}
+
+// installRestore keeps the old database under both names until the last rename. SQLite can rebuild shared memory
+// from its log. The log itself belongs with the old database, even if putting the new one in place fails.
+func installRestore(tmp, path, kept string) error {
+	if err := os.Remove(path + "-shm"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := os.Link(path, kept); errors.Is(err, os.ErrNotExist) {
+		// A new server has no old database. Never put the copy beside a leftover log.
+		for _, suffix := range []string{"-wal", "-journal"} {
+			if err := os.Remove(path + suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		}
+		return os.Rename(tmp, path)
+	} else if err != nil {
+		return err
+	}
+	var moved []string
+	undo := func(cause error) error {
+		errs := []error{cause}
+		for _, suffix := range moved {
+			if err := os.Rename(kept+suffix, path+suffix); err != nil {
+				errs = append(errs, err)
+			}
+		}
+		if len(errs) == 1 {
+			errs = append(errs, os.Remove(kept))
+		}
+		return errors.Join(errs...)
+	}
+	for _, suffix := range []string{"-wal", "-journal"} {
+		if err := os.Rename(path+suffix, kept+suffix); errors.Is(err, os.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return undo(err)
+		}
+		moved = append(moved, suffix)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return undo(err)
+	}
 	return nil
 }
 
