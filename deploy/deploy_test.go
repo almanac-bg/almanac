@@ -745,17 +745,21 @@ func TestNotBelowTheBank(t *testing.T) {
 				}
 				m.write(filepath.Join(m.bank, "categories.json"), "[]", 0o644)
 			}
-			m.publish(release{tag: "v0.9.0", reads: c.reads})
-			out, code := m.deploy(append([]string{"v0.9.0"}, c.mode...)...)
+			tag := "v0.9.0"
+			if len(c.mode) > 0 {
+				tag = "v1.0.1" // CI takes none older than the live one
+			}
+			m.publish(release{tag: tag, reads: c.reads})
+			out, code := m.deploy(append([]string{tag}, c.mode...)...)
 			if c.live {
-				expect(t, out, code, 0, "live: v0.9.0")
+				expect(t, out, code, 0, "live: "+tag)
 				return
 			}
-			expect(t, out, code, 1, "not deployed: v0.9.0 doesn't read the bank the game plays", `unknown field "theme"`)
+			expect(t, out, code, 1, "not deployed: "+tag+" doesn't read the bank the game plays", `unknown field "theme"`)
 			if m.live() != "v1.0.0" || m.restarted() {
 				t.Fatalf("the game was touched: live %s, %v\n%s", m.live(), m.log(), out)
 			}
-			if _, err := os.Stat(filepath.Join(m.marks, "unhealthy-v0.9.0")); err == nil {
+			if _, err := os.Stat(filepath.Join(m.marks, "unhealthy-"+tag)); err == nil {
 				t.Fatal("marked unhealthy: it never ran")
 			}
 		})

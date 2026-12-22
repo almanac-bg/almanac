@@ -3,7 +3,8 @@
 # from CI through deploy-ci.sh:
 #
 #   almanac-deploy v2.0.0        by hand (also how to go back to an older one)
-#   almanac-deploy v2.0.0 ci     as CI asks: not a release that failed before (below)
+#   almanac-deploy v2.0.0 ci     as CI asks: not a release that failed before (below), nor one older than the live one
+#                                (an earlier run's failed jobs, run again, ask for the version planned then)
 #
 # It runs as a unit of its own (almanac-deploy-v2.0.0: journalctl -u), and whoever started it follows its output: a
 # deploy goes to its end, going back included, even if the session that started it is cut (CI cancelled, the network
@@ -118,6 +119,12 @@ previous=$(readlink "$link" || true)
 if [ "$previous" = "$program" ] && answers "$tag"; then
 	echo "live already: $tag"
 	exit 0
+fi
+live=${previous##*/almanac-}
+if [ "$mode" = ci ] && printf '%s.%s\n' "${tag#v}" "${live#v}" |
+	awk -F. '{ exit !(NF == 6 && ($1 < $4 || $1 == $4 && ($2 < $5 || $2 == $5 && $3 < $6))) }'; then
+	echo "not taken from CI: $tag is older than $live, which is live; going back is by hand (almanac-deploy $tag)" >&2
+	exit 1
 fi
 if [ -f "$unhealthy" ]; then
 	cat "$unhealthy" >&2
