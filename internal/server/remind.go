@@ -211,7 +211,7 @@ func (s *Server) remind(ctx context.Context, at time.Time) int {
 // came down to RemindEarliest, every player who heeds it reminded at 08:00. Without them it stays where the player's own
 // days put it, and moves only as those do. A player with no such days yet has RemindDefault.
 func (s *Server) remindMinute(ctx context.Context, today string, userID int64) int {
-	rows, err := s.db.Read.QueryContext(ctx, `SELECT r.finished_at FROM runs r WHERE r.user_id = ?1 AND r.kind = 'day'
+	rows, err := s.db.Read.QueryContext(ctx, `SELECT r.day, r.finished_at FROM runs r WHERE r.user_id = ?1 AND r.kind = 'day'
 		AND r.finished_at IS NOT NULL AND r.day < ?2
 		AND NOT EXISTS (SELECT 1 FROM push_reminded w WHERE w.user_id = ?1 AND w.day = r.day AND w.delivered > 0
 			AND r.finished_at BETWEEN w.at AND w.at + ?3)
@@ -224,10 +224,15 @@ func (s *Server) remindMinute(ctx context.Context, today string, userID int64) i
 	defer rows.Close()
 	var finished []int
 	for rows.Next() {
+		var day string
 		var ms int64
-		if rows.Scan(&ms) == nil {
+		if rows.Scan(&day, &ms) == nil {
 			t := time.UnixMilli(ms).In(bulgaria())
-			finished = append(finished, t.Hour()*60+t.Minute())
+			m := t.Hour()*60 + t.Minute()
+			if t.Format(time.DateOnly) > day { // finished after its midnight (play.DayGrace): late, not early
+				m += 24 * 60
+			}
+			finished = append(finished, m)
 		}
 	}
 	return RemindMinute(finished)

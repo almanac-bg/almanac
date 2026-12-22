@@ -92,9 +92,40 @@ type daysCache struct {
 	bars dayBars
 }
 
-// days are today's questions and the days ahead's, as KeepDays last drew them for this day and bank; until it has (a
-// new day's first minute, a bank just reloaded), as the database holds them, today's drawn if it isn't yet.
+// days are the questions no other game deals now: those the days hold (daysHeld), and, while yesterday's issue can
+// still be played on after its midnight (dayLate), yesterday's too: a player with it half-way would otherwise meet its
+// next question in a chapter's game, answer and all, before the issue asks it.
 func (g *Game) days(tx *sql.Tx) (dayBars, error) {
+	bars, err := g.daysHeld(tx)
+	if err != nil {
+		return bars, err
+	}
+	today := g.Today()
+	if start, _ := dayBounds(today); g.Now().UnixMilli() > start+dayLate.Milliseconds() {
+		return bars, nil
+	}
+	var stored string
+	err = tx.QueryRow(`SELECT questions FROM days WHERE day = ?`, DayShift(today, -1)).Scan(&stored)
+	if errors.Is(err, sql.ErrNoRows) {
+		return bars, nil
+	}
+	if err != nil {
+		return dayBars{}, err
+	}
+	var picks []Pick
+	if err := json.Unmarshal([]byte(stored), &picks); err != nil {
+		return dayBars{}, err
+	}
+	bars.all = maps.Clone(bars.all) // shared: never written to
+	for _, p := range picks {
+		bars.all[p.ID] = true
+	}
+	return bars, nil
+}
+
+// daysHeld are today's questions and the days ahead's, as KeepDays last drew them for this day and bank; until it has
+// (a new day's first minute, a bank just reloaded), as the database holds them, today's drawn if it isn't yet.
+func (g *Game) daysHeld(tx *sql.Tx) (dayBars, error) {
 	today, b := g.Today(), g.Bank()
 	g.daysAhead.mu.Lock()
 	day, drawnFrom, bars := g.daysAhead.day, g.daysAhead.bank, g.daysAhead.bars

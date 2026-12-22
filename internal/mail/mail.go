@@ -73,6 +73,9 @@ type Outbox struct {
 	// sending is held while a message is picked and sent: the worker (Run) and a Flush (at a shutdown) never send the
 	// same message at once.
 	sending sync.Mutex
+	// done are the messages gone (or refused) whose rows the database wouldn't delete just then (a full disk, a writer
+	// that holds it): never sent again, and deleted once it writes again (under sending).
+	done    []int64
 	failing atomic.Int32 // sends failed in a row (not refused for their address)
 }
 
@@ -222,7 +225,35 @@ func (o *Outbox) Flush(ctx context.Context) {
 	}
 	_, _ = o.DB.Write.ExecContext(ctx, `DELETE FROM mail_suppressed WHERE until <= ?`,
 		store.Ms(time.Now().Add(-SuppressKept)))
+	o.clear()
 	for o.sendDue(ctx) {
+	}
+}
+
+// clear deletes the rows of the messages done that the database wouldn't delete before.
+func (o *Outbox) clear() {
+	o.sending.Lock()
+	defer o.sending.Unlock()
+	if len(o.done) == 0 {
+		return
+	}
+	if _, err := o.DB.Write.Exec(`DELETE FROM outbox WHERE id IN (SELECT value FROM json_each(?))`, o.doneJSON()); err == nil {
+		o.done = nil
+	}
+}
+
+// doneJSON is done as a query takes it (json_each): [] for none, never null.
+func (o *Outbox) doneJSON() string {
+	ids, _ := json.Marshal(append([]int64{}, o.done...))
+	return string(ids)
+}
+
+// finish takes a message out of the queue for good: gone, refused or given up. It isn't sent again even if the
+// database can't delete its row now (done).
+func (o *Outbox) finish(id int64) {
+	if _, err := o.DB.Write.Exec(`DELETE FROM outbox WHERE id = ?`, id); err != nil {
+		slog.Error("outbox: a message done, its row not deleted yet", "outbox", id, "err", err)
+		o.done = append(o.done, id)
 	}
 }
 
@@ -251,7 +282,9 @@ func (o *Outbox) sendDue(ctx context.Context) bool {
 	var attempts int
 	now := store.Now()
 	err := o.DB.Write.QueryRowContext(ctx, `SELECT id, message, attempts FROM outbox
-		WHERE next_at <= ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY urgent DESC, rank, next_at LIMIT 1`, now, now,
+		WHERE next_at <= ? AND (expires_at IS NULL OR expires_at > ?)
+			AND id NOT IN (SELECT value FROM json_each(?))
+		ORDER BY urgent DESC, rank, next_at LIMIT 1`, now, now, o.doneJSON(),
 	).Scan(&id, &body, &attempts)
 	if err != nil {
 		if !errors.Is(err, sql.ErrNoRows) && ctx.Err() == nil {
@@ -262,7 +295,7 @@ func (o *Outbox) sendDue(ctx context.Context) bool {
 	var m Message
 	if err := json.Unmarshal([]byte(body), &m); err != nil {
 		slog.Error("outbox: a broken message, dropped", "id", id, "err", err)
-		_, _ = o.DB.Write.Exec(`DELETE FROM outbox WHERE id = ?`, id)
+		o.finish(id)
 		return true
 	}
 	sendCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -279,7 +312,7 @@ func (o *Outbox) sendDue(ctx context.Context) bool {
 	}
 	switch {
 	case err == nil:
-		_, err = o.DB.Write.Exec(`DELETE FROM outbox WHERE id = ?`, id)
+		o.finish(id)
 	case errors.As(err, &refused):
 		slog.Warn("mail refused, not sent again", "outbox", id, "to", domainOf(m.To), "subject", m.Subject, "err", hidden(err, m.To), "address", refused.Address)
 		if refused.Address {
@@ -287,19 +320,18 @@ func (o *Outbox) sendDue(ctx context.Context) bool {
 				slog.Error("outbox: suppressing an address", "err", err)
 			}
 		}
-		_, err = o.DB.Write.Exec(`DELETE FROM outbox WHERE id = ?`, id)
+		o.finish(id)
 	case attempts >= len(retries):
 		slog.Error("mail given up", "outbox", id, "to", domainOf(m.To), "subject", m.Subject, "err", hidden(err, m.To))
 		o.tell("mail: a message was given up after every retry (journalctl: mail given up)")
-		_, err = o.DB.Write.Exec(`DELETE FROM outbox WHERE id = ?`, id)
+		o.finish(id)
 	default:
 		slog.Warn("mail failed, will retry", "outbox", id, "to", domainOf(m.To), "in", retries[attempts], "err", hidden(err, m.To))
-		_, err = o.DB.Write.Exec(`UPDATE outbox SET attempts = attempts + 1, next_at = ? WHERE id = ?`,
-			store.Ms(time.Now().Add(retries[attempts])), id)
-	}
-	if err != nil {
-		slog.Error("outbox", "err", err)
-		return false
+		if _, err := o.DB.Write.Exec(`UPDATE outbox SET attempts = attempts + 1, next_at = ? WHERE id = ?`,
+			store.Ms(time.Now().Add(retries[attempts])), id); err != nil {
+			slog.Error("outbox", "err", err)
+			return false
+		}
 	}
 	return true
 }

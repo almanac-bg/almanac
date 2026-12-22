@@ -317,7 +317,7 @@ func (s *Server) adminQuestions(w http.ResponseWriter, r *http.Request) {
 		var pick int
 		c := s.game.CountedOf(q)
 		if db.QueryRowContext(ctx, `SELECT json_extract(given, '$.pick') p FROM answers WHERE question_id = ? AND given IS NOT NULL
-			AND json_extract(given, '$.pick') > 0 AND (version = ? OR version IS NULL AND at >= ?) AND `+play.FairAnswers+`
+			AND json_extract(given, '$.pick') > 0 AND (version = ? OR version IS NULL AND at >= ?) AND `+play.FairAnswer+`
 			GROUP BY p ORDER BY count(*) DESC LIMIT 1`, st.ID, c.Version, c.From).Scan(&pick) == nil {
 			data.Hardest[i].Lure = bank.Option(q, pick)
 		}

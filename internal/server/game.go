@@ -142,6 +142,15 @@ func (s *Server) startDay(w http.ResponseWriter, r *http.Request) error {
 	return ok(w, st)
 }
 
+// How many chapter games a player may start in an hour, a network and a site: each is a row kept as long as its player
+// is, and a player is a guest anyone may make, so the player's own budget holds back nobody who makes many. A network's
+// is two hundred people starting one every eight minutes.
+const (
+	chaptersPlayer = 120
+	chaptersNet    = 1500
+	chaptersSite   = 5 * chaptersNet
+)
+
 func (s *Server) startChapter(w http.ResponseWriter, r *http.Request) error {
 	u, err := s.mustUser(r)
 	if err != nil {
@@ -153,7 +162,8 @@ func (s *Server) startChapter(w http.ResponseWriter, r *http.Request) error {
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
-	if !s.limits.allow("chapter:"+strconv.FormatInt(u.ID, 10), 120, time.Hour) {
+	if !s.limits.allow("chapter:"+strconv.FormatInt(u.ID, 10), chaptersPlayer, time.Hour) ||
+		!s.allowFrom(r, "chapter-net", chaptersNet, chaptersSite, time.Hour) {
 		return errTooMany
 	}
 	st, err := s.game.StartChapter(r.Context(), u.ID, in.Chapter)

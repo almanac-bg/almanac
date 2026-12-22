@@ -206,7 +206,9 @@ func (a *Accounts) mailOne(profile bool, site string, now time.Time) (int, bool)
 	if profile {
 		c = &a.mailed[1]
 	}
-	n := c.bySite[site]
+	// The site's share is of both kinds together: spent on one alone, whether the other still went would tell the site
+	// which addresses have a profile.
+	n := a.mailed[0].bySite[site] + a.mailed[1].bySite[site]
 	open := (c.all < CodesAMinute && n < SiteShare) || (c.all < CodesAMinuteMost && n == 0)
 	if !open && !a.Unlimited {
 		return n, false
@@ -215,7 +217,7 @@ func (a *Accounts) mailOne(profile bool, site string, now time.Time) (int, bool)
 		c.bySite = map[string]int{}
 	}
 	c.all++
-	c.bySite[site] = n + 1
+	c.bySite[site]++
 	return n + 1, true
 }
 
@@ -872,6 +874,10 @@ func (a *Accounts) Verify(ctx context.Context, p Proof, session string) (User, s
 			u = owner
 		case errors.Is(err, sql.ErrNoRows) && current != nil && current.Guest():
 			if _, err := tx.Exec(`UPDATE users SET email = ? WHERE id = ?`, email, current.ID); err != nil {
+				return err
+			}
+			// One they sent to the address before it was theirs would be a request to themselves.
+			if _, err := tx.Exec(`DELETE FROM friend_requests WHERE from_id = ? AND to_email = ?`, current.ID, email); err != nil {
 				return err
 			}
 			u = *current

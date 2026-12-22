@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -404,7 +405,8 @@ func (s *Server) message(ctx context.Context, j queued, now time.Time) (push.Mes
 		return j.m, false, nil
 	}
 	if j.day == "" {
-		return j.m, true, nil
+		ok, err := s.stillNews(ctx, j)
+		return j.m, ok, err
 	}
 	// A day's reminder is written as it's sent, and not sent to one who has played the day since it was queued.
 	var playedToday bool
@@ -417,6 +419,22 @@ func (s *Server) message(ctx context.Context, j queued, now time.Time) (push.Mes
 		return s.lastReminder(ctx, j.user), true, nil
 	}
 	return s.reminder(ctx, j.day, j.user), true, nil
+}
+
+// stillNews is whether another player's word is still of use as it's sent, the night since perhaps: a duel sent to the
+// player that they haven't begun and can still play (or one of theirs played back); a friend request while one waits
+// for them. Anything else always is.
+func (s *Server) stillNews(ctx context.Context, j queued) (bool, error) {
+	still := true
+	var err error
+	if id, ok := strings.CutPrefix(j.m.URL, "/duel/"); ok {
+		err = s.db.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM duels WHERE id = CAST(?1 AS INTEGER)
+			AND (a_id = ?2 OR b_id = ?2 AND b_run IS NULL AND ended_at IS NULL))`, id, j.user).Scan(&still)
+	} else if j.kind == pushFriends && j.m.URL == "/friends" {
+		err = s.db.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM friend_requests r JOIN users u ON u.id = ?1
+			WHERE (r.to_id = u.id OR r.to_email = u.email) AND NOT r.declined)`, j.user).Scan(&still)
+	}
+	return still, err
 }
 
 // What pushDone is told for a row to go again at `at`, in place of the devices it reached: again, a try spent;
