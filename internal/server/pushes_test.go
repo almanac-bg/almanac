@@ -31,7 +31,7 @@ func (s *Server) remindSent(ctx context.Context, at time.Time) int {
 }
 
 func (s *Server) notifySent(ctx context.Context, kind pushKind, m push.Message, userIDs ...int64) {
-	s.notify(ctx, kind, m, userIDs...)
+	s.notify(ctx, notice{kind: kind, Message: m}, userIDs...)
 	s.sendQueued(ctx)
 }
 
@@ -185,6 +185,110 @@ func TestReminderNotSentOncePlayed(t *testing.T) {
 	}
 }
 
+// A new notification must not replace another on the same device, even when the queue emptied in between.
+func TestDistinctPushTopics(t *testing.T) {
+	s, g, fake, subscribe := pushWorld(t)
+	p, id := g.guest()
+	subscribe(p, "/device")
+	s.notifySent(t.Context(), pushFriends, push.Message{Title: "first", URL: "/"}, id)
+	first := fake.topic("/device")
+	s.notifySent(t.Context(), pushFriends, push.Message{Title: "second", URL: "/"}, id)
+	second := fake.topic("/device")
+	if fake.count("/device") != 2 || first == "" || second == "" || first == second {
+		t.Fatalf("two pushes with topics %q and %q", first, second)
+	}
+}
+
+// Deletion takes a player's queued push with them. A send finishing afterwards can't take another player's
+// later push with it, even if SQLite used the same row number for it.
+func TestPushDoneAfterDeletion(t *testing.T) {
+	s, g, fake, subscribe := pushWorld(t)
+	ctx := t.Context()
+	a, first := g.guest()
+	b, second := g.guest()
+	subscribe(a, "/first")
+	subscribe(b, "/second")
+	m := push.Message{Title: "Т", URL: "/"}
+	s.notify(ctx, notice{kind: pushFriends, Message: m}, first)
+	leased, err := s.claimPushes(ctx, 1)
+	if err != nil || len(leased) != 1 {
+		t.Fatal(leased, err)
+	}
+	if err := s.accounts.Delete(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	s.notify(ctx, notice{kind: pushFriends, Message: m}, second)
+	s.pushDone(ctx, leased[0], nil, nil, 1, s.game.Now())
+	s.sendQueued(ctx)
+	if fake.count("/second") != 1 {
+		t.Fatal("the other player's push was lost")
+	}
+}
+
+// The same browser may subscribe again while a send is still in flight. Its previous failures and
+// the answer to that send must stay with the old subscription, even if the endpoint is the same.
+func TestPushDoneAfterResubscribe(t *testing.T) {
+	s, g, fake, subscribe := pushWorld(t)
+	ctx := t.Context()
+	a, first := g.guest()
+	b, second := g.guest()
+	subscribe(a, "/device")
+	if _, err := g.db.Write.Exec(`UPDATE push_subs SET fails = 5, failing_since = 1, created_at = 1`); err != nil {
+		t.Fatal(err)
+	}
+	m := push.Message{Title: "Т", URL: "/"}
+	s.notify(ctx, notice{kind: pushFriends, Message: m}, first)
+	leased, err := s.claimPushes(ctx, 1)
+	if err != nil || len(leased) != 1 {
+		t.Fatal(leased, err)
+	}
+	old, err := s.devices(ctx, first, pushFriends)
+	if err != nil || len(old) != 1 {
+		t.Fatal("missing first subscription", err)
+	}
+	if err := s.keepSubscription(ctx, old[0].sub, first, old[0].session); err != nil {
+		t.Fatal(err)
+	}
+	if same, err := s.devices(ctx, first, pushFriends); err != nil || len(same) != 1 || same[0].fails != 5 {
+		t.Fatal("telling the same subscription twice reset its failures", err)
+	}
+	subscribe(b, "/device")
+	var fresh bool
+	if err := g.db.Read.QueryRow(`SELECT fails = 0 AND failing_since IS NULL AND created_at > 1
+		FROM push_subs WHERE user_id = ?`, second).Scan(&fresh); err != nil || !fresh {
+		t.Error("new subscription inherited the old one's failures or age", err)
+	}
+	s.pushDone(ctx, leased[0], old, []error{push.ErrGone}, 0, s.game.Now())
+	s.notifySent(ctx, pushFriends, m, second)
+	if fake.count("/device") != 1 {
+		t.Fatal("the late reply removed the new subscription")
+	}
+	// A subscription kept before sessions were known can still be cleaned up on a real refusal.
+	if _, err := g.db.Write.Exec(`UPDATE push_subs SET session = NULL WHERE user_id = ?`, second); err != nil {
+		t.Fatal(err)
+	}
+	fake.answering("/device", http.StatusGone)
+	s.notifySent(ctx, pushFriends, m, second)
+	if len(devicesOf(g, second)) != 0 {
+		t.Fatal("a gone device with no session stayed subscribed")
+	}
+}
+
+// A session's notifications end when it expires, even before the hourly clean-up removes its row.
+func TestPushStopsAtSessionExpiry(t *testing.T) {
+	s, g, fake, subscribe := pushWorld(t)
+	p, id := g.guest()
+	subscribe(p, "/device")
+	s.notify(t.Context(), notice{kind: pushFriends, Message: push.Message{Title: "Т", URL: "/"}}, id)
+	if _, err := g.db.Write.Exec(`UPDATE sessions SET expires_at = 0 WHERE user_id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	s.sendQueued(t.Context())
+	if fake.count("/device") != 0 {
+		t.Fatal("a push to a browser whose session had expired")
+	}
+}
+
 // A service that's busy is tried again, after a while, a few times; then the notification is given up on. Each
 // try carries the same tag, so that the device shows it once.
 func TestBusyTriedAgain(t *testing.T) {
@@ -196,10 +300,13 @@ func TestBusyTriedAgain(t *testing.T) {
 	m := push.Message{Title: "Т", Body: "Т", URL: "/"}
 	fake.answering("/ana", http.StatusServiceUnavailable)
 	s.notifySent(t.Context(), pushFriends, m, anaID)
-	var id, tries int
-	_ = g.db.Read.QueryRow(`SELECT id, tries FROM push_queue`).Scan(&id, &tries)
-	if id == 0 || tries != 1 {
-		t.Fatalf("a busy service's notification: row %d, tries %d", id, tries)
+	var topic string
+	var tries int
+	if err := g.db.Read.QueryRow(`SELECT message ->> 'tag', tries FROM push_queue`).Scan(&topic, &tries); err != nil {
+		t.Fatal(err)
+	}
+	if topic == "" || tries != 1 {
+		t.Fatalf("a busy service's notification: topic %q, tries %d", topic, tries)
 	}
 	clock = clock.Add(pushBackoff[0] - time.Second)
 	s.sendQueued(t.Context())
@@ -211,7 +318,7 @@ func TestBusyTriedAgain(t *testing.T) {
 	s.sendQueued(t.Context())
 	var left int
 	_ = g.db.Read.QueryRow(`SELECT count(*) FROM push_queue`).Scan(&left)
-	if fake.count("/ana") != 1 || left != 0 || fake.topic("/ana") != "n"+strconv.Itoa(id) {
+	if fake.count("/ana") != 1 || left != 0 || fake.topic("/ana") != topic {
 		t.Fatalf("tried again: %d pushes, %d left, topic %q", fake.count("/ana"), left, fake.topic("/ana"))
 	}
 
@@ -261,7 +368,12 @@ func TestQueueSurvivesRestart(t *testing.T) {
 	subscribe(bo, "/bo")
 	clock := s.game.Now()
 	s.game.Now = func() time.Time { return clock }
-	s.notify(t.Context(), pushFriends, push.Message{Title: "Т", Body: "Т", URL: "/"}, anaID, boID)
+	n := notice{kind: pushFriends, Message: push.Message{Title: "Т", Body: "Т", URL: "/"}}
+	s.notify(t.Context(), n, anaID, boID)
+	// Ana's row was queued before a release that began keeping the tag in the message: it keeps its old tag.
+	if _, err := g.db.Write.Exec(`UPDATE push_queue SET message = json_remove(message, '$.tag') WHERE user_id = ?`, anaID); err != nil {
+		t.Fatal(err)
+	}
 
 	// Stopped before it began: nothing sent, nothing lost.
 	stopped, stop := context.WithCancel(t.Context())
@@ -292,7 +404,7 @@ func TestQueueSurvivesRestart(t *testing.T) {
 		s.Push(ctx)
 		close(done)
 	}()
-	s.notify(t.Context(), pushFriends, push.Message{Title: "Т", Body: "Т", URL: "/"}, boID)
+	s.notify(t.Context(), n, boID)
 	for deadline := time.Now().Add(5 * time.Second); fake.count("/bo") < 2 && time.Now().Before(deadline); {
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -502,7 +614,7 @@ func TestQuietNights(t *testing.T) {
 	// Of no use by the morning: not queued.
 	clock = at(8, 23, 0)
 	err := s.db.Tx(t.Context(), func(tx *sql.Tx) error {
-		n, err := s.queue(t.Context(), tx, notice{kind: pushFriends, m: m, until: at(9, 1, 0)}, anaID)
+		n, err := s.queue(t.Context(), tx, notice{kind: pushFriends, Message: m, until: at(9, 1, 0)}, anaID)
 		if n != 0 {
 			t.Fatalf("queued %d of no use by the morning", n)
 		}
@@ -515,10 +627,10 @@ func TestQuietNights(t *testing.T) {
 	// Queued in the evening, sent in the night (a backlog, a try again): the morning, or, for a day's reminder, never.
 	clock = at(9, 21, 59)
 	err = s.db.Tx(t.Context(), func(tx *sql.Tx) error {
-		if _, err := s.queue(t.Context(), tx, notice{kind: pushFriends, m: m}, anaID); err != nil {
+		if _, err := s.queue(t.Context(), tx, notice{kind: pushFriends, Message: m}, anaID); err != nil {
 			return err
 		}
-		_, err := s.queue(t.Context(), tx, notice{kind: pushDay, m: m, day: "2030-01-09", until: at(10, 0, 0)}, anaID)
+		_, err := s.queue(t.Context(), tx, notice{kind: pushDay, Message: m, day: "2030-01-09", until: at(10, 0, 0)}, anaID)
 		return err
 	})
 	if err != nil {

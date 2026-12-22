@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/almanac-bg/almanac/internal/mail"
+	"github.com/almanac-bg/almanac/internal/store"
 )
 
 // The day's reminder by mail: for a player no notification reaches (an iPhone in Safari, a browser without them, one
@@ -38,10 +39,11 @@ func (s *Server) dayMails(ctx context.Context, at time.Time) int {
 	}
 	rows, err := s.db.Read.QueryContext(ctx, `SELECT u.id FROM users u JOIN mail_prefs m ON m.user_id = u.id
 		AND m.kind = 'day' AND m.wanted = 1 WHERE u.email IS NOT NULL
-		AND NOT EXISTS (SELECT 1 FROM push_subs p WHERE p.user_id = u.id)
+		AND NOT EXISTS (SELECT 1 FROM push_subs p WHERE p.user_id = u.id AND `+activeDevice("?2")+`)
+		AND NOT EXISTS (SELECT 1 FROM push_queue q WHERE q.user_id = u.id AND q.day = ?1)
 		AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.user_id = u.id AND r.kind = 'day' AND r.day = ?1
 			AND r.finished_at IS NOT NULL)
-		AND NOT EXISTS (SELECT 1 FROM day_mails d WHERE d.user_id = u.id AND d.day = ?1)`, today)
+		AND NOT EXISTS (SELECT 1 FROM day_mails d WHERE d.user_id = u.id AND d.day = ?1)`, today, store.Now())
 	if err != nil {
 		slog.Error("day mails", "err", err)
 		return 0
@@ -122,9 +124,15 @@ func (s *Server) dayMail(ctx context.Context, today string, at time.Time, userID
 		m.Unsubscribe + "\n"
 	sent := false
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		// The player may have stopped the mail or turned notifications on since dayMails picked them,
+		// or turned them off just after a reminder reached them. An undelivered push still allows mail.
 		res, err := tx.Exec(`INSERT INTO day_mails (user_id, day, at) SELECT ?1, ?2, ?3
-			WHERE NOT EXISTS (SELECT 1 FROM runs WHERE user_id = ?1 AND kind = 'day' AND day = ?2 AND finished_at IS NOT NULL)
-			ON CONFLICT DO NOTHING`, userID, today, at.UnixMilli())
+			WHERE EXISTS (SELECT 1 FROM mail_prefs WHERE user_id = ?1 AND kind = 'day' AND wanted = 1)
+			AND NOT EXISTS (SELECT 1 FROM push_subs WHERE user_id = ?1 AND `+activeDevice("?4")+`)
+			AND NOT EXISTS (SELECT 1 FROM push_reminded WHERE user_id = ?1 AND day = ?2 AND delivered > 0)
+			AND NOT EXISTS (SELECT 1 FROM push_queue WHERE user_id = ?1 AND day = ?2)
+			AND NOT EXISTS (SELECT 1 FROM runs WHERE user_id = ?1 AND kind = 'day' AND day = ?2 AND finished_at IS NOT NULL)
+			ON CONFLICT DO NOTHING`, userID, today, at.UnixMilli(), store.Now())
 		if err != nil {
 			return err
 		}

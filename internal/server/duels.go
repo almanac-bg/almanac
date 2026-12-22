@@ -138,7 +138,7 @@ func (s *Server) duelNews(ctx context.Context, n play.DuelNews) {
 	if n.Played {
 		m.Title, m.Body = name+" изигра дуела ви", "Виж как завърши."
 	}
-	s.notifyFrom(context.WithoutCancel(ctx), n.From, m, n.To)
+	s.notifyFrom(context.WithoutCancel(ctx), n.From, notice{Message: m}, n.To)
 }
 
 // almanac is a page of the player's book: of a chapter (?chapter=, or all), from where the page before ended (?from=,

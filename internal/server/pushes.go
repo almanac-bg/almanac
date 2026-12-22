@@ -3,6 +3,7 @@ package server
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/almanac-bg/almanac/internal/push"
 	"github.com/almanac-bg/almanac/internal/safe"
+	"github.com/almanac-bg/almanac/internal/store"
 )
 
 // Notifications go out through a queue in the database (push_queue): notify saves a row for each player, in its own
@@ -28,8 +30,8 @@ import (
 //
 // A restart loses nothing: what's queued stays queued. Push, stopping, finishes the sends it has begun and begins no
 // more, so a deploy sends nothing twice. A crash can: a row being sent is leased (its next_at pushLease ahead) and is
-// sent again once the lease is over, at most pushTries times in all. Each notification carries its row's id as its
-// tag (push.Message), so that a device shows one sent twice once.
+// sent again once the lease is over, at most pushTries times in all. Each notification keeps its tag (push.Message)
+// in the queue, so that a device shows one sent twice once.
 //
 // A row that reached none of the player's devices because their services were busy is tried again, after what the
 // service asked or pushBackoff, while it's still of use (until). Each device's failures are kept: one gone (404/410, a
@@ -101,13 +103,15 @@ func (q *pushQueue) poke() {
 	}
 }
 
-// notice is a notification to queue: its kind and its message; until when it's of use (zero: pushTTL); a day's
-// reminder's day (remind.go).
+// notice is a notification to queue. Its JSON holds the message and, for a friend request, who asked and by
+// which shared issue (zero for a tag). Only Message goes to the browser. The rest have columns of their own.
 type notice struct {
-	kind  pushKind
-	m     push.Message
-	until time.Time
-	day   string
+	push.Message
+	Requester int64 `json:"requester,omitempty"`
+	Via       int   `json:"via,omitempty"`
+	kind      pushKind
+	until     time.Time // zero: pushTTL
+	day       string    // a day's reminder (remind.go)
 }
 
 // queuer queues notices in a transaction.
@@ -134,7 +138,10 @@ func (q *queuer) add(ctx context.Context, n notice, userID int64) (bool, error) 
 	if next.After(until) {
 		return false, nil
 	}
-	m, err := json.Marshal(n.m)
+	// SQLite reuses row numbers as the queue empties. A new message needs its own tag, or it replaces an earlier
+	// one still on the phone. The push service takes up to 32 characters.
+	n.Tag = rand.Text()[:26]
+	m, err := json.Marshal(n)
 	if err != nil {
 		return false, err
 	}
@@ -170,12 +177,12 @@ func (s *Server) queue(ctx context.Context, tx *sql.Tx, n notice, userIDs ...int
 
 // notify queues a message of a kind for these players, to go to every browser of theirs that asked for
 // notifications, if they want that kind (sent by Push, soon after).
-func (s *Server) notify(ctx context.Context, kind pushKind, m push.Message, userIDs ...int64) {
+func (s *Server) notify(ctx context.Context, n notice, userIDs ...int64) {
 	if s.push == nil || len(userIDs) == 0 {
 		return
 	}
 	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
-		_, err := s.queue(ctx, tx, notice{kind: kind, m: m}, userIDs...)
+		_, err := s.queue(ctx, tx, n, userIDs...)
 		return err
 	})
 	if err != nil {
@@ -238,11 +245,8 @@ func (s *Server) pushes(ctx context.Context, untilIdle bool) {
 
 // queued is a row of the queue, as it's sent.
 type queued struct {
+	notice
 	id, user int64
-	kind     pushKind
-	m        push.Message
-	day      string
-	until    int64
 	tries    int
 }
 
@@ -267,10 +271,12 @@ func (s *Server) claimPushes(ctx context.Context, n int) ([]queued, error) {
 	for rows.Next() {
 		var j queued
 		var m string
-		if err := rows.Scan(&j.id, &j.user, &j.kind, &m, &j.day, &j.until, &j.tries); err != nil {
+		var until int64
+		if err := rows.Scan(&j.id, &j.user, &j.kind, &m, &j.day, &until, &j.tries); err != nil {
 			return out, err
 		}
-		_ = json.Unmarshal([]byte(m), &j.m)
+		j.until = time.UnixMilli(until)
+		_ = json.Unmarshal([]byte(m), &j.notice)
 		out = append(out, j)
 	}
 	return out, rows.Err()
@@ -278,14 +284,22 @@ func (s *Server) claimPushes(ctx context.Context, n int) ([]queued, error) {
 
 // device is a browser's subscription, as a row of the queue is sent to it, and how many tries it has refused.
 type device struct {
-	sub   push.Subscription
-	fails int
+	sub     push.Subscription
+	session []byte
+	fails   int
+}
+
+// activeDevice is the condition on push_subs for a live subscription. A session can have expired since
+// the last hourly clean-up. Older subscriptions may have no session (0052_device_sessions).
+func activeDevice(now string) string {
+	return `(session IS NULL OR EXISTS (SELECT 1 FROM sessions WHERE token_hash = session AND expires_at > ` + now + `))`
 }
 
 // devices are a player's browsers that want notifications of a kind (the newest pushDevices).
 func (s *Server) devices(ctx context.Context, userID int64, kind pushKind) ([]device, error) {
-	rows, err := s.db.Read.QueryContext(ctx, `SELECT endpoint, p256dh, auth, fails FROM push_subs
-		WHERE user_id = ?1 AND `+wants(kind, "?1")+` ORDER BY created_at DESC LIMIT ?2`, userID, pushDevices)
+	rows, err := s.db.Read.QueryContext(ctx, `SELECT endpoint, p256dh, auth, session, fails FROM push_subs
+		WHERE user_id = ?1 AND `+wants(kind, "?1")+` AND `+activeDevice("?3")+`
+		ORDER BY created_at DESC LIMIT ?2`, userID, pushDevices, store.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +307,7 @@ func (s *Server) devices(ctx context.Context, userID int64, kind pushKind) ([]de
 	var out []device
 	for rows.Next() {
 		var d device
-		if err := rows.Scan(&d.sub.Endpoint, &d.sub.Keys.P256dh, &d.sub.Keys.Auth, &d.fails); err != nil {
+		if err := rows.Scan(&d.sub.Endpoint, &d.sub.Keys.P256dh, &d.sub.Keys.Auth, &d.session, &d.fails); err != nil {
 			return nil, err
 		}
 		out = append(out, d)
@@ -320,7 +334,7 @@ func (s *Server) sendTo(ctx context.Context, d device, m push.Message) (err erro
 func (s *Server) deliver(ctx context.Context, j queued) {
 	now := s.game.Now()
 	if at := quiet(now); at.After(now) {
-		if at.UnixMilli() <= j.until {
+		if !at.After(j.until) {
 			s.pushDone(ctx, j, nil, nil, againUntried, at)
 		} else {
 			s.pushDone(ctx, j, nil, nil, 0, now)
@@ -346,10 +360,13 @@ func (s *Server) deliver(ctx context.Context, j queued) {
 		return
 	}
 	m.Kind = cmp.Or(m.Kind, string(j.kind)) // a message may say more of itself (the day's last reminder: "stop")
-	m.Tag = "n" + strconv.FormatInt(j.id, 10)
+	m.Tag = j.Tag                           // the day's reminder was written just now
+	if m.Tag == "" {
+		m.Tag = "n" + strconv.FormatInt(j.id, 10) // a retry from before tags were kept in the queue
+	}
 	// The service keeps it only while it's of use: a day's reminder dies with its day, not delivered the next morning
 	// to a phone that was away (asleep, out of reach) for the night.
-	m.TTL = max(time.UnixMilli(j.until).Sub(now), time.Second)
+	m.TTL = max(j.until.Sub(now), time.Second)
 	errs := make([]error, len(devices))
 	var wg sync.WaitGroup
 	for i, d := range devices {
@@ -390,7 +407,7 @@ func (s *Server) deliver(ctx context.Context, j queued) {
 	case reached > 0:
 	case busy && j.tries < pushTries: // tried and busy: again after a while, a try spent
 		next := now.Add(max(wait, pushBackoff[min(j.tries, len(pushBackoff))-1]))
-		if next.UnixMilli() <= j.until {
+		if !next.After(j.until) {
 			s.pushDone(ctx, j, devices, errs, again, next)
 			return
 		}
@@ -401,38 +418,40 @@ func (s *Server) deliver(ctx context.Context, j queued) {
 // message is a row's message as it's sent, and whether it's still to be sent: a row too late, or tried too often, or
 // for a player who no longer needs it, isn't.
 func (s *Server) message(ctx context.Context, j queued, now time.Time) (push.Message, bool, error) {
-	if now.UnixMilli() > j.until || j.tries > pushTries {
-		return j.m, false, nil
+	if now.After(j.until) || j.tries > pushTries {
+		return j.Message, false, nil
 	}
 	if j.day == "" {
 		ok, err := s.stillNews(ctx, j)
-		return j.m, ok, err
+		return j.Message, ok, err
 	}
 	// A day's reminder is written as it's sent, and not sent to one who has played the day since it was queued.
 	var playedToday bool
 	if err := s.db.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM runs WHERE user_id = ?1 AND kind = 'day'
 			AND day = ?2 AND finished_at IS NOT NULL)`, j.user, j.day).
 		Scan(&playedToday); err != nil || playedToday {
-		return j.m, false, err
+		return j.Message, false, err
 	}
-	if j.m.Kind == "stop" {
+	if j.Message.Kind == "stop" {
 		return s.lastReminder(ctx, j.user), true, nil
 	}
 	return s.reminder(ctx, j.day, j.user), true, nil
 }
 
 // stillNews is whether another player's word is still of use as it's sent, the night since perhaps: a duel sent to the
-// player that they haven't begun and can still play (or one of theirs played back); a friend request while one waits
-// for them. Anything else always is.
+// player that they haven't begun and can still play (or one of theirs played back); the particular friend request
+// while it waits for them. Anything else always is.
 func (s *Server) stillNews(ctx context.Context, j queued) (bool, error) {
 	still := true
 	var err error
-	if id, ok := strings.CutPrefix(j.m.URL, "/duel/"); ok {
+	if id, ok := strings.CutPrefix(j.URL, "/duel/"); ok {
 		err = s.db.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM duels WHERE id = CAST(?1 AS INTEGER)
 			AND (a_id = ?2 OR b_id = ?2 AND b_run IS NULL AND ended_at IS NULL))`, id, j.user).Scan(&still)
-	} else if j.kind == pushFriends && j.m.URL == "/friends" {
-		err = s.db.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM friend_requests r JOIN users u ON u.id = ?1
-			WHERE (r.to_id = u.id OR r.to_email = u.email) AND NOT r.declined)`, j.user).Scan(&still)
+	} else if j.kind == pushFriends && j.URL == "/friends" {
+		// Only a row queued before the requester was kept (?2 = 0) may stand for any request.
+		err = s.db.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM friend_requests
+			WHERE to_id = ?1 AND NOT declined AND (?2 = 0 OR (from_id = ?2 AND coalesce(via_issue, 0) = ?3)))`,
+			j.user, j.Requester, j.Via).Scan(&still)
 	}
 	return still, err
 }
@@ -449,48 +468,55 @@ const (
 func (s *Server) pushDone(ctx context.Context, j queued, devices []device, errs []error, reached int, at time.Time) {
 	ms := at.UnixMilli()
 	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
-		for i, d := range devices {
-			key := d.sub.Endpoint
-			var q string
-			var args []any
-			switch err := errs[i]; {
-			case d.fails < 0: // the game's own failure
-				continue
-			case err == nil && d.fails == 0:
-				continue
-			case err == nil:
-				q = `UPDATE push_subs SET fails = 0, failing_since = NULL WHERE endpoint = ?`
-				args = []any{key}
-			case errors.Is(err, push.ErrGone):
-				q, args = `DELETE FROM push_subs WHERE endpoint = ?`, []any{key}
-			default:
-				q = `UPDATE push_subs SET fails = fails + 1, failing_since = coalesce(failing_since, ?2) WHERE endpoint = ?1`
-				args = []any{key, s.game.Now().UnixMilli()}
-				if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-					return err
-				}
-				q = `DELETE FROM push_subs WHERE endpoint = ? AND fails >= ? AND failing_since <= ?`
-				args = []any{key, pushForgetTries, s.game.Now().Add(-pushForgetAfter).UnixMilli()}
-			}
-			if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-				return err
-			}
-		}
+		// Deleting a player takes the row with them, even during a send. Its number may be another push's by now.
+		const thisPush = ` WHERE id = ? AND coalesce(message ->> 'tag', '') = ?`
+		var row sql.Result
+		var err error
 		if reached < 0 {
 			untried := 0
 			if reached == againUntried {
 				untried = 1 // its claim counted it
 			}
-			_, err := tx.ExecContext(ctx, `UPDATE push_queue SET next_at = ?, tries = tries - ? WHERE id = ?`, ms, untried, j.id)
+			row, err = tx.ExecContext(ctx, `UPDATE push_queue SET next_at = ?, tries = tries - ?`+thisPush, ms, untried, j.id, j.Tag)
+		} else {
+			row, err = tx.ExecContext(ctx, `DELETE FROM push_queue`+thisPush, j.id, j.Tag)
+		}
+		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM push_queue WHERE id = ?`, j.id); err != nil {
-			return err
-		}
-		if j.day == "" || reached == 0 {
+		if n, _ := row.RowsAffected(); n == 0 {
 			return nil
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE push_reminded SET delivered = ? WHERE user_id = ? AND day = ?`, reached, j.user, j.day)
+		for i, d := range devices {
+			err := errs[i]
+			if d.fails < 0 || err == nil && d.fails == 0 { // the game's own failure, or nothing to clear
+				continue
+			}
+			// A later subscription to the same endpoint may already belong to a different player.
+			const thisDevice = ` WHERE endpoint = ?1 AND user_id = ?2 AND session IS ?3 AND p256dh = ?4 AND auth = ?5`
+			args := []any{d.sub.Endpoint, j.user, d.session, d.sub.Keys.P256dh, d.sub.Keys.Auth}
+			var q string
+			switch {
+			case err == nil:
+				q = `UPDATE push_subs SET fails = 0, failing_since = NULL` + thisDevice
+			case errors.Is(err, push.ErrGone):
+				q = `DELETE FROM push_subs` + thisDevice
+			default:
+				q = `UPDATE push_subs SET fails = fails + 1, failing_since = coalesce(failing_since, ?6)` + thisDevice
+				if _, err := tx.ExecContext(ctx, q, append(args, s.game.Now().UnixMilli())...); err != nil {
+					return err
+				}
+				q = `DELETE FROM push_subs` + thisDevice + ` AND fails >= ?6 AND failing_since <= ?7`
+				args = append(args, pushForgetTries, s.game.Now().Add(-pushForgetAfter).UnixMilli())
+			}
+			if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+				return err
+			}
+		}
+		if j.day == "" || reached <= 0 {
+			return nil
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE push_reminded SET delivered = ? WHERE user_id = ? AND day = ?`, reached, j.user, j.day)
 		return err
 	})
 	if err != nil {

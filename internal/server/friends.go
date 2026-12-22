@@ -21,7 +21,7 @@ import (
 const peoplePushes = 20
 
 // notifyFrom queues a push to a player that another (from) caused, unless the caps above are spent.
-func (s *Server) notifyFrom(ctx context.Context, from int64, m push.Message, to int64) {
+func (s *Server) notifyFrom(ctx context.Context, from int64, n notice, to int64) {
 	if s.push == nil {
 		return
 	}
@@ -32,7 +32,8 @@ func (s *Server) notifyFrom(ctx context.Context, from int64, m push.Message, to 
 	if !s.limits.allow("told:"+who, peoplePushes, 24*time.Hour) {
 		return
 	}
-	s.notify(ctx, pushFriends, m, to)
+	n.kind = pushFriends
+	s.notify(ctx, n, to)
 }
 
 // friends is the player's side of being friends: their friends, the friend requests to and from them, a yes to one
@@ -127,7 +128,7 @@ func (s *Server) requestFriend(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	s.toldOfRequest(r.Context(), u, sent)
+	s.toldOfRequest(r.Context(), u, sent, 0)
 	return ok(w, sent)
 }
 
@@ -152,21 +153,22 @@ func (s *Server) askSharer(w http.ResponseWriter, r *http.Request, u *account.Us
 	case err != nil:
 		return err
 	}
-	if sent.New {
-		s.notifyFrom(context.WithoutCancel(r.Context()), u.ID, push.Message{Title: u.Name + " иска да сте приятели",
-			Body: fmt.Sprintf("Поканата идва от връзката ти към брой %d. Приеми или откажи поканата в „Приятели“.", issue), URL: "/friends"}, sent.To)
-	}
+	s.toldOfRequest(r.Context(), u, sent, issue)
 	return ok(w, map[string]bool{"ok": true})
 }
 
 // toldOfRequest tells a player that another has asked them to be friends: by a push the first time (notifyFrom), not
 // again however often they ask.
-func (s *Server) toldOfRequest(ctx context.Context, from *account.User, sent play.Sent) {
+func (s *Server) toldOfRequest(ctx context.Context, from *account.User, sent play.Sent, via int) {
 	if !sent.New {
 		return
 	}
-	s.notifyFrom(context.WithoutCancel(ctx), from.ID,
-		push.Message{Title: from.Name + " иска да сте приятели", Body: "Приеми или откажи поканата в „Приятели“.", URL: "/friends"}, sent.To)
+	body := "Приеми или откажи поканата в „Приятели“."
+	if via != 0 {
+		body = fmt.Sprintf("Поканата идва от връзката ти към брой %d. ", via) + body
+	}
+	m := push.Message{Title: from.Name + " иска да сте приятели", Body: body, URL: "/friends"}
+	s.notifyFrom(context.WithoutCancel(ctx), from.ID, notice{Message: m, Requester: from.ID, Via: via}, sent.To)
 }
 
 // answerRequest takes a friend request: accept it (the one asked), or drop it (either of the two).

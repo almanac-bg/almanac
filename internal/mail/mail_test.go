@@ -76,7 +76,8 @@ func TestOutboxRetriesThenGivesUp(t *testing.T) {
 	o := NewOutbox(db, f, "a@almanac.bg")
 	var told []string
 	o.Problem = func(kind string) { told = append(told, kind) }
-	_ = db.Tx(t.Context(), func(tx *sql.Tx) error { return o.Enqueue(tx, Message{To: "x@y.bg", Subject: "s", Text: "t"}) })
+	m := Message{To: "x@y.bg", Subject: "private subject", Text: "t"}
+	_ = db.Tx(t.Context(), func(tx *sql.Tx) error { return o.Enqueue(tx, m) })
 	for i := range len(retries) + 1 {
 		if failing := o.Failing(); failing != (i >= failingSends) {
 			t.Fatalf("before attempt %d: failing %v", i+1, failing)
@@ -102,6 +103,9 @@ func TestOutboxRetriesThenGivesUp(t *testing.T) {
 	}
 	if strings.Contains(logged.String(), "x@y.bg") || !strings.Contains(logged.String(), "…@y.bg") {
 		t.Fatalf("the logs name the address, or nothing of it:\n%s", logged)
+	}
+	if strings.Contains(logged.String(), m.Subject) {
+		t.Fatal("the logs name the subject")
 	}
 	o.Sender = &kept{}
 	_ = db.Tx(t.Context(), func(tx *sql.Tx) error { return o.Enqueue(tx, Message{To: "x@y.bg", Subject: "s", Text: "t"}) })
@@ -219,14 +223,89 @@ func TestOutboxSendsOnce(t *testing.T) {
 
 // refusing is a mail server that answers every message with err, at its recipient (rcpt) or after.
 type refusing struct {
-	n    int
-	err  error
-	rcpt bool
+	n           int
+	err         error
+	rcpt        bool
+	beforeReply func()
 }
 
 func (f *refusing) Send(context.Context, string, Message) error {
 	f.n++
+	if f.beforeReply != nil {
+		f.beforeReply()
+	}
 	return refusal(f.err, f.rcpt)
+}
+
+// A sign-in code is in the subject. Neither it nor a recipient the mail server capitalised in its answer goes
+// in the log, even when the code never went.
+func TestRefusedCodePrivate(t *testing.T) {
+	logged := logs(t)
+	db := storetest.Open(t)
+	f := &refusing{rcpt: true, err: &textproto.Error{Code: 550, Msg: "5.1.1 <X@Y.BG>: user unknown"}}
+	o := NewOutbox(db, f, "a@almanac.bg")
+	m := Message{To: "x@y.bg", Subject: "Кодът ти за АЛМАНАХ: 975310", Text: "975310"}
+	if err := db.Tx(t.Context(), func(tx *sql.Tx) error {
+		_, err := o.Urgent(tx, m, time.Now().Add(time.Minute), 0)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	o.Flush(t.Context())
+	if !strings.Contains(logged.String(), "mail refused") {
+		t.Fatal("no refusal logged")
+	}
+	for _, private := range []string{m.To, m.Text} {
+		if strings.Contains(strings.ToLower(logged.String()), private) {
+			t.Errorf("the logs have %q", private)
+		}
+	}
+}
+
+// An address forgotten while a send is under way stays forgotten even if the answer is a refusal.
+func TestUnqueueDuringSend(t *testing.T) {
+	logs(t)
+	db := storetest.Open(t)
+	m := Message{To: "x@y.bg"}
+	f := &refusing{rcpt: true, err: &textproto.Error{Code: 550}, beforeReply: func() {
+		if err := db.Tx(t.Context(), func(tx *sql.Tx) error { return Unqueue(tx, m.To) }); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	o := NewOutbox(db, f, "a@almanac.bg")
+	if err := db.Tx(t.Context(), func(tx *sql.Tx) error { return o.Enqueue(tx, m) }); err != nil {
+		t.Fatal(err)
+	}
+	o.Flush(t.Context())
+	var n int
+	if err := db.Read.QueryRow(`SELECT count(*) FROM mail_suppressed`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if f.n != 1 || n != 0 {
+		t.Fatalf("%d sends, %d addresses kept", f.n, n)
+	}
+}
+
+// If an address bounces, a second message already waiting for it doesn't go either.
+func TestSuppressedWhileQueued(t *testing.T) {
+	logs(t)
+	db := storetest.Open(t)
+	f := &refusing{rcpt: true, err: &textproto.Error{Code: 550}}
+	o := NewOutbox(db, f, "a@almanac.bg")
+	if err := db.Tx(t.Context(), func(tx *sql.Tx) error {
+		for _, to := range []string{"x@y.bg", "x@y.bg", "z@y.bg"} {
+			if err := o.Enqueue(tx, Message{To: to}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	o.Flush(t.Context())
+	if f.n != 2 {
+		t.Fatalf("%d sends for two refused addresses", f.n)
+	}
 }
 
 // A message the mail server refuses for good (a 5xx) isn't sent again; one refused for its address suppresses the
@@ -294,21 +373,30 @@ func TestOutboxRefusedForGood(t *testing.T) {
 func TestSuppressedLongerAgain(t *testing.T) {
 	db := storetest.Open(t)
 	o := NewOutbox(db, &refusing{}, "a@almanac.bg")
+	bounce := func(at time.Time) {
+		t.Helper()
+		var id int64
+		if err := db.Tx(t.Context(), func(tx *sql.Tx) (err error) {
+			id, err = o.Urgent(tx, Message{To: "x@y.bg"}, at.Add(time.Minute), 0)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := o.suppress(id, "x@y.bg", "550", at); err != nil {
+			t.Fatal(err)
+		}
+	}
 	off := func(at time.Time) (off bool) {
 		_ = db.Tx(t.Context(), func(tx *sql.Tx) (err error) { off, err = Suppressed(tx, "x@y.bg", at); return err })
 		return off
 	}
 	now := time.Now()
-	if err := o.suppress("x@y.bg", "550", now); err != nil {
-		t.Fatal(err)
-	}
+	bounce(now)
 	if !off(now.Add(SuppressFirst-time.Minute)) || off(now.Add(SuppressFirst)) {
 		t.Fatal("the first suppression isn't SuppressFirst")
 	}
 	later := now.Add(SuppressFirst + 24*time.Hour)
-	if err := o.suppress("x@y.bg", "550", later); err != nil {
-		t.Fatal(err)
-	}
+	bounce(later)
 	if !off(later.Add(SuppressAgain - time.Minute)) {
 		t.Fatal("refused again, not suppressed for SuppressAgain")
 	}

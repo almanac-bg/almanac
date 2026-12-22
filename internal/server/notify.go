@@ -38,9 +38,14 @@ func (s *Server) mayTell(r *http.Request, userID int64) bool {
 // its player's newest pushDevices.
 func (s *Server) keepSubscription(ctx context.Context, sub push.Subscription, userID int64, session []byte) error {
 	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		// A browser can return with new keys or a different player at the same endpoint. Repeating the
+		// same subscription, on the other hand, mustn't reset a failing device's count.
 		if _, err := tx.ExecContext(ctx, `INSERT INTO push_subs (endpoint, user_id, session, p256dh, auth, created_at)
 			VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id,
-			session = excluded.session, p256dh = excluded.p256dh, auth = excluded.auth`,
+			session = excluded.session, p256dh = excluded.p256dh, auth = excluded.auth,
+			created_at = excluded.created_at, fails = 0, failing_since = NULL
+			WHERE user_id <> excluded.user_id OR session IS NOT excluded.session
+				OR p256dh <> excluded.p256dh OR auth <> excluded.auth`,
 			sub.Endpoint, userID, session, sub.Keys.P256dh, sub.Keys.Auth, store.Now()); err != nil {
 			return err
 		}

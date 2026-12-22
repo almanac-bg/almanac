@@ -166,6 +166,125 @@ func TestDayMailPrefs(t *testing.T) {
 	}
 }
 
+// Stopping reminders takes back a mail still waiting to go. A code to the same address and another player's
+// reminder still go. A worker that had picked the player before the change can't queue another reminder after it.
+func TestDayMailWithdrawn(t *testing.T) {
+	g := start(t)
+	s := g.srv
+	ctx := t.Context()
+	at := time.Date(2030, 3, 10, 20, 0, 0, 0, bulgaria())
+	player := func(email string) int64 {
+		t.Helper()
+		_, id := g.guest()
+		if _, err := g.db.Write.Exec(`UPDATE users SET email = ? WHERE id = ?`, email, id); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.setMailPref(ctx, id, mailDay, true); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	first := player("x@example.org")
+	second := player("y@example.org")
+	if n := s.dayMails(ctx, at); n != 2 {
+		t.Fatalf("%d reminders queued", n)
+	}
+	if _, err := s.accounts.SendCode(ctx, "x@example.org", "", "test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.setMailPref(ctx, first, mailDay, false); err != nil {
+		t.Fatal(err)
+	}
+	g.outbox.Flush(ctx)
+	got := g.inbox.got
+	if len(got) != 2 || got[0].To != "x@example.org" || got[0].Unsubscribe != "" ||
+		got[1].Unsubscribe != s.mailOffURL(second, mailDay) {
+		t.Errorf("wanted one code and only the second player's reminder, got %d messages", len(got))
+	}
+	next := at.AddDate(0, 0, 1)
+	if sent, err := s.dayMail(ctx, next.Format(time.DateOnly), next, first); err != nil || sent {
+		t.Errorf("a reminder after stopping mail: sent %v, err %v", sent, err)
+	}
+	if _, err := g.db.Write.Exec(`INSERT INTO push_subs (endpoint, user_id, p256dh, auth, created_at) VALUES ('e', ?, 'p', 'a', 0)`, second); err != nil {
+		t.Fatal(err)
+	}
+	if sent, err := s.dayMail(ctx, next.Format(time.DateOnly), next, second); err != nil || sent {
+		t.Errorf("a reminder after turning notifications on: sent %v, err %v", sent, err)
+	}
+}
+
+// One reminder a day, even if a player turns notifications on or off just after it reaches them.
+func TestReminderChangesChannel(t *testing.T) {
+	s, g, fake, subscribe := pushWorld(t)
+	ctx := t.Context()
+	at := time.Date(2030, 3, 10, 20, 0, 0, 0, bulgaria())
+	s.game.Now = func() time.Time { return at }
+	byMail, first := g.guest()
+	byPush, second := g.guest()
+	for _, id := range []int64{first, second} {
+		if _, err := g.db.Write.Exec(`UPDATE users SET email = ? WHERE id = ?`, fmt.Sprintf("user%d@example.org", id), id); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.setMailPref(ctx, id, mailDay, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	subscribe(byPush, "/second")
+	if s.remindSent(ctx, at) != 1 || fake.count("/second") != 1 || s.dayMails(ctx, at) != 1 {
+		t.Fatal("wanted one reminder of each kind")
+	}
+	s.outbox.Flush(ctx)
+	subscribe(byMail, "/first")
+	if _, err := g.db.Write.Exec(`DELETE FROM push_subs WHERE user_id = ?`, second); err != nil {
+		t.Fatal(err)
+	}
+	at = at.Add(time.Minute)
+	if s.remindSent(ctx, at) != 0 || fake.count("/first") != 0 {
+		t.Error("push after the day's mail")
+	}
+	if s.dayMails(ctx, at) != 0 {
+		t.Error("mail after the day's push")
+	}
+	at = at.AddDate(0, 0, 1)
+	if s.remindSent(ctx, at) != 1 || fake.count("/first") != 1 || s.dayMails(ctx, at) != 1 {
+		t.Error("the next issue didn't follow the new settings")
+	}
+}
+
+// A subscription ends with its session, even before the hourly sweep. A reminder still in flight
+// waits for its outcome, but a push that reached no device doesn't rule out mail.
+func TestReminderWhenLastSessionExpires(t *testing.T) {
+	s, g, fake, subscribe := pushWorld(t)
+	ctx := t.Context()
+	at := time.Date(2030, 3, 10, 21, 59, 0, 0, bulgaria())
+	s.game.Now = func() time.Time { return at }
+	p, id := g.guest()
+	if _, err := g.db.Write.Exec(`UPDATE users SET email = 'player@example.org' WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.setMailPref(ctx, id, mailDay, true); err != nil {
+		t.Fatal(err)
+	}
+	subscribe(p, "/device")
+	if s.remind(ctx, at) != 1 {
+		t.Fatal("wanted a push in the queue")
+	}
+	if _, err := g.db.Write.Exec(`UPDATE sessions SET expires_at = 0 WHERE user_id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if s.dayMails(ctx, at) != 0 {
+		t.Error("mail while a push was outstanding")
+	}
+	s.sendQueued(ctx)
+	if fake.count("/device") != 0 || s.dayMails(ctx, at) != 1 {
+		t.Error("the player should have received only a mail")
+	}
+	at = at.AddDate(0, 0, 1)
+	if s.remind(ctx, at) != 0 {
+		t.Error("reminder claimed for an expired session")
+	}
+}
+
 // A player who played one day gets three mails, whatever the weekdays, and no more (review 2026-11-20: 21 reminders
 // to a one-day player).
 func TestDayMailOneDayPlayer(t *testing.T) {
