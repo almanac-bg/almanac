@@ -548,3 +548,21 @@ test("leaving a second tab doesn't turn an answer given in the first into a ques
   await expect(other.locator(".question")).toBeVisible();
   await expect(other.locator(".given-up")).toHaveCount(0);
 });
+
+test("a new player never sees an answer left behind by a deleted profile", async ({ page }) => {
+  await page.goto("/");
+  await startDay(page);
+  await expect(page.locator(".question-head")).toContainText("1 от 10");
+  await page.locator(".game-leave").click();
+  await page.getByRole("button", { name: "Излез" }).click();
+  await expect(page.locator(".issue")).toContainText("Следва въпрос 2 от 10.");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("almanac.givenUp"))).toBeTruthy();
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Изтрий профила" }).click();
+  await page.getByRole("button", { name: "Изтрий профила" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Профилът е изтрит." })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("almanac.givenUp"))).toBeNull();
+  await startDay(page);
+  await expect(page.locator(".question")).toBeVisible();
+  await expect(page.locator(".given-up")).toHaveCount(0);
+});

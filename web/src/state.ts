@@ -24,12 +24,21 @@ export interface Chapter {
 }
 
 export const user = signal<User | null>(boot.user ?? null);
+/** The last question given up on this device (game/run.ts), forgotten with its player. */
+export const givenUpKey = "almanac.givenUp";
 // What the server answered for one player isn't another's to draw: a sign-in, a sign-out, a game brought here forget it
 // (api.ts, lastOf).
 let whose = user.peek()?.id ?? 0;
 effect(() => {
   const id = user()?.id ?? 0;
-  if (id !== whose) forget();
+  if (id !== whose) {
+    forget();
+    try {
+      localStorage.removeItem(givenUpKey);
+    } catch {
+      // No storage here.
+    }
+  }
   whose = id;
 });
 export const chapters: Chapter[] = boot.chapters ?? [];
