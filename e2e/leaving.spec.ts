@@ -340,3 +340,72 @@ test("a game's page left before it's ready holds nothing over the page come to",
   await expect(page.getByRole("button", { name: "Продължи", exact: true })).toHaveCount(0);
   await expect(page.locator("nav.places-foot")).toBeVisible();
 });
+
+test("reloading during the last answer of a chapter opens its result", async ({ page }) => {
+  await page.goto("/");
+  await dealt(page, "history", [kinds()[0].q.id]);
+  await page.goto("/play/history");
+  await startDay(page, "Продължи");
+  await answer(page);
+  await expect(page.locator(".up-next-go")).toHaveText("Към резултата");
+  await page.reload();
+  await expect(page.locator(".summary")).toBeVisible();
+  await page.getByRole("button", { name: "Прегледай въпросите" }).click();
+  await expect(page.locator(".reviewed")).toHaveCount(1);
+});
+
+for (const path of ["/", "/play/history"]) {
+  test(`leaving ${path} while the guest is made doesn't start a game`, async ({ page }) => {
+    await page.goto(path);
+    let starts = 0;
+    page.on("request", (r) => {
+      if (r.method() === "POST" && /\/api\/(chapter|day)$/.test(r.url())) starts++;
+    });
+    await page.route("**/api/guest", async (route) => {
+      await page.goBack();
+      await route.continue();
+    });
+    const guest = page.waitForResponse("**/api/guest");
+    await startDay(page);
+    await (await guest).finished();
+    await expect(page.locator(".issue")).toBeVisible();
+    await page.evaluate(() => new Promise((on) => requestAnimationFrame(() => requestAnimationFrame(on))));
+    expect(starts).toBe(0);
+  });
+}
+
+test("a clue that failed to load can't keep asking for the game after it was left", async ({ page }) => {
+  const clues = kinds().find(({ name }) => name === "clues")?.q;
+  if (!clues) throw new Error("the sample needs clues");
+  await page.goto("/");
+  await dealt(page, "history", [clues.id]);
+  await page.goto("/play/history");
+  let asks = 0;
+  let shown = false;
+  await page.route("**/api/runs/*/show", async (route) => {
+    shown = true;
+    const response = await route.fetch();
+    const json = await response.json();
+    json.question.moreMs = 100;
+    await route.fulfill({ response, json });
+  });
+  let fail = () => {};
+  const held = new Promise<void>((on) => {
+    fail = on;
+  });
+  await page.route("**/api/runs/*", async (route) => {
+    // „Продължи“ asks for the run once before its first question is shown.
+    if (!shown) return route.continue();
+    asks++;
+    await held;
+    await route.abort("internetdisconnected");
+  });
+  await startDay(page, "Продължи");
+  await expect.poll(() => asks).toBe(1);
+  await page.locator(".game-leave").click();
+  await page.getByRole("button", { name: "Излез" }).click();
+  await expect(page.locator(".book")).toBeVisible();
+  fail();
+  await page.waitForTimeout(1500);
+  expect(asks).toBe(1);
+});

@@ -33,6 +33,7 @@ test("untimed practice works for every kind, costs nothing and leaves the origin
   await expect(page.locator(".score-count > span")).toHaveText([`Верни отговори 0 от ${all.length}`, "Близо 4"]);
   await page.getByRole("button", { name: "Прегледай въпросите" }).click();
   await expect(page.locator(".reviewed")).toHaveCount(all.length);
+  await expect(page.locator(".reviewed:has(.picture) .credit a").first()).toBeVisible();
   const original = await page.locator(".reviewed-says").allTextContents();
   const calls: string[] = [];
   page.on("request", (req) => {

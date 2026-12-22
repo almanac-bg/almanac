@@ -9,7 +9,20 @@ import { type Child, h, signal, when } from "../lib/dom.ts";
 import { calm } from "../lib/prefs.ts";
 import { play } from "../lib/sound.ts";
 import { pointsWords } from "../lib/words.ts";
-import { avatar, chapterName, chip, fact, failure, type Look, leaf, loading, sheet, tiles, who } from "../ui.ts";
+import {
+  avatar,
+  chapterName,
+  chip,
+  fact,
+  failure,
+  type Look,
+  leaf,
+  loading,
+  pictureCredit,
+  sheet,
+  tiles,
+  who,
+} from "../ui.ts";
 import { type FriendDay, fewFriends, friendsLine, groupWords, markAt, shortName } from "./knew.ts";
 import { practice } from "./practice.ts";
 import { answered, crowdLine, picture, spokenAnswer } from "./questions.ts";
@@ -377,6 +390,7 @@ function reviewed(all: Reviewed[], versus?: Versus, friends?: () => FriendDay[])
         crowdLine(it.view.type, it.reveal.crowd, it.right),
         friends ? () => friendsOn(friends(), it.n, it.view) : null,
         note,
+        it.reveal.credit ? pictureCredit(it.reveal.credit) : null,
         report(it.reveal.id),
       );
     }),

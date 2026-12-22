@@ -162,23 +162,25 @@ export function duelOne(params: string[]) {
   const tap = byTap();
 
   // How the duel stands: the player's side to play, or its card, in place of this page.
-  const show = (d: DuelView) => (d.state === "yours" ? void ready(d) : go(cardHref(d.id), true));
+  const show = (d: DuelView) => (d.state === "yours" ? ready(d) : go(cardHref(d.id), true));
 
   // The player's side: straight in where this tab was showing its question, after a count when a tap brought them,
   // else what it is and „Започни“ (or „Продължи“ where it was left).
   const ready = async (d: DuelView) => {
     const name = duelName(d);
     let s: State | null = null;
-    if (d.runId) s = await api<State>("GET", `/api/runs/${d.runId}`).catch(() => null);
+    if (d.runId) s = await api<State>("GET", `/api/runs/${d.runId}`);
     if (life.aborted) return;
-    if (s && !s.done && s.question && shownHere(s.id)) return play(d, s);
+    // The last answer can come from another tab, or its time run out, between the two reads.
+    if (s?.done) return go(cardHref(d.id), true);
+    if (s?.question && shownHere(s.id)) return play(d, s);
     const begin = () => {
       hold();
       screen.show(() =>
         getReady(
           name,
           () => void start(d),
-          () => backOut("/friends", () => void ready(d)),
+          () => backOut("/friends", () => void load()),
         ),
       );
     };
@@ -259,9 +261,11 @@ export function duelOne(params: string[]) {
   };
 
   const load = async () => {
+    screen.show(loading);
     try {
       const d = await oneDuel(id);
-      if (!life.aborted) show(d);
+      // A failure to read the run doesn't mean it hasn't begun. Its first question could be ticking.
+      if (!life.aborted) await show(d);
     } catch (err) {
       if (life.aborted) return;
       const code = (err as ApiError).code;

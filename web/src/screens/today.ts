@@ -270,7 +270,7 @@ export function today() {
       try {
         const now = await api<State>("GET", `/api/runs/${left.id}`);
         if (life.aborted) return;
-        if (!now.done && now.question) {
+        if (now.done || now.question) {
           screen.show(() => playRun(now, (s) => home(t, s, true), "", "", undefined, via));
           scrollTo(0, 0);
           return;
@@ -290,6 +290,7 @@ export function today() {
           screen.show(starting);
           try {
             await player();
+            if (life.aborted) return;
             // Yesterday's goes on where it stopped; today's is the one the player has, or a new one.
             const s =
               t.late && left
@@ -383,7 +384,7 @@ export function today() {
       h(
         "div",
         { class: "today-side page-2" },
-        issueGo(start(t), marks.length, failed, first),
+        issueGo(start(t), !!(marks.length || run?.question), failed, first),
         first ? null : untold(t),
         topics?.node,
       ),
@@ -401,7 +402,9 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean, t
   const at = marks.length;
   // A question of it with its time running (shown on another device, or left): the line says so (leftLine).
   const running = t.run && !t.run.done && t.run.question?.n === at ? t.run.question.leftMs : 0;
-  const lead = shared && !at ? shared : null;
+  // The first question can already be ticking in another tab, with no marks yet.
+  const begun = !!(at || t.run?.question);
+  const lead = shared && !begun ? shared : null;
   const order = t.chapters?.length ? t.chapters : [];
   const [, , date = 1] = t.day.split("-").map(Number);
   const top = order[0] ?? "general";
@@ -450,7 +453,7 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean, t
                 ? `Някой събра ${sharedWords(lead.points)}. А ти?`
                 : "Десет въпроса за днес",
           ),
-          at
+          begun
             ? [h("p", { class: "issue-deck" }, leftLine(at, 10, running)), tiles(marks, order)]
             : lead
               ? h("div", { class: "shared-score" }, tiles(sharedMarks, order, sharedMarks.length))
@@ -483,11 +486,11 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean, t
                 : null,
           h(
             "p",
-            { class: t.late || at || players >= crowdFrom ? "issue-meta" : "issue-meta issue-time" },
+            { class: t.late || begun || players >= crowdFrom ? "issue-meta" : "issue-meta issue-time" },
             // Yesterday's, begun or not: until when it can be finished.
             t.late
               ? `Вчерашният брой. Довърши го до ${clockAt(t.late.until)}.`
-              : at
+              : begun
                 ? [t.run ? h("b", null, `${pointsWords(t.run.points)} · `) : null, "Довърши броя до полунощ."]
                 : // Who has played today, once enough have for it to say something.
                   players >= crowdFrom
@@ -511,13 +514,13 @@ const crowdFrom = 100;
 
 /** The issue's action beside it: „Започни“ (or, left half-way, „Продължи“), what went wrong starting it (`error`),
  * and for a new visitor what the ten are, first. */
-function issueGo(start: () => void, at: number, error: string, first: boolean): Child {
+function issueGo(start: () => void, begun: boolean, error: string, first: boolean): Child {
   return [
-    h("button", { class: "btn primary issue-go", onclick: start }, at ? "Продължи" : "Започни"),
-    first && !at ? coverExit() : null,
+    h("button", { class: "btn primary issue-go", onclick: start }, begun ? "Продължи" : "Започни"),
+    first && !begun ? coverExit() : null,
     error ? h("p", { class: "bad", role: "alert" }, error) : null,
     // A new visitor: what the ten are, under the action (which stays high on the screen).
-    first && !at
+    first && !begun
       ? h(
           "div",
           { class: "issue-words" },

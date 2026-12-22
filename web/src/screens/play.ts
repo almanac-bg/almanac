@@ -7,11 +7,11 @@ import { news } from "../game/news.ts";
 import { summary } from "../game/results.ts";
 import { getReady, playRun, starting, startScreen, tabRun } from "../game/run.ts";
 import type { State } from "../game/types.ts";
-import { api, errorText } from "../lib/api.ts";
+import { ApiError, api, errorText } from "../lib/api.ts";
 import { type Child, h, lifetime, signal, slot } from "../lib/dom.ts";
 import { backOut, byTap, entry, hold, mark, title } from "../lib/router.ts";
 import { chapters, player, user } from "../state.ts";
-import { loading } from "../ui.ts";
+import { failure, loading } from "../ui.ts";
 import { missing } from "./missing.ts";
 
 export function chapter([id = ""]: string[]) {
@@ -128,6 +128,7 @@ function run(r: Run): Child {
     screen.show(starting);
     try {
       await player();
+      if (life.aborted) return;
       const s = await r.begin();
       if (!life.aborted) play(s);
     } catch (err) {
@@ -143,36 +144,38 @@ function run(r: Run): Child {
     }
   };
   const tap = byTap();
-  const kept = entry().result;
-  (async () => {
-    if (kept) {
-      const s = await api<State>("GET", `/api/runs/${kept}`).catch(() => null);
+  // A reload and „Продължи“ look up the same game. A broken connection says nothing about whether it exists:
+  // keep its result or the place it reached, and retry that lookup without starting a different game.
+  const restore = async (resume?: number) => {
+    const kept = entry().result;
+    const id = resume ?? kept ?? (tap ? null : tabRun());
+    let s: State | null = null;
+    // A session can end while this tab still remembers its last game.
+    if (id && user.peek()) {
+      screen.show(resume ? starting : loading);
+      try {
+        s = await api<State>("GET", `/api/runs/${id}`);
+      } catch (err) {
+        if (life.aborted) return;
+        if (!(err instanceof ApiError && err.code === "no_run"))
+          return screen.show(() => failure(err, () => restore(resume), [r.home, "Към темата"]));
+      }
       if (life.aborted) return;
+    }
+    if (kept) {
       if (s?.done) return screen.show(() => r.finished(s, again, false));
       mark({ result: undefined });
     }
-    // Come to by a tap, a new game; else the one this tab was playing, if it's this chapter's and not over.
-    const id = tap ? null : tabRun();
-    const s = id ? await api<State>("GET", `/api/runs/${id}`).catch(() => null) : null;
-    if (life.aborted) return;
-    const left = s && !s.done && s.kind === "chapter" && s.chapter === r.chapter ? s : null;
-    if (left?.question) return play(left);
-    // Between two questions, the next opens after the count, as a new game's first does.
-    const goOn = async () => {
-      screen.show(starting);
-      const now = await api<State>("GET", `/api/runs/${left?.id}`).catch(() => null);
-      if (life.aborted) return;
-      if (now?.done) screen.show(() => r.finished(now, again, false));
-      else if (now) play(now);
-      else start();
-    };
+    const left = s?.kind === "chapter" && s.chapter === r.chapter ? s : null;
+    // The last answer may be in already, with the player still reading it when the page reloaded.
+    if (left && (left.done || left.question || resume)) return play(left);
     startHere = async () => {
       screen.show(() =>
         startScreen(
           r.name,
           r.lead,
           left ? { at: left.at, total: left.total, marks: left.trail } : null,
-          () => (left ? ready(goOn) : ready()),
+          () => (left ? ready(() => restore(left.id)) : ready()),
           undefined,
           r.chapter,
         ),
@@ -180,6 +183,7 @@ function run(r: Run): Child {
     };
     if (tap) return ready();
     await startHere();
-  })();
+  };
+  void restore();
   return h("div", null, screen);
 }

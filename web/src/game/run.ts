@@ -103,26 +103,38 @@ export function playRun(
   let last = initial;
   // The line can come back while the page is out of view: the step waits for the player then, as every one does.
   const stuck = (err: unknown, retry: () => void) => {
-    if (!gone) screen.show(() => stuckAt(last, err, () => whenSeen(retry)));
-  };
-  const next = async () => {
     if (gone) return;
+    // The line may come back just as „Опитай пак“ is pressed. Both retry the same step, once.
+    let tried = false;
+    screen.show(() =>
+      stuckAt(last, err, () => {
+        if (tried) return;
+        tried = true;
+        whenSeen(retry);
+      }),
+    );
+  };
+  // Each attempt can start the clock, even a quiet retry or the start after a slow picture. The player may
+  // have switched tabs or left the run during that wait.
+  const show = async (n?: number) => {
     try {
-      at(await tries(() => api<State>("POST", `/api/runs/${initial.id}/show`, {})));
+      const now = await tries(async () => {
+        if (!gone && document.hidden) await new Promise<void>(whenSeen);
+        if (gone) return;
+        return n === undefined
+          ? api<State>("POST", `/api/runs/${initial.id}/show`, {})
+          : api<State>("POST", `/api/runs/${initial.id}/start`, { n });
+      });
+      if (now) at(now);
     } catch (err) {
-      stuck(err, next);
+      stuck(err, () => show(n));
     }
   };
-  // A question with pictures waits for them, its time with it (the server starts it by itself if they take too long):
-  // it shows once they're in, its time starting then.
+  const next = () => show();
+  // A question with pictures waits for them, its time with it (the server starts it by itself if they take too long).
   const start = async (q: Shown) => {
     await picturesIn(q.view, q.startsMs ?? 0);
-    if (gone) return;
-    try {
-      at(await tries(() => api<State>("POST", `/api/runs/${initial.id}/start`, { n: q.n })));
-    } catch (err) {
-      stuck(err, () => start(q));
-    }
+    await show(q.n);
   };
   const reload = async () => {
     if (gone) return;
@@ -258,6 +270,7 @@ function givenUp(g: GivenUp, total: number, on: () => void): Child {
     picture(g.view),
     answered(g.view, g.reveal, null),
     fact(g.reveal.fact, g.reveal.day),
+    g.reveal.credit ? pictureCredit(g.reveal.credit) : null,
     go,
   );
 }
@@ -938,11 +951,11 @@ function question(
       if (ans.locked.peek()) return;
       try {
         const now = await api<State>("GET", `/api/runs/${s.id}`);
-        if (ans.locked.peek() || now.question?.n !== q.n) return;
+        if (over || ans.locked.peek() || now.question?.n !== q.n) return;
         asked.update?.(now.question.view);
         if (now.question.moreMs) lookAgain(now.question.moreMs);
       } catch {
-        lookAgain(1000); // a bad moment on the line: once more, soon
+        if (!over) lookAgain(1000); // a bad moment on the line: once more, soon
       }
     }, ms);
   };
@@ -973,7 +986,8 @@ function question(
       // Given up (unless an answer is on its way or in): its time runs out on the server all the same if this
       // doesn't get through. A line that hangs doesn't keep the player: gone in a moment, what comes later is kept.
       const given = ans.send(null).then((res) => {
-        if (res && !res.state.done) keepGivenUp(s.id, q, res.reveal);
+        // Another tab may already have answered it. Only an unanswered question was given up.
+        if (res && !res.taken && !res.state.done) keepGivenUp(s.id, q, res.reveal);
       });
       await Promise.race([given, new Promise((late) => setTimeout(late, leaveMs))]);
       on();

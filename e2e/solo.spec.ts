@@ -510,3 +510,41 @@ test.describe("on a computer", () => {
     expect(await box()).toBe(just);
   });
 });
+
+test("Продължи goes to the result when the day finished elsewhere", async ({ page }) => {
+  await page.request.post("/api/guest", { data: {} });
+  const run = await (await page.request.post("/api/day", { data: {} })).json();
+  await page.request.post(`/api/runs/${run.id}/show`, { data: {} });
+  await page.goto("/");
+  await expect(page.locator(".issue-go")).toBeVisible();
+  await givenUp(page, run.id);
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 1000);
+  await page.locator(".issue-go").click();
+  // The clock is paused: no countdown can finish.
+  await expect(page.locator(".summary")).toBeVisible();
+});
+
+test("leaving a second tab doesn't turn an answer given in the first into a question given up", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await startDay(page);
+  await expect(page.locator(".question-head")).toContainText("1 от 10");
+  const other = await context.newPage();
+  await other.goto("/");
+  await expect(other.locator(".issue")).toContainText("Времето за въпрос 1 тече");
+  await other.getByRole("button", { name: "Продължи", exact: true }).click();
+  await expect(other.locator(".question-head")).toContainText("1 от 10");
+  await page.bringToFront();
+  await answer(page);
+  await expect(page.locator(".verdict")).toBeVisible();
+  await page.close();
+  await other.locator(".game-leave").click();
+  await other.getByRole("button", { name: "Излез" }).click();
+  await expect(other.locator(".issue")).toContainText("Следва въпрос 2 от 10.");
+  await startDay(other, "Продължи");
+  await expect(other.locator(".question")).toBeVisible();
+  await expect(other.locator(".given-up")).toHaveCount(0);
+});
