@@ -18,7 +18,7 @@ import { autoNext, calm, onResize, tickOn } from "../lib/prefs.ts";
 import { beforeLeaving, hold, release } from "../lib/router.ts";
 import { play, playAnswer, playCount } from "../lib/sound.ts";
 import { issueOf, pointsWords } from "../lib/words.ts";
-import { playingWhile } from "../state.ts";
+import { givenUpKey, playingWhile, user } from "../state.ts";
 import {
   chapterName,
   chip,
@@ -103,26 +103,38 @@ export function playRun(
   let last = initial;
   // The line can come back while the page is out of view: the step waits for the player then, as every one does.
   const stuck = (err: unknown, retry: () => void) => {
-    if (!gone) screen.show(() => stuckAt(last, err, () => whenSeen(retry)));
-  };
-  const next = async () => {
     if (gone) return;
+    // The line may come back just as „Опитай пак“ is pressed. Both retry the same step, once.
+    let tried = false;
+    screen.show(() =>
+      stuckAt(last, err, () => {
+        if (tried) return;
+        tried = true;
+        whenSeen(retry);
+      }),
+    );
+  };
+  // Each attempt can start the clock, even a quiet retry or the start after a slow picture. The player may
+  // have switched tabs or left the run during that wait.
+  const show = async (n?: number) => {
     try {
-      at(await tries(() => api<State>("POST", `/api/runs/${initial.id}/show`, {})));
+      const now = await tries(async () => {
+        if (!gone && document.hidden) await new Promise<void>(whenSeen);
+        if (gone) return;
+        return n === undefined
+          ? api<State>("POST", `/api/runs/${initial.id}/show`, {})
+          : api<State>("POST", `/api/runs/${initial.id}/start`, { n });
+      });
+      if (now) at(now);
     } catch (err) {
-      stuck(err, next);
+      stuck(err, () => show(n));
     }
   };
-  // A question with pictures waits for them, its time with it (the server starts it by itself if they take too long):
-  // it shows once they're in, its time starting then.
+  const next = () => show();
+  // A question with pictures waits for them, its time with it (the server starts it by itself if they take too long).
   const start = async (q: Shown) => {
     await picturesIn(q.view, q.startsMs ?? 0);
-    if (gone) return;
-    try {
-      at(await tries(() => api<State>("POST", `/api/runs/${initial.id}/start`, { n: q.n })));
-    } catch (err) {
-      stuck(err, () => start(q));
-    }
+    await show(q.n);
   };
   const reload = async () => {
     if (gone) return;
@@ -205,16 +217,15 @@ export function playRun(
   const { node: region, say } = liveRegion();
 
   // Back to a run whose last question was given up by leaving: that question's answer first, then on.
-  const left = takeGivenUp(initial.id);
+  const left = takeGivenUp(initial);
   if (left && !initial.done && !initial.question) screen.show(() => givenUp(left, initial.total, () => at(initial)));
   else at(initial);
   return h("div", { class: "run" }, region, screen);
 }
 
-/** Where a question given up by leaving is kept, on this device, until its run comes back: what to show of it then. */
-const givenUpKey = "almanac.givenUp";
-
+/** A run's number can be used again after its player is gone. Keep the answer only for that player. */
 interface GivenUp {
+  owner: number;
   run: number;
   n: number;
   chapter: string;
@@ -222,21 +233,22 @@ interface GivenUp {
   reveal: Reveal;
 }
 
-function keepGivenUp(run: number, q: Shown, reveal: Reveal): void {
+function keepGivenUp(owner: number, run: number, q: Shown, reveal: Reveal): void {
+  if (owner !== user.peek()?.id) return;
   try {
-    localStorage.setItem(givenUpKey, JSON.stringify({ run, n: q.n, chapter: q.chapter, view: q.view, reveal }));
+    localStorage.setItem(givenUpKey, JSON.stringify({ owner, run, n: q.n, chapter: q.chapter, view: q.view, reveal }));
   } catch {
     // no storage here: it's in the game's review all the same
   }
 }
 
 /** The question given up in a run, if any, taken: it shows once. */
-function takeGivenUp(run: number): GivenUp | null {
+function takeGivenUp(run: State): GivenUp | null {
   try {
     const g = JSON.parse(localStorage.getItem(givenUpKey) ?? "null") as GivenUp | null;
-    if (g?.run !== run) return null;
+    if (g?.run !== run.id) return null;
     localStorage.removeItem(givenUpKey);
-    return g;
+    return g.owner === user.peek()?.id && g.n < run.at ? g : null;
   } catch {
     return null;
   }
@@ -258,6 +270,7 @@ function givenUp(g: GivenUp, total: number, on: () => void): Child {
     picture(g.view),
     answered(g.view, g.reveal, null),
     fact(g.reveal.fact, g.reveal.day),
+    g.reveal.credit ? pictureCredit(g.reveal.credit) : null,
     go,
   );
 }
@@ -938,11 +951,11 @@ function question(
       if (ans.locked.peek()) return;
       try {
         const now = await api<State>("GET", `/api/runs/${s.id}`);
-        if (ans.locked.peek() || now.question?.n !== q.n) return;
+        if (over || ans.locked.peek() || now.question?.n !== q.n) return;
         asked.update?.(now.question.view);
         if (now.question.moreMs) lookAgain(now.question.moreMs);
       } catch {
-        lookAgain(1000); // a bad moment on the line: once more, soon
+        if (!over) lookAgain(1000); // a bad moment on the line: once more, soon
       }
     }, ms);
   };
@@ -972,8 +985,10 @@ function question(
       if (chapter) return on();
       // Given up (unless an answer is on its way or in): its time runs out on the server all the same if this
       // doesn't get through. A line that hangs doesn't keep the player: gone in a moment, what comes later is kept.
+      const owner = user.peek()?.id;
       const given = ans.send(null).then((res) => {
-        if (res && !res.state.done) keepGivenUp(s.id, q, res.reveal);
+        // Another tab may already have answered it. Only an unanswered question was given up.
+        if (owner && res && !res.taken && !res.state.done) keepGivenUp(owner, s.id, q, res.reveal);
       });
       await Promise.race([given, new Promise((late) => setTimeout(late, leaveMs))]);
       on();

@@ -82,14 +82,8 @@ func (g *Game) boardOf(ctx context.Context, day string, viewer int64) (Board, er
 	if err != nil {
 		return Board{}, err
 	}
-	b := Board{Day: day, Players: len(d.runs), Top: make([]Score, len(d.top), BoardTop)}
-	if len(d.runs) >= DayCrowdFrom {
-		b.Average = math.Round(float64(d.points) / float64(len(d.runs)))
-		b.Spread = make([]int, d.of+1)
-		for _, r := range d.runs {
-			b.Spread[min(max(r.points/bank.MaxPoints, 0), d.of)]++
-		}
-	}
+	b := Board{Day: day, Players: len(d.runs), Top: make([]Score, len(d.top), BoardTop),
+		Average: d.average, Spread: slices.Clone(d.spread)}
 	for i, s := range d.top {
 		s.Me = d.users[i] == viewer
 		s.Trail = nil // until the viewer has finished the day: then, as counted
@@ -180,8 +174,8 @@ func (g *Game) countBoard(ctx context.Context, day string) (*countedBoard, error
 	}
 	defer tx.Rollback() //nolint:errcheck // a read: nothing to keep
 	d := &countedBoard{}
-	d.of = Length
-	err = tx.QueryRowContext(ctx, `SELECT `+countedOf("questions")+` FROM days WHERE day = ?`, day).Scan(&d.of)
+	of := Length
+	err = tx.QueryRowContext(ctx, `SELECT `+countedOf("questions")+` FROM days WHERE day = ?`, day).Scan(&of)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
@@ -190,17 +184,25 @@ func (g *Game) countBoard(ctx context.Context, day string) (*countedBoard, error
 	if err != nil {
 		return nil, err
 	}
+	// Everyone sees the same spread and average. Count them here, once, as the runs come in.
+	spread, points := make([]int, of+1), 0
 	for rows.Next() {
 		var r boardRun
 		if err := rows.Scan(&r.id, &r.points); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		d.runs, d.points = append(d.runs, r), d.points+r.points
+		d.runs = append(d.runs, r)
+		points += r.points
+		spread[min(max(r.points/bank.MaxPoints, 0), of)]++
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	if len(d.runs) >= DayCrowdFrom {
+		d.average = math.Round(float64(points) / float64(len(d.runs)))
+		d.spread = spread
 	}
 	rows, err = tx.QueryContext(ctx, `SELECT r.id, u.id, u.name, u.tag, r.points, `+lookColumns+`
 		FROM runs r JOIN users u ON u.id = r.user_id
@@ -241,9 +243,9 @@ func (g *Game) countBoard(ctx context.Context, day string) (*countedBoard, error
 type countedBoard struct {
 	counted time.Time     // when, by the machine's clock (not the game's: it's about the server's time)
 	took    time.Duration // how long counting it took
-	of      int           // the day's questions that count (day.go)
 	runs    []boardRun
-	points  int // the points of all of them
+	average float64
+	spread  []int
 	top     []Score
 	users   []int64 // who played each of top
 }

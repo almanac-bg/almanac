@@ -2,6 +2,7 @@ package play
 
 import (
 	"database/sql"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -209,6 +210,117 @@ func TestForgetKeepsOthersHistory(t *testing.T) {
 		OR b_id IN (?1, ?2)`, ana, bo).Scan(&left)
 	if left != 0 {
 		t.Fatalf("%d duels left of two players gone", left)
+	}
+}
+
+// What follows a finished game can outlive its player. The next game with that number is someone else's.
+func TestAfterADeletedRun(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	gone, a, b := w.user(), w.user(), w.user()
+	old, err := w.g.StartDay(ctx, gone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.play(gone, old.ID, repeat(w.right, Length)...)
+	w.g.AftersDone(ctx)
+	accounts := &account.Accounts{DB: w.db, Forget: []func(*sql.Tx, int64) error{Forget}}
+	if err := accounts.Delete(ctx, gone); err != nil {
+		t.Fatal(err)
+	}
+	w.befriend(a, b)
+	id, err := w.g.DuelFriend(ctx, a, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.g.after(ctx, gone, old.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.g.PlayDuel(ctx, b, id); !errors.Is(err, ErrNoDuel) {
+		t.Errorf("the old follow-up sent a duel before it was played: %v", err)
+	}
+	run := w.playSide(a, id, repeat(w.right, Length))
+	w.g.AftersDone(ctx)
+	if _, err := w.db.Write.Exec("INSERT INTO runs_after (run_id, due) VALUES (?, 0)", run); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.g.afterSettled(ctx, gone, old.ID); err != nil {
+		t.Fatal(err)
+	}
+	if w.count("SELECT count(*) FROM runs_after WHERE run_id = ?", run) != 1 {
+		t.Error("the old follow-up crossed off the new game's work")
+	}
+	// If the guest signs in, their account can still pick up the work.
+	w.fold(a, w.user())
+	if err := w.g.afterSettled(ctx, a, run); err != nil {
+		t.Fatal(err)
+	}
+	if w.count("SELECT count(*) FROM runs_after WHERE run_id = ?", run) != 1 {
+		t.Fatal("the guest crossed off the account's work")
+	}
+	if err := w.g.AfterDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if w.count("SELECT count(*) FROM runs_after WHERE run_id = ?", run) != 0 {
+		t.Fatal("the account couldn't finish the follow-up")
+	}
+}
+
+// A sweep reads the due duels before it writes. In between, a player can delete their account and SQLite can
+// give the same numbers to another pair's duel or to a new day's run.
+func TestSweepAfterDeletion(t *testing.T) {
+	for _, stage := range []string{"unsent", "sent", "playing"} {
+		t.Run(stage, func(t *testing.T) {
+			w := setup(t)
+			ctx := t.Context()
+			a, b, c, d := w.user(), w.user(), w.user(), w.user()
+			w.befriend(a, b)
+			w.befriend(c, d)
+			id, err := w.g.DuelFriend(ctx, a, b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			old := due{id: id, sent: stage != "unsent"}
+			if old.sent {
+				w.playSide(a, id, repeat(w.right, Length))
+			} else {
+				w.playSide(a, id, repeat(w.right, 1))
+			}
+			if stage == "playing" {
+				old.bRun = w.playSide(b, id, repeat(w.right, 1))
+			}
+			w.wait(DuelFor + time.Second)
+			accounts := &account.Accounts{DB: w.db, Forget: []func(*sql.Tx, int64) error{Forget}}
+			if err := accounts.Delete(ctx, b); err != nil {
+				t.Fatal(err)
+			}
+			if old.bRun != 0 {
+				day, err := w.g.StartDay(ctx, c)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := w.g.endOne(ctx, old); err != nil {
+					t.Fatal(err)
+				}
+				if s, err := w.g.State(ctx, c, day.ID); err != nil || s.Done {
+					t.Fatalf("the old sweep finished a new day's run: done %v, %v", s.Done, err)
+				}
+				return
+			}
+			next, err := w.g.DuelFriend(ctx, c, d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if old.sent {
+				w.playSide(c, next, repeat(w.right, Length))
+			}
+			if err := w.g.endOne(ctx, old); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.g.PlayDuel(ctx, c, next); err != nil {
+				t.Fatalf("the old sweep ended another pair's duel: %v", err)
+			}
+		})
 	}
 }
 

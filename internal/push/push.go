@@ -166,6 +166,11 @@ func retryAfter(h string) time.Duration {
 // unreached is a post that got no answer: to a host that doesn't exist it's Refused (a made-up endpoint never will
 // answer), else Busy.
 func unreached(err error) error {
+	// Client.Do puts the whole subscription URL in the error. Keep its cause for the log, never the endpoint.
+	var post *url.Error
+	if errors.As(err, &post) {
+		err = post.Err
+	}
 	var dns *net.DNSError
 	if errors.As(err, &dns) && dns.IsNotFound {
 		return &Refused{err}

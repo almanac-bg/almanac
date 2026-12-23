@@ -38,6 +38,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -133,10 +134,22 @@ func (o *Outbox) Urgent(tx *sql.Tx, m Message, until time.Time, rank int) (int64
 // Unqueue takes every message to an address out of the queue, and forgets whether mail reaches it, inside the
 // caller's transaction: the player there has deleted their account.
 func Unqueue(tx *sql.Tx, to string) error {
-	if _, err := tx.Exec(`DELETE FROM outbox WHERE json_extract(message, '$.to') = ?`, to); err != nil {
+	if err := dropQueued(tx, to); err != nil {
 		return err
 	}
 	_, err := tx.Exec(`DELETE FROM mail_suppressed WHERE email = ?`, to)
+	return err
+}
+
+func dropQueued(tx *sql.Tx, to string) error {
+	_, err := tx.Exec(`DELETE FROM outbox WHERE json_extract(message, '$.to') = ?`, to)
+	return err
+}
+
+// Unsubscribe drops the messages still waiting to go that carry this player's link to stop them. A sign-in
+// code to the same address has no such link.
+func Unsubscribe(tx *sql.Tx, link string) error {
+	_, err := tx.Exec(`DELETE FROM outbox WHERE urgent = 0 AND json_extract(message, '$.unsubscribe') = ?`, link)
 	return err
 }
 
@@ -158,12 +171,22 @@ func Suppressed(tx *sql.Tx, to string, now time.Time) (bool, error) {
 }
 
 // suppress keeps mail from going to an address the mail server refused: for SuppressFirst, or SuppressAgain if it's
-// still remembered from before (SuppressKept).
-func (o *Outbox) suppress(to, why string, now time.Time) error {
-	_, err := o.DB.Write.Exec(`INSERT INTO mail_suppressed (email, until, times, reason) VALUES (?1, ?2, 1, ?4)
-		ON CONFLICT (email) DO UPDATE SET until = ?3, times = times + 1, reason = ?4`,
-		to, store.Ms(now.Add(SuppressFirst)), store.Ms(now.Add(SuppressAgain)), why)
-	return err
+// still remembered from before (SuppressKept). Drop what's waiting for it too. If the refused mail was withdrawn
+// while the server was answering (Unqueue on deletion), don't put the address back.
+func (o *Outbox) suppress(id int64, to, why string, now time.Time) error {
+	return o.DB.Tx(context.Background(), func(tx *sql.Tx) error {
+		res, err := tx.Exec(`INSERT INTO mail_suppressed (email, until, times, reason)
+			SELECT ?1, ?2, 1, ?4 WHERE EXISTS (SELECT 1 FROM outbox WHERE id = ?5)
+			ON CONFLICT (email) DO UPDATE SET until = ?3, times = times + 1, reason = ?4`,
+			to, store.Ms(now.Add(SuppressFirst)), store.Ms(now.Add(SuppressAgain)), why, id)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return nil
+		}
+		return dropQueued(tx, to)
+	})
 }
 
 // Refused is a mail server's refusal, for good, of one message (a 5xx answer to its recipient or its content):
@@ -314,15 +337,18 @@ func (o *Outbox) sendDue(ctx context.Context) bool {
 	case err == nil:
 		o.finish(id)
 	case errors.As(err, &refused):
-		slog.Warn("mail refused, not sent again", "outbox", id, "to", domainOf(m.To), "subject", m.Subject, "err", hidden(err, m.To), "address", refused.Address)
+		// The subject of a sign-in mail has the code in it: never log a subject.
+		slog.Warn("mail refused, not sent again", "outbox", id, "to", domainOf(m.To), "err", hidden(err, m.To), "address", refused.Address)
 		if refused.Address {
-			if err := o.suppress(m.To, refused.Error(), time.Now()); err != nil {
+			if err := o.suppress(id, m.To, refused.Error(), time.Now()); err == nil {
+				return true // suppress took this message with the rest
+			} else {
 				slog.Error("outbox: suppressing an address", "err", err)
 			}
 		}
 		o.finish(id)
 	case attempts >= len(retries):
-		slog.Error("mail given up", "outbox", id, "to", domainOf(m.To), "subject", m.Subject, "err", hidden(err, m.To))
+		slog.Error("mail given up", "outbox", id, "to", domainOf(m.To), "err", hidden(err, m.To))
 		o.tell("mail: a message was given up after every retry (journalctl: mail given up)")
 		o.finish(id)
 	default:
@@ -345,9 +371,13 @@ func domainOf(to string) string {
 	return "…"
 }
 
-// hidden is an error's text with the address taken out: a mail server's refusal often names it.
+// hidden is an error's text with the address taken out: a mail server's refusal often names it, in its own case.
 func hidden(err error, to string) string {
-	return strings.ReplaceAll(err.Error(), to, domainOf(to))
+	msg := err.Error()
+	if !strings.Contains(msg, "@") || to == "" {
+		return msg
+	}
+	return regexp.MustCompile("(?i)"+regexp.QuoteMeta(to)).ReplaceAllLiteralString(msg, domainOf(to))
 }
 
 // Log is the development sender: the message goes to the log, where the sign-in code can be read — and, if Dir is

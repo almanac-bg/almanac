@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"fmt"
 	"html/template"
@@ -12,6 +13,9 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+
+	"github.com/almanac-bg/almanac/internal/mail"
+	"github.com/almanac-bg/almanac/internal/store"
 )
 
 // The mail a player may turn on or off (mail_prefs): the day's reminder by mail (daymail.go), off without a row, as it
@@ -41,11 +45,16 @@ func (s *Server) wantsMail(ctx context.Context, userID int64, kind mailKind) (bo
 }
 
 func (s *Server) setMailPref(ctx context.Context, userID int64, kind mailKind, on bool) error {
-	// A player deleted since the mail went has nothing to stop: their link changes nothing, and isn't an error.
-	_, err := s.db.Write.ExecContext(ctx, `INSERT INTO mail_prefs (user_id, kind, wanted)
-		SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)
-		ON CONFLICT (user_id, kind) DO UPDATE SET wanted = excluded.wanted`, userID, kind, on, userID)
-	return err
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		// A player deleted since the mail went has nothing to stop: their link changes nothing, and isn't an error.
+		_, err := tx.ExecContext(ctx, `INSERT INTO mail_prefs (user_id, kind, wanted)
+			SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)
+			ON CONFLICT (user_id, kind) DO UPDATE SET wanted = excluded.wanted`, userID, kind, on, userID)
+		if err != nil || on {
+			return err
+		}
+		return mail.Unsubscribe(tx, s.mailOffURL(userID, kind))
+	})
 }
 
 // mailSign is the signature of a player's link to stop a kind of mail: only the server can make it.
@@ -114,8 +123,8 @@ func (s *Server) mailPrefsOf(ctx context.Context, w http.ResponseWriter, userID 
 		return err
 	}
 	var reachable bool
-	if err := s.db.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM push_subs WHERE user_id = ?1)`,
-		userID).Scan(&reachable); err != nil {
+	if err := s.db.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM push_subs WHERE user_id = ?1 AND `+activeDevice("?2")+`)`,
+		userID, store.Now()).Scan(&reachable); err != nil {
 		return err
 	}
 	return ok(w, map[string]bool{"day": day, "can": email && !reachable})

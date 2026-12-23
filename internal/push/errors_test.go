@@ -5,8 +5,10 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +29,16 @@ func is(err error) string {
 		return "busy " + busy.After.String()
 	}
 	return "ours"
+}
+
+// A transport failure is logged. Its cause matters there, the browser's private endpoint doesn't.
+func TestUnreachedKeepsEndpointPrivate(t *testing.T) {
+	for _, cause := range []error{context.DeadlineExceeded, &net.DNSError{IsNotFound: true}} {
+		err := unreached(&url.Error{Op: "Post", URL: "https://push.invalid/device-key?ticket=private", Err: cause})
+		if !errors.Is(err, cause) || strings.Contains(err.Error(), "device-key") || strings.Contains(err.Error(), "ticket") {
+			t.Errorf("push error: %v", err)
+		}
+	}
 }
 
 // Every way a push service can answer comes back as what to do with the browser: forget it, count it against it,

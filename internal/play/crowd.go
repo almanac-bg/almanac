@@ -129,12 +129,13 @@ func (g *Game) countCrowds(ctx context.Context, now time.Time, b *bank.Bank) (cr
 	}
 	defer rows.Close()
 	tallies := map[string]map[string]*bank.Tally{}
+	// Reuse the scan destinations across the entire answer log, as countHardness does.
 	var id []byte
+	var version sql.NullInt64
+	var given sql.NullString
+	var right bool
+	var at int64
 	for rows.Next() {
-		var version sql.NullInt64
-		var given sql.NullString
-		var right bool
-		var at int64
 		if err := rows.Scan(&id, &version, &given, &right, &at); err != nil {
 			return nil, err
 		}

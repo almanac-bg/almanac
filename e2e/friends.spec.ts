@@ -126,10 +126,20 @@ test("friends on the day: who has played it, and how each went", async ({ browse
   const row = friends.locator(".rank-row").filter({ hasText: ana });
   await expect(row.locator(".avatar")).toHaveCount(1);
   await expect(row.locator(".seal")).toHaveCount(0);
-  // All България a tap away, on the same card, the two of them on it.
-  await friends.getByRole("tab", { name: "Всички" }).click();
-  await expect(friends.locator(".rank-row").filter({ hasText: ana })).toHaveCount(1);
+  // All България shows the best twenty and Bo himself. On a shared test day twenty other
+  // players may already have Ana's score or better (equal scores share a place, not a row).
+  const score = await readText(row.locator(".rank-n"));
+  const all = friends.getByRole("tab", { name: "Всички" });
+  await all.click();
+  await expect(all).toHaveAttribute("aria-selected", "true");
   await expect(friends.locator(".rank-row.me")).toHaveCount(1);
+  if (await row.count()) {
+    await expect(row.locator(".rank-n")).toHaveText(score);
+  } else {
+    const top = (await friends.locator(".rank-row .rank-n").allTextContents()).slice(0, 20);
+    expect(top).toHaveLength(20);
+    expect(Math.min(...top.map(Number))).toBeGreaterThanOrEqual(Number(score));
+  }
 
   // His questions gone over: under how Bulgaria did with each, how his friend did, as she played it: her face, her
   // sign and her name, in ink where she got it right; a „близо“ isn't right.

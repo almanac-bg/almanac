@@ -302,6 +302,28 @@ func TestStatisticsChangedQuestion(t *testing.T) {
 	}
 }
 
+// An easy question revised after its issue and made harder is still an easy one in that issue's statistics.
+func TestStatisticsKeepsTheVersionPlayed(t *testing.T) {
+	w := setup(t)
+	w.reload(w.b)
+	u := w.user()
+	run := w.issue(u, 1)
+	w.tomorrow(10)
+	before := w.statistics(u, "")
+	first := w.picks(run)[0]
+	w.reload(editedSample(t, func(id string, q map[string]any) {
+		if id == first.ID {
+			today := time.Now().In(Bulgaria).Format(time.DateOnly)
+			slices.Reverse(q["wrong"].([]any))
+			q["difficulty"], q["updated"], q["changed"] = "hard", today, today
+			q["sources"], q["checked"], q["checkedBy"] = []string{"https://example.org/"}, today, "test"
+		}
+	}))
+	if got := w.statistics(u, "").Levels; !reflect.DeepEqual(got, before.Levels) {
+		t.Fatalf("the difficulty of a past answer changed: %+v, was %+v", got, before.Levels)
+	}
+}
+
 // A real zero is still a comparison. The middle of an even number of times lies between the two middle ones.
 func TestStatisticsZeroAndTypical(t *testing.T) {
 	w := setup(t)

@@ -207,3 +207,72 @@ test("an answer to a duel past its time says so, with the way to Приятел�
   await expect(page).toHaveURL(/\/friends$/);
   await expect(page.getByRole("heading", { name: "Приятели", level: 1 })).toBeVisible();
 });
+
+test("a failed request on Продължи never trades a chapter in progress for ten new questions", async ({ page }) => {
+  const [first, second] = ["choice", "truefalse"].map((kind) => kinds().find(({ name }) => name === kind)?.q);
+  if (!first || !second) throw new Error("the sample needs a choice and a statement");
+  await page.goto("/");
+  await dealt(page, "history", [first.id, second.id]);
+  await page.goto("/play/history");
+  await startDay(page, "Продължи");
+  await answer(page);
+  await expect(page.locator(".up-next-go")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".start-screen")).toContainText("Следва въпрос 2 от 2.");
+  let starts = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/chapter")) starts++;
+  });
+  await page.route("**/api/runs/*", (route) => route.abort("internetdisconnected"), { times: 1 });
+  await startDay(page, "Продължи");
+  await expect(page.locator(".failure, .question-head").first()).toBeVisible();
+  expect(starts).toBe(0);
+  await page.getByRole("button", { name: "Опитай пак" }).click();
+  await expect(page.locator(".question-head")).toContainText("2 от 2");
+});
+
+test("a chapter result survives a failed lookup on reload", async ({ page }) => {
+  await page.goto("/");
+  await dealt(page, "history", [kinds()[0].q.id]);
+  await page.goto("/play/history");
+  await startDay(page, "Продължи");
+  await answer(page);
+  await moveOn(page);
+  await expect(page.locator(".summary")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => history.state.result)).toBeTruthy();
+  await page.route("**/api/runs/*", (route) => route.abort("internetdisconnected"), { times: 1 });
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("Няма връзка");
+  await page.getByRole("button", { name: "Опитай пак" }).click();
+  await expect(page.locator(".summary")).toBeVisible();
+});
+
+test("the button and the returning network retry a failed step once", async ({ page }) => {
+  await page.goto("/");
+  await dealt(page, "history", [kinds()[0].q.id]);
+  await page.goto("/play/history");
+  let shows = 0;
+  await page.route("**/api/runs/*/show", (route) =>
+    ++shows <= 3 ? route.abort("internetdisconnected") : route.continue(),
+  );
+  await startDay(page, "Продължи");
+  await page.getByRole("button", { name: "Опитай пак" }).evaluate((el: HTMLButtonElement) => {
+    el.click();
+    window.dispatchEvent(new Event("online"));
+  });
+  await expect(page.locator("article.question h1.ask")).toBeVisible();
+  expect(shows).toBe(4);
+});
+
+test("the chapter in a reloaded tab belongs only to its player", async ({ page, context }) => {
+  await page.goto("/");
+  await dealt(page, "history", [kinds()[0].q.id]);
+  await page.goto("/play/history");
+  await expect(page.getByRole("button", { name: "Продължи", exact: true })).toBeVisible();
+  await context.clearCookies();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Започни", exact: true })).toBeVisible();
+  await page.request.post("/api/guest", { data: {} });
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Започни", exact: true })).toBeVisible();
+});

@@ -21,7 +21,7 @@ import (
 )
 
 type world struct {
-	t  *testing.T
+	t  testing.TB
 	g  *Game
 	db *store.DB
 	b  *bank.Bank
@@ -54,7 +54,7 @@ func (c *clock) set(t time.Time) {
 	c.t = t
 }
 
-func setup(t *testing.T) *world {
+func setup(t testing.TB) *world {
 	t.Helper()
 	db := storetest.Open(t)
 	// Its own bank, not banktest.Sample: these tests change questions (retire them, date them).
@@ -1190,7 +1190,7 @@ func TestCalibratePooled(t *testing.T) {
 func TestCrowds(t *testing.T) {
 	w := setupAfterSample(t)
 	ctx := t.Context()
-	// Fifteen players get the day's first question right and five wrong.
+	// Fifteen players get the day's first question right, one gives up and four get it wrong.
 	var first string
 	for i := range CrowdFrom {
 		p := w.user()
@@ -1198,6 +1198,8 @@ func TestCrowds(t *testing.T) {
 		first = w.picks(s.ID)[0].ID
 		if i < 15 {
 			w.play(p, s.ID, w.right)
+		} else if i == 15 {
+			w.play(p, s.ID, func(int64, int) json.RawMessage { return nil })
 		} else {
 			w.play(p, s.ID, w.wrong)
 		}
@@ -1208,6 +1210,13 @@ func TestCrowds(t *testing.T) {
 	c := w.crowd(first)
 	if c == nil || c.Answers != CrowdFrom || math.Abs(c.Right-0.75) > 1e-9 {
 		t.Fatalf("the first question's crowd: %+v", c)
+	}
+	picked := 0.0
+	for _, share := range c.Picks {
+		picked += share
+	}
+	if math.Abs(picked-0.95) > 1e-9 {
+		t.Fatalf("one player picked nothing: %v", c.Picks)
 	}
 	// The next player sees it with the answer; a question with fewer answers shows none.
 	p := w.user()

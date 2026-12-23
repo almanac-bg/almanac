@@ -144,7 +144,7 @@ func TestDaysAhead(t *testing.T) {
 // biggerSample is the sample bank with each question copied n times more (new ids, the text marked), each copy in
 // the next chapter round, so that every chapter has every kind; its splits made medium too: enough of every place of a
 // day for days ahead, whichever chapters a day gives them.
-func biggerSample(t *testing.T, n int) *bank.Bank {
+func biggerSample(t testing.TB, n int) *bank.Bank {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.CopyFS(dir, os.DirFS("../../bank/sample")); err != nil {

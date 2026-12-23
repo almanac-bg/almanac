@@ -223,8 +223,15 @@ func TestBackUpAndRestore(t *testing.T) {
 	}
 
 	restored := filepath.Join(w.dir, "restored.db")
+	// Another download cut short at the same name must neither block a retry nor be overwritten by it.
+	if err := os.WriteFile(restored+".partial", []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := Restore(t.Context(), w.store, r.Keys[0], restored, plain); err != nil {
 		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(restored + ".partial"); err != nil || string(got) != "old" {
+		t.Fatal("changed the other download", err)
 	}
 	if _, err := Restore(t.Context(), w.store, r.Keys[0], restored, plain); err == nil {
 		t.Fatal("restored over a file that's there")
@@ -245,6 +252,59 @@ func TestBackUpAndRestore(t *testing.T) {
 		if left, _ := filepath.Glob(filepath.Join(w.dir, pattern)); len(left) > 0 {
 			t.Fatalf("left behind %v", left)
 		}
+	}
+}
+
+// A download can take minutes. A file created at the destination in the meantime must survive the restore.
+func TestRestoreWhileTheDestinationAppears(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "restored.db")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := os.WriteFile(path, []byte("keep"), 0o600); err != nil {
+			t.Error(err)
+		}
+		z := gzip.NewWriter(w)
+		_, _ = z.Write([]byte("copy"))
+		_ = z.Close()
+	}))
+	defer srv.Close()
+	s := &Store{Endpoint: srv.URL, Bucket: "backups"}
+	_, err := Restore(t.Context(), s, "copy", path, plain)
+	if got, readErr := os.ReadFile(path); err == nil || readErr != nil || string(got) != "keep" {
+		t.Fatalf("restore: %v, destination: %q, %v", err, got, readErr)
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 1 {
+		t.Fatalf("partial copy left behind: %v %v", files, err)
+	}
+}
+
+// SQLite can replay the previous database's log even when only the log remains beside the chosen name.
+func TestRestoreWithOldLog(t *testing.T) {
+	w := newWorld(t)
+	r, err := w.backer(w.db.Read).Once(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(w.dir, "restored.db")
+	if _, err := w.db.Write.Exec("INSERT INTO users (name, tag, created_at, seen_at) VALUES ('Ти', 'ti', 1, 1)"); err != nil {
+		t.Fatal(err)
+	}
+	wal, err := os.ReadFile(filepath.Join(w.dir, "game.db-wal"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path+"-wal", wal, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Restore(t.Context(), w.store, r.Keys[0], path, plain); err == nil {
+		rows, err := Check(t.Context(), path)
+		t.Fatalf("restored beside an old log: %d users instead of one, %v", rows["users"], err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("wrote the database beside the log: %v", err)
+	}
+	if got, err := os.ReadFile(path + "-wal"); err != nil || !bytes.Equal(got, wal) {
+		t.Fatalf("changed the old log: %v", err)
 	}
 }
 

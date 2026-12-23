@@ -11,13 +11,15 @@ import (
 
 	"github.com/almanac-bg/almanac/internal/play"
 	"github.com/almanac-bg/almanac/internal/push"
+	"github.com/almanac-bg/almanac/internal/store"
 )
 
 // The day's reminder: once a day at most, to a player with notifications on who hasn't finished the day's questions,
 // at their own hour (RemindMinute): half an hour before they usually finish the day when nothing asks them to
 // (remindMinute: not the days they answered a reminder); one whose hour has passed (just
 // subscribed, the server back after a while) at once, until the night (quietFrom: pushes.go), never after. Each is
-// claimed in push_reminded and queued (pushes.go) in one transaction, unless the day is played by then, so a restart
+// claimed in push_reminded and queued (pushes.go) in one transaction, unless the day is played or its reminder
+// already went by mail by then (the player has just turned notifications on), so a restart
 // never sends two nor loses one; it's written as it's sent, and not sent if the player has played the day meanwhile.
 // The claim keeps how many of the player's devices it reached.
 //
@@ -99,9 +101,11 @@ func (s *Server) remind(ctx context.Context, at time.Time) int {
 		return 0 // a player found due late (just subscribed, the server back after a while) waits for tomorrow
 	}
 	rows, err := s.db.Read.QueryContext(ctx, `SELECT DISTINCT p.user_id FROM push_subs p WHERE `+wants(pushDay, "p.user_id")+`
+		AND `+activeDevice("?2")+`
 		AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.user_id = p.user_id AND r.kind = 'day' AND r.day = ?1
 			AND r.finished_at IS NOT NULL)
-		AND NOT EXISTS (SELECT 1 FROM push_reminded d WHERE d.user_id = p.user_id AND d.day = ?1)`, today)
+		AND NOT EXISTS (SELECT 1 FROM day_mails m WHERE m.user_id = p.user_id AND m.day = ?1)
+		AND NOT EXISTS (SELECT 1 FROM push_reminded d WHERE d.user_id = p.user_id AND d.day = ?1)`, today, store.Now())
 	if err != nil {
 		slog.Error("reminders", "err", err)
 		return 0
@@ -167,6 +171,7 @@ func (s *Server) remind(ctx context.Context, at time.Time) int {
 			stmt, err := tx.PrepareContext(ctx, `INSERT INTO push_reminded (user_id, day, at, last, delivered)
 				SELECT ?1, ?2, ?3, ?4, 0 WHERE NOT EXISTS (SELECT 1 FROM runs WHERE user_id = ?1 AND kind = 'day'
 					AND day = ?2 AND finished_at IS NOT NULL)
+				AND NOT EXISTS (SELECT 1 FROM day_mails WHERE user_id = ?1 AND day = ?2)
 				ON CONFLICT DO NOTHING`)
 			if err != nil {
 				return err
@@ -184,7 +189,7 @@ func (s *Server) remind(ctx context.Context, at time.Time) int {
 				if c.last {
 					m.Kind = "stop"
 				}
-				if _, err := q.add(ctx, notice{kind: pushDay, m: m, day: today, until: until}, c.user); err != nil {
+				if _, err := q.add(ctx, notice{kind: pushDay, Message: m, day: today, until: until}, c.user); err != nil {
 					return err
 				}
 				k++

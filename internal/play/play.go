@@ -213,9 +213,8 @@ func (g *Game) loadPlayed(tx *sql.Tx, userID, runID int64) (r *run, ended bool, 
 // is finished after it, at a player's pace, between its questions too.
 const DayGrace = 15 * time.Minute
 
-// dayLate is the most after its day that a run of the day's questions can still be answered: DayGrace, and the time of
-// a question shown just before it ends (dayOver).
-const dayLate = DayGrace + LongestLimit + LateGrace
+// dayLate includes the wait for the pictures of a question opened just before DayGrace ends (dayOver).
+const dayLate = DayGrace + PictureWait + LongestLimit + LateGrace
 
 // dayOver is whether a run of the day's questions can't be played on any more: its day ended DayGrace ago, and no
 // question shown before then is still in its time. It stays as it was left: unfinished, it counts for nothing (the
@@ -245,7 +244,8 @@ func (r *run) pastClose(closes, now time.Time) bool {
 // has to arrive in. A question shown before the close gets its full time: its answer is taken then (pastClose), and,
 // a day's, its time run out with nobody there counts as the screen's null would (settles).
 func (r *run) lastClose(closes time.Time) time.Time {
-	if shown := time.UnixMilli(r.shownAt.Int64); r.shownAt.Valid && shown.Before(closes) &&
+	// shown_at is the clock's start, up to PictureWait after Show opened the question (also in SettleDue).
+	if shown := time.UnixMilli(r.shownAt.Int64); r.shownAt.Valid && shown.Before(closes.Add(PictureWait)) &&
 		shown.Add(LongestLimit+LateGrace).After(closes) {
 		return shown.Add(LongestLimit + LateGrace)
 	}
@@ -447,19 +447,16 @@ func (g *Game) settle(tx *sql.Tx, r *run) (bool, error) {
 // settled by a look only before its week ends (duelCloses): past it nothing else is settled (dayOver, duelOver), and
 // a duel past its time is the sweep's, which ends it as it stood (SettleDue): nobody is told it was played.
 func (g *Game) settles(tx *sql.Tx, r *run) (bool, error) {
-	if r.finished {
+	if r.finished || !r.shownAt.Valid && !r.voidNow() {
 		return false, nil
 	}
 	closes, err := g.closes(tx, r)
-	if err != nil {
+	if err != nil || r.kind == "duel" && closes.IsZero() {
 		return false, err
 	}
 	open := closes.IsZero() || !r.pastClose(closes, g.Now())
 	if r.voidNow() {
 		return open, nil
-	}
-	if !r.shownAt.Valid {
-		return false, nil
 	}
 	d, ok := g.deal(tx, r.picks[r.at])
 	if !ok {
@@ -593,7 +590,18 @@ func (g *Game) Show(ctx context.Context, userID, runID int64) (State, error) {
 		}
 		ended = ended || settled
 		if !r.finished && !r.shownAt.Valid {
+			// A question settled above could run past the close. Its extra time is never the next one's.
+			closes, err := g.closes(tx, r)
+			if err != nil {
+				return err
+			}
 			start := g.Now()
+			if !closes.IsZero() && !start.Before(closes) {
+				if r.kind == "duel" {
+					return ErrDuelOver
+				}
+				return ErrDayOver
+			}
 			d, ok := g.deal(tx, r.picks[r.at])
 			if ok && bank.HasPictures(d.Question()) {
 				start = start.Add(PictureWait)

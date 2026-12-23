@@ -55,3 +55,36 @@ func TestNightRequestCalledOff(t *testing.T) {
 		t.Fatalf("told at 08:00 of a request called off: %d pushes", n)
 	}
 }
+
+// Neither another player's pending request nor one by a link makes a withdrawn one current again.
+func TestNightRequestCalledOffWhileAnotherWaits(t *testing.T) {
+	s, g, fake, subscribe := pushWorld(t)
+	a, aID := g.guest()
+	b, bID := g.guest()
+	c, _ := g.guest()
+	subscribe(b, "/device")
+	played(a)
+	played(c)
+	clock := time.Date(2030, 1, 7, 23, 0, 0, 0, bulgaria())
+	s.game.Now = func() time.Time { return clock }
+	for _, p := range []*player{a, c} {
+		if st, out := p.call("POST", "/api/friends/requests", map[string]any{"to": "@" + tagOf(b)}); st != 200 {
+			t.Fatal(st, out)
+		}
+	}
+	_, out := a.call("GET", "/api/friends", nil)
+	id := out["requests"].(map[string]any)["out"].([]any)[0].(map[string]any)["id"]
+	if st, out := a.call("DELETE", fmt.Sprintf("/api/friends/requests/%v", id), nil); st != 200 {
+		t.Fatal(st, out)
+	}
+	// A request by a link from the same sender, kept apart. Its push is capped (one a day from this sender).
+	if _, err := g.db.Write.Exec(`INSERT INTO friend_requests (from_id, to_id, at, via_issue) VALUES (?, ?, ?, 1)`,
+		aID, bID, clock.UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	clock = time.Date(2030, 1, 8, 8, 0, 0, 0, bulgaria())
+	s.sendQueued(t.Context())
+	if n := fake.count("/device"); n != 1 {
+		t.Fatalf("%d pushes, want only the other player's", n)
+	}
+}
