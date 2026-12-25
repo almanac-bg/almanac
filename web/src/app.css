@@ -1847,9 +1847,9 @@
     background: var(--bg);
   }
 
-  /* The head keeps the page's height itself as it gets smaller (run.ts, stays): the browser's own scroll anchoring
-     would move the page a second time, and WebKit's, on a page a little taller than the screen, back to its top. */
-  html:has(.question-top) {
+  /* The head keeps the page's height itself as it shrinks (run.ts, stays). Browser scroll anchoring
+     would move it a second time. Chromium still follows a focused choice if only html opts out. */
+  :is(html, body):has(.question-top) {
     overflow-anchor: none;
   }
 
@@ -7621,7 +7621,15 @@
     cursor: pointer;
   }
 
-  /* At twice the text on 320px, the bold „Костенурка“ needs 2px of the 8px gap on each side. */
+  /* At twice the text on 320px, „Костенурка“ in bold was just 1px short of wrapping on macOS and
+     broke on Linux. Use the sheet's 12px inset for the list, retaining its own 6px ring clearance. */
+  @media (max-width: 22.5rem) {
+    .tight .picker {
+      margin-inline: calc(-1 * var(--space-3));
+    }
+  }
+
+  /* Each name may use 2px of the 8px gap on either side. */
   .pick-name {
     max-width: calc(100% + 4px);
     text-align: center;

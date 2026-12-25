@@ -1165,7 +1165,6 @@ function settle(page: HTMLElement, head: Head, after: HTMLElement, answers: Chil
     ...head.node.querySelectorAll<HTMLElement>(".game-leave, .live-score, .sound-button, .count, .trail"),
   ];
   const headWas = headParts.map((el) => el.getBoundingClientRect());
-  const was = scrollY;
   const right = answers instanceof Element ? answers.querySelector("button.option.right") : null;
   // The player's own wrong answer stays in sight with the right one.
   const mine = answers instanceof Element ? answers.querySelector("button.option.wrong") : null;
@@ -1181,6 +1180,9 @@ function settle(page: HTMLElement, head: Head, after: HTMLElement, answers: Chil
     return b ? { top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) } : a;
   };
   show();
+  // Hiding the timer and shrinking the question can already have pulled the page back up.
+  // Read the scroll position in the same layout as the boxes used to place the answer.
+  const was = scrollY;
   // Beside the question: in the right page of a laptop's spread, past the sheet's edge.
   const sheet = page.querySelector(":scope > .q-leaf")?.getBoundingClientRect();
   const beside = !!sheet && after.getBoundingClientRect().left >= sheet.right;

@@ -70,11 +70,13 @@ test("the avatar choices have the same names on screen and aloud, even at twice 
   await expect(picker).toHaveCount(0);
   await open.click();
   await expect(picker.getByRole("button", { name: "Костенурка", pressed: true })).toBeVisible();
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     document.documentElement.style.fontSize = "200%";
+    await document.fonts.ready;
   });
   for (const width of [320, 900]) {
     await page.setViewportSize({ width, height: 640 });
+    await expect(page.locator("html.tight")).toHaveCount(width === 320 ? 1 : 0);
     const labels = await page.locator(".pick-name").evaluateAll((els) =>
       els.map((el) => ({
         name: el.textContent,

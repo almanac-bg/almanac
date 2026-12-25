@@ -369,6 +369,30 @@ test.describe("on its side", () => {
     expect(lines).toEqual({ words: 2, beside: true });
     await expect.poll(() => factSeen(page), { message: "the fact's first line is in sight" }).toBe(true);
   });
+
+  test("a focused choice stays clear of the head as the clock goes and the answers move up", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    await dealt(page, "music", ["mus-964"]);
+    await page.route(/\/api\/runs\/\d+\/answer/, async (route) => {
+      const response = await route.fetch();
+      const result = await response.json();
+      result.reveal.crowd = { answers: 40, right: 0, picks: [1, 0, 0, 0], today: true };
+      await route.fulfill({ response, json: result });
+    });
+    await page.goto("/play/music");
+    await page.getByRole("button", { name: "Продължи", exact: true }).click();
+    await page.getByRole("button", { name: "Веднага" }).click();
+    const mine = page.locator(".choices > .option", { hasText: "Моцарт" });
+    await expect(mine).toBeVisible();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await watch(page);
+    await mine.click();
+    await page.waitForFunction(() => (window as unknown as { seen: Seen }).seen.done);
+    await inSight(page);
+    const head = await page.locator(".question-top").evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(await mine.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(head);
+  });
 });
 
 /** A question on a phone on its side: the header and the bar of places step aside, as upright; the head is small,

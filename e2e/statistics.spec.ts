@@ -313,6 +313,9 @@ test("enlarged statistics still fit their cards without leaving a full stop on a
   });
   for (const width of [320, 900, 1200, 1366]) {
     await page.setViewportSize({ width, height: 800 });
+    // The font can be ready before prefs.measure has seen the new rem. Wait for the matching layout
+    // in both directions. The phone already has zero stacks before that first resize.
+    await expect(page.locator("html.tight")).toHaveCount(width === 320 ? 1 : 0);
     await expect(page.locator(".stat-stack")).toHaveCount(width < 900 ? 0 : width < 1200 ? 2 : 3);
     const broken = await titles.evaluateAll((els) =>
       els
