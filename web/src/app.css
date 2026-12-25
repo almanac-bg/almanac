@@ -8154,7 +8154,7 @@
   }
 
   .entry.met :is(.entry-q, .entry-word, .entry-fact) {
-    color: var(--ink-2);
+    color: var(--grey);
   }
 
   .entry.met .entry-word {
