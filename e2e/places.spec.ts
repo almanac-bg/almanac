@@ -1,4 +1,4 @@
-import { playRun, startDay } from "./play.ts";
+import { givenUp, playRun, startDay } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 /** Where each of the three places' links sits and how wide it is, in the bar on a big screen or at the foot on a
@@ -120,13 +120,18 @@ for (const [name, size, bar] of [
 ] as const) {
   test(`the places stay put as the player moves between them, on ${name}`, async ({ page }) => {
     await page.setViewportSize(size);
+    // The day played can be the only page long enough for a scrollbar beside the places.
+    await page.request.post("/api/guest", { data: {} });
+    const run = await (await page.request.post("/api/day", { data: {} })).json();
+    await givenUp(page, run.id);
     const seen: string[][] = [];
-    for (const path of ["/almanac", "/friends", "/almanac"]) {
+    for (const path of ["/almanac", "/friends", "/", "/almanac"]) {
       await page.goto(path);
+      if (path === "/") await expect(page.locator(".day-board")).toBeVisible();
       await expect(page.locator(`${bar} a[aria-current="page"]`)).toHaveCount(1);
+      await page.evaluate(() => document.fonts.ready);
       seen.push(await placeBoxes(page, bar));
     }
-    expect(seen[1]).toEqual(seen[0]);
-    expect(seen[2]).toEqual(seen[0]);
+    for (const boxes of seen.slice(1)) expect(boxes).toEqual(seen[0]);
   });
 }

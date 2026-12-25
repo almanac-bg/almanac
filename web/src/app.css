@@ -411,6 +411,12 @@
 
   /* ---- The frame: the bar, the places ---- */
 
+  /* A long leaderboard can be the only page with a scrollbar. Keep the frame still when changing
+     lists and when moving between Днес, Алманах and Приятели on systems with classic scrollbars. */
+  html:not(.playing) {
+    scrollbar-gutter: stable;
+  }
+
   #app {
     padding-bottom: calc(var(--space-7) + 5.5rem + env(safe-area-inset-bottom));
   }
@@ -8750,11 +8756,6 @@
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: var(--space-5);
-  }
-
-  /* The longer of the two leaderboards can be the only reason the window needs a scrollbar. */
-  html:has(.day-board) {
-    scrollbar-gutter: stable;
   }
 
   /* The score: the cover's heavy numeral on the sheet of the issue's first chapter, the tiles under it, then how many
