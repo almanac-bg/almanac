@@ -411,6 +411,12 @@
 
   /* ---- The frame: the bar, the places ---- */
 
+  /* A long leaderboard can be the only page with a scrollbar. Keep the frame still when changing
+     lists and when moving between Днес, Алманах and Приятели on systems with classic scrollbars. */
+  html:not(.playing) {
+    scrollbar-gutter: stable;
+  }
+
   #app {
     padding-bottom: calc(var(--space-7) + 5.5rem + env(safe-area-inset-bottom));
   }
@@ -425,6 +431,7 @@
   }
 
   .frame {
+    container: frame / inline-size;
     max-width: calc(var(--page) + 2 * var(--gutter));
     margin: 0 auto;
     padding: env(safe-area-inset-top) max(var(--gutter), env(safe-area-inset-right)) 0
@@ -475,6 +482,7 @@
 
   .game-tools {
     display: flex;
+    flex: none;
     align-items: center;
   }
 
@@ -529,7 +537,9 @@
     display: none;
   }
 
-  @media (min-width: 68rem) {
+  /* The three places and the help label take about 20rem together. Leave room for the mark, the
+     icons and a count on Приятели too. At large text the help icon already carries its label. */
+  @container frame (width >= max(1008px, 580px + 20rem)) {
     .game-tool.how {
       padding-inline: var(--space-3);
     }
@@ -550,7 +560,9 @@
 
   .bar-in {
     display: grid;
-    align-items: center;
+    flex: none;
+    place-items: center;
+    min-width: var(--tap);
     min-height: var(--tap);
     padding: 0 4px;
     color: var(--ink);
@@ -722,12 +734,13 @@
     }
 
     .places a {
+      --place-pad: 18px;
       position: relative;
       display: flex;
       align-items: center;
       gap: 8px;
       min-height: var(--tap);
-      padding: 0 18px;
+      padding: 0 var(--place-pad);
       border-radius: 14px;
       color: var(--ink-3);
       font: 800 1rem / 1 var(--font-sans);
@@ -743,8 +756,14 @@
       color: var(--ink);
     }
 
+    /* With no count, Приятели has room for a 7px dot 5px past its last letter even before the
+       news arrives. Reserve only what the padding doesn't already cover. */
+    .places a:last-child:not(:has(.place-count)) {
+      margin-right: max(0px, 12px - var(--place-pad));
+    }
+
     .places a.news::after {
-      right: 6px;
+      right: calc(var(--place-pad) - 12px);
       top: 12px;
       margin: 0;
     }
@@ -760,18 +779,51 @@
     #app {
       padding-bottom: var(--space-7);
     }
-  }
 
-  /* A phone on its side, narrower than a big screen: the places closer together, so that they fit beside the name. */
-  @media (orientation: landscape) and (max-height: 30rem) and (min-width: 35rem) and (max-width: 56.24rem) {
-    .bar .places {
-      gap: 2px;
-      margin-left: auto;
+    /* A phone on its side, or large type on a laptop. The names and icons use about 15rem.
+       Close the gaps before the mark or the buttons run out of room. */
+    @container frame (width < calc(510px + 15rem)) {
+      .bar .places {
+        gap: 2px;
+        margin-left: auto;
+      }
+
+      .places a {
+        --place-pad: 10px;
+        font-size: min(1rem, 3.5vw);
+      }
+
+      .places a > .i {
+        font-size: min(1.25em, 24px);
+      }
     }
 
-    .places a {
-      padding: 0 10px;
-      font-size: min(1rem, 3.5vw);
+    /* With icons capped, only the labels (11rem) still grow. Allow for 99+ and a mark at least
+       88px wide (12px tall), even when all four actions are present. */
+    @container frame (width < calc(460px + 11rem)) {
+      .bar {
+        gap: var(--space-1);
+      }
+
+      .brand {
+        min-width: 88px;
+      }
+
+      .places a {
+        --place-pad: var(--space-1);
+        gap: var(--space-1);
+      }
+
+      .places a > .i {
+        font-size: min(1em, 18px);
+      }
+    }
+
+    /* The narrowest landscape phones with enlarged text: keep all three names and the count. */
+    @container frame (width < calc(312px + 14rem)) {
+      .places a > .i {
+        display: none;
+      }
     }
   }
 
@@ -4156,6 +4208,7 @@
   .duel-card {
     position: relative;
     isolation: isolate;
+    container: duel / inline-size;
     display: grid;
     gap: 10px;
     width: 100%;
@@ -4327,41 +4380,42 @@
     border-radius: var(--r-2);
   }
 
-  /* The two sides of one width, whatever their names, and the middle of one width on every card („Твой ред“, „8:6“
-     over „Равенство“, „Изтече“): the faces in the same place card after card. */
+  /* The middle fits even 1000:1000, with the faces in the same place card after card. */
   .duel-card-sides {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 6rem minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 8rem minmax(0, 1fr);
     align-items: start;
     align-self: center;
     gap: var(--space-2);
   }
 
-  /* A big screen: the two closer, in the card's middle (a column's width apart they were strangers), each avatar
-     beside its name, facing the other's; the card a line shorter for it. */
+  /* A big screen: put the names beside the avatars only when the card itself is wide enough.
+     The score needs 8rem, leaving each player room for a face and the name. */
   @media (min-width: 56.25rem) {
-    .duel-card-sides {
-      justify-self: center;
-      align-items: center;
-      width: min(100%, 30rem);
-    }
+    @container duel (width >= 22rem) {
+      .duel-card-sides {
+        justify-self: center;
+        align-items: center;
+        width: min(100%, 30rem);
+      }
 
-    .duel-card-sides > .duel-card-side {
-      grid-template-columns: auto minmax(0, 1fr);
-      align-items: center;
-      justify-items: start;
-      gap: var(--space-2);
-      text-align: left;
-    }
+      .duel-card-sides > .duel-card-side {
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        justify-items: start;
+        gap: var(--space-2);
+        text-align: left;
+      }
 
-    .duel-card-sides > .duel-card-side:last-child {
-      grid-template-columns: minmax(0, 1fr) auto;
-      justify-items: end;
-      text-align: right;
-    }
+      .duel-card-sides > .duel-card-side:last-child {
+        grid-template-columns: minmax(0, 1fr) auto;
+        justify-items: end;
+        text-align: right;
+      }
 
-    .duel-card-sides > .duel-card-side:last-child > .avatar {
-      grid-area: 1 / 2;
+      .duel-card-sides > .duel-card-side:last-child > .avatar {
+        grid-area: 1 / 2;
+      }
     }
   }
 
@@ -8717,11 +8771,6 @@
     gap: var(--space-5);
   }
 
-  /* The longer of the two leaderboards can be the only reason the window needs a scrollbar. */
-  html:has(.day-board) {
-    scrollbar-gutter: stable;
-  }
-
   /* The score: the cover's heavy numeral on the sheet of the issue's first chapter, the tiles under it, then how many
      knew the tenth and how all of България did. One pulse as the last tile lands (feel.ts). */
   .score-leaf {
@@ -11348,31 +11397,33 @@
 
   /* A duel's card: the two under each other, how it stands between them, each a row (the avatar, the name beside
      it with the card's width for its words). */
-  .tight .duel-card-sides {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3);
-  }
+  @container duel (width < 16rem) {
+    .duel-card-sides {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3);
+    }
 
-  .tight .duel-card-side {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    justify-items: start;
-    gap: var(--space-3);
-    text-align: left;
-  }
+    .duel-card-side {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      justify-items: start;
+      gap: var(--space-3);
+      text-align: left;
+    }
 
-  .tight .duel-card-mid {
-    justify-self: start;
-    justify-items: start;
-    text-align: left;
-  }
+    .duel-card-mid {
+      justify-self: start;
+      justify-items: start;
+      text-align: left;
+    }
 
-  .tight .duel-card-note {
-    text-align: left;
-  }
+    .duel-card-note {
+      text-align: left;
+    }
 
-  .tight .duel-card-marks {
-    justify-content: start;
+    .duel-card-marks {
+      justify-content: start;
+    }
   }
 
   /* Today's issue out: its date over its words, which have the column's width. */

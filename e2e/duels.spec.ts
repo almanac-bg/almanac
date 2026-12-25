@@ -423,6 +423,63 @@ function playedDuels(from: number, n: number) {
   return Array.from({ length: n }, (_, i) => duel(from - i));
 }
 
+test("refreshing friends keeps the selected duel in place and focused when its data is unchanged", async ({ page }) => {
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.request.post("/api/guest", { data: {} });
+  const played = playedDuels(1, 1);
+  const friend = { id: 2, name: "Мечка 52", tag: "bear52", avatar: "bear", won: 5, lost: 5, drawn: 0 };
+  await page.route("**/api/friends", (r) => r.fulfill({ json: { friends: [friend], requests: { in: [], out: [] } } }));
+  await page.route("**/api/duels", (r) => r.fulfill({ json: { yours: [], theirs: [], played, playedAll: 1 } }));
+  await page.route("**/api/me/news", (r) => r.fulfill({ json: {} }));
+  await page.goto("/friends?duel=1");
+  const card = page.locator(".duel-card.landed");
+  const open = card.getByRole("button");
+  await expect(card).toHaveClass(/\blit\b/);
+  await page.evaluate(() => document.fonts.ready);
+  await open.focus();
+  await expect(open).toBeFocused();
+  const before = await card.boundingBox();
+  // The new name tells us the refresh has been applied. The duel itself is identical.
+  friend.name = "Мечка 53";
+  await page.clock.fastForward(15_000);
+  await expect(page.locator(".friend-name")).toContainText(friend.name);
+  await expect(open).toBeFocused();
+  expect(await card.boundingBox()).toEqual(before);
+});
+
+test("a perfect draw leaves room for both names even in a narrow column", async ({ page }) => {
+  await page.request.post("/api/guest", { data: {} });
+  const played = playedDuels(1, 1).map((duel) => ({
+    ...duel,
+    state: "draw",
+    you: { ...duel.you, points: 1000 },
+    opponent: { ...duel.opponent, name: "Бухал", points: 1000 },
+  }));
+  await page.route("**/api/duels", (r) => r.fulfill({ json: { yours: [], theirs: [], played, playedAll: 1 } }));
+  await page.goto("/friends");
+  const card = page.locator(".duel-card");
+  await expect(card.locator(".duel-card-score")).toHaveText("1000:1000");
+  for (const width of [320, 900, 1024, 1366]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const size of [100, 150, 200]) {
+      await page.evaluate(async (percent) => {
+        document.documentElement.style.fontSize = `${percent}%`;
+        await document.fonts.ready;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      }, size);
+      const fit = await card.evaluate((el) => {
+        const mid = el.querySelector(".duel-card-mid");
+        const names = Array.from(el.querySelectorAll(".duel-card-name"), (name) =>
+          Math.round(name.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(name).lineHeight)),
+        );
+        return { score: mid && mid.scrollWidth <= mid.clientWidth + 1, names };
+      });
+      expect(fit, `${width}px, ${size}%`).toEqual({ score: true, names: [1, 1] });
+    }
+  }
+});
+
 test("the friends and played duels lists have the same space below their headings", async ({ page }) => {
   await page.request.post("/api/guest", { data: {} });
   const friend = { id: 2, name: "Мечка 52", tag: "bear52", avatar: "bear", won: 5, lost: 5, drawn: 0 };
@@ -434,9 +491,36 @@ test("the friends and played duels lists have the same space below their heading
   const remove = page.getByRole("button", { name: "Премахни приятел", exact: true });
   await expect(remove).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  for (const width of [320, 390, 900, 1366]) {
+  const field = page.getByPlaceholder("@име или имейл");
+  await field.fill("@owl");
+  await field.blur();
+  for (const [width, percent, columns] of [
+    [320, 100, 1],
+    [390, 100, 1],
+    [900, 100, 2],
+    [900, 150, 1],
+    [1024, 150, 1],
+    [1200, 150, 2],
+    [1200, 200, 1],
+    [1366, 187.5, 2],
+    [1366, 200, 1],
+    [1366, 100, 2],
+  ] as const) {
     await page.setViewportSize({ width, height: 844 });
-    await expect(page.locator(".friends-side")).toHaveCount(width >= 900 ? 1 : 0);
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = `${size}%`;
+    }, percent);
+    await expect(page.locator(".friends-side")).toHaveCount(columns === 2 ? 1 : 0);
+    await expect(field).toHaveValue("@owl");
+    if (width >= 900) {
+      const [bar, content] = await page.locator(".bar, .friends-page").evaluateAll((els) =>
+        els.map((el) => {
+          const { left, right } = el.getBoundingClientRect();
+          return [left, right];
+        }),
+      );
+      expect(content, `${width}px, ${percent}%`).toEqual(bar);
+    }
     const lists = await page.locator(".friends h2, .duels-played h2").evaluateAll((titles) =>
       titles.map((title) => {
         const top = title.closest("section")?.querySelector("ol, ul")?.getBoundingClientRect().top ?? 0;
@@ -450,10 +534,11 @@ test("the friends and played duels lists have the same space below their heading
     );
     expect(lists.map((list) => Math.round(list.gap))).toEqual([12, 12]);
     expect(lists[0]?.font).toEqual(lists[1]?.font);
-    if (width >= 900) expect(lists[0]?.top).toBe(lists[1]?.top);
+    if (columns === 2) expect(lists[0]?.top, `${width}px, ${percent}%`).toBe(lists[1]?.top);
   }
   // With larger type the action sits on a second line. „Готово“ mustn't pull the list up.
   await page.setViewportSize({ width: 320, height: 568 });
+  await expect(page.locator(".friends-side")).toHaveCount(0);
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "125%";
   });
@@ -462,6 +547,14 @@ test("the friends and played duels lists have the same space below their heading
   expect(before?.height).toBeGreaterThanOrEqual(44);
   await remove.click();
   expect(await page.getByRole("button", { name: "Готово", exact: true }).boundingBox()).toEqual(before);
+  // Going from the narrowest layout back to a desktop window must use the new gutters.
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "150%";
+  });
+  await expect(page.locator("html")).toHaveClass(/\btighter\b/);
+  await page.setViewportSize({ width: 1024, height: 844 });
+  await expect(page.locator("html")).not.toHaveClass(/\btight\b/);
+  await expect(page.locator(".friends-side")).toHaveCount(0);
 });
 
 test("every duel played, beyond the ten listed, in a dialog a page at a time", async ({ page }) => {
