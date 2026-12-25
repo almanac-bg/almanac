@@ -9,6 +9,7 @@ import { news } from "../game/news.ts";
 import { shareWordsOut } from "../game/share.ts";
 import { type ApiError, api, errorText, lastOf, setIfNew } from "../lib/api.ts";
 import { type Child, h, lifetime, onCleanup, type Signal, signal, when } from "../lib/dom.ts";
+import { onResize } from "../lib/prefs.ts";
 import { go, title } from "../lib/router.ts";
 import { withWord } from "../lib/words.ts";
 import { checkNews, look, player, sawFriends, user } from "../state.ts";
@@ -101,15 +102,28 @@ export function friends(): Child {
   );
 }
 
-/** Whether the screen is a big one (app.css: a place is a spread from 56.25rem), as it changes. The two layouts are
- * two orders of the page's parts, not one moved about by CSS: what's read and tabbed through goes as it shows. */
+/** Keep the reading and tab order of the layout in sight, including when only the text size changes. */
 function bigScreen(): Signal<boolean> {
   const query = typeof matchMedia === "function" ? matchMedia("(min-width: 56.25rem)") : null;
-  const wide = signal(!!query?.matches);
-  if (!query) return wide;
-  const changed = () => wide.set(query.matches);
-  query.addEventListener("change", changed);
-  onCleanup(() => query.removeEventListener("change", changed));
+  const fits = () => {
+    if (!query?.matches) return false;
+    // The two pages share the spread with 40px at each edge and between them. The longer heading
+    // „Последните 10 завършени дуела“ needs 305px at the usual 16px. Below that, keep the same
+    // single column as on a phone, with the duels waiting to be played above the friends list.
+    const root = document.documentElement;
+    const style = getComputedStyle(root);
+    const gap = 40;
+    const page = Math.min(
+      root.getBoundingClientRect().width - 2 * gap,
+      Number.parseFloat(style.getPropertyValue("--page")),
+    );
+    return (page - gap) / 2 >= 305 * (Number.parseFloat(style.fontSize) / 16);
+  };
+  const wide = signal(fits());
+  const changed = () => wide.set(fits());
+  query?.addEventListener("change", changed);
+  onCleanup(() => query?.removeEventListener("change", changed));
+  onResize(changed);
   return wide;
 }
 
