@@ -11610,6 +11610,42 @@
     }
   }
 
+  /* The bottom bar used to cover „Темите в броя“ on a 320 × 568 phone. Give both buttons room
+     on the unopened issue, leaving a first visit (which has no bar) as it was. */
+  @media (orientation: portrait) and (max-height: 40rem) {
+    .today:not(.first):has(.issue-toc),
+    .today:not(.first):has(.issue-toc) .today-side {
+      gap: var(--space-3);
+    }
+
+    .today:not(.first) .issue:has(.issue-toc) {
+      --under: 20px;
+    }
+
+    .issue-leaf:not(.first):has(.issue-toc) {
+      --fold: 40px;
+      gap: 6px;
+      padding: 12px 16px 16px;
+    }
+
+    .issue-leaf:not(.first):has(.issue-toc) .issue-date {
+      margin-top: 0;
+    }
+
+    .issue-leaf:not(.first):has(.issue-toc) .issue-body {
+      gap: var(--space-3);
+    }
+
+    .issue-leaf:not(.first):has(.issue-toc) .issue-title {
+      font-size: calc(10px + 0.6875rem);
+    }
+
+    .tight .today:not(.first):has(.issue-toc) .contents-toggle {
+      padding-inline: var(--space-2);
+      font-size: calc(4px + 0.8125rem);
+    }
+  }
+
   /* An issue in progress has its clock, ten tiles, points and deadline too. Keep them all above
      „Продължи“, clear of the fold, with the book beside the month on the shorter dateline. */
   @media (max-width: 56.24rem) {

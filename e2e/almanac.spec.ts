@@ -49,6 +49,30 @@ test("the cover, folded corner and visible sheet edges follow the order of the t
   }
 });
 
+test("the topics button clears the navigation on a short phone, even on a national day", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.request.post("/api/guest", { data: {} });
+  await dayAs(page, (day) => {
+    day.day = "2026-09-28"; // The longest month and weekday, paired with a long national day.
+    day.national = "Рожденият ден на Левски";
+  });
+  await page.goto("/");
+  const contents = page.getByRole("button", { name: "Темите в броя" });
+  await expect(contents).toBeVisible();
+  for (const size of [100, 200]) {
+    await page.evaluate(async (percent) => {
+      document.documentElement.style.fontSize = `${percent}%`;
+      await document.fonts.ready;
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }, size);
+    const top = await page.locator(".places-foot").evaluate((el) => el.getBoundingClientRect().top);
+    expect(await contents.evaluate((el) => el.getBoundingClientRect().bottom), `${size}%`).toBeLessThanOrEqual(top);
+  }
+  await contents.click();
+  await expect(page.locator(".contents-list .contents-row")).toHaveCount(10);
+  await expect(contents).toHaveAttribute("aria-expanded", "true");
+});
+
 test("the cover's longest month and every chapter's name fit a narrow desktop at twice the text size", async ({
   page,
 }) => {
