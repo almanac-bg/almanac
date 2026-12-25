@@ -7621,7 +7621,15 @@
     cursor: pointer;
   }
 
-  /* At twice the text on 320px, the bold „Костенурка“ needs 2px of the 8px gap on each side. */
+  /* At twice the text on 320px, „Костенурка“ in bold was just 1px short of wrapping on macOS and
+     broke on Linux. Use the sheet's 12px inset for the list, retaining its own 6px ring clearance. */
+  @media (max-width: 22.5rem) {
+    .tight .picker {
+      margin-inline: calc(-1 * var(--space-3));
+    }
+  }
+
+  /* Each name may use 2px of the 8px gap on either side. */
   .pick-name {
     max-width: calc(100% + 4px);
     text-align: center;
