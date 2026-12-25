@@ -26,6 +26,7 @@ import {
   profileHref,
   record,
   sheet,
+  switchText,
   who,
 } from "../ui.ts";
 import { type Accepted, acceptedLine, type Duels, type DuelView, startDuel } from "./duel.ts";
@@ -332,7 +333,7 @@ function page(wide: () => boolean): Child {
                 h(
                   "button",
                   { class: "link muted tap", type: "button", onclick: () => editing.update((e) => !e) },
-                  () => (editing() ? "Готово" : "Премахни приятел"),
+                  switchText(editing, "Премахни приятел", "Готово"),
                 ),
               )
             : null;

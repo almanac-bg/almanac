@@ -17,6 +17,17 @@ export function own(name: string): string {
 export const readText = (l: Locator): Promise<string> =>
   l.evaluate((e) => (e.textContent ?? "").replaceAll("\u00ad", "").replace(/\s+/g, " ").trim());
 
+/** Where the group and each choice are under the pointer, after the browser has adjusted the scroll. */
+export const tabBoxes = (tabs: Locator) =>
+  tabs.evaluate(async (group) => {
+    await document.fonts.ready;
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return [group, ...group.children].map((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return [x, y, width, height];
+    });
+  });
+
 /** Answers the question showing: the first option; a true-or-not rightly (the one answer a test plays knowing it:
  * every day's ten has one, so a day played is never none right, whatever ten a fresh database drew and in whatever
  * order their options were dealt, and its result is the same kind of result on every run); a number on the game's

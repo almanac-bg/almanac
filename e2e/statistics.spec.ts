@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import { chapters, cutOrOverlapping, playRun, ranked, startDay } from "./play.ts";
+import { chapters, cutOrOverlapping, playRun, ranked, startDay, tabBoxes } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 /** A player's numbers after a year of games, as the server sends them (play.Statistics). */
@@ -329,6 +329,33 @@ test("enlarged statistics still fit their cards without leaving a full stop on a
         .map((el) => el.textContent),
     );
     expect(broken, String(width)).toEqual([]);
+    // At 200% a desktop column can be as narrow as the phone. „Вид“ used to leave its switch,
+    // and a label and percentage could take the whole row, leaving zero width for the bar.
+    const overflow = await page
+      .locator(".stat .segmented")
+      .evaluateAll((groups) =>
+        groups.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.getAttribute("aria-label")),
+      );
+    expect(overflow, String(width)).toEqual([]);
+    const bars = await page.locator(".named .stat-bar:visible").evaluateAll((all) => all.map((bar) => bar.clientWidth));
+    expect(bars.length).toBeGreaterThan(0);
+    expect(Math.min(...bars), String(width)).toBeGreaterThanOrEqual(60);
+  }
+});
+
+test("switching topics keeps the tabs in place when the sentence above loses a line", async ({ page }) => {
+  await withNumbers(page);
+  await page.goto("/stats");
+  const tabs = page.getByRole("tablist", { name: "Подреди темите" });
+  for (const width of [375, 900, 1200]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.locator(".stat-stack")).toHaveCount(width < 900 ? 0 : width < 1200 ? 2 : 3);
+    await tabs.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const before = await tabBoxes(tabs);
+    for (const name of ["Спрямо всички", "Верни отговори"]) {
+      await tabs.getByRole("tab", { name }).click();
+      expect(await tabBoxes(tabs), `${name}, ${width}px`).toEqual(before);
+    }
   }
 });
 

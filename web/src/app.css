@@ -4025,6 +4025,30 @@
     }
   }
 
+  /* The longer wording sets the size in either state, even when it wraps. */
+  .switch-text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .switch-text > span {
+    grid-area: 1 / 1;
+  }
+
+  .switch-text > [aria-hidden="true"] {
+    visibility: hidden;
+  }
+
+  /* A column or a sheet on a wide screen may be as narrow as a phone. Base wrapping on the
+     available space in the reader's text size, including inside the statistics cards. */
+  .day-board,
+  .share-sheet .sheet-panel,
+  .stat,
+  .stat-topic .sheet-panel {
+    container: controls / inline-size;
+  }
+
   /* Leaderboard tabs: equal widths, with the selected tab raised. */
   .segmented {
     display: inline-grid;
@@ -4065,6 +4089,16 @@
     font-weight: 900;
   }
 
+  /* Size each tab for its selected label even when inactive. Otherwise selecting the longer word
+     changes the width of every tab in the group. */
+  .segmented button::before {
+    content: attr(data-label);
+    display: block;
+    visibility: hidden;
+    height: 0;
+    font-weight: 900;
+  }
+
   /* A choice has 44px to tap, whatever it's drawn at. */
   .segmented button::after {
     content: "";
@@ -4081,6 +4115,19 @@
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: var(--space-5);
+  }
+
+  /* A single line of the section heading is 1.5rem. Let the action's hit area extend into the
+     gaps above and below it without making the friends list start lower than the duels. */
+  .friends .sect-note {
+    display: flex;
+    align-self: center;
+    margin-block: min(0px, (1.5rem - var(--tap)) / 2);
+  }
+
+  .friends .sect-note .link.tap {
+    min-height: var(--tap);
+    text-align: center;
   }
 
   @media (min-width: 56.25rem) {
@@ -7317,29 +7364,31 @@
     font-size: min(calc(14px + 1.125rem), 12.5vw);
   }
 
-  .tight .named .stat-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
+  @container controls (width < 17rem) {
+    .named .stat-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
 
-  .tight .named .stat-row > :is(.stat-row-name, .stat-few) {
-    grid-column: 1 / -1;
-  }
+    .named .stat-row > :is(.stat-row-name, .stat-few) {
+      grid-column: 1 / -1;
+    }
 
-  .tight .stat-records li {
-    display: grid;
-    gap: var(--space-1);
-  }
+    .stat-records li {
+      display: grid;
+      gap: var(--space-1);
+    }
 
-  .tight .stat-records li > span:last-child {
-    text-align: left;
-  }
+    .stat-records li > span:last-child {
+      text-align: left;
+    }
 
-  .tight .stat-rare .i-right {
-    display: none;
-  }
+    .stat-rare .i-right {
+      display: none;
+    }
 
-  .tight .stat-rare-fact {
-    padding-left: 0;
+    .stat-rare-fact {
+      padding-left: 0;
+    }
   }
 
   /* As a section is scrolled to, its bars grow from nothing. */
@@ -8668,6 +8717,11 @@
     gap: var(--space-5);
   }
 
+  /* The longer of the two leaderboards can be the only reason the window needs a scrollbar. */
+  html:has(.day-board) {
+    scrollbar-gutter: stable;
+  }
+
   /* The score: the cover's heavy numeral on the sheet of the issue's first chapter, the tiles under it, then how many
      knew the tenth and how all of България did. One pulse as the last tile lands (feel.ts). */
   .score-leaf {
@@ -9360,13 +9414,29 @@
     aspect-ratio: 1200 / 630;
   }
 
-  .share-story.share-wait {
-    aspect-ratio: 1080 / 1920;
+  /* The portrait takes the space left by the link's card and message. On a short screen the
+     preview stays at least 110px wide and the sheet can still scroll to its actions. */
+  .share-sheet .sheet-panel:has(.share-story) {
+    grid-template-rows: max-content max-content minmax(196px, 1fr);
+  }
+
+  .share-card-box:has(.share-story) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
   }
 
   .share-story {
-    justify-self: center;
-    max-width: clamp(110px, 50vh - 166px, 260px);
+    width: auto;
+    max-width: min(100%, 260px);
+    max-height: 100%;
+  }
+
+  /* The loading or retry message has the whole row, even when the image would be 110px wide. */
+  .share-story.share-wait {
+    width: 100%;
+    max-width: none;
+    aspect-ratio: auto;
+    box-shadow: none;
   }
 
   .share-sheet .segmented {
@@ -11448,17 +11518,19 @@
   }
 
   /* Choices in a switch go on to a second line rather than out of the screen. */
-  .tight .segmented {
-    display: flex;
-    flex-wrap: wrap;
-    border-radius: var(--r-1);
-  }
+  @container controls (width < 17rem) {
+    .segmented {
+      display: flex;
+      flex-wrap: wrap;
+      border-radius: var(--r-1);
+    }
 
-  /* Its choices' corners its own drawn 4px in (10 − 4). */
-  .tight .segmented button {
-    flex: 1 1 auto;
-    padding-inline: var(--space-3);
-    border-radius: 6px;
+    /* Its choices' corners its own drawn 4px in (10 − 4). */
+    .segmented button {
+      flex: 1 1 auto;
+      padding-inline: var(--space-3);
+      border-radius: 6px;
+    }
   }
 
   /* Профил's head: what's beside the name goes under it („Настройки“ a row of its own). */

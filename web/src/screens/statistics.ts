@@ -48,6 +48,7 @@ import {
   profileHref,
   segmented,
   sheet,
+  switchText,
   textWords,
 } from "../ui.ts";
 import { type CardKind, cardNames, shareStatistics } from "./statshare.ts";
@@ -736,7 +737,7 @@ function topics(s: Statistics): Child {
     {
       name: "Теми",
       tone: "history",
-      tell: () => (versus() ? edge : tell),
+      tell: compared.length > 1 ? switchText(versus, tell, edge) : tell,
       share: !!s.issues && opened(s) && shareButton(s, "rose"),
     },
     compared.length > 1 &&

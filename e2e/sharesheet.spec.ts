@@ -1,4 +1,4 @@
-import { daysPlayed, playRun, startDay } from "./play.ts";
+import { daysPlayed, playRun, startDay, tabBoxes } from "./play.ts";
 import { expect, test } from "./test.ts";
 
 // The day's card comes a moment after the sheet opens (drawn by the server, some 110 kB): what's under the finger by
@@ -40,5 +40,15 @@ test("the share sheet keeps its place as the day's card comes", async ({ page })
   const card = sheet.locator("img.share-card");
   await expect.poll(() => card.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1200);
   await expect(sheet.getByRole("button", { name: "Сподели картинката" })).toBeEnabled();
+  expect(await where()).toEqual(before);
+  const formats = sheet.getByRole("tablist", { name: "Формат" });
+  const link = await tabBoxes(formats);
+  await formats.getByRole("tab", { name: "Стори" }).click();
+  await expect.poll(() => card.evaluate((img: HTMLImageElement) => img.naturalHeight)).toBe(1920);
+  expect(await tabBoxes(formats)).toEqual(link);
+  const ratio = await card.evaluate((img) => img.clientWidth / img.clientHeight);
+  expect(ratio).toBeCloseTo(9 / 16, 2);
+  await formats.getByRole("tab", { name: "Връзка" }).click();
+  expect(await tabBoxes(formats)).toEqual(link);
   expect(await where()).toEqual(before);
 });
