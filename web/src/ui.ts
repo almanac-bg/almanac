@@ -47,8 +47,18 @@ export function verdict(kind: VerdictKind, words = verdictWords[kind], points = 
   );
 }
 
+/** Keep the room for both versions of a label or heading so changing it doesn't move a control. */
+export function switchText(on: () => boolean, first: Child, second: Child): Child {
+  return h(
+    "span",
+    { class: "switch-text" },
+    h("span", { "aria-hidden": on }, first),
+    h("span", { "aria-hidden": () => !on() }, second),
+  );
+}
+
 /** Tabs that switch what a screen shows. */
-export function segmented<T>(label: string, options: [T, Child][], now: () => T, choose: (v: T) => void): Child {
+export function segmented<T>(label: string, options: [T, string][], now: () => T, choose: (v: T) => void): Child {
   return h(
     "div",
     { class: "segmented", role: "tablist", "aria-label": label, onkeydown: tabKey },
@@ -58,6 +68,7 @@ export function segmented<T>(label: string, options: [T, Child][], now: () => T,
         {
           type: "button",
           role: "tab",
+          "data-label": text,
           tabindex: () => (now() === id ? 0 : -1),
           "aria-selected": () => now() === id,
           onclick: () => choose(id),

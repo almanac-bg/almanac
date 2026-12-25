@@ -43,7 +43,7 @@ import type { Board, Mark, Reviewed, Score, State } from "../game/types.ts";
 import { api, errorText, keepAnswer, lastOf, serverNow } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
 import { dayInBulgaria } from "../lib/day.ts";
-import { type Child, h, lifetime, onCleanup, type Signal, signal, slot, when } from "../lib/dom.ts";
+import { type Child, h, lifetime, listen, onCleanup, type Signal, signal, slot, when } from "../lib/dom.ts";
 import { handToken } from "../lib/embedded.ts";
 import { reportProblem } from "../lib/errors.ts";
 import { type RemindAsks, remindAnswered, remindAsks } from "../lib/keep.ts";
@@ -922,6 +922,29 @@ function dayBoard(t: Today, run: State, among: Signal<Among | null>, sharer: (()
   if (!t.run?.done) return null;
   const opens: Among = t.friends?.length || t.befriended ? "friends" : "all";
   const now = () => among() ?? opens;
+  // The board ends the page. A shorter list can pull the tabs away from the finger as the browser
+  // clamps the scroll position. Keep just the visible part of the page, giving it back as we scroll up.
+  const app = document.getElementById("app");
+  let held = 0;
+  let width = innerWidth;
+  const holdAt = (y: number) => {
+    held = Math.max(0, y);
+    if (app) app.style.minHeight = held ? `calc(100dvh + ${held}px)` : "";
+  };
+  listen(
+    window,
+    "scroll",
+    () => {
+      if (held && scrollY < held) holdAt(scrollY);
+    },
+    { passive: true },
+  );
+  // A phone's address bar can change the height during the very same scroll.
+  listen(window, "resize", () => {
+    if (innerWidth !== width) holdAt(0);
+    width = innerWidth;
+  });
+  onCleanup(() => holdAt(0));
   return h(
     "section",
     { class: "sect day-board" },
@@ -933,7 +956,13 @@ function dayBoard(t: Today, run: State, among: Signal<Among | null>, sharer: (()
         ["friends", "Приятели"],
       ],
       now,
-      (v) => among.set(v),
+      (v) => {
+        if (v === now()) return;
+        holdAt(scrollY);
+        among.set(v);
+        // A longer list needs no help. Leave its scrolling entirely to the browser.
+        if (held && document.documentElement.scrollHeight > innerHeight + Math.ceil(held)) holdAt(0);
+      },
     ),
     () => (now() === "all" ? everyone(t, run) : ofFriends(t, sharer)),
   );
@@ -1137,14 +1166,32 @@ function shareSheet(run: State, t: Today): void {
   }
   load(false);
   let asked = false;
-  function choose(vertical: boolean) {
-    story.set(vertical);
-    said.set("");
-    storyNote.set("");
-    if (vertical && !asked) {
-      asked = true;
-      load(true);
-    }
+  function formats(): Child {
+    // Fit the portrait into the sheet the link already needs. On rotation let it size itself anew.
+    const fit = (keep: boolean) => {
+      const panel = box.querySelector<HTMLElement>(".sheet-panel");
+      if (panel) panel.style.height = keep ? `${panel.getBoundingClientRect().height}px` : "";
+    };
+    listen(window, "resize", () => fit(false));
+    return segmented<boolean>(
+      "Формат",
+      [
+        [false, "Връзка"],
+        [true, "Стори"],
+      ],
+      story,
+      (vertical) => {
+        if (vertical === story.peek()) return;
+        fit(vertical);
+        story.set(vertical);
+        said.set("");
+        storyNote.set("");
+        if (vertical && !asked) {
+          asked = true;
+          load(true);
+        }
+      },
+    );
   }
   const send = async () => {
     said.set("");
@@ -1209,15 +1256,7 @@ function shareSheet(run: State, t: Today): void {
   }
   const canShare = typeof navigator.share === "function";
   const box = sheet({ class: "share-sheet", title: "Сподели резултата" }, () => [
-    segmented<boolean>(
-      "Формат",
-      [
-        [false, "Връзка"],
-        [true, "Стори"],
-      ],
-      story,
-      choose,
-    ),
+    formats(),
     () => {
       const vertical = story();
       const file = vertical ? portrait() : card();

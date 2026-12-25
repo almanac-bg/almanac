@@ -9,6 +9,7 @@ import {
   playRun,
   readText,
   startDay,
+  tabBoxes,
 } from "./play.ts";
 import { expect, type Locator, test } from "./test.ts";
 
@@ -416,6 +417,40 @@ test("a friend just accepted is on the day's board at once", async ({ browser })
   await expect(board.getByRole("tab", { name: "Приятели" })).toHaveAttribute("aria-selected", "true");
   await expect(board.locator(".rank-row").filter({ hasText: bo })).toHaveCount(1);
   await expect(board.locator(".rank-row")).toHaveCount(2);
+});
+
+test("the day board tabs stay under the pointer when the other list is shorter", async ({ page }) => {
+  await page.request.post("/api/guest", { data: {} });
+  const run = await (await page.request.post("/api/day", { data: {} })).json();
+  await givenUp(page, run.id);
+  const me = { name: "Бухал", points: 400, me: true };
+  const top = Array.from({ length: 20 }, (_, i) => ({ name: `Кит ${i + 1}`, points: 1000 - 10 * i }));
+  await dayAs(page, (day) => {
+    day.board = { ...(day.board as object), players: 21, top, mine: me, place: 21 };
+    day.friends = [me];
+  });
+  await page.goto("/");
+  const tabs = page.getByRole("tablist", { name: "Класация сред" });
+  const friends = tabs.getByRole("tab", { name: "Приятели", exact: true });
+  await expect(friends).toHaveAttribute("aria-selected", "true");
+  for (const width of [1366, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await tabs.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const short = await tabBoxes(tabs);
+    const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+    const initial = await height();
+    await tabs.getByRole("tab", { name: "Всички", exact: true }).click();
+    await expect(page.locator(".day-board .rank-row")).toHaveCount(21);
+    expect(await tabBoxes(tabs)).toEqual(short);
+    // On a phone, bring the tabs near the top. The short list would now end halfway up the screen.
+    await tabs.evaluate((el) => scrollBy({ top: el.getBoundingClientRect().top - 100, behavior: "instant" }));
+    const long = await tabBoxes(tabs);
+    await friends.click();
+    await expect(page.locator(".day-board .rank-row")).toHaveCount(1);
+    expect(await tabBoxes(tabs)).toEqual(long);
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    await expect.poll(height).toBe(initial);
+  }
 });
 
 // On the narrowest phone, at the usual text and at twice it, the day played: the day's board's rows hold their score

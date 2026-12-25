@@ -409,8 +409,7 @@ test("the way to play a duel never covers the time left or the reminder to finis
   }
 });
 
-test("every duel played, beyond the ten listed, in a dialog a page at a time", async ({ page }) => {
-  // The server's answers made here: 23 played, the ten latest listed, the rest a page of ten at a time.
+function playedDuels(from: number, n: number) {
   const duel = (id: number) => ({
     id,
     state: id % 2 ? "won" : "lost",
@@ -421,15 +420,60 @@ test("every duel played, beyond the ten listed, in a dialog a page at a time", a
     createdAt: Date.now(),
     endedAt: Date.now(),
   });
-  const ids = (from: number, n: number) => Array.from({ length: n }, (_, i) => duel(from - i));
+  return Array.from({ length: n }, (_, i) => duel(from - i));
+}
+
+test("the friends and played duels lists have the same space below their headings", async ({ page }) => {
+  await page.request.post("/api/guest", { data: {} });
+  const friend = { id: 2, name: "Мечка 52", tag: "bear52", avatar: "bear", won: 5, lost: 5, drawn: 0 };
+  await page.route("**/api/friends", (r) => r.fulfill({ json: { friends: [friend], requests: { in: [], out: [] } } }));
+  await page.route("**/api/duels", (r) =>
+    r.fulfill({ json: { yours: [], theirs: [], played: playedDuels(23, 10), playedAll: 23 } }),
+  );
+  await page.goto("/friends");
+  const remove = page.getByRole("button", { name: "Премахни приятел", exact: true });
+  await expect(remove).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 390, 900, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.locator(".friends-side")).toHaveCount(width >= 900 ? 1 : 0);
+    const lists = await page.locator(".friends h2, .duels-played h2").evaluateAll((titles) =>
+      titles.map((title) => {
+        const top = title.closest("section")?.querySelector("ol, ul")?.getBoundingClientRect().top ?? 0;
+        const { fontFamily, fontSize, fontWeight, lineHeight } = getComputedStyle(title);
+        return {
+          font: [fontFamily, fontSize, fontWeight, lineHeight],
+          top,
+          gap: top - title.getBoundingClientRect().bottom,
+        };
+      }),
+    );
+    expect(lists.map((list) => Math.round(list.gap))).toEqual([12, 12]);
+    expect(lists[0]?.font).toEqual(lists[1]?.font);
+    if (width >= 900) expect(lists[0]?.top).toBe(lists[1]?.top);
+  }
+  // With larger type the action sits on a second line. „Готово“ mustn't pull the list up.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "125%";
+  });
+  await expect(page.locator("html")).toHaveClass(/\btight\b/);
+  const before = await remove.boundingBox();
+  expect(before?.height).toBeGreaterThanOrEqual(44);
+  await remove.click();
+  expect(await page.getByRole("button", { name: "Готово", exact: true }).boundingBox()).toEqual(before);
+});
+
+test("every duel played, beyond the ten listed, in a dialog a page at a time", async ({ page }) => {
+  // The server's answers made here: 23 played, the ten latest listed, the rest a page of ten at a time.
   await page.goto("/");
   expect((await page.request.post("/api/guest", { data: {} })).ok()).toBe(true);
   await page.route("**/api/duels", (r) =>
-    r.fulfill({ json: { yours: [], theirs: [], played: ids(23, 10), playedAll: 23 } }),
+    r.fulfill({ json: { yours: [], theirs: [], played: playedDuels(23, 10), playedAll: 23 } }),
   );
   await page.route("**/api/duels/played?page=*", (r) => {
     const n = Number(new URL(r.request().url()).searchParams.get("page"));
-    return r.fulfill({ json: { duels: ids(23 - (n - 1) * 10, n === 3 ? 3 : 10), page: n, pages: 3 } });
+    return r.fulfill({ json: { duels: playedDuels(23 - (n - 1) * 10, n === 3 ? 3 : 10), page: n, pages: 3 } });
   });
   await page.goto("/friends");
   const played = page.locator(".duels-played");

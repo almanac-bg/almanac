@@ -151,6 +151,15 @@ test("without a share sheet, the day's text is copied", async ({ page }) => {
   await sheet.getByRole("tab", { name: "Стори" }).click();
   await expect(sheet.getByRole("status")).toHaveText("Сторито не се зареди.");
   await expect(sheet.getByRole("link", { name: "Свали сторито" })).toHaveCount(0);
+  // The message has room for whole words even when the portrait itself would be very narrow.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  await expect(page.locator("html")).toHaveClass(/\btight\b/);
+  const message = await sheet.getByRole("status").boundingBox();
+  const retry = await sheet.getByRole("button", { name: "Опитай пак" }).boundingBox();
+  expect(message && message.y + message.height).toBeLessThan(retry?.y ?? 0);
   await sheet.getByRole("button", { name: "Опитай пак" }).click();
   const download = sheet.getByRole("link", { name: "Свали сторито" });
   await expect(download).toHaveAttribute("download", /^almanah-\d+-story\.png$/);
