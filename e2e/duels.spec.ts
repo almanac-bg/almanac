@@ -423,6 +423,35 @@ function playedDuels(from: number, n: number) {
   return Array.from({ length: n }, (_, i) => duel(from - i));
 }
 
+test("a perfect draw leaves room for both names even in a narrow column", async ({ page }) => {
+  await page.request.post("/api/guest", { data: {} });
+  const played = playedDuels(1, 1).map((duel) => ({
+    ...duel,
+    state: "draw",
+    you: { ...duel.you, points: 1000 },
+    opponent: { ...duel.opponent, name: "Бухал", points: 1000 },
+  }));
+  await page.route("**/api/duels", (r) => r.fulfill({ json: { yours: [], theirs: [], played, playedAll: 1 } }));
+  await page.goto("/friends");
+  const card = page.locator(".duel-card");
+  await expect(card.locator(".duel-card-score")).toHaveText("1000:1000");
+  for (const width of [320, 900, 1024, 1366]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const size of [100, 150, 200]) {
+      const fit = await card.evaluate(async (el, percent) => {
+        document.documentElement.style.fontSize = `${percent}%`;
+        await document.fonts.ready;
+        const mid = el.querySelector(".duel-card-mid");
+        const names = Array.from(el.querySelectorAll(".duel-card-name"), (name) =>
+          Math.round(name.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(name).lineHeight)),
+        );
+        return { score: mid && mid.scrollWidth <= mid.clientWidth + 1, names };
+      }, size);
+      expect(fit, `${width}px, ${size}%`).toEqual({ score: true, names: [1, 1] });
+    }
+  }
+});
+
 test("the friends and played duels lists have the same space below their headings", async ({ page }) => {
   await page.request.post("/api/guest", { data: {} });
   const friend = { id: 2, name: "Мечка 52", tag: "bear52", avatar: "bear", won: 5, lost: 5, drawn: 0 };

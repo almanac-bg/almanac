@@ -76,6 +76,42 @@ test("Днес come back to the first time is drawn at once from the day its pag
   await context.setOffline(false);
 });
 
+test("the wordmark and all the bar's buttons fit beside a full count at large text", async ({ page }) => {
+  await page.request.post("/api/guest", { data: {} });
+  await page.route(/\/api\/friends\/news$/, (r) => r.fulfill({ json: { waiting: 120 } }));
+  await page.goto("/almanac");
+  await expect(page.locator(".places .place-count")).toHaveText("99+");
+  for (const [width, height] of [
+    [568, 320],
+    [640, 400],
+    [900, 800],
+    [1088, 800],
+    [1366, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (const size of [100, 200]) {
+      const buttons = await page.evaluate(async (percent) => {
+        document.documentElement.style.fontSize = `${percent}%`;
+        await document.fonts.ready;
+        return Array.from(document.querySelectorAll(".bar a, .bar button"), (b) => {
+          const { left, right, width, height } = b.getBoundingClientRect();
+          return { left, right, width, height };
+        });
+      }, size);
+      const at = `${width}px, ${size}%`;
+      expect(buttons, at).toHaveLength(7);
+      // The wordmark is 732:100. At 88px wide its letters are 12px tall.
+      expect(buttons[0]?.width, at).toBeGreaterThanOrEqual(88);
+      for (const [i, button] of buttons.entries()) {
+        expect(Math.min(button.width, button.height), at).toBeGreaterThanOrEqual(44);
+        // The two tools touch. Firefox reports their common edge as 950.000015 and 950.
+        expect(button.left + 0.001, at).toBeGreaterThanOrEqual(buttons[i - 1]?.right ?? 0);
+        expect(button.right, at).toBeLessThanOrEqual(width);
+      }
+    }
+  }
+});
+
 // Moving between the places never moves the places: the one here is marked by its well and its ink, never by a
 // heavier weight, which made its name wider and nudged its neighbours (seen on a laptop, 21 Nov).
 for (const [name, size, bar] of [
