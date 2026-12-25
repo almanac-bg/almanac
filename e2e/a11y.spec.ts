@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { answer, moveOn, openGame, playRun, startDay } from "./play.ts";
+import { answer, moveOn, openGame, playedBefore, playRun, startDay } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 /** Text on a chapter's sheet (`.leaf`) in anything but the sheet's own ink: the page's greys (--ink-2, --ink-3,
@@ -55,6 +55,43 @@ for (const path of [
     }
   });
 }
+
+// Soft hyphens made the visible name of an animal differ from the button's accessible name.
+test("the avatar choices have the same names on screen and aloud, even at twice the text", async ({ page }) => {
+  await page.goto("/");
+  await playedBefore(page, 1);
+  await page.goto("/me");
+  const open = page.getByRole("button", { name: "Смени аватара" });
+  await open.click();
+  const picker = page.getByRole("dialog", { name: "Аватар" });
+  await expect(picker.locator(".pick-name")).toHaveCount(24);
+  // Use the longest name in its bolder, selected weight. Try the narrowest phone and the first desktop width.
+  await picker.getByRole("button", { name: "Костенурка" }).click();
+  await expect(picker).toHaveCount(0);
+  await open.click();
+  await expect(picker.getByRole("button", { name: "Костенурка", pressed: true })).toBeVisible();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  for (const width of [320, 900]) {
+    await page.setViewportSize({ width, height: 640 });
+    const labels = await page.locator(".pick-name").evaluateAll((els) =>
+      els.map((el) => ({
+        name: el.textContent,
+        fits:
+          el.clientHeight <= Number.parseFloat(getComputedStyle(el).lineHeight) + 1 &&
+          el.scrollWidth <= el.clientWidth + 1,
+      })),
+    );
+    expect(labels).toHaveLength(24);
+    expect(
+      labels.filter((l) => !l.fits),
+      String(width),
+    ).toEqual([]);
+  }
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+});
 
 // A run as a screen reader has it: each question takes the focus as it opens, and its answer's verdict is said once,
 // in plain words, in the run's one live region; the answer shown passes axe too.

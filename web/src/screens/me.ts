@@ -1,12 +1,9 @@
-// Профил: who you are in the game, in its budget's order: your avatar (a tap on it, its pencil on
-// it, opens the animals on a sheet: screens/avatar.ts), your name and tag, as
-// another's page has them; your seals, one list, a row a chapter with its rank, its progress to the next and its ink, the
-// most ink first, the book's whole ink beside „Печати“; Статистики (screens/statistics.ts), and Настройки, last. One column, on a big screen too. A guest
-// is asked to keep their game, and the way in for a profile from elsewhere is apart from it (the sign-in page:
-// screens/signin.ts, signInPage). Nobody on this device yet: that page instead. No lifetime totals but
-// the book's ink (ink, summed, earned only by the day's issue). No way to the page
-// as others see it (/players/<tag>, which opens this page for one's own tag): it is this one without what's one's own
-// (the avatar's pencil, Настройки).
+// Профил is one column, even on a large screen. The avatar, name and tag are followed by Статистики, in sight
+// before the ten seals. Each chapter shows its rank, progress and ink, most ink first. The only total is the
+// book's ink beside „Печати“, earned in the day's issues. Настройки comes last.
+// Guests can keep their game or sign in to a profile from elsewhere. Without a player, show signInPage instead.
+// Opening one's own /players/<tag> leads here. Only the owner sees the pencil on the avatar and the links to
+// Статистики and Настройки.
 
 import { api, lastOf, passing, setIfNew } from "../lib/api.ts";
 import { type Child, effect, h, signal, untracked, when } from "../lib/dom.ts";
@@ -68,28 +65,21 @@ export function me() {
             );
           });
         });
-        return [
-          h(
-            "div",
-            { class: "me-intro" },
-            said ? h("p", { class: "muted", role: "status" }, said) : null,
-            head(pickAvatar),
-            () => {
-              const err = failed() || ranksFailed();
-              return err ? failure(err, () => go("/me", true), null) : null;
-            },
-            // A guest keeps their game with an email, or signs in to a profile they have elsewhere: one line of ways
-            // (not loose ones before anything else). Either way in, Профил again, as the profile has it.
-            () => (user()?.email ? null : keepGame(redraw)),
-            () => seals(ranks(), data()),
-          ),
-          h(
-            "div",
-            { class: "me-side" },
-            sideRow("/stats", "i-stats", "Статистики", "Твоята роза на знанията, рекорди и сравнения"),
-            sideRow("/settings", "i-gear", "Настройки", "Име, известия, звук и имейл"),
-          ),
-        ];
+        return h(
+          "div",
+          { class: "me-intro" },
+          said ? h("p", { class: "muted", role: "status" }, said) : null,
+          head(pickAvatar),
+          () => {
+            const err = failed() || ranksFailed();
+            return err ? failure(err, () => go("/me", true), null) : null;
+          },
+          // A guest can keep the game by email or sign in to a profile from elsewhere. Either returns to Профил.
+          () => (user()?.email ? null : keepGame(redraw)),
+          sideRow("/stats", "i-stats", "Статистики", "Твоята роза на знанията, рекорди и сравнения"),
+          () => seals(ranks(), data()),
+          sideRow("/settings", "i-gear", "Настройки", "Име, известия, звук и имейл"),
+        );
       },
       // No player here (signed out on another page since): the way in.
       () => h("p", null, h("a", { class: "link", href: "/signin" }, "Вход")),

@@ -363,6 +363,52 @@ test("a duel left before its first question isn't one to play; one begun goes on
   expect(other).toEqual([]);
 });
 
+test("the way to play a duel never covers the time left or the reminder to finish it", async ({ page }) => {
+  await page.request.post("/api/guest", { data: {} });
+  const challenge = (id: number) => ({
+    id,
+    first: id === 1,
+    state: "yours",
+    opponent: { name: "Пъстър бухал със сребърни крила", tag: "owl" },
+    createdAt: Date.now(),
+    until: Date.now() + 1800000,
+  });
+  await page.route("**/api/duels", (r) =>
+    r.fulfill({ json: { yours: [1, 2, 3].map(challenge), theirs: [], played: [], playedAll: 0 } }),
+  );
+  await page.goto("/friends");
+  const rows = page.locator(".duels-open .duel-row");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Довърши своята игра");
+  await expect(rows.last()).toContainText("по-малко от час за първия");
+  for (const width of [320, 390, 568, 920]) {
+    await page.setViewportSize({ width, height: 640 });
+    for (const size of [100, 150, 200]) {
+      await page.evaluate(async (percent) => {
+        document.documentElement.style.fontSize = `${percent}%`;
+        await document.fonts.ready;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      }, size);
+      const covered = await rows.evaluateAll((items) =>
+        items.flatMap((row) => {
+          const button = row.querySelector(".duel-card-go")?.getBoundingClientRect();
+          if (!button) return ["missing action"];
+          return Array.from(row.querySelectorAll(".friend-day > *")).flatMap((line) => {
+            const text = document.createRange();
+            text.selectNodeContents(line);
+            return Array.from(text.getClientRects()).some(
+              (r) => r.right > button.left && r.left < button.right && r.bottom > button.top && r.top < button.bottom,
+            )
+              ? [line.textContent]
+              : [];
+          });
+        }),
+      );
+      expect(covered, `${width} px at ${size}%`).toEqual([]);
+    }
+  }
+});
+
 test("every duel played, beyond the ten listed, in a dialog a page at a time", async ({ page }) => {
   // The server's answers made here: 23 played, the ten latest listed, the rest a page of ten at a time.
   const duel = (id: number) => ({

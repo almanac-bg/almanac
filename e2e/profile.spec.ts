@@ -42,6 +42,11 @@ test("Профил: one list of seals, never chosen, none on the avatar; only an
   // tap, nothing ringed as worn, no way to choose; no single chapter's ladder over it.
   const rows = page.locator(".me-seals .seal-list .seal-row");
   await expect(rows).toHaveCount(10);
+  // Statistics can be reached without scrolling past all ten seals, even with the guest's sign-in links.
+  const statistics = page.getByRole("link", { name: /^Статистики/ });
+  await expect(statistics).toBeInViewport({ ratio: 1 });
+  await expect(statistics).toHaveAttribute("href", "/stats");
+  await expect(page.locator(".places-foot a")).toHaveCount(3);
   const history = rows.filter({ hasText: "История" });
   await expect(history.locator(".seal")).toHaveClass(/\bch-history\b/);
   await expect(history.locator(".seal-row-name")).toHaveText("История");

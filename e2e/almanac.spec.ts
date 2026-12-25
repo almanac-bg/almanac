@@ -26,6 +26,53 @@ test("the cover switches between small and full illustrations as the tiles resiz
   await expect(cover.locator(".pic-full:visible")).toHaveCount(10);
 });
 
+test("the cover, folded corner and visible sheet edges follow the order of the ten topics", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.locator(".issue-toc .glyph")).toHaveCount(10);
+  for (const width of [390, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    const { topics, sheets, corner } = await page.locator(".issue").evaluate((issue) => {
+      const colour = (el: Element) => getComputedStyle(el).getPropertyValue("--tv").trim();
+      const layers = [...issue.querySelectorAll(".issue-leaf, .stack-leaf")];
+      layers.sort((a, b) => a.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom);
+      const fold = issue.querySelector(".leaf-next");
+      return {
+        topics: [...issue.querySelectorAll(".issue-toc .glyph")].map(colour),
+        sheets: layers.map(colour),
+        corner: fold && colour(fold),
+      };
+    });
+    expect(new Set(topics).size).toBe(10);
+    expect(sheets).toEqual(topics);
+    expect(corner).toBe(topics[1]);
+  }
+});
+
+test("the topics button clears the navigation on a short phone, even on a national day", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.request.post("/api/guest", { data: {} });
+  await dayAs(page, (day) => {
+    day.day = "2026-09-28"; // The longest month and weekday, paired with a long national day.
+    day.national = "Рожденият ден на Левски";
+  });
+  await page.goto("/");
+  const contents = page.getByRole("button", { name: "Темите в броя" });
+  await expect(contents).toBeVisible();
+  for (const size of [100, 200]) {
+    await page.evaluate(async (percent) => {
+      document.documentElement.style.fontSize = `${percent}%`;
+      await document.fonts.ready;
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }, size);
+    const top = await page.locator(".places-foot").evaluate((el) => el.getBoundingClientRect().top);
+    expect(await contents.evaluate((el) => el.getBoundingClientRect().bottom), `${size}%`).toBeLessThanOrEqual(top);
+  }
+  await contents.click();
+  await expect(page.locator(".contents-list .contents-row")).toHaveCount(10);
+  await expect(contents).toHaveAttribute("aria-expanded", "true");
+});
+
 test("the cover's longest month and every chapter's name fit a narrow desktop at twice the text size", async ({
   page,
 }) => {
@@ -458,6 +505,16 @@ test("an entry's picture opens large, whole and credited, its headword the title
   await expect(sheet).toHaveCount(0);
   await thumb.click();
   await page.mouse.click(5, 5);
+  await expect(sheet).toHaveCount(0);
+  // Turn a short phone while reading at twice the text size. The picture used to shrink to zero.
+  await thumb.click();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  await expect(big).toBeInViewport({ ratio: 0.98 });
+  expect((await big.boundingBox())?.height ?? 0).toBeGreaterThan(100);
+  await sheet.getByRole("button", { name: "Затвори" }).click();
   await expect(sheet).toHaveCount(0);
 });
 

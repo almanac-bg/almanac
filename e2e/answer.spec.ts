@@ -250,6 +250,74 @@ test.describe("on its side", () => {
   // The spread follows the screen's shape, including on a short window with a mouse.
   test.use({ viewport: { width: 844, height: 390 } });
 
+  // The seeded choice has its right answer third. The fourth leaves both pictures in view after the answer.
+  for (const [outcome, pick] of [
+    ["right", 2],
+    ["wrong", 3],
+  ] as const) {
+    test(`large text on a short screen leaves four visible pictures and room for the result (${outcome})`, async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await dealt(page, "history", ["his-002"]);
+      await aPictureChoice(page);
+      await page.goto("/play/history");
+      await page.getByRole("button", { name: "Продължи", exact: true }).click();
+      await page.getByRole("button", { name: "Веднага" }).click();
+      const choices = page.locator(".pic-option-img");
+      await expect(choices).toHaveCount(4);
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+      for (const size of [
+        { width: 844, height: 390 },
+        { width: 568, height: 320 },
+      ]) {
+        await page.setViewportSize(size);
+        expect(await choices.evaluateAll((all) => all.every((im) => im.getBoundingClientRect().height >= 64))).toBe(
+          true,
+        );
+      }
+      // At 568 × 320 the result button extended 65px past the edge and the sentence between it and the
+      // verdict had a width of zero. Exercise both the pause and the longest label, „Към резултата“.
+      await choices.first().scrollIntoViewIfNeeded();
+      for (const choice of await choices.all()) await expect(choice).toBeInViewport({ ratio: 0.98 });
+      await page.locator(".pic-option").nth(pick).click();
+      const result = page.getByRole("button", { name: "Към резултата", exact: true });
+      await expect(result).toBeVisible();
+      await expect(page.locator(`.pic-option.mine.${outcome}`)).toBeVisible();
+      await page.getByRole("button", { name: "Пауза за четене" }).click();
+      const crowd = page.locator(".after .crowd-says");
+      await expect(crowd).toBeVisible();
+      // Let the verdict land, then check the whole button clears the fixed head, even after focus.
+      const head = await page.locator(".question-top").evaluate((el) => el.getBoundingClientRect().bottom);
+      expect(await result.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(head - 1);
+      // The percentage has its own white background, including on a right answer in solid ink.
+      const ink = await page.locator("body").evaluate((el) => getComputedStyle(el).color);
+      const shares = page.locator(".pic-option:visible .crowd-share");
+      await expect(shares).toHaveCount(outcome === "right" ? 1 : 2);
+      for (const share of await shares.all()) {
+        await expect(share).toHaveCSS("color", ink);
+        expect(await share.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+        const sign = await share
+          .locator("..")
+          .locator(".sign")
+          .evaluate((el) => el.getBoundingClientRect().bottom);
+        expect(await share.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(sign);
+      }
+      for (const width of [568, 844, 1024]) {
+        await page.setViewportSize({ width, height: 320 });
+        expect(
+          await crowd.evaluate((el) => el.getBoundingClientRect().width / parseFloat(getComputedStyle(el).fontSize)),
+        ).toBeGreaterThanOrEqual(6);
+        expect(await result.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+      await result.click();
+      await expect(page.locator(".summary")).toBeVisible();
+    });
+  }
+
   test("a phone on its side has the question and its answers in the screen's height, the right one in sight, and a choice of pictures in a row", async ({
     page,
   }) => {

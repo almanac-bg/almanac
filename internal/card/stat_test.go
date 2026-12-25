@@ -3,12 +3,35 @@ package card
 import (
 	"bytes"
 	"image"
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 )
+
+func TestStatContrast(t *testing.T) {
+	zoo, err := beasts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(name string, ground color.RGBA) {
+		var s sheet
+		s.onLight(ground)
+		if c := contrast(s.quiet, ground); c < 4.5 {
+			t.Errorf("%s: small print contrast %.2f", name, c)
+		}
+	}
+	for name, b := range zoo {
+		if contrast(ink, b.tone) >= 4.5 {
+			check(name, b.tone)
+		}
+	}
+	for name, ground := range vivid {
+		check(name, ground)
+	}
+}
 
 // statCards are cards of every kind, short words and long, few days and many.
 func statCards() map[string]Stat {
@@ -101,13 +124,8 @@ func TestDrawStat(t *testing.T) {
 
 // A name in letters the card's face doesn't have is left out, never drawn as boxes.
 func TestStatNames(t *testing.T) {
-	all, err := fonts()
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := &picture{fonts: all}
-	for name, want := range map[string]bool{"Мила": true, "Georgi 98": true, "名前": false, "Ελένη": false} {
-		if p.has(heavy, name) != want {
+	for name, want := range map[string]bool{"Мила": true, "Georgi 98": true, "ÀéíüŠćŘȘŁž ѝЇҐЎ": true, "": false, "名前": false, "Ελένη": false} {
+		if CanSign(name) != want {
 			t.Errorf("%s: %v", name, !want)
 		}
 	}

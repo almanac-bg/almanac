@@ -169,7 +169,7 @@ const rowName = (d: DuelView): Child =>
 function openRow(d: DuelView, n: number, play: boolean, top: boolean): Child {
   const name = d.opponent?.name ?? "";
   const left = leftWords(d.until ?? 0);
-  // Each part whole on its line, the line broken between them where it's narrow.
+  // The number and its unit stay together even where the reminder wraps.
   const day = d.first
     ? [h("span", null, "Довърши своята игра"), h("span", null, left)]
     : n > 1

@@ -52,6 +52,9 @@ func TestStatisticsAndTheirCards(t *testing.T) {
 		if status != 200 || head.Get("Content-Type") != "image/png" || head.Get("Cache-Control") != "private, no-store" {
 			t.Fatalf("%s: %d %v", query, status, head)
 		}
+		if head.Get("X-Almanac-Name") != "" {
+			t.Errorf("unexpected missing name for %s", query)
+		}
 		img, err := png.Decode(strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
@@ -63,6 +66,13 @@ func TestStatisticsAndTheirCards(t *testing.T) {
 		if img.Bounds().Dy() != want {
 			t.Errorf("%s is %v", query, img.Bounds())
 		}
+	}
+	// A letter allowed in a player name, but missing from the typeface. Still show the picture and explain why it is anonymous.
+	if status, _ := p.call("PATCH", "/api/me", map[string]any{"name": "Ĝarden"}); status != 200 {
+		t.Fatalf("name change: %d", status)
+	}
+	if status, head, _ := p.get("/api/me/statistics/card?kind=days&name=1", browserUA); status != 200 || head.Get("X-Almanac-Name") != "omitted" {
+		t.Errorf("card with a missing letter: %d %v", status, head)
 	}
 	for _, kind := range []string{"", "salary", "rose", "animal", "points", "rare"} {
 		if status, _, _ := p.get("/api/me/statistics/card?kind="+kind, browserUA); status != 404 {

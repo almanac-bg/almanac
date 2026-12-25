@@ -777,7 +777,7 @@
 
   @media (min-width: 56.25rem) {
     /* A place on a big screen is a spread: the page's whole width, on a 12-column grid, its pages side by side. */
-    #main:has(.spread) {
+    #main:has(.spread, .statistics) {
       max-width: calc(var(--page) + 2 * var(--gutter));
       padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
     }
@@ -922,12 +922,11 @@
 
   /* Only where a pointer hovers: on a touch screen hover sticks after the tap. */
   @media (hover: hover) and (pointer: fine) {
-    .btn:hover:not(:disabled) {
+    .btn:hover:not(.primary, :disabled) {
       background: var(--surface);
     }
 
     .btn.primary:hover:not(:disabled) {
-      background: var(--action);
       opacity: 0.9;
     }
 
@@ -2389,7 +2388,7 @@
     color: var(--ink);
   }
 
-  .option.right.mine .value {
+  .option.right.mine:not(.pic-option) .value {
     color: var(--bg);
   }
 
@@ -3076,11 +3075,17 @@
     display: none;
   }
 
-  /* The share that gave a picture, on its foot's corner: the tile keeps its height as the shares come. */
+  /* The sign takes 35px at the top. Leave the share its full line, padding and a gap below that sign. */
+  .pic-frame:has(.crowd-share) > .pic-option-img {
+    min-height: calc(54px + 1.1rem);
+  }
+
+  /* A picture's share has the corner to itself, unlike a value beside the words of a row. */
   .option.pic-option .crowd-share {
     position: absolute;
     right: 6px;
     bottom: 6px;
+    max-width: none;
     padding: var(--space-1) var(--space-2);
     border-radius: 8px;
     background: var(--surface);
@@ -4237,9 +4242,10 @@
     align-self: baseline;
   }
 
-  /* A row to play: how many and how long, each whole. */
+  /* The reminder to finish a game and the time left must wrap before „Играй“. The number
+     stays with its unit (leftWords). */
   .duel-row.s-yours > .friend-day > * {
-    white-space: nowrap;
+    text-wrap: balance;
   }
 
   .duel-row.s-yours > .friend-day > b {
@@ -5483,12 +5489,11 @@
     --size: 72px;
   }
 
-  /* ---- Профил: the avatar, the name and the tag; the seals; Настройки (the avatars on a
+  /* ---- Профил: the avatar, the name and the tag; Статистики; the seals; Настройки (the avatars on a
      sheet: screens/avatar.ts). A player's page is laid out the same (.screen.me): the head, how you stand with them,
      the seals ---- */
 
-  .me-intro,
-  .me-side {
+  .me-intro {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
@@ -5737,7 +5742,7 @@
     font-size: 1.125rem;
   }
 
-  /* Настройки, last: a row to its page. */
+  /* Статистики near the top and Настройки at the end of Профил. */
   .me-settings {
     display: flex;
     align-items: center;
@@ -6202,12 +6207,13 @@
     white-space: nowrap;
   }
 
-  /* A colour parted at a line's end goes a little past it. */
+  /* A highlight that wraps needs room for its end on both lines. */
   .tight .tell {
-    padding-right: 0.3em;
+    padding-right: 0.2em;
   }
 
   .tight .tell mark {
+    padding-inline: 0.2em;
     white-space: normal;
   }
 
@@ -6682,6 +6688,10 @@
   .stat-animal.night .tell mark {
     background: var(--t-general);
     color: var(--ink);
+  }
+
+  .stat-animal.night :focus-visible {
+    outline-color: #fff;
   }
 
   .stat-wear-said:empty {
@@ -7399,10 +7409,6 @@
   }
 
   @media (min-width: 56.25rem) {
-    #main:has(.statistics) {
-      max-width: calc(var(--page) + 2 * var(--gutter));
-    }
-
     main > .statistics {
       max-width: none;
     }
@@ -7483,9 +7489,21 @@
     }
 
     .stat-stack {
+      container: statistics / inline-size;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-5);
+    }
+
+    /* A wide page can still have narrow columns at large text sizes. Keep punctuation with the last word. */
+    @container statistics (width < 14rem) {
+      .tell {
+        padding-right: 0.3em;
+      }
+
+      .tell mark:not([class]) {
+        white-space: normal;
+      }
     }
 
     .stat,
@@ -7499,11 +7517,19 @@
       background: var(--surface);
     }
 
+    /* With or without a share button, keep the same baseline above the title. */
+    .stat > .stat-head {
+      min-height: var(--tap);
+      margin-block: -6px;
+    }
+
     .stat + .stat {
       border-top: 0;
     }
 
     .stat-animal {
+      /* The stack already separates the cards. On a phone this space belongs to the animal itself. */
+      margin-block: 0;
       padding-top: var(--space-5);
     }
 
@@ -7568,7 +7594,7 @@
      the one worn ringed in ink. */
   .picker {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(clamp(21%, 4.5rem, 45%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(clamp(21%, 4.75rem, 45%), 1fr));
     gap: var(--space-4) var(--space-2);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -7595,9 +7621,9 @@
     cursor: pointer;
   }
 
-  /* Its name under it, centred, on as many lines as it takes. */
+  /* At twice the text on 320px, the bold „Костенурка“ needs 2px of the 8px gap on each side. */
   .pick-name {
-    max-width: 100%;
+    max-width: calc(100% + 4px);
     text-align: center;
     overflow-wrap: break-word;
     hyphens: auto;
@@ -7607,14 +7633,14 @@
     --size: 64px;
   }
 
-  /* Six portraits across on a large screen. On a phone keep four, or fewer for large text. */
+  /* Up to six across on a large screen, four on a phone. Keep room for the name when text is enlarged. */
   @media (min-width: 56.25rem) {
     .avatar-sheet .sheet-panel {
       width: min(100%, 40rem);
     }
 
     .picker {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(max(15%, 4.75rem), 1fr));
       row-gap: var(--space-5);
     }
 
@@ -8201,7 +8227,7 @@
   .picture-large {
     display: block;
     justify-self: center;
-    width: min(100%, (100dvh - 10rem) * var(--ratio));
+    width: min(100%, max(180px, 100dvh - 10rem) * var(--ratio));
     height: auto;
     object-fit: contain;
   }
@@ -8213,7 +8239,7 @@
     }
 
     .picture-large {
-      width: min(100vw - 4 * var(--space-6), (100dvh - 14rem) * var(--ratio));
+      width: min(100vw - 4 * var(--space-6), max(180px, 100dvh - 14rem) * var(--ratio));
     }
   }
 
@@ -8694,7 +8720,7 @@
     vertical-align: -0.02em;
     border: 1.5px solid currentColor;
     border-radius: 0.25em;
-    background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+    background: linear-gradient(to bottom right, currentColor 50%, transparent 50%);
   }
 
   /* A faint wash of white and a faded outline keep hollow tiles quieter than right answers on the sheet. */
@@ -9177,11 +9203,16 @@
     height: 20px;
   }
 
-  /* A chapter game's ways on after its one action: quiet links in a line, wrapping where they must. */
-  .result-links {
+  /* Quiet links after a chapter game and in a guest's profile, wrapping where they must. */
+  .result-links,
+  .keep-links {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-5);
+  }
+
+  .keep-links {
+    gap: 0 var(--space-4);
   }
 
   /* How all of България did, on the day's board's България tab: eleven bars, 0 to 10, the player's in ink, the
@@ -9281,6 +9312,13 @@
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-1) var(--space-3);
+  }
+
+  /* The close button occupies the space around its label without making a sticky heading taller. */
+  .sheet-head > .link {
+    min-height: var(--tap);
+    margin-block: clamp(-8px, (1.45em - var(--tap)) / 2, 0px);
+    padding-inline: var(--space-1);
   }
 
   .tight .sheet-head > h2 {
@@ -10009,7 +10047,7 @@
     border: 0;
     border-radius: var(--radius-full);
     background: var(--surface-2);
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    box-shadow: inset 0 0 0 1px var(--ink-3);
     cursor: pointer;
   }
 
@@ -10034,7 +10072,7 @@
     width: 24px;
     height: 24px;
     border-radius: var(--radius-full);
-    background: var(--on-action);
+    background: var(--ink-3);
     box-shadow: 0 1px 3px rgb(22 19 43 / 0.3);
     transition: transform var(--motion-change);
   }
@@ -10045,6 +10083,7 @@
   }
 
   .switch[aria-checked="true"] .switch-knob {
+    background: var(--on-action);
     transform: translateX(22px);
   }
 
@@ -10204,7 +10243,10 @@
         line-height: 1.25;
       }
     }
+  }
 
+  /* At 64rem the answer is in the right column, even if the window is short. */
+  @media (max-width: 47.99rem), (orientation: landscape) and (max-height: 30rem) and (max-width: 63.99rem) {
     /* The answer comes under the answers, at the screen's foot, edge to edge (run.ts, settle, moves the page for it
        only as far as it must): the verdict, how everyone answered, the fact, and the way on. Nothing is over the
        answers: where the panel goes on past the screen's foot, the page scrolls to it. Where the page is made longer
@@ -10383,6 +10425,11 @@
   /* A phone on its side: the question and what answers it within the screen's height, as upright (above), with the
      head small from the start (run.ts, stays), the question smaller and a choice's answers two by two. */
   @media (orientation: landscape) and (max-height: 30rem) {
+    /* A game has no bottom bar. Reserving its 6rem would scroll the pause button under the stuck head. */
+    html.playing {
+      scroll-padding-bottom: env(safe-area-inset-bottom);
+    }
+
     .question-top {
       --small: 1;
     }
@@ -10417,7 +10464,23 @@
     }
 
     .playing .pic-option-img {
-      max-height: calc(100dvh - 15rem);
+      max-height: max(80px, 100dvh - 15rem);
+    }
+
+    /* Only the right picture and the player's remain. Measure the room for their captions before the
+       answer comes. A new measurement during the reveal can move the verdict after run.ts has placed it. */
+    .run-question .answering:has(.pic-options) {
+      container: pictures / inline-size;
+    }
+
+    @container pictures (width < 24rem) {
+      .pic-options {
+        --revealed-columns: 2;
+      }
+    }
+
+    .run-question.answered .pic-options {
+      grid-template-columns: repeat(var(--revealed-columns, 4), minmax(0, 1fr));
     }
 
     /* A quarter of the row leaves the name beside its letter and mark a short line: smaller, a name of two words
@@ -10457,10 +10520,22 @@
       padding-block: 4px;
     }
 
-    /* How everyone answered and „Напред“ on the verdict's row, so the fact under them has what's left of the
-       height. */
+    .run-question .after-foot {
+      position: static;
+    }
+
+    @media (max-width: 63.99rem) {
+      .run-question {
+        container: question / inline-size;
+      }
+    }
+  }
+
+  /* A phone on its side. Keep the verdict and the way on together if each has room for a word.
+     With larger text, the sentence about other players needs the whole line under them. */
+  @container question (width >= 15rem) {
     .run-question .after {
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr) fit-content(50%);
     }
 
     .run-question .after > * {
@@ -10472,16 +10547,9 @@
       grid-column: 1;
     }
 
-    .run-question .after > .crowd-says {
-      grid-row: 1;
-      grid-column: 2;
-      align-self: center;
-    }
-
     .run-question .after-foot {
-      position: static;
       grid-row: 1;
-      grid-column: 3;
+      grid-column: -2 / -1;
       align-self: center;
       margin: 0;
       padding: 0;
@@ -10490,7 +10558,7 @@
 
     .run-question .after .up-next-go {
       width: auto;
-      min-width: 8rem;
+      min-width: 0;
       box-shadow: none;
     }
 
@@ -10503,6 +10571,38 @@
     .run-question .after .filed .i {
       width: 18px;
       height: 18px;
+    }
+  }
+
+  @container question (15rem <= width < 24rem) {
+    .run-question .after .verdict-word {
+      font-size: 1.25rem;
+    }
+
+    .run-question .after-foot:has(.read-pause) {
+      grid-template-columns: auto 1fr;
+    }
+
+    .run-question .after .up-next-go {
+      min-width: min-content;
+      padding-inline: var(--space-2);
+      font-size: 1rem;
+    }
+  }
+
+  @container question (width >= 36rem) {
+    .run-question .after {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .run-question .after > .crowd-says {
+      grid-row: 1;
+      grid-column: 2;
+      align-self: center;
+    }
+
+    .run-question .after .up-next-go {
+      min-width: 8rem;
     }
   }
 
@@ -11132,12 +11232,23 @@
     --gutter: 16px;
   }
 
-  /* A player's row: the avatar over nothing but itself, the name across the row, their day under it all (a board's
-     under its place too) and a friend's way to a duel beside it; an open duel's as a friend's. */
+  /* On a narrow line let both the text and the action span the row below the name. */
   .tight :is(.friend, .duel-row) {
+    grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas:
-      "pic name name"
-      "day day act";
+      "pic name"
+      "day day"
+      "act act";
+    row-gap: var(--space-2);
+  }
+
+  .tight :is(.friend, .duel-row) > .btn.friend-act {
+    justify-self: stretch;
+  }
+
+  .tight .duel-row > .duel-row-left {
+    justify-self: start;
+    white-space: normal;
   }
 
   .tight .rank-row {
@@ -11565,6 +11676,42 @@
     }
   }
 
+  /* The bottom bar used to cover „Темите в броя“ on a 320 × 568 phone. Give both buttons room
+     on the unopened issue, leaving a first visit (which has no bar) as it was. */
+  @media (orientation: portrait) and (max-height: 40rem) {
+    .today:not(.first):has(.issue-toc),
+    .today:not(.first):has(.issue-toc) .today-side {
+      gap: var(--space-3);
+    }
+
+    .today:not(.first) .issue:has(.issue-toc) {
+      --under: 20px;
+    }
+
+    .issue-leaf:not(.first):has(.issue-toc) {
+      --fold: 40px;
+      gap: 6px;
+      padding: 12px 16px 16px;
+    }
+
+    .issue-leaf:not(.first):has(.issue-toc) .issue-date {
+      margin-top: 0;
+    }
+
+    .issue-leaf:not(.first):has(.issue-toc) .issue-body {
+      gap: var(--space-3);
+    }
+
+    .issue-leaf:not(.first):has(.issue-toc) .issue-title {
+      font-size: calc(10px + 0.6875rem);
+    }
+
+    .tight .today:not(.first):has(.issue-toc) .contents-toggle {
+      padding-inline: var(--space-2);
+      font-size: calc(4px + 0.8125rem);
+    }
+  }
+
   /* An issue in progress has its clock, ten tiles, points and deadline too. Keep them all above
      „Продължи“, clear of the fold, with the book beside the month on the shorter dateline. */
   @media (max-width: 56.24rem) {
@@ -11718,6 +11865,10 @@
   .petal-ring {
     fill: Canvas;
     stroke: CanvasText;
+  }
+
+  .petal:focus-visible .petal-ring {
+    stroke: Highlight;
   }
 
   .petal-all {

@@ -99,8 +99,15 @@ test("from Профил to Статистики: what's to come, then the first 
   await ranked(page);
   await page.goto("/stats");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Статистики");
-  await expect(page.getByRole("link", { name: "Към днешния брой" })).toBeVisible();
-  await page.getByRole("link", { name: "Към днешния брой" }).click();
+  const today = page.getByRole("link", { name: "Към днешния брой" });
+  await expect(today).toBeVisible();
+  if (await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)) {
+    const gold = await today.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await today.hover();
+    await expect(today).toHaveCSS("opacity", "0.9");
+    await expect(today).toHaveCSS("background-color", gold);
+  }
+  await today.click();
   await startDay(page);
   await playRun(page);
   await page.goto("/me");
@@ -238,6 +245,88 @@ test("months stay readable after a year, including a direct link to an earlier o
   await page.getByRole("button", { name: "От началото" }).click();
   await expect(picker).toHaveValue("");
   await expect(page).toHaveURL(/\/stats$/);
+});
+
+test("the first cards line up and every gap, including the animal's, is the same in two and three columns", async ({
+  page,
+}) => {
+  await withNumbers(page);
+  await page.goto("/stats");
+  await expect(page.locator(".stat-animal")).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, n] of [
+    [1024, 2],
+    [1440, 3],
+  ] as const) {
+    await page.setViewportSize({ width, height: 920 });
+    const stacks = page.locator(".stat-stack");
+    await expect(stacks).toHaveCount(n);
+    const edges = await page.locator(".bar, .stat-hero, .stat-deck").evaluateAll((boxes) =>
+      boxes.map((box) => {
+        const { left, right } = box.getBoundingClientRect();
+        return [left, right];
+      }),
+    );
+    expect(edges).toEqual([edges[0], edges[0], edges[0]]);
+    const offsets = await stacks.evaluateAll((columns) =>
+      columns.flatMap((column) => {
+        const gap = Number.parseFloat(getComputedStyle(column).rowGap);
+        let next = column.getBoundingClientRect().top;
+        return Array.from(column.children, (card) => {
+          const { top, bottom } = card.getBoundingClientRect();
+          const offset = top - next;
+          next = bottom + gap;
+          return offset;
+        });
+      }),
+    );
+    expect(offsets.filter((d) => Math.abs(d) > 1)).toEqual([]);
+    // The full-size share button in some headers shouldn't push the title down relative to its neighbours.
+    const titles = await page
+      .locator(".stat > .stat-head + .tell")
+      .evaluateAll((els) =>
+        els.map((el) => el.getBoundingClientRect().top - (el.parentElement?.getBoundingClientRect().top ?? 0)),
+      );
+    expect(titles.length).toBeGreaterThan(1);
+    expect(Math.max(...titles) - Math.min(...titles)).toBeLessThanOrEqual(1);
+  }
+});
+
+test("enlarged statistics still fit their cards without leaving a full stop on a line by itself", async ({ page }) => {
+  await withNumbers(page);
+  const data = numbers();
+  for (const chapter of data.chapters) {
+    const first = chapter.months[0];
+    if (first) Object.assign(first, { id: "2026-09", right: 19 });
+  }
+  const clues = data.kinds.find((k) => k.id === "clues");
+  if (clues) clues.right = 99;
+  await page.route(/\/statistics$/, (route) => route.fulfill({ json: data }));
+  await page.goto("/stats");
+  await page.getByRole("tab", { name: "Вид" }).click();
+  const titles = page.locator(".stat .tell:visible");
+  for (const phrase of ["септември 2026", "между 22 и 24", "„Подсказки“"])
+    await expect(titles.filter({ hasText: phrase })).toBeVisible();
+  await page.evaluate(async () => {
+    document.documentElement.style.fontSize = "200%";
+    await document.fonts.ready;
+  });
+  for (const width of [320, 900, 1200, 1366]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator(".stat-stack")).toHaveCount(width < 900 ? 0 : width < 1200 ? 2 : 3);
+    const broken = await titles.evaluateAll((els) =>
+      els
+        .filter((el) => {
+          if (el.scrollWidth > el.clientWidth + 2) return true;
+          if (el.lastChild?.textContent !== ".") return false;
+          const stop = document.createRange();
+          stop.selectNodeContents(el.lastChild);
+          return stop.getBoundingClientRect().left < el.getBoundingClientRect().left + 1;
+        })
+        .map((el) => el.textContent),
+    );
+    expect(broken, String(width)).toEqual([]);
+  }
 });
 
 test("opening a fact keeps its question under the pointer in two and three columns", async ({ page }) => {
@@ -498,8 +587,14 @@ test("a picture to share: chosen, seen, and saved; the name on it only when aske
   await expect(thumb).toBeVisible();
   expect(asked).toHaveLength(3);
   expect(asked.some((q) => q.includes("name"))).toBe(false);
+  // An unsupported letter should never leave the player expecting a signature on an anonymous picture.
+  await page.route(/statistics\/card\?.*name=1/, async (r) => {
+    const response = await r.fetch();
+    await r.fulfill({ response, headers: { ...response.headers(), "X-Almanac-Name": "omitted" } });
+  });
   await box.getByRole("switch", { name: "Име и аватар" }).click();
   await expect.poll(() => asked.at(-1)).toBe("?kind=days&period=&story=1&name=1");
+  await expect(box.getByText(/Не можем да изпишем цялото ти име/)).toBeVisible();
   // One it has no numbers for is said, with the way to ask again.
   await page.route(/statistics\/card\?kind=animal/, (r) => r.fulfill({ status: 503, json: {} }));
   await box.getByRole("button", { name: "Животно" }).click();
