@@ -477,7 +477,8 @@ test("the friends and played duels lists have the same space below their heading
     [1024, 150, 1],
     [1200, 150, 2],
     [1200, 200, 1],
-    [1366, 200, 2],
+    [1366, 187.5, 2],
+    [1366, 200, 1],
     [1366, 100, 2],
   ] as const) {
     await page.setViewportSize({ width, height: 844 });
@@ -486,6 +487,15 @@ test("the friends and played duels lists have the same space below their heading
     }, percent);
     await expect(page.locator(".friends-side")).toHaveCount(columns === 2 ? 1 : 0);
     await expect(field).toHaveValue("@owl");
+    if (width >= 900) {
+      const [bar, content] = await page.locator(".bar, .friends-page").evaluateAll((els) =>
+        els.map((el) => {
+          const { left, right } = el.getBoundingClientRect();
+          return [left, right];
+        }),
+      );
+      expect(content, `${width}px, ${percent}%`).toEqual(bar);
+    }
     const lists = await page.locator(".friends h2, .duels-played h2").evaluateAll((titles) =>
       titles.map((title) => {
         const top = title.closest("section")?.querySelector("ol, ul")?.getBoundingClientRect().top ?? 0;
@@ -499,7 +509,7 @@ test("the friends and played duels lists have the same space below their heading
     );
     expect(lists.map((list) => Math.round(list.gap))).toEqual([12, 12]);
     expect(lists[0]?.font).toEqual(lists[1]?.font);
-    if (columns === 2) expect(lists[0]?.top).toBe(lists[1]?.top);
+    if (columns === 2) expect(lists[0]?.top, `${width}px, ${percent}%`).toBe(lists[1]?.top);
   }
   // With larger type the action sits on a second line. „Готово“ mustn't pull the list up.
   await page.setViewportSize({ width: 320, height: 568 });

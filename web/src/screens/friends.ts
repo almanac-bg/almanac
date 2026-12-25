@@ -92,11 +92,11 @@ export function friends(): Child {
   // Opened: what has come here is seen, on every device, and the dot on Приятели goes.
   if (user.peek()) sawFriends();
   const wide = bigScreen();
-  // The place's name is the page's heading, for a screen reader: its sections are headed in sight. A big screen's
-  // spread is a player's: a new visitor's page has nothing for its left page.
+  // Keep the player's lists in the same frame as the bar even when enlarged text puts them in a
+  // single column. A new visitor has only the introduction.
   return h(
     "section",
-    { class: () => (wide() && user() ? "screen friends-page spread" : "screen friends-page") },
+    { class: () => (user() ? "screen friends-page spread" : "screen friends-page") },
     h("h1", { class: "sr" }, "Приятели"),
     page(wide),
   );
@@ -107,9 +107,9 @@ function bigScreen(): Signal<boolean> {
   const query = typeof matchMedia === "function" ? matchMedia("(min-width: 56.25rem)") : null;
   const fits = () => {
     if (!query?.matches) return false;
-    // The two pages share the spread with 40px at each edge and between them. The longer heading
-    // „Последните 10 завършени дуела“ needs 305px at the usual 16px. Below that, keep the same
-    // single column as on a phone, with the duels waiting to be played above the friends list.
+    // The spread has 40px at each edge and between the pages. Give each page at least 20rem:
+    // „Последните 10 завършени дуела“ takes a little over 19rem on some systems. Below that,
+    // keep the phone order, with the duels waiting to be played above the friends list.
     const root = document.documentElement;
     const style = getComputedStyle(root);
     const gap = 40;
@@ -117,7 +117,7 @@ function bigScreen(): Signal<boolean> {
       root.getBoundingClientRect().width - 2 * gap,
       Number.parseFloat(style.getPropertyValue("--page")),
     );
-    return (page - gap) / 2 >= 305 * (Number.parseFloat(style.fontSize) / 16);
+    return (page - gap) / 2 >= 20 * Number.parseFloat(style.fontSize);
   };
   const wide = signal(fits());
   const changed = () => wide.set(fits());
