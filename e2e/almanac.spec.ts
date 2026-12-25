@@ -26,6 +26,29 @@ test("the cover switches between small and full illustrations as the tiles resiz
   await expect(cover.locator(".pic-full:visible")).toHaveCount(10);
 });
 
+test("the cover, folded corner and visible sheet edges follow the order of the ten topics", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.locator(".issue-toc .glyph")).toHaveCount(10);
+  for (const width of [390, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    const { topics, sheets, corner } = await page.locator(".issue").evaluate((issue) => {
+      const colour = (el: Element) => getComputedStyle(el).getPropertyValue("--tv").trim();
+      const layers = [...issue.querySelectorAll(".issue-leaf, .stack-leaf")];
+      layers.sort((a, b) => a.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom);
+      const fold = issue.querySelector(".leaf-next");
+      return {
+        topics: [...issue.querySelectorAll(".issue-toc .glyph")].map(colour),
+        sheets: layers.map(colour),
+        corner: fold && colour(fold),
+      };
+    });
+    expect(new Set(topics).size).toBe(10);
+    expect(sheets).toEqual(topics);
+    expect(corner).toBe(topics[1]);
+  }
+});
+
 test("the cover's longest month and every chapter's name fit a narrow desktop at twice the text size", async ({
   page,
 }) => {

@@ -414,13 +414,16 @@ function issue(t: Today, marks: Mark[], shared: Shared | null, first: boolean, t
   return h(
     "div",
     { class: "issue day page-1" },
-    // The sheets under the top one, each its chapter's colour, a little narrower and lower than the one over it.
+    // Paint from the bottom up so the edge nearest the cover matches the sheet under its folded corner.
     h(
       "div",
       { class: "issue-stack", "aria-hidden": "true" },
       order
         .slice(1)
-        .map((id, i) => h("span", { class: `stack-leaf ch-${id}`, style: { "--i": String(order.length - 1 - i) } })),
+        .reverse()
+        .map((id, i, sheets) =>
+          h("span", { class: `stack-leaf ch-${id}`, style: { "--i": String(sheets.length - i) } }),
+        ),
     ),
     leaf(
       top,
