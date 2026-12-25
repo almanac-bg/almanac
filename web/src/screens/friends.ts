@@ -178,7 +178,9 @@ function page(wide: () => boolean): Child {
           ));
         if (life.aborted || request !== latest) return;
         if (first?.runId && first.state !== "yours" && !brought) brought = news(first.runId);
-        top.set(first);
+        // The game has already fetched this duel on its last answer. Replacing the same card on
+        // the next fetch loses focus and can undo the scroll to the result in WebKit.
+        setIfNew(top, first);
       }
       failed.set(null);
       // Drawn anew only when something changed: a look every quarter minute that found the same would otherwise

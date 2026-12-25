@@ -423,6 +423,31 @@ function playedDuels(from: number, n: number) {
   return Array.from({ length: n }, (_, i) => duel(from - i));
 }
 
+test("refreshing friends keeps the selected duel in place and focused when its data is unchanged", async ({ page }) => {
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.request.post("/api/guest", { data: {} });
+  const played = playedDuels(1, 1);
+  const friend = { id: 2, name: "Мечка 52", tag: "bear52", avatar: "bear", won: 5, lost: 5, drawn: 0 };
+  await page.route("**/api/friends", (r) => r.fulfill({ json: { friends: [friend], requests: { in: [], out: [] } } }));
+  await page.route("**/api/duels", (r) => r.fulfill({ json: { yours: [], theirs: [], played, playedAll: 1 } }));
+  await page.route("**/api/me/news", (r) => r.fulfill({ json: {} }));
+  await page.goto("/friends?duel=1");
+  const card = page.locator(".duel-card.landed");
+  const open = card.getByRole("button");
+  await expect(card).toHaveClass(/\blit\b/);
+  await page.evaluate(() => document.fonts.ready);
+  await open.focus();
+  await expect(open).toBeFocused();
+  const before = await card.boundingBox();
+  // The new name tells us the refresh has been applied. The duel itself is identical.
+  friend.name = "Мечка 53";
+  await page.clock.fastForward(15_000);
+  await expect(page.locator(".friend-name")).toContainText(friend.name);
+  await expect(open).toBeFocused();
+  expect(await card.boundingBox()).toEqual(before);
+});
+
 test("a perfect draw leaves room for both names even in a narrow column", async ({ page }) => {
   await page.request.post("/api/guest", { data: {} });
   const played = playedDuels(1, 1).map((duel) => ({
