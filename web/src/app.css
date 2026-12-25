@@ -2388,7 +2388,7 @@
     color: var(--ink);
   }
 
-  .option.right.mine .value {
+  .option.right.mine:not(.pic-option) .value {
     color: var(--bg);
   }
 
@@ -3075,11 +3075,17 @@
     display: none;
   }
 
-  /* The share that gave a picture, on its foot's corner: the tile keeps its height as the shares come. */
+  /* The sign takes 35px at the top. Leave the share its full line, padding and a gap below that sign. */
+  .pic-frame:has(.crowd-share) > .pic-option-img {
+    min-height: calc(54px + 1.1rem);
+  }
+
+  /* A picture's share has the corner to itself, unlike a value beside the words of a row. */
   .option.pic-option .crowd-share {
     position: absolute;
     right: 6px;
     bottom: 6px;
+    max-width: none;
     padding: var(--space-1) var(--space-2);
     border-radius: 8px;
     background: var(--surface);
@@ -10237,7 +10243,10 @@
         line-height: 1.25;
       }
     }
+  }
 
+  /* At 64rem the answer is in the right column, even if the window is short. */
+  @media (max-width: 47.99rem), (orientation: landscape) and (max-height: 30rem) and (max-width: 63.99rem) {
     /* The answer comes under the answers, at the screen's foot, edge to edge (run.ts, settle, moves the page for it
        only as far as it must): the verdict, how everyone answered, the fact, and the way on. Nothing is over the
        answers: where the panel goes on past the screen's foot, the page scrolls to it. Where the page is made longer
@@ -10416,6 +10425,11 @@
   /* A phone on its side: the question and what answers it within the screen's height, as upright (above), with the
      head small from the start (run.ts, stays), the question smaller and a choice's answers two by two. */
   @media (orientation: landscape) and (max-height: 30rem) {
+    /* A game has no bottom bar. Reserving its 6rem would scroll the pause button under the stuck head. */
+    html.playing {
+      scroll-padding-bottom: env(safe-area-inset-bottom);
+    }
+
     .question-top {
       --small: 1;
     }
@@ -10451,6 +10465,22 @@
 
     .playing .pic-option-img {
       max-height: max(80px, 100dvh - 15rem);
+    }
+
+    /* Only the right picture and the player's remain. Measure the room for their captions before the
+       answer comes. A new measurement during the reveal can move the verdict after run.ts has placed it. */
+    .run-question .answering:has(.pic-options) {
+      container: pictures / inline-size;
+    }
+
+    @container pictures (width < 24rem) {
+      .pic-options {
+        --revealed-columns: 2;
+      }
+    }
+
+    .run-question.answered .pic-options {
+      grid-template-columns: repeat(var(--revealed-columns, 4), minmax(0, 1fr));
     }
 
     /* A quarter of the row leaves the name beside its letter and mark a short line: smaller, a name of two words
@@ -10490,10 +10520,22 @@
       padding-block: 4px;
     }
 
-    /* How everyone answered and „Напред“ on the verdict's row, so the fact under them has what's left of the
-       height. */
+    .run-question .after-foot {
+      position: static;
+    }
+
+    @media (max-width: 63.99rem) {
+      .run-question {
+        container: question / inline-size;
+      }
+    }
+  }
+
+  /* A phone on its side. Keep the verdict and the way on together if each has room for a word.
+     With larger text, the sentence about other players needs the whole line under them. */
+  @container question (width >= 15rem) {
     .run-question .after {
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr) fit-content(50%);
     }
 
     .run-question .after > * {
@@ -10505,16 +10547,9 @@
       grid-column: 1;
     }
 
-    .run-question .after > .crowd-says {
-      grid-row: 1;
-      grid-column: 2;
-      align-self: center;
-    }
-
     .run-question .after-foot {
-      position: static;
       grid-row: 1;
-      grid-column: 3;
+      grid-column: -2 / -1;
       align-self: center;
       margin: 0;
       padding: 0;
@@ -10523,7 +10558,7 @@
 
     .run-question .after .up-next-go {
       width: auto;
-      min-width: 8rem;
+      min-width: 0;
       box-shadow: none;
     }
 
@@ -10536,6 +10571,38 @@
     .run-question .after .filed .i {
       width: 18px;
       height: 18px;
+    }
+  }
+
+  @container question (15rem <= width < 24rem) {
+    .run-question .after .verdict-word {
+      font-size: 1.25rem;
+    }
+
+    .run-question .after-foot:has(.read-pause) {
+      grid-template-columns: auto 1fr;
+    }
+
+    .run-question .after .up-next-go {
+      min-width: min-content;
+      padding-inline: var(--space-2);
+      font-size: 1rem;
+    }
+  }
+
+  @container question (width >= 36rem) {
+    .run-question .after {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .run-question .after > .crowd-says {
+      grid-row: 1;
+      grid-column: 2;
+      align-self: center;
+    }
+
+    .run-question .after .up-next-go {
+      min-width: 8rem;
     }
   }
 

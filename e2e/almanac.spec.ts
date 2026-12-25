@@ -506,6 +506,16 @@ test("an entry's picture opens large, whole and credited, its headword the title
   await thumb.click();
   await page.mouse.click(5, 5);
   await expect(sheet).toHaveCount(0);
+  // Turn a short phone while reading at twice the text size. The picture used to shrink to zero.
+  await thumb.click();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  await expect(big).toBeInViewport({ ratio: 0.98 });
+  expect((await big.boundingBox())?.height ?? 0).toBeGreaterThan(100);
+  await sheet.getByRole("button", { name: "Затвори" }).click();
+  await expect(sheet).toHaveCount(0);
 });
 
 test("on a big screen a chapter's entries are one column, the latest first, top to bottom", async ({ page }) => {
