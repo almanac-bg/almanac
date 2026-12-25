@@ -796,13 +796,17 @@
         gap: var(--space-1);
       }
 
+      .brand {
+        min-width: 88px;
+      }
+
       .places a {
         gap: var(--space-1);
         padding-inline: var(--space-1);
       }
 
       .places a > .i {
-        font-size: 18px;
+        font-size: min(1em, 18px);
       }
     }
 
