@@ -64,11 +64,15 @@ func (s *Server) statisticsCard(w http.ResponseWriter, r *http.Request) error {
 	}
 	c.Story = q.Get("story") == "1"
 	if q.Get("name") == "1" {
-		look, err := s.game.LookOf(r.Context(), u.ID)
-		if err != nil {
-			return err
+		if card.CanSign(u.Name) {
+			look, err := s.game.LookOf(r.Context(), u.ID)
+			if err != nil {
+				return err
+			}
+			c.Name, c.Avatar = u.Name, look.Avatar
+		} else {
+			w.Header().Set("X-Almanac-Name", "omitted")
 		}
-		c.Name, c.Avatar = u.Name, look.Avatar
 	}
 	b, err := s.cards.drawStat(r.Context(), c)
 	if err != nil {

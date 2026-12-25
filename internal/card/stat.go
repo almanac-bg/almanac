@@ -151,6 +151,9 @@ func (s *sheet) onDark(pill color.RGBA) {
 
 func (s *sheet) onLight(ground color.RGBA) {
 	s.text, s.quiet, s.pill, s.on = ink, mix(ink, ground, 0.78), ink, surf
+	if contrast(s.quiet, ground) < 4.5 {
+		s.quiet = ink
+	}
 	s.track, s.accent = mix(ink, ground, 0.16), ink
 }
 
@@ -177,7 +180,7 @@ func DrawStat(c Stat) ([]byte, error) {
 		if !ok {
 			return nil, fmt.Errorf("card: no animal %q", c.Animal)
 		}
-		// The owl's night is dark, the others' grounds are bright: the words follow the ground.
+		// The owl and wolf are on dark grounds. The words follow the ground.
 		if ground = b.tone; contrast(ink, ground) >= 4.5 {
 			s.onLight(ground)
 		} else {
@@ -241,7 +244,7 @@ func (s *sheet) foot(c Stat, y float64) {
 	if c.Kind == "rose" {
 		ask = "Ето какво знам. А ти?"
 	}
-	if name == "" || !s.has(heavy, name) {
+	if !CanSign(name) {
 		s.label(ask, heavy, 50, s.text, 72, y-8, 520, 0, -.6)
 	} else {
 		x := 72.0
@@ -258,11 +261,14 @@ func (s *sheet) foot(c Stat, y float64) {
 	s.label(Address, heavy, 48, s.text, s.w-72, y-8, 340, 1, -.8)
 }
 
-// has is whether a face has every letter of a text: a name in another alphabet is left out rather than drawn in boxes.
-func (p *picture) has(name, text string) bool {
-	face := p.face(name, 20)
-	for _, r := range text {
-		if _, ok := face.GlyphAdvance(r); !ok {
+// CanSign says whether the share card can show the requested name. A missing letter would appear as a box.
+func CanSign(name string) bool {
+	all, err := fonts()
+	if err != nil || strings.TrimSpace(name) == "" {
+		return false
+	}
+	for _, r := range name {
+		if i, err := all[heavy].GlyphIndex(nil, r); err != nil || i == 0 {
 			return false
 		}
 	}

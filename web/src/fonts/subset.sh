@@ -55,14 +55,15 @@ ls -l "$here"/*.woff2
 card="U+0020-007E,U+00A0,U+00B7,U+0400-045F,U+2013-2014,U+201C,U+201E"
 cards="$here/../../../internal/card/fonts"
 mkdir -p "$cards"
-# name source axes
+# Only the heavy face draws player names (account.scriptOf includes accented Latin and extended Cyrillic).
+# name source axes [additional ranges]
 cut() {
   curl -fsSL -o "$work/src.ttf" "https://raw.githubusercontent.com/google/fonts/$commit/$2"
   "$work/venv/bin/fonttools" varLib.instancer -q "$work/src.ttf" $3 -o "$work/cut.ttf"
-  "$work/venv/bin/pyftsubset" "$work/cut.ttf" --unicodes="$card" --layout-features=kern --no-hinting \
+  "$work/venv/bin/pyftsubset" "$work/cut.ttf" --unicodes="$card${4:+,$4}" --layout-features=kern --no-hinting \
     --desubroutinize --output-file="$cards/$1.ttf"
 }
 cut sofia-sans-800 "ofl/sofiasans/SofiaSans%5Bwght%5D.ttf" "wght=800"
-cut sofia-sans-900 "ofl/sofiasans/SofiaSans%5Bwght%5D.ttf" "wght=900"
+cut sofia-sans-900 "ofl/sofiasans/SofiaSans%5Bwght%5D.ttf" "wght=900" "U+00C0-024F,U+0460-04FF"
 cut sofia-sans-extra-condensed-900 "ofl/sofiasansextracondensed/SofiaSansExtraCondensed%5Bwght%5D.ttf" "wght=900"
 ls -l "$cards"/*.ttf

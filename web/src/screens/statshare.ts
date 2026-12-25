@@ -20,21 +20,28 @@ export const cardNames: Record<CardKind, string> = {
 const cardPath = (kind: CardKind, period: string, story: boolean, named: boolean) =>
   `/api/me/statistics/card?${new URLSearchParams({ kind, period, ...(story && { story: "1" }), ...(named && { name: "1" }) })}`;
 
-/** A picture made: the file to send, and the same file drawn on the page. */
-interface Made {
+interface CardFile {
   file: File;
+  omitted: boolean;
+}
+
+/** A picture made: the file to send, and the same file drawn on the page. */
+interface Made extends CardFile {
   shown: HTMLCanvasElement;
 }
 
-async function fetchCard(path: string, name: string, signal: AbortSignal): Promise<File> {
+async function fetchCard(path: string, name: string, signal: AbortSignal): Promise<CardFile> {
   const r = await fetch(path, { signal });
   if (!r.ok || r.headers.get("Content-Type") !== "image/png") throw new Error("no card");
-  return new File([await r.blob()], name, { type: "image/png" });
+  return {
+    file: new File([await r.blob()], name, { type: "image/png" }),
+    omitted: r.headers.get("X-Almanac-Name") === "omitted",
+  };
 }
 
 /** Keep only the compressed files between choices. A story on a canvas takes nearly 8 MB. */
-async function preview(file: File, label: string): Promise<Made> {
-  const bits = await createImageBitmap(file);
+async function preview(card: CardFile, label: string): Promise<Made> {
+  const bits = await createImageBitmap(card.file);
   try {
     const shown = h("canvas", {
       class: "stat-card",
@@ -46,7 +53,7 @@ async function preview(file: File, label: string): Promise<Made> {
     const pen = shown.getContext("2d");
     if (!pen) throw new Error("no canvas");
     pen.drawImage(bits, 0, 0);
-    return { file, shown };
+    return { ...card, shown };
   } finally {
     bits.close();
   }
@@ -85,7 +92,7 @@ export function shareStatistics(kinds: CardKind[], first: CardKind, period: stri
     );
   };
   // Each picture is drawn once while the sheet is open, whichever way it's come back to.
-  const had = new Map<string, Promise<File>>();
+  const had = new Map<string, Promise<CardFile>>();
   const box = sheet({ class: "share-sheet stat-share", title: "Сподели" }, () => {
     const open = lifetime();
     effect(() => {
@@ -173,7 +180,13 @@ export function shareStatistics(kinds: CardKind[], first: CardKind, period: stri
       },
       switchRow(
         "Име и аватар",
-        () => (named() ? "Виждат се на картинката." : "Картинката е без име и аватар."),
+        () => {
+          if (!named()) return "Картинката е без име и аватар.";
+          const picture = made();
+          if (!picture) return "Името и аватарът са по избор.";
+          if (picture.omitted) return "Не можем да изпишем цялото ти име. Картинката е без име и аватар.";
+          return "Виждат се на картинката.";
+        },
         named,
         named.set,
       ),

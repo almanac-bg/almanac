@@ -587,8 +587,14 @@ test("a picture to share: chosen, seen, and saved; the name on it only when aske
   await expect(thumb).toBeVisible();
   expect(asked).toHaveLength(3);
   expect(asked.some((q) => q.includes("name"))).toBe(false);
+  // An unsupported letter should never leave the player expecting a signature on an anonymous picture.
+  await page.route(/statistics\/card\?.*name=1/, async (r) => {
+    const response = await r.fetch();
+    await r.fulfill({ response, headers: { ...response.headers(), "X-Almanac-Name": "omitted" } });
+  });
   await box.getByRole("switch", { name: "Име и аватар" }).click();
   await expect.poll(() => asked.at(-1)).toBe("?kind=days&period=&story=1&name=1");
+  await expect(box.getByText(/Не можем да изпишем цялото ти име/)).toBeVisible();
   // One it has no numbers for is said, with the way to ask again.
   await page.route(/statistics\/card\?kind=animal/, (r) => r.fulfill({ status: 503, json: {} }));
   await box.getByRole("button", { name: "Животно" }).click();
