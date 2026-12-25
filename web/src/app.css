@@ -5483,12 +5483,11 @@
     --size: 72px;
   }
 
-  /* ---- Профил: the avatar, the name and the tag; the seals; Настройки (the avatars on a
+  /* ---- Профил: the avatar, the name and the tag; Статистики; the seals; Настройки (the avatars on a
      sheet: screens/avatar.ts). A player's page is laid out the same (.screen.me): the head, how you stand with them,
      the seals ---- */
 
-  .me-intro,
-  .me-side {
+  .me-intro {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
@@ -5737,7 +5736,7 @@
     font-size: 1.125rem;
   }
 
-  /* Настройки, last: a row to its page. */
+  /* Статистики near the top and Настройки at the end of Профил. */
   .me-settings {
     display: flex;
     align-items: center;
@@ -9199,11 +9198,16 @@
     height: 20px;
   }
 
-  /* A chapter game's ways on after its one action: quiet links in a line, wrapping where they must. */
-  .result-links {
+  /* Quiet links after a chapter game and in a guest's profile, wrapping where they must. */
+  .result-links,
+  .keep-links {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-5);
+  }
+
+  .keep-links {
+    gap: 0 var(--space-4);
   }
 
   /* How all of България did, on the day's board's България tab: eleven bars, 0 to 10, the player's in ink, the

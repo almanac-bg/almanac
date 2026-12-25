@@ -338,6 +338,12 @@ test("a guest's Профил asks to keep the game and says it's kept; the way i
   await daysPlayed(page, 1);
   await page.goto("/me");
   // The way in for a profile from elsewhere is the sign-in page, and back from it is Профил.
+  for (const action of [
+    page.getByRole("button", { name: "Запази я с имейл" }),
+    page.getByRole("link", { name: "Имаш профил? Влез" }),
+  ]) {
+    expect(await action.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  }
   await page.getByRole("link", { name: "Имаш профил? Влез" }).click();
   await expect(page).toHaveURL(/\/signin$/);
   await expect(page.getByRole("heading", { name: "Влез в профила си" })).toBeVisible();

@@ -192,7 +192,7 @@ const told =
     queueMicrotask(signedIn);
   };
 
-/** Профил's line to a guest, from the first game, one quiet line: the game is only here, „Запази я с имейл“ (a tap
+/** Профил's line to a guest, from the first game: the game is only here, „Запази я с имейл“ (a tap
  * opens its form in the line's place), „Имаш профил? Влез“ (a profile from elsewhere: the sign-in page, signInPage).
  * Once the code is in, `signedIn` draws Профил again as the profile has it, and it says what came of it (notice). */
 export function keepGame(signedIn: () => void): Child {
@@ -208,12 +208,15 @@ export function keepGame(signedIn: () => void): Child {
           signIn({ form: "keep-game", primary: false, note: keepNote, done: told(signedIn) }),
         )
       : h(
-          "p",
+          "div",
           { class: "muted keep-line" },
-          "Играта ти е само на това устройство. ",
-          h("button", { class: "link", type: "button", onclick: () => keeping.set(true) }, "Запази я с имейл"),
-          " · ",
-          h("a", { class: "link", href: "/signin" }, "Имаш профил? Влез"),
+          h("p", null, "Играта ти е само на това устройство."),
+          h(
+            "div",
+            { class: "keep-links" },
+            h("button", { class: "link tap", type: "button", onclick: () => keeping.set(true) }, "Запази я с имейл"),
+            h("a", { class: "link tap", href: "/signin" }, "Имаш профил? Влез"),
+          ),
         );
 }
 
