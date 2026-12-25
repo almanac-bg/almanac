@@ -4236,9 +4236,10 @@
     align-self: baseline;
   }
 
-  /* A row to play: how many and how long, each whole. */
+  /* The reminder to finish a game and the time left must wrap before „Играй“. The number
+     stays with its unit (leftWords). */
   .duel-row.s-yours > .friend-day > * {
-    white-space: nowrap;
+    text-wrap: balance;
   }
 
   .duel-row.s-yours > .friend-day > b {
@@ -7589,7 +7590,7 @@
      the one worn ringed in ink. */
   .picker {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(clamp(21%, 4.5rem, 45%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(clamp(21%, 4.75rem, 45%), 1fr));
     gap: var(--space-4) var(--space-2);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -7616,9 +7617,9 @@
     cursor: pointer;
   }
 
-  /* Its name under it, centred, on as many lines as it takes. */
+  /* At twice the text on 320px, the bold „Костенурка“ needs 2px of the 8px gap on each side. */
   .pick-name {
-    max-width: 100%;
+    max-width: calc(100% + 4px);
     text-align: center;
     overflow-wrap: break-word;
     hyphens: auto;
@@ -7628,14 +7629,14 @@
     --size: 64px;
   }
 
-  /* Six portraits across on a large screen. On a phone keep four, or fewer for large text. */
+  /* Up to six across on a large screen, four on a phone. Keep room for the name when text is enlarged. */
   @media (min-width: 56.25rem) {
     .avatar-sheet .sheet-panel {
       width: min(100%, 40rem);
     }
 
     .picker {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(max(15%, 4.75rem), 1fr));
       row-gap: var(--space-5);
     }
 
@@ -8155,7 +8156,7 @@
   }
 
   .entry.met :is(.entry-q, .entry-word, .entry-fact) {
-    color: var(--grey);
+    color: var(--ink-2);
   }
 
   .entry.met .entry-word {
@@ -8222,7 +8223,7 @@
   .picture-large {
     display: block;
     justify-self: center;
-    width: min(100%, (100dvh - 10rem) * var(--ratio));
+    width: min(100%, max(180px, 100dvh - 10rem) * var(--ratio));
     height: auto;
     object-fit: contain;
   }
@@ -8234,7 +8235,7 @@
     }
 
     .picture-large {
-      width: min(100vw - 4 * var(--space-6), (100dvh - 14rem) * var(--ratio));
+      width: min(100vw - 4 * var(--space-6), max(180px, 100dvh - 14rem) * var(--ratio));
     }
   }
 
@@ -8715,7 +8716,7 @@
     vertical-align: -0.02em;
     border: 1.5px solid currentColor;
     border-radius: 0.25em;
-    background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+    background: linear-gradient(to bottom right, currentColor 50%, transparent 50%);
   }
 
   /* A faint wash of white and a faded outline keep hollow tiles quieter than right answers on the sheet. */
@@ -9302,6 +9303,13 @@
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-1) var(--space-3);
+  }
+
+  /* The close button occupies the space around its label without making a sticky heading taller. */
+  .sheet-head > .link {
+    min-height: var(--tap);
+    margin-block: clamp(-8px, (1.45em - var(--tap)) / 2, 0px);
+    padding-inline: var(--space-1);
   }
 
   .tight .sheet-head > h2 {
@@ -10030,7 +10038,7 @@
     border: 0;
     border-radius: var(--radius-full);
     background: var(--surface-2);
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    box-shadow: inset 0 0 0 1px var(--ink-3);
     cursor: pointer;
   }
 
@@ -10055,7 +10063,7 @@
     width: 24px;
     height: 24px;
     border-radius: var(--radius-full);
-    background: var(--on-action);
+    background: var(--ink-3);
     box-shadow: 0 1px 3px rgb(22 19 43 / 0.3);
     transition: transform var(--motion-change);
   }
@@ -10066,6 +10074,7 @@
   }
 
   .switch[aria-checked="true"] .switch-knob {
+    background: var(--on-action);
     transform: translateX(22px);
   }
 
@@ -10438,7 +10447,7 @@
     }
 
     .playing .pic-option-img {
-      max-height: calc(100dvh - 15rem);
+      max-height: max(80px, 100dvh - 15rem);
     }
 
     /* A quarter of the row leaves the name beside its letter and mark a short line: smaller, a name of two words
@@ -11153,12 +11162,23 @@
     --gutter: 16px;
   }
 
-  /* A player's row: the avatar over nothing but itself, the name across the row, their day under it all (a board's
-     under its place too) and a friend's way to a duel beside it; an open duel's as a friend's. */
+  /* On a narrow line let both the text and the action span the row below the name. */
   .tight :is(.friend, .duel-row) {
+    grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas:
-      "pic name name"
-      "day day act";
+      "pic name"
+      "day day"
+      "act act";
+    row-gap: var(--space-2);
+  }
+
+  .tight :is(.friend, .duel-row) > .btn.friend-act {
+    justify-self: stretch;
+  }
+
+  .tight .duel-row > .duel-row-left {
+    justify-self: start;
+    white-space: normal;
   }
 
   .tight .rank-row {

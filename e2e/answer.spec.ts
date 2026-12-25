@@ -250,6 +250,27 @@ test.describe("on its side", () => {
   // The spread follows the screen's shape, including on a short window with a mouse.
   test.use({ viewport: { width: 844, height: 390 } });
 
+  test("large text on a short screen still leaves four visible picture choices", async ({ page }) => {
+    await page.goto("/");
+    await dealt(page, "history", ["his-002"]);
+    await aPictureChoice(page);
+    await page.goto("/play/history");
+    await page.getByRole("button", { name: "Продължи", exact: true }).click();
+    await page.getByRole("button", { name: "Веднага" }).click();
+    const choices = page.locator(".pic-option-img");
+    await expect(choices).toHaveCount(4);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    for (const size of [
+      { width: 844, height: 390 },
+      { width: 568, height: 320 },
+    ]) {
+      await page.setViewportSize(size);
+      expect(await choices.evaluateAll((all) => all.every((im) => im.getBoundingClientRect().height >= 64))).toBe(true);
+    }
+  });
+
   test("a phone on its side has the question and its answers in the screen's height, the right one in sight, and a choice of pictures in a row", async ({
     page,
   }) => {

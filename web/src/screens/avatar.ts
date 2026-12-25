@@ -5,7 +5,6 @@
 
 import { api, errorText } from "../lib/api.ts";
 import { h, signal } from "../lib/dom.ts";
-import { hyphenate } from "../lib/words.ts";
 import { look, setLook } from "../state.ts";
 import { avatar, inSight, shapeNames, sheet } from "../ui.ts";
 
@@ -48,12 +47,11 @@ export function pickAvatar(): void {
                 class: "pick",
                 type: "button",
                 disabled: busy,
-                "aria-label": name,
                 "aria-pressed": () => worn(s),
                 onclick: () => wear(s),
               },
               avatar(s),
-              h("span", { class: "pick-name" }, hyphenate(name)),
+              h("span", { class: "pick-name" }, name),
             ),
           ),
         ),
