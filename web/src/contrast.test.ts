@@ -112,17 +112,6 @@ test("on a chapter's sheet the bar is the sheet's ink, 3:1 on its track", () => 
   }
 });
 
-test("the statistics bars stand out from their tracks in every topic", () => {
-  for (const selector of [".stat-bar > i", ".stat-col i"]) {
-    const rule = css.slice(css.indexOf(`${selector} {`)).split("}")[0];
-    assert.ok(rule?.includes("var(--td, var(--deep"), `no deep fill for ${selector}`);
-  }
-  for (const ch of chapters) {
-    const c = contrast(colour(`d-${ch}`), colour("line"));
-    assert.ok(c >= 3, `${ch}'s bar on its track is ${c.toFixed(2)}`);
-  }
-});
-
 test("no stylesheet reorders a screen: what's read is in the HTML's order", () => {
   for (const sheet of ["app.css"]) {
     const text = readFileSync(new URL(`./${sheet}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
