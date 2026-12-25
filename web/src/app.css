@@ -560,7 +560,9 @@
 
   .bar-in {
     display: grid;
-    align-items: center;
+    flex: none;
+    place-items: center;
+    min-width: var(--tap);
     min-height: var(--tap);
     padding: 0 4px;
     color: var(--ink);
@@ -732,12 +734,13 @@
     }
 
     .places a {
+      --place-pad: 18px;
       position: relative;
       display: flex;
       align-items: center;
       gap: 8px;
       min-height: var(--tap);
-      padding: 0 18px;
+      padding: 0 var(--place-pad);
       border-radius: 14px;
       color: var(--ink-3);
       font: 800 1rem / 1 var(--font-sans);
@@ -753,8 +756,14 @@
       color: var(--ink);
     }
 
+    /* With no count, Приятели has room for a 7px dot 5px past its last letter even before the
+       news arrives. Reserve only what the padding doesn't already cover. */
+    .places a:last-child:not(:has(.place-count)) {
+      margin-right: max(0px, 12px - var(--place-pad));
+    }
+
     .places a.news::after {
-      right: 6px;
+      right: calc(var(--place-pad) - 12px);
       top: 12px;
       margin: 0;
     }
@@ -780,7 +789,7 @@
       }
 
       .places a {
-        padding-inline: 10px;
+        --place-pad: 10px;
         font-size: min(1rem, 3.5vw);
       }
 
@@ -801,8 +810,8 @@
       }
 
       .places a {
+        --place-pad: var(--space-1);
         gap: var(--space-1);
-        padding-inline: var(--space-1);
       }
 
       .places a > .i {

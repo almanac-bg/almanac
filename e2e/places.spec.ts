@@ -76,6 +76,53 @@ test("Днес come back to the first time is drawn at once from the day its pag
   await context.setOffline(false);
 });
 
+test("the news dot stays clear of Приятели and opens it without moving the links", async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto("/almanac");
+  await expect(page.locator(".bar-in")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect.soft((await page.locator(".bar-in").boundingBox())?.width).toBeGreaterThanOrEqual(44);
+
+  await page.request.post("/api/guest", { data: {} });
+  await page.route(/\/api\/friends\/news$/, (r) => r.fulfill({ json: { news: true } }));
+  await page.goto("/almanac");
+  const friends = page.locator(".places a.news");
+  await expect(friends).toBeVisible();
+  for (const [width, size] of [
+    [1366, 100],
+    [900, 200],
+    [720, 100],
+    [568, 200],
+    [568, 100],
+  ] as const) {
+    await page.setViewportSize({ width, height: 320 });
+    const gap = await friends.evaluate(async (link, percent) => {
+      document.documentElement.style.fontSize = `${percent}%`;
+      await document.fonts.ready;
+      const text = Array.from(link.childNodes).find((n) => n.nodeType === Node.TEXT_NODE);
+      if (!text) throw new Error("Missing Приятели label");
+      const label = new Range();
+      label.selectNodeContents(text);
+      const dot = getComputedStyle(link, "::after");
+      const left = link.getBoundingClientRect().right - Number.parseFloat(dot.right) - Number.parseFloat(dot.width);
+      return left - label.getBoundingClientRect().right;
+    }, size);
+    expect.soft(gap, `${width}px, ${size}%`).toBeGreaterThanOrEqual(3);
+  }
+  const before = await placeBoxes(page, ".places");
+  // In the narrowest bar the dot reaches past the link's padding. Tap the dot itself.
+  const [x, y] = await friends.evaluate((link) => {
+    const box = link.getBoundingClientRect();
+    const dot = getComputedStyle(link, "::after");
+    const radius = Number.parseFloat(dot.width) / 2;
+    return [box.right - Number.parseFloat(dot.right) - radius, box.top + Number.parseFloat(dot.top) + radius] as const;
+  });
+  await page.mouse.click(x, y);
+  await expect(page.locator(".friends-page")).toBeVisible();
+  await expect(friends).toHaveCount(0);
+  expect(await placeBoxes(page, ".places")).toEqual(before);
+});
+
 test("the wordmark and all the bar's buttons fit beside a full count at large text", async ({ page }) => {
   await page.request.post("/api/guest", { data: {} });
   await page.route(/\/api\/friends\/news$/, (r) => r.fulfill({ json: { waiting: 120 } }));
