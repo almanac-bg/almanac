@@ -1847,9 +1847,9 @@
     background: var(--bg);
   }
 
-  /* The head keeps the page's height itself as it gets smaller (run.ts, stays): the browser's own scroll anchoring
-     would move the page a second time, and WebKit's, on a page a little taller than the screen, back to its top. */
-  html:has(.question-top) {
+  /* The head keeps the page's height itself as it shrinks (run.ts, stays). Browser scroll anchoring
+     would move it a second time. Chromium still follows a focused choice if only html opts out. */
+  :is(html, body):has(.question-top) {
     overflow-anchor: none;
   }
 
