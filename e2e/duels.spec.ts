@@ -317,7 +317,7 @@ test("the duels to play, a row a friend, how many on the avatar, the first chall
   await expect(b.getByRole("link", { name: "Приятели (3 те чакат)" })).toBeVisible();
 });
 
-test("a duel left before its first question isn't one to play; one begun goes on with its own run from „Играй“", async ({
+test("a duel left before its first question isn't one to play; one begun goes on with its own run from „Продължи“", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -353,9 +353,11 @@ test("a duel left before its first question isn't one to play; one begun goes on
   await expect(a.locator(".verdict")).toBeVisible();
   await a.goto("/friends");
 
-  // Hers to play, and „Играй“ goes on with the duel's own run, where it was left.
-  await expect(a.locator(".duels-open .duel-row")).toContainText("Довърши своята игра");
-  await a.locator(".duels-open .duel-card-go").click();
+  // Hers to play, and „Продължи“ goes on with the duel's own run, where it was left.
+  const resume = a.locator(".duels-open .duel-card-go");
+  await expect(resume).toHaveText("Продължи");
+  await expect(resume).toHaveAccessibleName(/^Продължи дуела (с|със) /);
+  await resume.click();
   await expect(a).toHaveURL(duel);
   await a.getByRole("button", { name: "Продължи" }).click();
   await expect(a.locator(".question-head")).toContainText("2 от 10", { timeout: 10_000 });
@@ -363,23 +365,26 @@ test("a duel left before its first question isn't one to play; one begun goes on
   expect(other).toEqual([]);
 });
 
-test("the way to play a duel never covers the time left or the reminder to finish it", async ({ page }) => {
+test("the way to play or resume a duel never covers the time left", async ({ page }) => {
   await page.request.post("/api/guest", { data: {} });
   const challenge = (id: number) => ({
     id,
     first: id === 1,
+    resume: id === 1 || id === 2,
     state: "yours",
     opponent: { name: "Пъстър бухал със сребърни крила", tag: "owl" },
     createdAt: Date.now(),
     until: Date.now() + 1800000,
   });
   await page.route("**/api/duels", (r) =>
-    r.fulfill({ json: { yours: [1, 2, 3].map(challenge), theirs: [], played: [], playedAll: 0 } }),
+    r.fulfill({ json: { yours: [1, 2, 3, 4].map(challenge), theirs: [], played: [], playedAll: 0 } }),
   );
   await page.goto("/friends");
   const rows = page.locator(".duels-open .duel-row");
-  await expect(rows).toHaveCount(2);
-  await expect(rows.first()).toContainText("Довърши своята игра");
+  // Both the sender's and the receiver's unfinished turn can be resumed, even with other invitations waiting.
+  await expect(rows.locator(".duel-card-go")).toHaveText(["Продължи", "Продължи", "Играй"]);
+  await expect(rows.nth(1).getByRole("link", { name: /^Продължи дуела/ })).toHaveAttribute("href", "/duel/2");
+  await expect(rows.first().locator(".friend-day")).toHaveText("по-малко от час");
   await expect(rows.last()).toContainText("по-малко от час за първия");
   for (const width of [320, 390, 568, 920]) {
     await page.setViewportSize({ width, height: 640 });
@@ -389,6 +394,10 @@ test("the way to play a duel never covers the time left or the reminder to finis
         await document.fonts.ready;
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
       }, size);
+      const widths = await rows
+        .locator(".duel-card-go")
+        .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().width));
+      expect(new Set(widths).size, `button widths at ${width} px, ${size}%`).toBe(1);
       const covered = await rows.evaluateAll((items) =>
         items.flatMap((row) => {
           const button = row.querySelector(".duel-card-go")?.getBoundingClientRect();

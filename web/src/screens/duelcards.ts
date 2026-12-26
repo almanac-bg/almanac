@@ -1,8 +1,8 @@
 // The player's duels as Приятели lists them (friends.ts), in three groups. Those still open are rows, as the friends
 // are: the player is in every one of them, so a row says only who the other is and what's left. Those to play
-// („Чакащи дуели“), a row a friend: their avatar with how many of theirs wait on its shoulder (from two up, the pill
-// Приятели's place counts with), how long the first has, and „Играй“, which plays the first challenged (the first to
-// lapse); the first row's filled, the page's one action. Those the player sent („Изпратени дуели“), a row a duel, the
+// („Чакащи дуели“): a row for each game begun, with „Продължи“. New invitations from one friend share a row with
+// their count on the avatar, how long the first has, and „Играй“, which plays the first to lapse. The first row's
+// action is filled. Those the player sent („Изпратени дуели“), a row a duel, the
 // last sent first: who it waits for, the player's score and its ten small squares as a board's row has them, and how
 // long the friend has. Those played are cards, all there is of a duel (no page of its result): the two face to face
 // (no name a link: a
@@ -163,18 +163,15 @@ const rowName = (d: DuelView): Child =>
 
 /** The duels one friend has sent the player, theirs to play, as a row (`d`: the first challenged, of `n`): who sent
  * them with how many there are on the avatar's shoulder; under the name how long the first has (where there are more,
- * how many, in words), or that the player's own game in it is begun and not finished; and „Играй“ at the row's end,
+ * how many, in words); at the row's end „Играй“ for a new game, „Продължи“ for one already begun,
  * to the first (`play`: the page's one action, filled; else outlined). `top`: the first is the duel named in the
  * address, brought into sight once. */
 function openRow(d: DuelView, n: number, play: boolean, top: boolean): Child {
   const name = d.opponent?.name ?? "";
   const left = leftWords(d.until ?? 0);
-  // The number and its unit stay together even where the reminder wraps.
-  const day = d.first
-    ? [h("span", null, "Довърши своята игра"), h("span", null, left)]
-    : n > 1
-      ? [h("b", null, `${formatNumber(n)} дуела`), h("span", null, `${left} за първия`)]
-      : h("span", null, left);
+  const action = d.resume ? "Продължи" : "Играй";
+  const day =
+    n > 1 ? [h("b", null, `${formatNumber(n)} дуела`), h("span", null, `${left} за първия`)] : h("span", null, left);
   const row = h(
     "li",
     { class: `duel-row s-yours${top ? " landed" : ""}`, id: `duel-${d.id}` },
@@ -187,9 +184,9 @@ function openRow(d: DuelView, n: number, play: boolean, top: boolean): Child {
         class: `btn inline${play ? " primary" : ""} friend-act duel-card-go`,
         href: `/duel/${d.id}`,
         "aria-label":
-          n > 1 ? `Играй първия от ${formatNumber(n)} дуела ${withWord(name)}` : `Играй дуела ${withWord(name)}`,
+          n > 1 ? `Играй първия от ${formatNumber(n)} дуела ${withWord(name)}` : `${action} дуела ${withWord(name)}`,
       },
-      "Играй",
+      action,
     ),
   ) as HTMLElement;
   if (top) shownNamed(row, d);
@@ -397,13 +394,13 @@ export function duelGroup(
     );
   if (which === "open") {
     // The duels to play, a row a friend, in the order they were challenged: the first sent (or begun) first, the first
-    // to lapse; a friend's row where their first is, „Играй“ to it. One the player began is a row of its own (its
-    // game to finish, not a new one). The one named in the address heads its friend's row, the row first.
+    // to lapse; a friend's row where their first is, „Играй“ to it. A game in progress has its own „Продължи“
+    // even if more challenges from the same friend are waiting. The named duel comes first.
     const toPlay = first((v) => v.state === "yours", d.yours).sort((a, b) => (a.until ?? 0) - (b.until ?? 0));
     if (!toPlay.length) return null;
     const rows = new Map<string, DuelView[]>();
     for (const v of toPlay) {
-      const key = v.first || !v.opponent?.tag ? `#${v.id}` : v.opponent.tag;
+      const key = v.resume || v.first || !v.opponent?.tag ? `#${v.id}` : v.opponent.tag;
       rows.set(key, [...(rows.get(key) ?? []), v]);
     }
     const heads = [...rows.values()].map((l) => ({ d: l.find((v) => v.id === named?.id) ?? l[0], n: l.length }));

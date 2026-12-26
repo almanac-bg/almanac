@@ -86,7 +86,7 @@ func TestFriendDuel(t *testing.T) {
 
 	// Not played by Ana yet: hers to play once its first question has shown, nothing of it Bo's.
 	w.show(ana, w.playSide(ana, id, nil))
-	if d, _ := w.g.DuelsOf(ctx, ana); len(d.Yours) != 1 || d.Yours[0].ID != id || !d.Yours[0].First {
+	if d, _ := w.g.DuelsOf(ctx, ana); len(d.Yours) != 1 || d.Yours[0].ID != id || !d.Yours[0].First || !d.Yours[0].Resume {
 		t.Fatalf("Ana's duels before she played: %+v", d)
 	}
 	if d, _ := w.g.DuelsOf(ctx, bo); len(d.Yours)+len(d.Theirs)+len(d.Played) != 0 {
@@ -109,7 +109,7 @@ func TestFriendDuel(t *testing.T) {
 	}
 	db, _ := w.g.DuelsOf(ctx, bo)
 	if len(db.Yours) != 1 || db.Yours[0].Until != store.Ms(w.clock.now().Add(DuelFor)) || db.Yours[0].Opponent.Points != 0 ||
-		db.Yours[0].First {
+		db.Yours[0].First || db.Yours[0].Resume {
 		t.Fatalf("Bo's duels once sent: %+v", db)
 	}
 	if news, _ := w.g.FriendsNews(ctx, bo); !news {
@@ -478,8 +478,15 @@ func TestDuelTheOtherAsFarAsYouGo(t *testing.T) {
 	if s, err := w.g.State(ctx, bo, run); err != nil || len(s.Against) != 0 {
 		t.Fatalf("before the first question: %+v %v", s.Against, err)
 	}
+	// Having a run is not enough to resume: a question has to have been shown.
+	if d, err := w.g.DuelsOf(ctx, bo); err != nil || len(d.Yours) != 1 || d.Yours[0].Resume {
+		t.Fatalf("before seeing a question: %+v %v", d, err)
+	}
 	for n := range 3 {
 		s := w.show(bo, run)
+		if d, err := w.g.DuelsOf(ctx, bo); err != nil || len(d.Yours) != 1 || !d.Yours[0].Resume {
+			t.Fatalf("during a received duel: %+v %v", d, err)
+		}
 		if len(s.Against) != n {
 			t.Fatalf("question %d shown, the other's: %+v", n+1, s.Against)
 		}

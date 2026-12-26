@@ -4303,7 +4303,7 @@
   }
 
   /* The duels still open (to play, sent), rows in a list as the friends are (.friend): the other's avatar, their name
-     across the row, under it how it stands, and at the row's end „Играй“ or how long the friend has. The player is
+     across the row, under it how it stands, and at the row's end the action or how long the friend has. The player is
      in every one of them: nobody's row says „Ти“. */
   .duel-row {
     position: relative;
@@ -4342,8 +4342,31 @@
     align-self: baseline;
   }
 
-  /* The reminder to finish a game and the time left must wrap before „Играй“. The number
-     stays with its unit (leftWords). */
+  /* Use the same column for „Играй“ and „Продължи“. Their fill identifies the first action.
+     With large text and no room (.tight), the button already has a row to itself. */
+  @supports (grid-template-columns: subgrid) {
+    .duels-open .duel-rows {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) max-content;
+      column-gap: var(--space-3);
+    }
+
+    .duels-open .duel-row {
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+    }
+
+    .duel-row.s-yours > .friend-act {
+      justify-self: stretch;
+    }
+  }
+
+  .duel-row .btn.duel-card-go {
+    padding-inline: var(--space-3);
+    font-size: 1rem;
+  }
+
+  /* Keep the time left clear of the button and the number with its unit (leftWords). */
   .duel-row.s-yours > .friend-day > * {
     text-wrap: balance;
   }
@@ -8111,6 +8134,7 @@
 
   .chapter-next {
     font: var(--t-note);
+    text-wrap: balance;
   }
 
   .chapter-play {
@@ -8783,23 +8807,26 @@
   }
 
   .score {
+    /* Fit even 1000 in the actual space beside „Всички верни“, including in a narrow
+       desktop column with enlarged text. The four digits take just under 1.7em. */
+    container-type: inline-size;
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
     gap: 0 12px;
-    justify-self: start;
+    justify-self: stretch;
     font: inherit;
   }
 
   .score-n {
     transform-origin: center bottom;
-    font: 900 min(calc(64px + 4rem), 34vw) / 0.82 var(--font-numeral);
+    font: 900 min(calc(64px + 4rem), 34vw, 59cqi) / 0.82 var(--font-numeral);
     letter-spacing: -0.01em;
   }
 
   .score-of {
     padding-bottom: 10px;
-    font: 900 calc(14px + 0.875rem) / 1 var(--font-sans);
+    font: 900 min(14px + 0.875rem, 30cqi) / 1 var(--font-sans);
   }
 
   /* „точки“ in the type of the number beside it, not a word's smaller one. */
@@ -8820,6 +8847,12 @@
     margin-inline-start: 2px;
     font-weight: 900;
     white-space: nowrap;
+  }
+
+  .score-notes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    text-wrap: balance;
   }
 
   .score-near::before {
@@ -9326,7 +9359,7 @@
     gap: 0 var(--space-4);
   }
 
-  /* How all of България did, on the day's board's България tab: eleven bars, 0 to 10, the player's in ink, the
+  /* How all of България did, on the day's board's „Всички“ tab: eleven bars, 0 to 1000, the player's in ink, the
      average a thin line. */
   /* Over the bars, a row of its own for the average's label: „ти“ over the player's bar (as high as the tallest) never
      meets it, whatever the two counts. */
@@ -9370,6 +9403,19 @@
     transform: translateX(-50%);
   }
 
+  /* At either end, let a large „ти“ grow towards the middle of the chart. */
+  .spread-bars i.me:is(:first-child, :last-of-type)::after {
+    left: 0;
+    min-width: 100%;
+    text-align: center;
+    transform: none;
+  }
+
+  .spread-bars i.me:last-of-type::after {
+    right: 0;
+    left: auto;
+  }
+
   .spread-avg {
     position: absolute;
     top: -2.5rem;
@@ -9392,8 +9438,7 @@
     left: 6px;
   }
 
-  /* Eleven labels across the phone's width: with large text no bigger than their columns hold („10“ beside „9“ at
-     320 px, never over it); the chart says its numbers to a screen reader in its own words. */
+  /* Every other bar has a label. A wide „1000“ can use the blank space over 900 to its left. */
   .spread-ticks {
     display: grid;
     grid-template-columns: repeat(11, minmax(0, 1fr));
@@ -9408,6 +9453,11 @@
     display: flex;
     justify-content: center;
     white-space: nowrap;
+  }
+
+  .spread-ticks > :last-child {
+    justify-self: end;
+    min-width: 100%;
   }
 
   .spread-ticks .me {
@@ -9582,23 +9632,37 @@
       display: none;
     }
 
-    /* The result: the player's own day on the left page (the score, what the day wrote, the action, tomorrow), the
-       day's board on the right, the room to itself. */
+    /* A phone reads the board before the reminder. With two pages the reminder sits directly
+       under the score, regardless of how many players are listed on the right. */
+    .result.spread {
+      grid-template-rows: auto max-content 1fr;
+      row-gap: 0;
+    }
+
+    .result.spread > .notices:not(:empty) {
+      margin-bottom: var(--space-5);
+    }
+
     .result.spread > .result-main {
-      grid-column: 1 / span 7;
+      grid-row: 2;
     }
 
     .result.spread > .result-side {
-      grid-column: 8 / span 5;
+      grid-row: 2 / span 2;
+    }
+
+    .result.spread > .result-after {
+      grid-row: 3;
+      margin-top: var(--space-5);
     }
 
     .score-n {
-      font-size: 12rem;
+      font-size: min(12rem, 59cqi);
     }
 
     .score-of {
       padding-bottom: 18px;
-      font-size: 2.25rem;
+      font-size: min(2.25rem, 30cqi);
     }
 
     .spread-bars {

@@ -166,6 +166,17 @@ test("the book's contents: a chapter a row with its ink, and no count of it all"
   await expect(page.getByRole("link", { name: "Играй 10 въпроса" })).toHaveAttribute("href", "/play/movies");
 });
 
+test("the progress above the chapter game says where the next seal comes from", async ({ page }) => {
+  await page.goto("/");
+  await knows(page, sampleFacts("geography").slice(0, 4), Date.now(), true);
+  await ranked(page, 1, { geography: 4 });
+  await page.goto("/almanac/geography");
+  const stand = page.locator(".chapter-stand");
+  await expect(stand.locator(".standing-next")).toHaveText("още 1 до „Страница“");
+  await expect(stand.locator(".chapter-next")).toHaveText("Само броят на деня носи печати.");
+  await expect(page.locator(".chapter-play a")).toHaveAttribute("href", "/play/geography");
+});
+
 test("a chapter says nothing of its ink until its numbers have come", async ({ page }) => {
   // A fact in ink in „Кино и телевизия“; the chapter's numbers held back a moment, as on a slow line.
   await page.goto("/");

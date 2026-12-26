@@ -241,6 +241,36 @@ func repeat(f func(int64, int) json.RawMessage, n int) []func(int64, int) json.R
 	return out
 }
 
+// Both half-credit answers are right, but for different reasons. The result can explain them
+// at once and when opened again, without needing the review.
+func TestAllRightBelowFullPoints(t *testing.T) {
+	w := setup(t)
+	user := w.user()
+	run := w.runOf(user, "chapter", "geo-964", "geo-304", "geo-001")
+	w.pace = func(n int) time.Duration {
+		if n == 0 {
+			return bank.ClueEvery + time.Second
+		}
+		return 3 * time.Second
+	}
+	estimate := func(id int64, n int) json.RawMessage {
+		q := w.question(id, n).(*bank.Number)
+		answer, _ := json.Marshal(bank.NumberAnswer{Value: q.Answer + q.Step})
+		return answer
+	}
+	result := w.play(user, run, w.right, estimate, w.right)
+	again, err := w.g.State(t.Context(), user, run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Mark{{Right: true, Points: 50, QuestionType: "clues"}, {Right: true, Points: 50, QuestionType: "number"}, {Right: true, Points: 100}}
+	for _, s := range []State{result, again} {
+		if !s.Done || s.Rights != 3 || s.Points != 200 || !slices.Equal(s.Trail, want) {
+			t.Errorf("all right for 200 points: %+v", s)
+		}
+	}
+}
+
 func TestTheDay(t *testing.T) {
 	w := setup(t)
 	ctx := t.Context()
