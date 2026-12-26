@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import { chapters, cutOrOverlapping, playRun, ranked, startDay, tabBoxes } from "./play.ts";
+import { chapters, cutOrOverlapping, own, playRun, ranked, startDay, tabBoxes } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 /** A player's numbers after a year of games, as the server sends them (play.Statistics). */
@@ -345,6 +345,8 @@ test("the first cards line up and every gap, including the animal's, is the same
 
 test("enlarged statistics still fit their cards without leaving a full stop on a line by itself", async ({ page }) => {
   await withNumbers(page);
+  // This name has no syllable breaks and used to push the share button across the rose.
+  expect((await page.request.patch("/api/me", { data: { name: own("А123456789012345678901234") } })).ok()).toBe(true);
   const data = numbers();
   for (const chapter of data.chapters) {
     const first = chapter.months[0];
@@ -368,6 +370,12 @@ test("enlarged statistics still fit their cards without leaving a full stop on a
     // in both directions. The phone already has zero stacks before that first resize.
     await expect(page.locator("html.tight")).toHaveCount(width === 320 ? 1 : 0);
     await expect(page.locator(".stat-stack")).toHaveCount(width < 900 ? 0 : width < 1200 ? 2 : 3);
+    // At 900px the page can fit two columns of cards while half the header is already too narrow
+    // for the player's name, the share button and the three figures beside the rose.
+    const clipped = await page
+      .locator(".stat-top, .stat-who, .stat-hero .stat-figures li")
+      .evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 2).map((el) => el.className));
+    expect(clipped, `header at ${width}px`).toEqual([]);
     const broken = await titles.evaluateAll((els) =>
       els
         .filter((el) => {

@@ -5,6 +5,7 @@ import { gameSettings, switchRow } from "../game/controls.ts";
 import { type ApiError, api, errorText } from "../lib/api.ts";
 import { type Child, effect, h, onCleanup, type Signal, signal, untracked, when } from "../lib/dom.ts";
 import { reportProblem } from "../lib/errors.ts";
+import { calm } from "../lib/prefs.ts";
 import {
   needsHomeScreen,
   type PushKind,
@@ -84,6 +85,25 @@ export function settings() {
   );
 }
 
+/** Keep the field and the explanation together. With large text scrollIntoView can align just the
+ * explanation, as the page's scroll padding and the label's scroll margin both allow for the footer. */
+function focusInvalid(input: HTMLInputElement): void {
+  input.focus({ preventScroll: true });
+  requestAnimationFrame(() => {
+    const label = input.closest("label");
+    if (!label || document.activeElement !== input) return;
+    const viewport = window.visualViewport;
+    const top = viewport?.offsetTop ?? 0;
+    const foot = document.querySelector(".places-foot")?.getBoundingClientRect();
+    const bottom = Math.min(top + (viewport?.height ?? innerHeight), foot?.height ? foot.top : innerHeight);
+    const box = label.getBoundingClientRect();
+    // Keep room for the focus outline. If the full label won't fit, start with the input itself.
+    const first = box.height + 8 <= bottom - top ? box.top : input.getBoundingClientRect().top;
+    const by = Math.min(first - top - 4, Math.max(0, box.bottom - bottom + 4));
+    if (by) window.scrollBy({ top: by, behavior: calm.peek() ? "auto" : "smooth" });
+  });
+}
+
 function nameForm(): Child {
   const name = signal("");
   const tag = signal("");
@@ -156,9 +176,7 @@ function nameForm(): Child {
       note.set({ text: errorText(err), bad: true, field });
       if (field) {
         const input = field === "tag" ? tagField : nameField;
-        input?.focus({ preventScroll: true });
-        const label = input?.closest("label");
-        if (label) inSight(label);
+        if (input) focusInvalid(input);
       }
     } finally {
       busy.set(false);

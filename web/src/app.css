@@ -6170,6 +6170,8 @@
 
   .stat-who {
     display: grid;
+    /* A name with no syllable breaks (e.g. digits) must wrap before it pushes Share into the rose. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
   }
 
@@ -7552,6 +7554,11 @@
       border-radius: var(--r-3);
     }
 
+    /* A larger font can put the rose above the numbers even on a tablet. Leave room to see its key. */
+    .stat-hero .rose {
+      width: min(100%, 27rem, max(448px, 60svh));
+    }
+
     .stat-tabs {
       flex-wrap: wrap;
     }
@@ -7570,12 +7577,15 @@
   @media (min-width: 56.25rem) {
     main > .statistics {
       max-width: none;
+      container: stats-page / inline-size;
     }
+  }
 
+  /* The two halves each need 18rem for the title, name, share button and figures. The card spends
+     another 128px on its two insets and gap. At large text sizes keep the single-column header. */
+  @container stats-page (width >= calc(36rem + 128px)) {
     .stat-hero {
       grid-template: "top rose" auto "tabs rose" auto "news rose" auto "who rose" 1fr / minmax(0, 1fr) minmax(0, 1fr);
-      gap: var(--space-3) var(--space-6);
-      padding: var(--space-6) var(--space-7);
     }
 
     .stat-hero:not(:has(> .stat-tabs)) {
@@ -7584,10 +7594,6 @@
 
     .stat-top {
       grid-area: top;
-    }
-
-    .stat-top h1 {
-      font-size: calc(24px + 1.75rem);
     }
 
     .stat-hero > .stat-tabs {
@@ -7607,6 +7613,22 @@
       width: min(100%, 28rem);
     }
 
+    .stat-who {
+      grid-area: who;
+      align-self: center;
+    }
+  }
+
+  @media (min-width: 56.25rem) {
+    .stat-hero {
+      gap: var(--space-3) var(--space-6);
+      padding: var(--space-6) var(--space-7);
+    }
+
+    .stat-top h1 {
+      font-size: calc(24px + 1.75rem);
+    }
+
     .stat-hero .stat-figures b {
       font-size: calc(20px + 1.25rem);
     }
@@ -7616,8 +7638,6 @@
     }
 
     .stat-who {
-      grid-area: who;
-      align-self: center;
       gap: var(--space-4);
     }
 

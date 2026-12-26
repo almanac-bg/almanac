@@ -297,10 +297,15 @@ test("a field and its error both stay above the navigation on a small phone", as
   await page.setViewportSize({ width: 320, height: 568 });
   await page.request.post("/api/guest", { data: {} });
   await page.goto("/settings");
-  for (const [field, invalid] of [
-    ["tag", "два"],
-    ["name", ""],
+  for (const [field, invalid, size] of [
+    ["tag", "два", 100],
+    ["name", "", 100],
+    ["tag", "два", 200],
+    ["name", "", 200],
   ] as const) {
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = `${size}%`;
+    }, size);
     const input = page.locator(`input[name=${field}]`);
     const original = await input.inputValue();
     await input.fill(invalid);
@@ -312,9 +317,9 @@ test("a field and its error both stay above the navigation on a small phone", as
     await expect
       .poll(() =>
         error.evaluate((el) => {
-          const field = el.closest("label")?.getBoundingClientRect();
+          const field = el.closest("label")?.querySelector("input")?.getBoundingClientRect();
           const foot = document.querySelector(".places-foot")?.getBoundingClientRect();
-          return field && foot && field.top >= 0 && field.bottom <= foot.top;
+          return field && foot && field.top >= 0 && el.getBoundingClientRect().bottom <= foot.top;
         }),
       )
       .toBe(true);
