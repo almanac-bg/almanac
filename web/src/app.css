@@ -11567,6 +11567,15 @@
     font-size: calc(6px + 0.5rem);
   }
 
+  /* Keep the same line when the issue number reaches four digits. */
+  .tighter .issue-top {
+    column-gap: var(--space-1);
+  }
+
+  .tighter .issue-n {
+    padding-inline: var(--space-2);
+  }
+
   .tight .issue-title {
     font-size: calc(8px + 0.625rem);
   }
@@ -11953,10 +11962,24 @@
     .issue-leaf:not(.first):has(.issue-toc) .issue-title {
       font-size: calc(10px + 0.6875rem);
     }
+  }
 
-    .tight .today:not(.first):has(.issue-toc) .contents-toggle {
-      padding-inline: var(--space-2);
-      font-size: calc(4px + 0.8125rem);
+  /* At double text size a player count or the topics label can add a line even on a 375 × 667
+     phone. Keep both buttons above the bottom bar, including on a national day. */
+  @media (orientation: portrait) and (max-height: 45rem) {
+    .tight .today:not(.first):has(.issue-toc) {
+      & .issue-meta:has(.issue-time) {
+        font: 700 calc(10px + 0.25rem) / 1.15 var(--font-sans);
+      }
+
+      & .issue-go {
+        min-height: 60px;
+      }
+
+      & .contents-toggle {
+        padding-inline: var(--space-2);
+        font-size: calc(4px + 0.8125rem);
+      }
     }
   }
 
