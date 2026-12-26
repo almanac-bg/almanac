@@ -328,7 +328,7 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await expect(b.locator(".friend .friend-tag")).toBeHidden();
   // The avatar level with the name, however tall the row: never centred on the row, below the name.
   const [face, name] = await Promise.all([
-    b.locator(".friend > .avatar").boundingBox(),
+    b.locator(".friend .avatar").boundingBox(),
     b.locator(".friend .friend-text").boundingBox(),
   ]);
   expect(Math.abs((face?.y ?? 0) - (name?.y ?? 99))).toBeLessThanOrEqual(6);
@@ -349,9 +349,16 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await expect(b.locator(".day")).toBeVisible();
   await expect(b.locator(".notices")).toBeEmpty();
 
-  // Her name in Приятели takes him to her page, by her tag, dot and all; and the page opens by it at once too.
+  // Her face and name in Приятели are one link. The duel stays a separate action.
   await b.goto("/friends");
-  await b.locator(".friend a.friend-name").click();
+  const friend = b.locator(".friend");
+  await expect(friend.getByRole("link")).toHaveCount(1);
+  await friend.locator(".avatar").click();
+  await expect(b.locator(".me-tag")).toHaveText(`@${tag}`);
+  await b.goBack();
+  await expect(friend.getByRole("button", { name: /Дуел/ })).toBeVisible();
+  // Her name takes him to the same page, by her tag, dot and all; the address works on a reload too.
+  await friend.locator(".name-words").click();
   await expect(b).toHaveURL(new RegExp(`/players/${tag.replace(".", "\\.")}$`));
   await expect(b.locator(".me-tag")).toHaveText(`@${tag}`);
   await b.reload();
@@ -419,6 +426,57 @@ test("a friend just accepted is on the day's board at once", async ({ browser })
   await expect(board.getByRole("tab", { name: "Приятели" })).toHaveAttribute("aria-selected", "true");
   await expect(board.locator(".rank-row").filter({ hasText: bo })).toHaveCount(1);
   await expect(board.locator(".rank-row")).toHaveCount(2);
+});
+
+test("back from a player returns to the chosen board and the row opened there", async ({ page }) => {
+  await page.request.post("/api/guest", { data: {} });
+  const run = await (await page.request.post("/api/day", { data: {} })).json();
+  await givenUp(page, run.id);
+  const player = { name: "Лисица", avatar: "fox", tag: "reader", points: 880 };
+  const top = Array.from({ length: 20 }, (_, i) =>
+    i === 12 ? player : { name: `Кит ${i + 1}`, points: 1000 - 10 * i },
+  );
+  const me = { name: "Бухал", points: 0, me: true };
+  await dayAs(page, (day) => {
+    day.board = { ...(day.board as object), players: 21, top, mine: me, place: 21 };
+    day.friends = [player, me];
+  });
+  await page.route("**/api/players/reader", (route) => route.fulfill({ json: { ...player, ranks: [] } }));
+  await page.goto("/");
+  const board = page.locator(".day-board");
+  const friends = board.getByRole("tab", { name: "Приятели" });
+  const all = board.getByRole("tab", { name: "Всички" });
+  await expect(friends).toHaveAttribute("aria-selected", "true");
+  await all.click();
+  const row = board.locator(".rank-row").filter({ hasText: player.name });
+  const position = () => row.evaluate((el) => el.getBoundingClientRect().top);
+  // The router stores the nearest whole pixel. Firefox can scroll to a fraction of one.
+  const backAt = (top: number) => expect.poll(async () => Math.abs((await position()) - top)).toBeLessThanOrEqual(0.5);
+  await page.evaluate(() => document.fonts.ready);
+  await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const before = await position();
+  await row.getByRole("link").click();
+  await expect(page.locator(".me-tag")).toHaveText("@reader");
+  await page.goBack();
+  await expect(all).toHaveAttribute("aria-selected", "true");
+  await backAt(before);
+
+  // The shorter list kept the tabs in place. Its row stays there on Back too.
+  await all.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+  await friends.click();
+  const short = await position();
+  await row.locator(".avatar").click();
+  await expect(page.locator(".me-tag")).toHaveText("@reader");
+  await page.goBack();
+  await expect(friends).toHaveAttribute("aria-selected", "true");
+  await backAt(short);
+
+  // A fresh visit through the navigation still opens among friends.
+  await all.click();
+  await row.locator(".avatar").click();
+  await expect(page.locator(".me-tag")).toHaveText("@reader");
+  await page.getByRole("navigation", { name: "Основна навигация" }).getByRole("link", { name: "Днес" }).click();
+  await expect(friends).toHaveAttribute("aria-selected", "true");
 });
 
 test("the day board tabs stay under the pointer when the other list is shorter", async ({ page }) => {

@@ -33,6 +33,8 @@ export interface Entry {
   game?: boolean;
   /** How far down the page was scrolled. */
   y?: number;
+  /** The chosen list on this day's result and, if it needed extra room to keep its place, at what width. */
+  board?: { run: number; tab: "all" | "friends"; heldWidth?: number };
   /** A game finished on this page: its result shows again here (a reload, back to it). */
   result?: number;
   /** Opened by a tap, and loaded anew for it (loadAnew): the page so loaded opens as the tap would have. */

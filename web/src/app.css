@@ -9779,7 +9779,24 @@
       "pic day";
   }
 
-  :is(.friend, .rank-row) > .avatar {
+  /* The face and name form one profile link. Share the row's grid so the score stays under the name
+     and the action keeps its own column. */
+  :is(.friend, .rank-row) > .friend-name {
+    display: contents;
+  }
+
+  @supports (grid-template-columns: subgrid) {
+    :is(.friend, .rank-row) > .friend-name {
+      display: grid;
+      grid-row: pic;
+      grid-column: pic-start / name-end;
+      grid-template: subgrid / subgrid;
+      align-items: inherit;
+      align-self: stretch;
+    }
+  }
+
+  .friend-name > .avatar {
     grid-area: pic;
   }
 
@@ -9919,6 +9936,17 @@
     min-width: 0;
   }
 
+  /* Room for a finger on both the face and the name, without changing the row's height. */
+  a.friend-name > .friend-text {
+    position: relative;
+  }
+
+  a.friend-name > *::after {
+    content: "";
+    position: absolute;
+    inset: calc(50% - var(--tap) / 2) 0;
+  }
+
   /* The name whole, on a second line rather than cut. */
   .friend-name {
     min-width: 0;
@@ -9926,17 +9954,6 @@
     font-weight: 800;
     text-decoration: none;
     overflow-wrap: break-word;
-  }
-
-  /* A friend's name, a way to their profile: a finger's 44px to tap, drawn no taller (the row has the room). */
-  a.friend-name {
-    position: relative;
-  }
-
-  a.friend-name::after {
-    content: "";
-    position: absolute;
-    inset: -12px 0;
   }
 
   /* The @username only where two friends share a name (`.same`): elsewhere it's on their profile. */
