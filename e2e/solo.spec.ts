@@ -70,11 +70,9 @@ test("the day: ten questions, the result, the review, and one try only", async (
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/\d+\s?точк[аи]/);
   // A first result is quiet: its points, no XP, level or goals (the game has none).
   await expect(page.locator(".screen")).not.toContainText(/XP|[Нн]иво \d|Цели за деня/);
-  // The questions come before the first reminder, on the same page as the score and the day's news.
-  await expect(
-    page.locator(".result-main > :is(.result-score, .day-news) + button + .result-share.result-first"),
-  ).toBeVisible();
-  await expect(page.locator(".result-main > .result-share.result-first ~ .day-news")).toHaveCount(0);
+  // The questions, then the board, then the first reminder, in reading and keyboard order too.
+  await expect(page.locator(".result-main > :is(.result-score, .day-news) + button")).toBeVisible();
+  await expect(page.locator(".result-main + .result-side + .result-first")).toBeVisible();
   // The questions gone over, in their dialog: by the button, each question with its answers.
   const review = page.getByRole("dialog", { name: "Въпросите" });
   await page.getByRole("button", { name: "Прегледай въпросите" }).click();
@@ -164,6 +162,42 @@ test("a day with none right opens its questions and their facts under the score,
   await expect(page.getByRole("dialog", { name: "Въпросите" }).locator(".reviewed")).toHaveCount(10);
   await page.keyboard.press("Escape");
   await expect(page.locator(".screen")).not.toContainText(/[Бб]раво|[Пп]оздрав|[Сс]упер|[Оо]тлично/);
+});
+
+test("all right: explain a shortfall at the score, only when there is one", async ({ page }) => {
+  await page.request.post("/api/guest", { data: {} });
+  const run = await (await page.request.post("/api/day", { data: {} })).json();
+  await givenUp(page, run.id);
+  const trail = Array.from({ length: 10 }, () => ({ right: true, points: 100, questionType: "", void: false }));
+  await dayAs(page, (day) => {
+    Object.assign(day.run as object, {
+      trail,
+      points: trail.reduce((n, m) => n + m.points, 0),
+      rights: trail.filter((m) => m.right).length,
+      void: trail.filter((m) => m.void).length,
+    });
+  });
+  await page.goto("/");
+  const notes = page.locator(".result-score .score-notes");
+  await expect(page.locator(".score-n")).toHaveText("1000");
+  await expect(notes).toHaveCount(0);
+  Object.assign(trail[5], { points: 50, questionType: "clues" });
+  await page.reload();
+  await expect(page.locator(".perfect-words")).toHaveText("Всички верни");
+  await expect(page.locator(".score-n")).toHaveText("950");
+  await expect(notes).toHaveText("Въпрос 6 · 50 точки с втората подсказка");
+  Object.assign(trail[5], { points: 25 });
+  Object.assign(trail[9], { points: 50, questionType: "number" });
+  Object.assign(trail[1], { right: false, void: true, points: 0 });
+  await page.reload();
+  await expect(notes.locator("span")).toHaveText([
+    "Въпрос 2 не се брои",
+    "Въпрос 6 · 25 точки с третата подсказка",
+    "Въпрос 10 · 50 точки за почти точно число",
+  ]);
+  Object.assign(trail[3], { points: 50, questionType: "number" });
+  await page.reload();
+  await expect(notes).toContainText("Въпроси 4 и 10 · по 50 точки за почти точно число");
 });
 
 test("a void tile is empty as on the share card, but still opens its question", async ({ page }) => {

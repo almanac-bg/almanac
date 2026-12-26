@@ -51,6 +51,8 @@ test("a slow board never holds up the review and can be retried without moving i
   await playRun(page);
   const read = page.getByRole("button", { name: "Прегледай въпросите" });
   await expect(page.getByRole("status").filter({ hasText: "Зареждане на класацията" })).toBeVisible();
+  const email = page.locator(".result-after").getByLabel("Имейл");
+  await expect(email).toBeHidden();
   await expect(read).toBeVisible();
   const top = () => read.evaluate((el) => el.getBoundingClientRect().top + scrollY);
   const before = await top();
@@ -61,8 +63,11 @@ test("a slow board never holds up the review and can be retried without moving i
   release();
   const board = page.locator(".day-board");
   await expect(board.getByRole("alert")).toContainText("Няма връзка");
+  await email.fill("test");
   await board.getByRole("button", { name: "Опитай пак" }).click();
   await expect(board.getByRole("tab", { name: "Всички" })).toBeVisible();
+  await expect(email).toBeVisible();
+  await expect(email).toHaveValue("test");
   expect(asks).toBe(2);
   expect(calls).toEqual(asked);
   expect(await top()).toBeCloseTo(before, 0);

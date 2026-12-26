@@ -313,6 +313,9 @@ type Mark struct {
 	Close  bool `json:"close,omitempty"`
 	Points int  `json:"points,omitempty"`
 	Void   bool `json:"void,omitempty"`
+	// QuestionType tells apart a right estimate and a later clue, both worth 50 points.
+	// Only on the player's own result with all answers right but short of full points.
+	QuestionType string `json:"questionType,omitempty"`
 }
 
 // markOf is the mark of an answer of a score.
@@ -384,6 +387,18 @@ func (g *Game) state(tx *sql.Tx, r *run) (State, error) {
 	}
 	if err := rows.Err(); err != nil {
 		return s, err
+	}
+	// Explain the score from the questions as played, without waiting for a separate review.
+	// Never infer a kind from the points alone or use a corrected question in place of its original.
+	if s.Done && s.Rights == s.Total-s.Void && s.Points < bank.MaxPoints*s.Rights {
+		for i, a := range marks {
+			if !a.m.Right || a.m.Points == bank.MaxPoints || a.n < 0 || a.n >= len(r.picks) || r.picks[a.n].Void {
+				continue
+			}
+			if q, ok := g.question(tx, r.picks[a.n]); ok {
+				marks[i].m.QuestionType = q.Base().Type
+			}
+		}
 	}
 	s.Trail = trailOf(r.picks, r.at, marks)
 	if r.shownAt.Valid && !r.finished && !r.voidNow() {

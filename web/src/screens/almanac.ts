@@ -484,8 +484,8 @@ function facts(id: string): Child {
 }
 
 /** Where a chapter stands: its seal beside its ink (the book's, as its card shows it), and under them, as wide as the
- * head, its bar with the rank under its left end and the ink still to come under its right (ui.ts, standing). Before a
- * rank, what writes its first: a right answer in the day's issue. */
+ * head, its bar with the rank under its left end and the ink still to come under its right (ui.ts, standing).
+ * Keep the source of the ink beside the count: playing the ten below it cannot advance the seal. */
 function stand(id: string, r: Rank | undefined, ink: number): Child {
   const ranked = r && r.level > 0 ? { ...r, ink } : null; // what's left counted from the ink shown (card)
   return h(
@@ -496,7 +496,7 @@ function stand(id: string, r: Rank | undefined, ink: number): Child {
       "div",
       { class: "chapter-words" },
       ink ? h("p", { class: "chapter-ink" }, h("b", { class: "num" }, formatNumber(ink)), " с мастило") : null,
-      ranked ? null : h("p", { class: "chapter-next" }, inkRule),
+      h("p", { class: "chapter-next" }, ranked ? "Само броят на деня носи печати." : inkRule),
     ),
     ranked ? standing(ranked) : null,
   );

@@ -855,6 +855,16 @@ for (const size of sizes)
           await expect(page.locator(".rankup .rankup-name")).toHaveText("Страница");
           await settled(page);
           expect.soft(await placeFlaws(page), `ten of ten, a rank risen${at}`).toEqual([]);
+          // „1000“ has to fit beside the mark or under it, even where the sheet itself doesn't overflow.
+          const number = await page.locator(".score-n").boundingBox();
+          const mark = await page.locator(".result .perfect").boundingBox();
+          if (!number || !mark) throw new Error("Missing score or mark");
+          expect
+            .soft(
+              number.x + number.width <= mark.x + 1 || mark.y + mark.height <= number.y + 1,
+              `1000 clear of the mark${at}`,
+            )
+            .toBe(true);
           const lines = await page.evaluate(() =>
             [".score-n", ".score-kicker", ".rankup-name"].map((s) => {
               const el = document.querySelector(s);
@@ -1529,7 +1539,7 @@ test.describe("the questions gone over, twice the text, 320 × 568", () => {
 test.describe("the distribution of scores on a narrow phone", () => {
   test.use({ viewport: { width: 320, height: 568 }, bypassCSP: true });
 
-  test("the average label stays inside the chart at both ends, even at twice the text size", async ({ page }) => {
+  test("labels stay inside the chart at both ends, even at twice the text size", async ({ page }) => {
     await textAt(page, 200);
     await page.goto("/");
     await page.request.post("/api/guest", { data: {} });
@@ -1540,6 +1550,7 @@ test.describe("the distribution of scores on a narrow phone", () => {
       const spread = Array(11).fill(0);
       spread[Math.floor(average / 100)] = 10;
       Object.assign(day.board as object, { spread, average });
+      Object.assign(day.run as object, { points: average });
     });
     for (average of [0, 30, 550, 995, 1000]) {
       await page.goto("/");
@@ -1552,6 +1563,12 @@ test.describe("the distribution of scores on a narrow phone", () => {
       if (!box || !label) throw new Error("Missing chart or average label");
       expect(label.x).toBeGreaterThanOrEqual(box.x);
       expect(label.x + label.width).toBeLessThanOrEqual(box.x + box.width);
+      // On a two-page spread the right column can be just as narrow, with much larger type.
+      for (const width of [920, 320]) {
+        await page.setViewportSize({ width, height: 568 });
+        await settled(page);
+        expect(await chart.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      }
     }
   });
 });

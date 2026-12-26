@@ -8,7 +8,7 @@ import { api } from "../lib/api.ts";
 import { type Child, h, signal, when } from "../lib/dom.ts";
 import { calm } from "../lib/prefs.ts";
 import { play } from "../lib/sound.ts";
-import { pointsWords } from "../lib/words.ts";
+import { listWords, pointsWords } from "../lib/words.ts";
 import {
   avatar,
   chapterName,
@@ -148,10 +148,38 @@ export function chapterCard(s: State, chapter: string, open?: (at: number) => vo
 /** How many questions a game is of: all but those that count for nobody (Mark.void). */
 export const outOf = (s: State) => s.total - (s.void ?? 0);
 
+/** „Всички верни“ can still be short of 1000. Explain only the exceptions, beside the score.
+ * Group the same explanation when several estimates in a chapter earned half points. */
+function perfectNotes(s: State): Child {
+  const groups = new Map<string, string[]>();
+  s.trail.forEach((m, i) => {
+    let note = "";
+    if (!m.void) {
+      if (!m.right || !m.points || m.points >= 100) return;
+      note = pointsWords(m.points).replace(" ", " ");
+      if (m.questionType === "clues" && m.points === 50) note += " с втората подсказка";
+      if (m.questionType === "clues" && m.points === 25) note += " с третата подсказка";
+      if (m.questionType === "number") note += " за почти точно число";
+    }
+    groups.set(note, [...(groups.get(note) ?? []), String(i + 1)]);
+  });
+  if (!groups.size) return null;
+  return h(
+    "p",
+    { class: "score-count score-notes" },
+    Array.from(groups, ([note, numbers]) => {
+      const many = numbers.length > 1;
+      const which = `${many ? "Въпроси" : "Въпрос"} ${listWords(numbers)}`;
+      return h("span", null, which, note ? ` · ${many ? "по " : ""}${note}` : many ? " не се броят" : " не се брои");
+    }),
+  );
+}
+
 /** Points alone don't say how many were right. A near answer earns points of its own. */
 export function scoreCount(s: State): Child {
   const of = outOf(s);
-  if (!of || s.rights === of) return null; // the seal already says „Всички верни“
+  if (!of) return null;
+  if (s.rights === of) return perfectNotes(s);
   const near = s.trail.filter((m) => !m.void && m.close).length;
   return h(
     "p",

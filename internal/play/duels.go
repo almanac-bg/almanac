@@ -86,6 +86,8 @@ type DuelView struct {
 	You      *DuelSide `json:"you,omitempty"`
 	// First says the player played first (sent it).
 	First bool `json:"first,omitempty"`
+	// Resume is a turn already begun by the viewer, whether they sent the duel or received it.
+	Resume bool `json:"resume,omitempty"`
 	// RunID is the player's run in it, to play or go over: none until they start it.
 	RunID     int64 `json:"runId,omitempty"`
 	CreatedAt int64 `json:"createdAt"`
@@ -784,6 +786,8 @@ func (g *Game) duelsOf(ctx context.Context, userID int64, which string, args ...
 			v.State = DuelYours
 			if first && v.You != nil && v.You.Done {
 				v.State = DuelTheirs
+			} else {
+				v.Resume = mine.Started
 			}
 		case outcome == "draw":
 			v.State = DuelDraw

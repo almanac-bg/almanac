@@ -130,6 +130,26 @@ test("a first day asks for the reminder only, not yet to keep the game; „Не 
   // A newcomer may not know yet that the ten are new every day: said first.
   await expect(ask).toContainText("Всеки ден излиза нов брой с десет въпроса. Да ти пишем, ако броят още те чака?");
   await expect(ask).not.toContainText("само на това устройство");
+  const board = page.locator(".day-board");
+  await expect(board).toBeVisible();
+  const email = ask.getByLabel("Имейл");
+  await email.fill("test");
+  for (const width of [320, 390, 1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const list = await board.boundingBox();
+    const form = await ask.boundingBox();
+    const main = await page.locator(".result-main").boundingBox();
+    if (!list || !form || !main) throw new Error("Missing result, board or reminder");
+    if (width < 900) {
+      expect(list.y).toBeGreaterThan(main.y + main.height);
+      expect(form.y).toBeGreaterThan(list.y + list.height);
+    } else {
+      expect(list.x).toBeGreaterThan(form.x + form.width);
+      expect(form.y - main.y - main.height).toBeCloseTo(24, 0);
+    }
+  }
+  await board.getByRole("tab", { name: "Приятели" }).click();
+  await expect(email).toHaveValue("test");
   // Sharing stays, a quiet link beside the tiles.
   await expect(page.locator(".score-leaf .result-share-link")).toBeVisible();
   await ask.getByRole("button", { name: "Не сега" }).click();

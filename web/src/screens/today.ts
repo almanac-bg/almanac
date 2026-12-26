@@ -4,8 +4,8 @@
 // the way to their book. Once the day is played, the issue is its
 // result (as it lands, and on every later visit): the score and its shape, how it went among everyone, sharing it
 // (game/share.ts, in a sheet with its card and its text), what its right answers wrote in the book (its ink, by
-// chapter, and a rank risen: game/news.ts), the reminder's ask,
-// and the day's board, among friends and of all България (dayBoard). A wrong game is
+// chapter, and a rank risen: game/news.ts), the day's board among friends and of all България (dayBoard),
+// then the reminder's ask. A wrong game is
 // never celebrated. A chapter is played from its page in the Алманах, duels from Приятели (a friend's yes is its line;
 // what waits there, a number on its place: app.ts). Once, over the day:
 // what came of a step just taken (a profile signed in to, a game brought here). In an app's own browser the result's action
@@ -579,8 +579,7 @@ function contents(t: Today, at: number) {
   return { node, show };
 }
 
-/** The day played, as a page, in its budget's order, the HTML's order too; the day's board
- * last (dayBoard).
+/** The day played, in reading order: score, questions, board, then any reminders.
  *
  * Everything else (the questions and their facts) is in the questions' dialog (results.ts, reviewSheet), opened by
  * „Прегледай въпросите“, by a tap on the score's card, and by a tile, at its question. As it's
@@ -666,15 +665,14 @@ function result(
           : () => api<{ friends: FriendDay[] }>("GET", `/api/runs/${run.id}/friends`).then((r) => r.friends),
     });
   const order = t.chapters ?? [];
-  // A guest in an app's browser gets the way out. On a first day or after handoff the reminder
-  // follows the review, later it goes in .asks. A late finish points to today's issue instead.
+  // A guest in an app's browser gets the way out. On a first day or after handoff offer the
+  // reminder alone, later with the way to keep the game. A late finish points to today's issue instead.
   const stake = keepStake(() => fresh().firstDay === false);
   const guest = !user.peek()?.email;
   const away = !!app && guest;
   // A first day: as the server says, or, for a visitor who had no game at all when Днес came, this one.
   const askFirst = !away && guest && (handedIn.peek() || t.firstDay !== false);
   const ask = away || t.late ? null : remindAsk(t.day, stake, reload, askFirst);
-  const first = away || askFirst;
   // While the first reminder is offered, the questions take priority and sharing stays beside the tiles.
   const highlightReview = () => askFirst && !!(ask?.deciding() || ask?.showing());
   const shareQuiet = () => (away || highlightReview() ? shareLink(run, t, known) : null);
@@ -746,20 +744,9 @@ function result(
   const best = signal<Child>(null);
   // Asked for now, drawn with the rest under the score.
   const told = news(run.id, { bestTo: best.set, head: "Днес в Алманаха", settled: newsIn });
-  const action = h(
-    "div",
-    { class: first ? "result-share result-first" : "result-share" },
-    // The ask while it's being found out whether to ask (notifications on already?): nothing yet, not „Сподели“ swapped
-    // for it a moment later.
-    away
-      ? exitWay(stake)
-      : askFirst
-        ? () => (ask?.deciding() ? null : ask?.showing() ? ask.view : shareButton(run, t, known))
-        : null,
-    first ? null : shareButton(run, t, known),
-  );
-  // The left page is the player's own day: the score, what it wrote in the book, the action; the right page
-  // is everyone's, the day's board, with the room to itself. On a phone, one column in that order.
+  const action = () => h("div", { class: "result-share" }, away ? exitWay(stake) : shareButton(run, t, known));
+  // The board precedes the reminder in the DOM too. On a wide screen the two are side by side,
+  // with the reminder under the player's own result. Keep the form mounted across tab changes.
   const page = h(
     "section",
     { class: "screen result summary spread" },
@@ -778,16 +765,15 @@ function result(
         // 2. What the day wrote in the book. The count comes back on every visit, the first ink and a rank risen once
         // (play.NewsOf).
         told,
-        // 3. Let newcomers revisit the questions before asking for contact details.
-        ...(askFirst && ask ? [reviewLink, action] : [action, reviewLink]),
-        // 4. Yesterday's issue finished after midnight: on to today's. Otherwise the asks, if any.
-        t.late ? onToToday(t, t.late.today) : asks(stake, first ? null : ask, reload),
+        // 3. The first reminder leaves the primary action to the review until it's dismissed.
+        ...(askFirst && ask ? [reviewLink, when(() => !highlightReview(), action)] : [action, reviewLink]),
+        t.late ? onToToday(t, t.late.today) : null,
       ]),
     ),
     h(
       "div",
       { class: "result-side page-2" },
-      // 5. The day's board (none for yesterday's issue finished late: Днес hasn't its board).
+      // 4. The day's board (none for yesterday's issue finished late: Днес hasn't its board).
       () => {
         if (t.late || !known()) return null;
         const state = boardState();
@@ -801,6 +787,23 @@ function result(
         );
       },
     ),
+    // 5. Don't put an input under the player's finger while the board above it is still loading.
+    // A guest entering an email for reminders needs no second invitation to keep the game.
+    ask
+      ? when(
+          () => known() && (!askFirst || ask.showing()),
+          () =>
+            h(
+              "section",
+              {
+                class: `result-after page-1 ${askFirst ? "result-share result-first" : "sect asks"}`,
+                hidden: () => boardState() === "waiting",
+              },
+              askFirst ? null : keepLine(stake, ask.mailing, reload),
+              ask.view,
+            ),
+        )
+      : null,
   );
   return page;
 }
@@ -922,7 +925,7 @@ function dayBoard(t: Today, run: State, among: Signal<Among | null>, sharer: (()
   if (!t.run?.done) return null;
   const opens: Among = t.friends?.length || t.befriended ? "friends" : "all";
   const now = () => among() ?? opens;
-  // The board ends the page. A shorter list can pull the tabs away from the finger as the browser
+  // A shorter list can pull the tabs away from the finger as the browser
   // clamps the scroll position. Keep just the visible part of the page, giving it back as we scroll up.
   const app = document.getElementById("app");
   let held = 0;
@@ -1340,18 +1343,6 @@ function onToToday(t: Today, today: () => void): Child {
     ),
     h("button", { class: "btn", type: "button", onclick: today }, "Към днешния брой"),
   );
-}
-
-/** Under the result, the asks that come with it: a guest's to keep the game (keep.ts: what it risks till then,
- * `stake`) and, where it isn't on yet, the reminder's (`ask`; null where the result's action is the ask, or the way
- * out of an app's browser): nothing else, and nothing at all when neither is asked (`.asks:empty`). */
-function asks(
-  stake: () => string | null,
-  ask: { view: Child; mailing: () => boolean } | null,
-  signedIn: () => void,
-): Child {
-  // The ask by mail asks a guest for the email itself: the line to keep the game steps aside for it.
-  return ask ? h("section", { class: "sect asks" }, keepLine(stake, ask.mailing, signedIn), ask.view) : null;
 }
 
 /** The news of a game whose result was never on screen (`t.untold`; of `run` only, if given: the day's, under its

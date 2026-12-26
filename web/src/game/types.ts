@@ -149,6 +149,8 @@ export interface Mark {
   close?: boolean;
   /** What the answer was worth, 0 to 100 (play.Mark.Points). */
   points?: number;
+  /** In an all-right result, why a right answer earned less than 100 points. */
+  questionType?: View["type"];
   /** A question of the day that counts for nobody: found wrong, or changed, during its day (play/day.go). */
   void?: boolean;
 }

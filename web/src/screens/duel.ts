@@ -52,6 +52,8 @@ export interface DuelView {
   you?: Side;
   /** The player played first (sent it). */
   first?: boolean;
+  /** The player's turn is open and they have seen a question. */
+  resume?: boolean;
   runId?: number;
   createdAt: number;
   endedAt?: number;
