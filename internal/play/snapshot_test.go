@@ -12,6 +12,8 @@ import (
 // every keepEvery.
 func TestCountsKeptOverARestart(t *testing.T) {
 	w := setup(t)
+	// Keep versions as the server does. On the test clock an unversioned answer can predate a sample question's last edit.
+	w.reload(w.b)
 	ctx := t.Context()
 	w.g.CrowdMin = 1
 	ana := w.user()
