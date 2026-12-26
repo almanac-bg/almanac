@@ -57,11 +57,23 @@ test("the guide costs no attempt, and sound and reading preferences follow a gue
   const help = page.getByRole("button", { name: "Как се играе" });
   await help.press("Enter");
   const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".guide-intro")).toContainText("В днешния брой имаш един опит.");
+  await expect(dialog.locator(".guide-intro")).toContainText("По тема можеш да играеш колкото пъти искаш.");
   await expect(dialog).toContainText("упражниш пропуснатото без часовник");
   await dialog.locator("summary").click();
   await expect(dialog).toContainText("100 точки");
   await expect(dialog.getByRole("switch", { name: "Тиктакане" })).toBeDisabled();
   const auto = page.getByRole("switch", { name: "Автоматично напред" });
+  const labelFirst = () =>
+    page
+      .locator(".switch-text")
+      .first()
+      .evaluate((el) => {
+        const label = el.querySelector("b");
+        const description = el.querySelector(".muted");
+        return label && description && label.getBoundingClientRect().bottom <= description.getBoundingClientRect().top;
+      });
+  expect(await labelFirst()).toBe(true);
   await auto.click();
   await expect(auto).toHaveAttribute("aria-checked", "false");
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -85,6 +97,7 @@ test("the guide costs no attempt, and sound and reading preferences follow a gue
   await expect(page.locator(".question-head")).toContainText("2 от 10");
   await page.goto("/settings");
   await expect(auto).toHaveAttribute("aria-checked", "false");
+  expect(await labelFirst()).toBe(true);
   await expect(page.getByRole("switch", { name: "Звуци" })).toHaveAttribute("aria-checked", "true");
 });
 

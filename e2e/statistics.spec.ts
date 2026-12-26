@@ -122,6 +122,57 @@ test("from Профил to Статистики: what's to come, then the first 
   await expect(page).toHaveURL(/\/me$/);
 });
 
+test("when statistics cannot open, the retry is in sight and brings the rose back", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await withNumbers(page);
+  await page.route(/\/api\/me\/statistics$/, (route) => route.abort(), { times: 1 });
+  await page.goto("/stats");
+  const retry = page.getByRole("button", { name: "Опитай пак" });
+  await expect(retry).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".stat-rose")).toBeHidden();
+  await retry.click();
+  await expect(page.locator(".stat-rose .petal").first()).toBeVisible();
+  await expect(retry).toHaveCount(0);
+});
+
+test("tabbing both ways shows the whole focused month without choosing it", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await withNumbers(page);
+  await page.goto("/stats");
+  const periods = page.getByRole("group", { name: "Период", exact: true }).getByRole("button");
+  await periods.first().focus();
+  const n = await periods.count();
+  expect(n).toBeGreaterThan(4);
+  // On macOS WebKit visits buttons with Option+Tab. Tab alone skips them.
+  const modifier = browserName === "webkit" && process.platform === "darwin" ? "Alt+" : "";
+  for (const key of ["Tab", "Shift+Tab"]) {
+    for (let i = 1; i < n; i++) {
+      await page.keyboard.press(modifier + key);
+      const month = periods.nth(key === "Tab" ? i : n - 1 - i);
+      await expect(month).toBeFocused();
+      await expect(month).toBeInViewport({ ratio: 0.99 });
+    }
+  }
+  await expect(periods.first()).toHaveAttribute("aria-pressed", "true");
+});
+
+test("at double text size a topic's explanation fits under its percentage on the narrowest phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await withNumbers(page);
+  await page.goto("/stats");
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  await expect(page.locator("html.tight")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: /^Обща култура:/ })
+    .first()
+    .press("Enter");
+  const top = page.getByRole("dialog").locator(".stat-topic-top").first();
+  await expect(top).toBeVisible();
+  expect(await top.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+});
+
 test("the sentences say what the numbers do, and a period changes them", async ({ page }) => {
   await withNumbers(page);
   await page.goto("/stats");
