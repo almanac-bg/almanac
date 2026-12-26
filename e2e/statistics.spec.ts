@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import { chapters, cutOrOverlapping, playRun, ranked, startDay, tabBoxes } from "./play.ts";
+import { chapters, cutOrOverlapping, own, playRun, ranked, startDay, tabBoxes } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 /** A player's numbers after a year of games, as the server sends them (play.Statistics). */
@@ -120,6 +120,57 @@ test("from Профил to Статистики: what's to come, then the first 
   await expect(page.locator(".stat-figures")).toContainText("изигран от 1 брой");
   await page.getByRole("link", { name: "Профил" }).first().click();
   await expect(page).toHaveURL(/\/me$/);
+});
+
+test("when statistics cannot open, the retry is in sight and brings the rose back", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await withNumbers(page);
+  await page.route(/\/api\/me\/statistics$/, (route) => route.abort(), { times: 1 });
+  await page.goto("/stats");
+  const retry = page.getByRole("button", { name: "Опитай пак" });
+  await expect(retry).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".stat-rose")).toBeHidden();
+  await retry.click();
+  await expect(page.locator(".stat-rose .petal").first()).toBeVisible();
+  await expect(retry).toHaveCount(0);
+});
+
+test("tabbing both ways shows the whole focused month without choosing it", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await withNumbers(page);
+  await page.goto("/stats");
+  const periods = page.getByRole("group", { name: "Период", exact: true }).getByRole("button");
+  await periods.first().focus();
+  const n = await periods.count();
+  expect(n).toBeGreaterThan(4);
+  // On macOS WebKit visits buttons with Option+Tab. Tab alone skips them.
+  const modifier = browserName === "webkit" && process.platform === "darwin" ? "Alt+" : "";
+  for (const key of ["Tab", "Shift+Tab"]) {
+    for (let i = 1; i < n; i++) {
+      await page.keyboard.press(modifier + key);
+      const month = periods.nth(key === "Tab" ? i : n - 1 - i);
+      await expect(month).toBeFocused();
+      await expect(month).toBeInViewport({ ratio: 0.99 });
+    }
+  }
+  await expect(periods.first()).toHaveAttribute("aria-pressed", "true");
+});
+
+test("at double text size a topic's explanation fits under its percentage on the narrowest phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await withNumbers(page);
+  await page.goto("/stats");
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  await expect(page.locator("html.tight")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: /^Обща култура:/ })
+    .first()
+    .press("Enter");
+  const top = page.getByRole("dialog").locator(".stat-topic-top").first();
+  await expect(top).toBeVisible();
+  expect(await top.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });
 
 test("the sentences say what the numbers do, and a period changes them", async ({ page }) => {
@@ -294,6 +345,8 @@ test("the first cards line up and every gap, including the animal's, is the same
 
 test("enlarged statistics still fit their cards without leaving a full stop on a line by itself", async ({ page }) => {
   await withNumbers(page);
+  // This name has no syllable breaks and used to push the share button across the rose.
+  expect((await page.request.patch("/api/me", { data: { name: own("А123456789012345678901234") } })).ok()).toBe(true);
   const data = numbers();
   for (const chapter of data.chapters) {
     const first = chapter.months[0];
@@ -317,6 +370,12 @@ test("enlarged statistics still fit their cards without leaving a full stop on a
     // in both directions. The phone already has zero stacks before that first resize.
     await expect(page.locator("html.tight")).toHaveCount(width === 320 ? 1 : 0);
     await expect(page.locator(".stat-stack")).toHaveCount(width < 900 ? 0 : width < 1200 ? 2 : 3);
+    // At 900px the page can fit two columns of cards while half the header is already too narrow
+    // for the player's name, the share button and the three figures beside the rose.
+    const clipped = await page
+      .locator(".stat-top, .stat-who, .stat-hero .stat-figures li")
+      .evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 2).map((el) => el.className));
+    expect(clipped, `header at ${width}px`).toEqual([]);
     const broken = await titles.evaluateAll((els) =>
       els
         .filter((el) => {

@@ -5,6 +5,7 @@ import { gameSettings, switchRow } from "../game/controls.ts";
 import { type ApiError, api, errorText } from "../lib/api.ts";
 import { type Child, effect, h, onCleanup, type Signal, signal, untracked, when } from "../lib/dom.ts";
 import { reportProblem } from "../lib/errors.ts";
+import { calm } from "../lib/prefs.ts";
 import {
   needsHomeScreen,
   type PushKind,
@@ -84,6 +85,25 @@ export function settings() {
   );
 }
 
+/** Keep the field and the explanation together. With large text scrollIntoView can align just the
+ * explanation, as the page's scroll padding and the label's scroll margin both allow for the footer. */
+function focusInvalid(input: HTMLInputElement): void {
+  input.focus({ preventScroll: true });
+  requestAnimationFrame(() => {
+    const label = input.closest("label");
+    if (!label || document.activeElement !== input) return;
+    const viewport = window.visualViewport;
+    const top = viewport?.offsetTop ?? 0;
+    const foot = document.querySelector(".places-foot")?.getBoundingClientRect();
+    const bottom = Math.min(top + (viewport?.height ?? innerHeight), foot?.height ? foot.top : innerHeight);
+    const box = label.getBoundingClientRect();
+    // Keep room for the focus outline. If the full label won't fit, start with the input itself.
+    const first = box.height + 8 <= bottom - top ? box.top : input.getBoundingClientRect().top;
+    const by = Math.min(first - top - 4, Math.max(0, box.bottom - bottom + 4));
+    if (by) window.scrollBy({ top: by, behavior: calm.peek() ? "auto" : "smooth" });
+  });
+}
+
 function nameForm(): Child {
   const name = signal("");
   const tag = signal("");
@@ -102,7 +122,16 @@ function nameForm(): Child {
       had = u;
     });
   });
-  const note = signal<{ text: string; bad?: boolean } | null>(null);
+  type Field = "name" | "tag";
+  const note = signal<{ text: string; bad?: boolean; field?: Field } | null>(null);
+  // A field's error takes the place of its hint, where the player is editing. The footer can cover a note below Save.
+  const hint = (field: Field, words: string) => () => {
+    const n = note();
+    const id = `${field}-how`;
+    return n?.field === field
+      ? h("small", { id, class: "bad", role: "alert" }, n.text)
+      : h("small", { id, class: "muted" }, words);
+  };
   let form: HTMLFormElement | null = null;
   let nameField: HTMLInputElement | undefined;
   let tagField: HTMLInputElement | undefined;
@@ -142,9 +171,13 @@ function nameForm(): Child {
     } catch (err) {
       if (user.peek()?.id !== owner || edited()) return;
       // Why not, in the server's words (the rule, said the same everywhere), and the field it's about, to change.
-      note.set({ text: errorText(err), bad: true });
       const code = (err as ApiError).code ?? "";
-      (code === "bad_tag" || code === "tag_taken" ? tagField : code.endsWith("_name") ? nameField : undefined)?.focus();
+      const field = code === "bad_tag" || code === "tag_taken" ? "tag" : code.endsWith("_name") ? "name" : undefined;
+      note.set({ text: errorText(err), bad: true, field });
+      if (field) {
+        const input = field === "tag" ? tagField : nameField;
+        if (input) focusInvalid(input);
+      }
     } finally {
       busy.set(false);
       if (queued) {
@@ -183,6 +216,7 @@ function nameForm(): Child {
         name: "name",
         "aria-label": "Име",
         "aria-describedby": "name-how",
+        "aria-invalid": () => note()?.field === "name",
         autocomplete: "nickname",
         ref: (el) => {
           nameField = el as HTMLInputElement;
@@ -193,11 +227,7 @@ function nameForm(): Child {
         oninput: typed(name),
       }),
       // Seen by everyone (the boards, a duel, a link's preview): no more than a player means to show.
-      h(
-        "small",
-        { class: "muted", id: "name-how" },
-        "Всички в играта виждат това име. Можеш да използваш прякор или малкото си име.",
-      ),
+      hint("name", "Всички в играта виждат това име. Можеш да използваш прякор или малкото си име."),
     ),
     h(
       "label",
@@ -211,6 +241,7 @@ function nameForm(): Child {
           name: "tag",
           "aria-label": "Потребителско име",
           "aria-describedby": "tag-how",
+          "aria-invalid": () => note()?.field === "tag",
           autocomplete: "username",
           autocapitalize: "none",
           spellcheck: false,
@@ -223,16 +254,18 @@ function nameForm(): Child {
         }),
       ),
       // One player's only, but never private: it's on their page for anyone to see (account.NormalTag's rule after).
-      h(
-        "small",
-        { class: "muted", id: "tag-how" },
+      hint(
+        "tag",
         "Вижда се в профила ти. Използвай от 3 до 20 знака с латински букви, цифри, точки и долни черти. Започни с буква. Избягвай две точки поред или точка накрая.",
       ),
     ),
     h("button", { class: "btn", disabled: busy }, "Запази"),
     () => {
       const n = note();
-      return n && h("p", { class: n.bad ? "bad" : "muted", role: n.bad ? "alert" : "status" }, n.text);
+      if (!n || n.field) return null;
+      return n.bad
+        ? h("p", { class: "bad", role: "alert", ref: inSight }, n.text)
+        : h("p", { class: "muted", role: "status" }, n.text);
     },
   );
 }

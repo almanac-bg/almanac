@@ -51,7 +51,7 @@ export function verdict(kind: VerdictKind, words = verdictWords[kind], points = 
 export function switchText(on: () => boolean, first: Child, second: Child): Child {
   return h(
     "span",
-    { class: "switch-text" },
+    { class: "label-pair" },
     h("span", { "aria-hidden": on }, first),
     h("span", { "aria-hidden": () => !on() }, second),
   );

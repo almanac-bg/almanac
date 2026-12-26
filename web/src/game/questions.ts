@@ -537,14 +537,16 @@ function number(view: NumberView, submit: (a: Answer) => void, locked: Signal<bo
       const mine = given && "value" in given ? given.value : null;
       const said = (v: number) => `${v < 0 ? "−" : ""}${formatNumber(Math.abs(v), view.step)}`;
       append(result, [
-        // What the player said, as they typed it; then the answer, and both on a scale.
-        h(
-          "p",
-          { class: "number-said" },
-          mine === null
-            ? h("span", { class: "typed muted" }, "Без отговор")
-            : [h("span", { class: "typed" }, said(mine)), view.unit ? h("span", { class: "unit" }, view.unit) : null],
-        ),
+        // Only a number the player actually gave belongs here. The verdict says when time ran out, the review
+        // marks a miss beside the question and practice can show just the right answer.
+        mine === null
+          ? null
+          : h(
+              "p",
+              { class: "number-said" },
+              h("span", { class: "typed" }, said(mine)),
+              view.unit ? h("span", { class: "unit" }, view.unit) : null,
+            ),
         mine === null || mine === answer ? null : scale(answer, mine, how, view),
         // Spot on, what was said is the answer: said once.
         mine === answer

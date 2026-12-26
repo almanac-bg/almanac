@@ -192,7 +192,7 @@ export function statistics(): Child {
           choose(p);
         }),
       h("p", { class: "stat-hint stat-news", role: "status" }, () => (stale() ? "Зареждане…" : missed())),
-      h("div", { class: "stat-rose", inert: stale }, whole.el, () => {
+      h("div", { class: "stat-rose", inert: stale, hidden: () => !!failed() }, whole.el, () => {
         const s = data();
         const pair = s && comparison(sum(s.chapters));
         return s && opened(s)
@@ -287,6 +287,11 @@ function periods(list: string[], now: () => string, choose: (p: string) => void)
           class: "stat-tab",
           type: "button",
           "aria-pressed": () => String(p === now()),
+          // Browsers can leave a partly visible month clipped on Tab. A press must not move its target before click.
+          onfocus: (e: FocusEvent) => {
+            const tab = e.currentTarget as HTMLElement;
+            if (tab.matches(":focus-visible")) tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+          },
           onclick: (e: Event) => {
             choose(p);
             show(e.currentTarget as HTMLElement);

@@ -52,21 +52,35 @@ test("the cover, folded corner and visible sheet edges follow the order of the t
 test("the topics button clears the navigation on a short phone, even on a national day", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.request.post("/api/guest", { data: {} });
+  let players = 0;
   await dayAs(page, (day) => {
     day.day = "2026-09-28"; // The longest month and weekday, paired with a long national day.
     day.national = "Рожденият ден на Левски";
+    day.issue = 1234;
+    (day.board as { players: number }).players = players;
   });
-  await page.goto("/");
   const contents = page.getByRole("button", { name: "Темите в броя" });
-  await expect(contents).toBeVisible();
-  for (const size of [100, 200]) {
-    await page.evaluate(async (percent) => {
-      document.documentElement.style.fontSize = `${percent}%`;
-      await document.fonts.ready;
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    }, size);
-    const top = await page.locator(".places-foot").evaluate((el) => el.getBoundingClientRect().top);
-    expect(await contents.evaluate((el) => el.getBoundingClientRect().bottom), `${size}%`).toBeLessThanOrEqual(top);
+  // The cover starts showing the count at 100 players. Never depend on how many other tests have played.
+  for (const n of [0, 100, 34_657]) {
+    players = n;
+    await page.goto("/");
+    await expect(contents).toBeVisible();
+    for (const [width, height, size] of [
+      [320, 568, 100],
+      [375, 667, 200],
+      [320, 568, 200],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(async (percent) => {
+        document.documentElement.style.fontSize = `${percent}%`;
+        await document.fonts.ready;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      }, size);
+      await expect(page.locator("html.tight")).toHaveCount(size === 200 ? 1 : 0);
+      const top = await page.locator(".places-foot").evaluate((el) => el.getBoundingClientRect().top);
+      const bottom = await contents.evaluate((el) => el.getBoundingClientRect().bottom);
+      expect(bottom, `${width} × ${height} at ${size}%, ${n} players`).toBeLessThanOrEqual(top);
+    }
   }
   await contents.click();
   await expect(page.locator(".contents-list .contents-row")).toHaveCount(10);

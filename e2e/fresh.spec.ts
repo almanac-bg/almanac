@@ -28,7 +28,8 @@ test("a page loaded before a deploy opens its next screen by loading anew, and n
   // Out of the game, to another screen: it comes with the page loaded anew.
   await page.goto("/friends");
   // Приятели is an answer of the server's: the page is behind.
-  await expect(page.getByRole("textbox", { name: "Потребителско име или имейл на приятел" })).toBeVisible();
+  await expect(page.locator(".own-tag")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Потребителско име или имейл на приятел" })).toHaveCount(0);
   await mark(page);
   const loaded = page.waitForEvent("load");
   await page.locator("nav.places-foot a[href='/almanac']").click();

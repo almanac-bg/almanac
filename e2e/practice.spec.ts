@@ -4,6 +4,29 @@ import { answerAs, closeable, kinds } from "./kinds.ts";
 import { dealt, moveOn, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
 
+test("a number left blank is marked once in the review, alongside the right answer", async ({ page }) => {
+  const number = kinds().find(({ name }) => name === "number");
+  if (!number) throw new Error("the sample needs a number");
+  await page.clock.install();
+  await page.goto("/");
+  await dealt(page, "history", [number.q.id]);
+  await page.goto("/play/history");
+  await startDay(page, "Продължи");
+  await expect(page.locator(".keypad")).toBeVisible();
+  await page.clock.fastForward(60_000);
+  await expect(page.locator(".verdict-word")).toHaveText("Времето изтече.");
+  await expect(page.locator(".number-answer")).toBeVisible();
+  await expect(page.locator(".number-said")).toHaveCount(0);
+  await moveOn(page);
+  await page.getByRole("button", { name: "Прегледай въпросите" }).click();
+  await page.setViewportSize({ width: 320, height: 568 });
+  const card = page.locator(".reviewed");
+  await expect(card).toContainText("Без отговор");
+  expect((await card.textContent())?.match(/Без отговор/g)).toHaveLength(1);
+  await expect(card.locator(".number-answer")).toBeVisible();
+  expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+});
+
 test("untimed practice works for every kind, costs nothing and leaves the original review unchanged", async ({
   page,
 }) => {

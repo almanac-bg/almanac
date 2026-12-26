@@ -669,9 +669,18 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    :is(.places-foot, .places) a:hover,
-    .bar-in:hover {
+    :is(.places-foot, .places) a:hover {
       color: var(--ink);
+    }
+
+    .bar-in:hover {
+      text-decoration: underline 2px;
+      text-underline-offset: 4px;
+    }
+
+    .bar-me:hover .avatar {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
     }
   }
 
@@ -969,13 +978,17 @@
     transition:
       transform var(--motion-press),
       background-color var(--motion-change),
+      border-color var(--motion-change),
       color var(--motion-change);
   }
 
   /* Only where a pointer hovers: on a touch screen hover sticks after the tap. */
   @media (hover: hover) and (pointer: fine) {
-    .btn:hover:not(.primary, :disabled) {
-      background: var(--surface);
+    /* A white fill disappears on a white card. Keep the outline's width and the danger button's own ink. */
+    .btn:hover:not(.primary, :disabled),
+    .more:hover {
+      background: var(--surface-2);
+      border-color: currentColor;
     }
 
     .btn.primary:hover:not(:disabled) {
@@ -984,10 +997,6 @@
 
     /* Everything else that's clicked answers the mouse too, each in its own quiet way: what's outlined takes a
        surface or a line, a word its full ink, a tile or a card a ring. */
-    .more:hover {
-      background: var(--surface);
-    }
-
     .segmented button:not([aria-selected="true"]):hover,
     .link:hover:not(:disabled),
     :is(.news-facts, .ink-row, .ink-chapter):hover {
@@ -4078,17 +4087,17 @@
   }
 
   /* The longer wording sets the size in either state, even when it wraps. */
-  .switch-text {
+  .label-pair {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: center;
   }
 
-  .switch-text > span {
+  .label-pair > span {
     grid-area: 1 / 1;
   }
 
-  .switch-text > [aria-hidden="true"] {
+  .label-pair > [aria-hidden="true"] {
     visibility: hidden;
   }
 
@@ -5927,6 +5936,10 @@
     gap: 0;
   }
 
+  .statistics > .failure {
+    margin-top: var(--space-5);
+  }
+
   .stat-hero {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -5936,6 +5949,11 @@
     border-radius: 0 0 var(--r-3) var(--r-3);
     background: var(--ink);
     color: #fff;
+  }
+
+  /* If the first load failed only the heading remains. Drop the gaps between empty grid rows too. */
+  .stat-hero:has(> .stat-rose[hidden]) {
+    row-gap: 0;
   }
 
   .stat-hero :is(a, button, select):focus-visible,
@@ -5958,6 +5976,7 @@
     gap: var(--space-2);
     margin-inline: calc(-1 * var(--gutter));
     padding: 4px var(--gutter);
+    scroll-padding-inline: var(--gutter);
     overflow-x: auto;
     scrollbar-width: none;
     overscroll-behavior-x: contain;
@@ -6151,6 +6170,8 @@
 
   .stat-who {
     display: grid;
+    /* A name with no syllable breaks (e.g. digits) must wrap before it pushes Share into the rose. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
   }
 
@@ -6238,12 +6259,24 @@
     color: var(--ink);
     font-size: 1.25rem;
     cursor: pointer;
-    transition: transform var(--motion-press);
+    transition:
+      transform var(--motion-press),
+      background-color var(--motion-change);
   }
 
   .stat-hero .stat-share-go {
     background: rgb(255 255 255 / 0.16);
     color: #fff;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .stat-share-go:hover {
+      background: var(--surface-2);
+    }
+
+    .stat-hero .stat-share-go:hover {
+      background: rgb(255 255 255 / 0.26);
+    }
   }
 
   .stat-share-go:active {
@@ -7327,6 +7360,7 @@
 
   .stat-topic-top {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-4);
   }
@@ -7340,6 +7374,7 @@
   }
 
   .stat-topic-top p {
+    flex: 1 1 9rem;
     display: grid;
     gap: 2px;
     color: var(--ink-2);
@@ -7519,6 +7554,11 @@
       border-radius: var(--r-3);
     }
 
+    /* A larger font can put the rose above the numbers even on a tablet. Leave room to see its key. */
+    .stat-hero .rose {
+      width: min(100%, 27rem, max(448px, 60svh));
+    }
+
     .stat-tabs {
       flex-wrap: wrap;
     }
@@ -7537,12 +7577,15 @@
   @media (min-width: 56.25rem) {
     main > .statistics {
       max-width: none;
+      container: stats-page / inline-size;
     }
+  }
 
+  /* The two halves each need 18rem for the title, name, share button and figures. The card spends
+     another 128px on its two insets and gap. At large text sizes keep the single-column header. */
+  @container stats-page (width >= calc(36rem + 128px)) {
     .stat-hero {
       grid-template: "top rose" auto "tabs rose" auto "news rose" auto "who rose" 1fr / minmax(0, 1fr) minmax(0, 1fr);
-      gap: var(--space-3) var(--space-6);
-      padding: var(--space-6) var(--space-7);
     }
 
     .stat-hero:not(:has(> .stat-tabs)) {
@@ -7551,10 +7594,6 @@
 
     .stat-top {
       grid-area: top;
-    }
-
-    .stat-top h1 {
-      font-size: calc(24px + 1.75rem);
     }
 
     .stat-hero > .stat-tabs {
@@ -7574,6 +7613,22 @@
       width: min(100%, 28rem);
     }
 
+    .stat-who {
+      grid-area: who;
+      align-self: center;
+    }
+  }
+
+  @media (min-width: 56.25rem) {
+    .stat-hero {
+      gap: var(--space-3) var(--space-6);
+      padding: var(--space-6) var(--space-7);
+    }
+
+    .stat-top h1 {
+      font-size: calc(24px + 1.75rem);
+    }
+
     .stat-hero .stat-figures b {
       font-size: calc(20px + 1.25rem);
     }
@@ -7583,8 +7638,6 @@
     }
 
     .stat-who {
-      grid-area: who;
-      align-self: center;
       gap: var(--space-4);
     }
 
@@ -11514,6 +11567,15 @@
     font-size: calc(6px + 0.5rem);
   }
 
+  /* Keep the same line when the issue number reaches four digits. */
+  .tighter .issue-top {
+    column-gap: var(--space-1);
+  }
+
+  .tighter .issue-n {
+    padding-inline: var(--space-2);
+  }
+
   .tight .issue-title {
     font-size: calc(8px + 0.625rem);
   }
@@ -11900,10 +11962,24 @@
     .issue-leaf:not(.first):has(.issue-toc) .issue-title {
       font-size: calc(10px + 0.6875rem);
     }
+  }
 
-    .tight .today:not(.first):has(.issue-toc) .contents-toggle {
-      padding-inline: var(--space-2);
-      font-size: calc(4px + 0.8125rem);
+  /* At double text size a player count or the topics label can add a line even on a 375 × 667
+     phone. Keep both buttons above the bottom bar, including on a national day. */
+  @media (orientation: portrait) and (max-height: 45rem) {
+    .tight .today:not(.first):has(.issue-toc) {
+      & .issue-meta:has(.issue-time) {
+        font: 700 calc(10px + 0.25rem) / 1.15 var(--font-sans);
+      }
+
+      & .issue-go {
+        min-height: 60px;
+      }
+
+      & .contents-toggle {
+        padding-inline: var(--space-2);
+        font-size: calc(4px + 0.8125rem);
+      }
     }
   }
 

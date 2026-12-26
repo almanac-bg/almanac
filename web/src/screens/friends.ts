@@ -62,6 +62,8 @@ interface Request {
 interface Friends {
   friends: Friend[];
   requests: { in: Request[]; out: Request[] };
+  /** A guest can share their tag and accept requests before they can send one. */
+  needsGame: boolean;
   /** A friend said yes to the player's request: told once (play.AcceptedOf). */
   accepted?: Accepted | null;
 }
@@ -256,7 +258,8 @@ function page(wide: () => boolean): Child {
       if (d && !life.aborted) go(`/duel/${d.id}`);
     });
   // Made once: what it says after a request stays while the list around it is drawn again.
-  const adder = addFriend(load);
+  const needsGame = () => data()?.needsGame === true;
+  const adder = addFriend(load, needsGame);
 
   // A group of duels, drawn once the duels are in (duelcards.ts).
   const group = (which: "open" | "sent" | "played") => () => {
@@ -329,6 +332,19 @@ function page(wide: () => boolean): Child {
       );
   }
 
+  function firstGame(): Child {
+    return [
+      h(
+        "p",
+        null,
+        "За да изпратиш покана, първо завърши една игра",
+        noEmail ? null : [" или ", h("a", { class: "link", href: "/signin" }, "влез с имейл")],
+        ".",
+      ),
+      h("a", { class: "btn primary", href: "/" }, "Към днешния брой"),
+    ];
+  }
+
   function friendsList(): Child {
     return h(
       "section",
@@ -360,19 +376,12 @@ function page(wide: () => boolean): Child {
         const d = data();
         if (!d && failed()) return failure(failed(), () => void load(), null);
         if (!d) {
-          // Not a player yet: friends are added once they are.
+          // Don't create a guest just for opening the page. A tag is available as soon as they ask for it.
           return user()
             ? null
             : [
                 duelIntro(),
-                h(
-                  "p",
-                  null,
-                  "За да изпратиш покана, първо завърши една игра",
-                  noEmail ? null : [" или ", h("a", { class: "link", href: "/signin" }, "влез с имейл")],
-                  ".",
-                ),
-                h("a", { class: "btn primary", href: "/" }, "Към днешния брой"),
+                firstGame(),
                 h(
                   "button",
                   {
@@ -383,14 +392,18 @@ function page(wide: () => boolean): Child {
                       act(async () => {
                         await player();
                         await load();
-                        if (!life.aborted) adder.focus();
+                        if (life.aborted) return;
+                        adder.invite.querySelector("button")?.focus({ preventScroll: true });
+                        const section = adder.invite.closest(".friends-add");
+                        if (section) inSight(section);
                       }),
                   },
-                  "Добави приятел",
+                  "Как да ме добавят?",
                 ),
               ];
         }
         const shown = d.friends;
+        if (!shown.length && wide() && d.needsGame) return null;
         return shown.length
           ? h(
               "ol",
@@ -414,6 +427,7 @@ function page(wide: () => boolean): Child {
               )
             : duelIntro();
       },
+      when(needsGame, firstGame),
       // Outside the parts drawn again on each look (every 15 s): drawn again, its field would lose the focus mid-word.
       () => error() && errorAt() === "list" && h("p", { class: "bad", role: "alert" }, error()),
     );
@@ -426,8 +440,16 @@ function page(wide: () => boolean): Child {
       h(
         "section",
         { class: "sect friends-add" },
-        h("div", { class: "sect-head" }, h("h2", null, "Добави приятел")),
-        adder.form,
+        h(
+          "div",
+          { class: "sect-head" },
+          h("h2", null, () => (needsGame() ? "Как да те добавят" : "Добави приятел")),
+        ),
+        when(
+          needsGame,
+          () => ownTag,
+          () => adder.form,
+        ),
         adder.invite,
       ),
       () => {
@@ -465,11 +487,19 @@ function page(wide: () => boolean): Child {
   }
 }
 
+/** How someone else can add this player, even before the first game. */
+function ownTag(): Child {
+  const tag = user()?.tag;
+  return tag
+    ? h("p", { class: "muted own-tag", id: "own-tag" }, "Твоето потребителско име е ", h("b", null, `@${tag}`), ".")
+    : null;
+}
+
 /** Asking someone to be friends: by their tag (@tag) or their email, on a line, „Добави“ beside it; under it, the
  * player's own tag, for a friend to add them by. A request by email is seen only by a player with that address, in
  * the game: no letter goes to it (privacy: one player can't have the game mail a stranger). Sharing a player's own
  * tag and the game is possible from the start, without entering anything about the friend. */
-function addFriend(reload: () => Promise<void>) {
+function addFriend(reload: () => Promise<void>, needsGame: () => boolean) {
   const to = signal("");
   const busy = signal(false);
   const note = signal<{ text: string; bad?: boolean; play?: boolean } | null>(null);
@@ -558,14 +588,7 @@ function addFriend(reload: () => Promise<void>) {
       }),
       h("button", { class: "btn inline", disabled: busy }, "Добави"),
     ),
-    // One's own, for a friend to add: the one way in is a name or an email, and asked „как те намирам?“, the answer
-    // was two pages away (Профил, Настройки).
-    () => {
-      const tag = user()?.tag;
-      return tag
-        ? h("p", { class: "muted own-tag" }, ["Твоето потребителско име е ", h("b", null, `@${tag}`), "."])
-        : null;
-    },
+    ownTag,
     () => {
       const n = note();
       if (!n) return null;
@@ -586,9 +609,16 @@ function addFriend(reload: () => Promise<void>) {
     { class: "friend-invite" },
     h(
       "button",
-      { class: "btn inline", type: "button", onclick: invite, disabled: sharing },
+      {
+        class: "btn inline",
+        type: "button",
+        onclick: invite,
+        disabled: sharing,
+        // A guest arrives on this button by asking how to be added. Read the tag on focus as well.
+        "aria-describedby": () => (user()?.tag ? "own-tag" : null),
+      },
       h("span", { class: "i i-share", "aria-hidden": "true" }),
-      "Сподели покана",
+      () => (needsGame() ? "Сподели с приятел" : "Сподели покана"),
     ),
     h("span", { class: "muted", role: "status" }, () =>
       copied() ? h("span", { ref: inSight }, "Поканата е копирана.") : null,
@@ -607,7 +637,7 @@ function addFriend(reload: () => Promise<void>) {
         }),
       ),
   );
-  return { form, invite: share, quiet, focus: () => field?.focus() };
+  return { form, invite: share, quiet };
 }
 
 /** A friend: their name (with their @username only where another friend has the same name: `same`); under it the

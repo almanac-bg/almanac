@@ -36,6 +36,16 @@ func (s *Server) notifyFrom(ctx context.Context, from int64, n notice, to int64)
 	s.notify(ctx, n, to)
 }
 
+// A guest must finish a game before sending requests. The list, a player's profile and the actual send
+// use the same rule. Receiving a request or sharing one's own tag never needs a finished game.
+func (s *Server) needsGameToAsk(ctx context.Context, u *account.User) (bool, error) {
+	if u.Email != "" {
+		return false, nil
+	}
+	played, err := s.game.Played(ctx, u.ID)
+	return !played, err
+}
+
 // friends is the player's side of being friends: their friends, the friend requests to and from them, a yes to one
 // of theirs not told yet.
 func (s *Server) friends(w http.ResponseWriter, r *http.Request) error {
@@ -59,15 +69,20 @@ func (s *Server) friends(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	needsGame, err := s.needsGameToAsk(r.Context(), u)
+	if err != nil {
+		return err
+	}
 	return ok(w, map[string]any{
-		"friends":  list,
-		"requests": map[string]any{"in": in, "out": out},
-		"accepted": accepted,
+		"needsGame": needsGame,
+		"friends":   list,
+		"requests":  map[string]any{"in": in, "out": out},
+		"accepted":  accepted,
 	})
 }
 
 // errPlayFirst is a friend request from a guest who has yet to finish a game.
-var errPlayFirst = &apiError{http.StatusForbidden, "play_first", "Завърши една игра, за да можеш да добавяш приятели."}
+var errPlayFirst = &apiError{http.StatusForbidden, "play_first", "Завърши една игра, за да изпратиш покана за приятелство."}
 
 // errNoLink is a request by a shared link (askSharer) that isn't one, or is of a day that isn't today's (nor
 // yesterday's, in the grace after midnight).
@@ -103,14 +118,12 @@ func (s *Server) requestFriend(w http.ResponseWriter, r *http.Request) error {
 	}
 	// A guest who hasn't finished a game is nobody yet: one made for the asking, then another, would let a stranger
 	// send anyone requests from throwaway names.
-	if u.Email == "" {
-		played, err := s.game.Played(r.Context(), u.ID)
-		if err != nil {
-			return err
-		}
-		if !played {
-			return errPlayFirst
-		}
+	needsGame, err := s.needsGameToAsk(r.Context(), u)
+	if err != nil {
+		return err
+	}
+	if needsGame {
+		return errPlayFirst
 	}
 	if in.Link != "" {
 		return s.askSharer(w, r, u, in.Link)

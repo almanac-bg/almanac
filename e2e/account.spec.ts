@@ -275,6 +275,60 @@ test("a name longer than the rule is refused in words, never cut short and saved
   expect(now).toBe(was);
 });
 
+test.describe("with a mouse", () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+
+  test("an outlined button responds on a white card without moving", async ({ page }) => {
+    await page.request.post("/api/guest", { data: {} });
+    await page.goto("/settings");
+    const save = page.getByRole("button", { name: "Запази" });
+    await save.scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.fonts.ready);
+    const box = await save.boundingBox();
+    const border = () => save.evaluate((el) => getComputedStyle(el).borderTopColor);
+    const before = await border();
+    await save.hover();
+    await expect.poll(border).not.toBe(before);
+    expect(await save.boundingBox()).toEqual(box);
+  });
+});
+
+test("a field and its error both stay above the navigation on a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.request.post("/api/guest", { data: {} });
+  await page.goto("/settings");
+  for (const [field, invalid, size] of [
+    ["tag", "два", 100],
+    ["name", "", 100],
+    ["tag", "два", 200],
+    ["name", "", 200],
+  ] as const) {
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = `${size}%`;
+    }, size);
+    const input = page.locator(`input[name=${field}]`);
+    const original = await input.inputValue();
+    await input.fill(invalid);
+    await page.getByRole("button", { name: "Запази" }).click();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    const error = page.getByRole("alert");
+    await expect(error).toHaveAttribute("id", (await input.getAttribute("aria-describedby")) ?? "");
+    await expect
+      .poll(() =>
+        error.evaluate((el) => {
+          const field = el.closest("label")?.querySelector("input")?.getBoundingClientRect();
+          const foot = document.querySelector(".places-foot")?.getBoundingClientRect();
+          return field && foot && field.top >= 0 && el.getBoundingClientRect().bottom <= foot.top;
+        }),
+      )
+      .toBe(true);
+    await input.fill(original);
+    await expect(error).toHaveCount(0);
+    await expect(input).not.toHaveAttribute("aria-invalid", "true");
+  }
+});
+
 // The browser's notifications go with a deleted profile: kept, they'd come back to whoever plays here next, unasked
 // (push.ts: a subscription the browser has is told to the server again).
 test("a deleted profile lets go of the browser's notifications", async ({ page }) => {
