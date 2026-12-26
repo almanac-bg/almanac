@@ -651,7 +651,7 @@ export function playerRow(
 ): HTMLElement {
   return h(
     "li",
-    { class: cls },
+    { class: cls, "data-row": tag },
     before,
     h(
       tag ? "a" : "span",

@@ -450,15 +450,19 @@ test("back from a player returns to the chosen board and the row opened there", 
   await all.click();
   const row = board.locator(".rank-row").filter({ hasText: player.name });
   const position = () => row.evaluate((el) => el.getBoundingClientRect().top);
-  // The router stores the nearest whole pixel. Firefox can scroll to a fraction of one.
+  // A browser can round the scroll position to a whole pixel.
   const backAt = (top: number) => expect.poll(async () => Math.abs((await position()) - top)).toBeLessThanOrEqual(0.5);
   await page.evaluate(() => document.fonts.ready);
   await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
   const before = await position();
   await row.getByRole("link").click();
   await expect(page.locator(".me-tag")).toHaveText("@reader");
+  // Another player went ahead while the profile was open. The old scroll offset now points at someone else.
+  top.splice(1, 0, { name: "Мечка", points: 995 });
+  top.pop();
   await page.goBack();
   await expect(all).toHaveAttribute("aria-selected", "true");
+  await expect(row.locator(".rank-place")).toHaveText("14");
   await backAt(before);
 
   // The shorter list kept the tabs in place. Its row stays there on Back too.
@@ -470,6 +474,14 @@ test("back from a player returns to the chosen board and the row opened there", 
   await page.goBack();
   await expect(friends).toHaveAttribute("aria-selected", "true");
   await backAt(short);
+
+  // Widening the window moves the board to a second column, above its old position.
+  await row.locator(".avatar").click();
+  await expect(page.locator(".me-tag")).toHaveText("@reader");
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await page.goBack();
+  await expect(friends).toHaveAttribute("aria-selected", "true");
+  await expect(row).toBeInViewport({ ratio: 1 });
 
   // A fresh visit through the navigation still opens among friends.
   await all.click();

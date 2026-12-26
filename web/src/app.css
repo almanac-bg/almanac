@@ -9782,17 +9782,22 @@
   /* The face and name form one profile link. Share the row's grid so the score stays under the name
      and the action keeps its own column. */
   :is(.friend, .rank-row) > .friend-name {
-    display: contents;
+    display: grid;
+    grid-row: pic;
+    grid-column: pic-start / name-end;
+    grid-template: subgrid / subgrid;
+    align-items: inherit;
+    align-self: stretch;
   }
 
-  @supports (grid-template-columns: subgrid) {
+  @supports not (grid-template-columns: subgrid) {
     :is(.friend, .rank-row) > .friend-name {
-      display: grid;
-      grid-row: pic;
-      grid-column: pic-start / name-end;
-      grid-template: subgrid / subgrid;
-      align-items: inherit;
-      align-self: stretch;
+      display: contents;
+    }
+
+    /* Only the face and the name have boxes in this case. */
+    a.friend-name::after {
+      display: none;
     }
   }
 
@@ -9936,11 +9941,14 @@
     min-width: 0;
   }
 
-  /* Room for a finger on both the face and the name, without changing the row's height. */
+  /* Keep the link above the score or record that shares its grid. Room for a finger in the middle
+     of the link and on either the face or the name, even when their centres differ. */
+  a.friend-name,
   a.friend-name > .friend-text {
     position: relative;
   }
 
+  a.friend-name::after,
   a.friend-name > *::after {
     content: "";
     position: absolute;

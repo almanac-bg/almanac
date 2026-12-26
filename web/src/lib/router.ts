@@ -33,6 +33,8 @@ export interface Entry {
   game?: boolean;
   /** How far down the page was scrolled. */
   y?: number;
+  /** A row opened here and its position in the viewport. The list can change before Back. */
+  row?: { key: string; top: number };
   /** The chosen list on this day's result and, if it needed extra room to keep its place, at what width. */
   board?: { run: number; tab: "all" | "friends"; heldWidth?: number };
   /** A game finished on this page: its result shows again here (a reload, back to it). */
@@ -105,6 +107,8 @@ export function start(target: Element, list: Route[], notFound: () => Child): vo
       return;
     e.preventDefault();
     const to = a.pathname + a.search + a.hash;
+    const row = a.closest<HTMLElement>("[data-row]");
+    if (row?.dataset.row) mark({ row: { key: row.dataset.row, top: row.getBoundingClientRect().top / innerHeight } });
     // A way back (back(), a game's arrow) goes back to where it points if that's the page before; any other link opens
     // its page.
     const way = a.hasAttribute("data-back") ? () => leave(to) : () => go(to);
@@ -427,7 +431,7 @@ function settle(): void {
 }
 
 /** Whether the page is being put back where it was scrolled to: its scrolling meanwhile isn't the player's. */
-let restoring = false;
+export let restoring = false;
 let stopRestoring = () => {};
 
 /** What ends the wait to put the page back (restore): the player scrolling, pressing a key, or touching or clicking
@@ -439,13 +443,25 @@ const playerMoves = ["wheel", "touchstart", "pointerdown", "mousedown", "keydown
  * anchoring). A move of the player's (playerMoves), another screen drawn (render), or five seconds end the wait. */
 function restore(y = 0): void {
   stopRestoring();
-  scrollTo(0, y);
-  if (y <= 0) return;
+  // Follow the row just opened through a change in rank or a turn of the phone. If it has dropped
+  // out of the list, the page still has its ordinary scroll position. A later visit gets its own.
+  const { row } = entry();
+  if (row) mark({ row: undefined });
+  const putBack = () => {
+    const target = row && root.querySelector(`[data-row="${CSS.escape(row.key)}"]`);
+    scrollTo(0, target ? scrollY + target.getBoundingClientRect().top - row.top * innerHeight : y);
+  };
+  putBack();
+  if (y <= 0 && !row) return;
   restoring = true;
-  const seen = new ResizeObserver(() => scrollTo(0, y));
+  const seen = new ResizeObserver(putBack);
+  // Fresh standings can replace the cached ones without changing the height of the page.
+  const changed = row && new MutationObserver(putBack);
+  changed?.observe(root, { childList: true, subtree: true });
   const stop = () => {
     restoring = false;
     seen.disconnect();
+    changed?.disconnect();
     clearTimeout(timeout);
     for (const e of playerMoves) removeEventListener(e, stop, true);
     if (stopRestoring === stop) stopRestoring = () => {};

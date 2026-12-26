@@ -49,7 +49,7 @@ import { reportProblem } from "../lib/errors.ts";
 import { type RemindAsks, remindAnswered, remindAsks } from "../lib/keep.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { pushable, pushOn, turnOn } from "../lib/push.ts";
-import { entry, go, goBack, hold, mark, release, title } from "../lib/router.ts";
+import { entry, go, goBack, hold, mark, release, restoring, title } from "../lib/router.ts";
 import { dateWords, issueOf, pointsWords, weekday } from "../lib/words.ts";
 import { cover, notice, player, playing, user } from "../state.ts";
 import {
@@ -939,7 +939,7 @@ function dayBoard(t: Today, run: State, sharer: (() => Child) | null): Child {
     window,
     "scroll",
     () => {
-      if (held && scrollY < held) holdAt(scrollY);
+      if (held && !restoring && scrollY < held) holdAt(scrollY);
     },
     { passive: true },
   );
