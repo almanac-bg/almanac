@@ -1240,6 +1240,29 @@ func TestALeftRequestIsNoProblem(t *testing.T) {
 	}
 }
 
+func TestFriendRequestEligibility(t *testing.T) {
+	g := start(t)
+	target, guest, signed := g.player(), g.player(), g.player()
+	_, data := target.call("POST", "/api/guest", map[string]any{})
+	tag := data["user"].(map[string]any)["tag"].(string)
+	guest.call("POST", "/api/guest", map[string]any{})
+	signed.signIn("viewer@example.com")
+	// Both screens must reflect the viewer's eligibility even if the other player has never played.
+	check := func(viewer *player, needsGame bool) {
+		t.Helper()
+		for _, path := range []string{"/api/friends", "/api/players/" + tag} {
+			status, out := viewer.call("GET", path, nil)
+			if status != http.StatusOK || (out["needsGame"] == true) != needsGame {
+				t.Fatalf("%s: expected needsGame %v, got %d %v", path, needsGame, status, out)
+			}
+		}
+	}
+	check(guest, true)
+	check(signed, false)
+	played(guest)
+	check(guest, false)
+}
+
 func TestFriendsOverHTTP(t *testing.T) {
 	g := start(t)
 	ana, bo := g.player(), g.player()

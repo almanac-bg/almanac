@@ -20,6 +20,7 @@ interface Profile {
   avatar: string;
   ranks: ChapterRank[];
   friend?: "yes" | "asked" | "asks";
+  needsGame?: boolean;
   request?: number;
   record?: { won: number; lost: number; drawn: number };
   // Theirs, to call them to a duel: told only to a friend.
@@ -174,14 +175,13 @@ function relation(p: Profile, reload: () => Promise<unknown>): Child {
       await api("DELETE", `/api/friends/requests/${p.request}`);
       await reload();
     });
-  } else if (!user.peek()) {
-    // Nobody yet on this device: a request is a player's, never a guest made for the asking (a guest with no game
-    // finished is told so by the server).
+  } else if (!user.peek() || p.needsGame) {
+    // Neither a visitor nor a guest without a finished game can send a request.
     kicker = "Приятели";
     body = line(
       noEmail
-        ? "За да добавяш приятели, първо завърши една игра."
-        : "За да добавяш приятели, първо завърши една игра или влез с имейл.",
+        ? "За да изпратиш покана, първо завърши една игра."
+        : "За да изпратиш покана, първо завърши една игра или влез с имейл.",
     );
     needsGame.set(true);
   } else {

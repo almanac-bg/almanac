@@ -58,16 +58,29 @@ func (s *Server) profile(w http.ResponseWriter, r *http.Request) error {
 		return play.ErrNoPlayer
 	}
 	viewer := int64(0)
-	if u, err := s.user(r); err != nil {
+	u, err := s.user(r)
+	if err != nil {
 		return err
-	} else if u != nil {
+	}
+	if u != nil {
 		viewer = u.ID
 	}
 	p, err := s.profileOf(r, tag, viewer)
 	if err != nil {
 		return err
 	}
-	return ok(w, p)
+	// Only the viewer's ability to ask, never the other player's history.
+	var needsGame bool
+	if u != nil && !p.Me && p.Friend == "" {
+		needsGame, err = s.needsGameToAsk(r.Context(), u)
+		if err != nil {
+			return err
+		}
+	}
+	return ok(w, struct {
+		play.Profile
+		NeedsGame bool `json:"needsGame,omitempty"`
+	}{p, needsGame})
 }
 
 // A profile is anyone's to see, signed in or not (play.ProfileOf says what it shows, and the privacy page): what keeps

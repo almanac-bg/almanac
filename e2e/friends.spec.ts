@@ -8,6 +8,7 @@ import {
   playedFair,
   playRun,
   readText,
+  showTag,
   startDay,
   tabBoxes,
 } from "./play.ts";
@@ -32,12 +33,15 @@ test("a direct invitation shares only my tag and the game, and works without a s
     if (req.method() === "POST" && req.url().endsWith("/api/friends/requests")) requests.push(req.url());
   });
   await page.goto("/friends");
-  const share = page.getByRole("button", { name: "Сподели покана" });
-  await share.click();
+  await page.getByRole("button", { name: "Сподели с приятел" }).click();
   const copied = () => page.evaluate(() => sessionStorage.getItem("copied"));
   expect(await copied()).toBeNull(); // closing the sheet left the clipboard alone
+  await expect(page.locator(".add-friend input")).toHaveCount(0);
+  await playedBefore(page, 1);
+  await page.reload();
   await page.evaluate(() => Object.defineProperty(navigator, "share", { value: undefined }));
   await page.locator(".add-friend input").fill("elsewhere@example.com");
+  const share = page.getByRole("button", { name: "Сподели покана" });
   await share.click();
   await expect(page.getByRole("status").filter({ hasText: "Поканата е копирана." })).toBeVisible();
   const text = await copied();
@@ -210,8 +214,7 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   const tag = `ana.p_${info.project.name.slice(0, 3)}${Date.now() % 100000}`;
 
   // Ana becomes a player, and takes a full name and a tag (hers alone, with a dot in it).
-  await a.goto("/friends");
-  await a.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
+  await showTag(a);
   await a.goto("/settings");
   const ana = own("Ана Петрова");
   await a.getByLabel("Име", { exact: true }).fill(ana);
@@ -232,9 +235,16 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
 
   // Bo asks her by that tag; an unknown tag is said to be unknown. A guest who hasn't finished a game is told to play
   // one first: a request is a player's.
-  await b.goto("/friends");
-  await b.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
+  await showTag(b);
   await expect(b.getByRole("heading", { name: "Десет въпроса за двама" })).toBeVisible();
+  const share = b.getByRole("button", { name: "Сподели с приятел" });
+  await expect(share).toBeFocused();
+  await expect(share).toHaveAccessibleDescription(/^Твоето потребителско име е @/);
+  await expect(b.getByRole("button", { name: "Добави", exact: true })).toHaveCount(0);
+  await expect(b.locator(".friends").getByRole("link", { name: "Към днешния брой" })).toHaveAttribute("href", "/");
+  await expect(b.locator(".friends").getByRole("link", { name: "Влез с имейл" })).toHaveAttribute("href", "/signin");
+  await playedBefore(b, 1);
+  await b.reload();
   // The field's hint is whole at every width: the button goes under the field before the hint is cut.
   const field = b.getByLabel("Потребителско име или имейл на приятел");
   for (const width of [320, 390, 430, 1366]) {
@@ -259,12 +269,6 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await b.getByRole("button", { name: "Добави", exact: true }).click();
   await expect(b.getByRole("alert")).toHaveText("Въведи потребителско име или имейл.");
   await expect(b.getByLabel("Потребителско име или имейл на приятел")).toBeFocused();
-  await b.getByLabel("Потребителско име или имейл на приятел").fill(`@${tag}`);
-  await b.getByRole("button", { name: "Добави", exact: true }).click();
-  await expect(b.getByText("Завърши една игра, за да можеш да добавяш приятели.")).toBeVisible();
-  await expect(b.locator(".add-friend").getByRole("link", { name: "Към днешния брой" })).toHaveAttribute("href", "/");
-  await expect(b.locator(".add-friend").getByRole("link", { name: "Влез с имейл" })).toHaveAttribute("href", "/signin");
-  await playedBefore(b, 1);
   await b.getByLabel("Потребителско име или имейл на приятел").fill("@nosuch_player_here");
   await b.getByRole("button", { name: "Добави", exact: true }).click();
   await expect(b.getByText("Няма играч с такова потребителско име.")).toBeVisible();
@@ -357,10 +361,8 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
 test("a request turned down, a friend removed", async ({ browser }) => {
   const a = await (await browser.newContext()).newPage();
   const b = await (await browser.newContext()).newPage();
-  for (const p of [a, b]) {
-    await p.goto("/friends");
-    await p.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
-  }
+  await showTag(a);
+  await b.goto("/");
   await playedBefore(b, 1);
   const tag = await a.evaluate(async () => (await (await fetch("/api/me")).json()).user.tag as string);
   const ask = async () => {
@@ -554,7 +556,8 @@ test("Приятели's first open waits for its lists whole; a new visitor's p
   await expect(intro).toContainText("За да изпратиш покана, първо завърши една игра");
   await expect(intro.getByRole("link", { name: "Към днешния брой" })).toHaveAttribute("href", "/");
   await expect(intro.getByRole("link", { name: "влез с имейл" })).toHaveAttribute("href", "/signin");
-  await expect(intro.getByRole("button", { name: "Добави приятел" })).toBeVisible();
+  await expect(intro.getByRole("button", { name: "Добави приятел" })).toHaveCount(0);
+  await expect(intro.getByRole("button", { name: "Как да ме добавят?" })).toBeVisible();
   await page.evaluate(() => fetch("/api/guest", { method: "POST", body: "{}" }));
   let come = () => {};
   const held = new Promise<void>((done) => {
@@ -569,7 +572,8 @@ test("Приятели's first open waits for its lists whole; a new visitor's p
   await expect(page.locator(".sect")).toHaveCount(0);
   come();
   await expect(page.locator(".sect.friends h2")).toHaveText("Приятели");
-  await expect(page.getByLabel("Потребителско име или имейл на приятел")).toBeVisible();
+  await expect(page.locator(".own-tag")).toBeVisible();
+  await expect(page.getByLabel("Потребителско име или имейл на приятел")).toHaveCount(0);
   await expect(page.locator(".screen").getByText("Зареждане…", { exact: true })).toHaveCount(0);
 });
 
@@ -604,10 +608,13 @@ test.describe("on a 320 × 568 phone", () => {
       });
       await what.click();
     };
+    // The guest's own tag and the button below it arrive together, above the bottom navigation.
     await page.goto("/friends");
-    await page.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
+    await tap(page.getByRole("button", { name: "Как да ме добавят?" }));
+    await clear(".friend-invite button");
+    await expect(page.locator(".own-tag")).toBeInViewport({ ratio: 1 });
     await playedBefore(page, 1);
-    await page.reload();
+    await page.goto("/friends");
     // „Добави“'s answer, under the field.
     await page.getByLabel("Потребителско име или имейл на приятел").fill("@nobody_here_at_all");
     await tap(page.getByRole("button", { name: "Добави", exact: true }));

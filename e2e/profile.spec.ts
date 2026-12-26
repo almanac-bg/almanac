@@ -207,9 +207,15 @@ test("a player's profile: asked to be friends from it, and friends there", async
 
   // Nobody on his device yet: told to play a game first or sign in, and no guest is made for the asking.
   await expect(b.locator(".player-actions .kicker")).toHaveText("Приятели");
-  await expect(b.getByText("За да добавяш приятели, първо завърши една игра или влез с имейл.")).toBeVisible();
+  await expect(b.getByText("За да изпратиш покана, първо завърши една игра или влез с имейл.")).toBeVisible();
   await expect(b.getByRole("button", { name: "Добави приятел" })).toHaveCount(0);
   expect(await b.evaluate(async () => (await (await fetch("/api/me")).json()).user)).toBeNull();
+
+  // Having a tag to receive invitations does not yet allow him to send one.
+  await b.request.post("/api/guest", { data: {} });
+  await b.reload();
+  await expect(b.getByText("За да изпратиш покана, първо завърши една игра или влез с имейл.")).toBeVisible();
+  await expect(b.getByRole("button", { name: "Добави приятел" })).toHaveCount(0);
 
   // He has played a game: he asks to be friends; she sees it on his profile and accepts there.
   await playedBefore(b, 1);

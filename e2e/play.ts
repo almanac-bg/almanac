@@ -410,21 +410,22 @@ export async function meetAs(page: Page, name?: string): Promise<void> {
   await expect(sheet).toBeHidden();
 }
 
-/** Two players made friends the one way there is: `b` asks `a` by `a`'s username (each made a player first, if not
- * yet, and `b` one who has finished a game, as a guest asks only then), and `a` says yes in Приятели. */
+/** A new visitor can ask for their own tag to receive invitations before they play. */
+export async function showTag(page: Page): Promise<void> {
+  await page.goto("/friends");
+  const make = page.getByRole("button", { name: "Как да ме добавят?" });
+  const tag = page.locator(".own-tag");
+  await expect(make.or(tag)).toBeVisible();
+  if (await make.isVisible()) await make.click();
+  await expect(tag).toBeVisible();
+}
+
+/** `b` can ask after finishing a game. `a` can already accept in Приятели. */
 export async function befriend(a: Page, b: Page): Promise<void> {
-  for (const p of [a, b]) {
-    await p.goto("/friends");
-    // Not yet a player: „Добави приятел“ makes them one first. Either shows once the page has loaded, not at once
-    // (looked for at once, a slow engine had neither yet, and the field never came): looked for till one does.
-    const make = p.locator(".friends").getByRole("button", { name: "Добави приятел" });
-    const field = p.getByLabel("Потребителско име или имейл на приятел");
-    await expect(async () => {
-      if (await make.isVisible()) await make.click({ timeout: 1000 });
-      await expect(field).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 10_000 });
-  }
+  await showTag(a);
+  await b.goto("/");
   await playedBefore(b, 1);
+  await b.goto("/friends");
   const tag = await a.evaluate(async () => (await (await fetch("/api/me")).json()).user.tag as string);
   await b.getByLabel("Потребителско име или имейл на приятел").fill(`@${tag}`);
   await b.getByRole("button", { name: "Добави", exact: true }).click();

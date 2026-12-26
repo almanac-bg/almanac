@@ -2,7 +2,7 @@
 // left, a press begun in one place and ended in another, a change made in another tab.
 
 import { readdirSync, readFileSync } from "node:fs";
-import { befriend, knows, openGame, own, playRun } from "./play.ts";
+import { befriend, knows, openGame, own, playRun, showTag } from "./play.ts";
 import { expect, type Page, test } from "./test.ts";
 
 /** A game played, its review open: the sheet, and its „Нещо не е наред с въпроса?“ for each question. */
@@ -12,13 +12,6 @@ async function review(page: Page) {
   await page.getByRole("button", { name: "Прегледай въпросите" }).click();
   const sheet = page.locator("dialog[open]");
   return { sheet, ask: sheet.getByRole("button", { name: "Нещо не е наред с въпроса?" }) };
-}
-
-/** A guest, made by the first thing that needs one. */
-async function guest(page: Page) {
-  await page.goto("/friends");
-  await page.locator(".friends").getByRole("button", { name: "Добави приятел" }).click();
-  await expect(page.getByLabel("Потребителско име или имейл на приятел")).toBeVisible();
 }
 
 test("a double tap on „Прати“ is one report", async ({ page }) => {
@@ -107,7 +100,7 @@ test("a selection dragged past the name sheet's edge isn't „Не сега“",
 });
 
 test("a sign-in answered late leaves the player where they have gone", async ({ page }) => {
-  await guest(page);
+  await showTag(page);
   await page.goto("/me");
   await page.getByRole("link", { name: "Имаш профил? Влез" }).click();
   await page.route("**/api/auth/code", (route) => route.fulfill({ json: { again: 60, digits: 6 } }));
@@ -133,7 +126,7 @@ test("a sign-in answered late leaves the player where they have gone", async ({ 
 
 test("a name changed in another tab isn't put back by leaving Настройки", async ({ context }) => {
   const here = await context.newPage();
-  await guest(here);
+  await showTag(here);
   await here.goto("/settings");
   const name = (page: Page) => page.getByRole("textbox", { name: "Име", exact: true });
   await expect(name(here)).not.toHaveValue("");
