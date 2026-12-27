@@ -106,7 +106,7 @@ export function start(target: Element, list: Route[], notFound: () => Child): vo
         last.depth !== depth &&
         last.target.deref() !== e.target &&
         time - last.time < doubleTapMs &&
-        Math.hypot(x - last.x, y - last.y) < 24
+        Math.hypot(x - last.x, y - last.y) < 8
       ) {
         e.preventDefault();
         e.stopPropagation();

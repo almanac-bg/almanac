@@ -9,18 +9,18 @@ const named = (name: string) => {
   return q;
 };
 
-/** Both taps land at the same spot even if the first replaces the button. A mouse in desktop Firefox. */
-async function doubleTap(button: Locator, touch: boolean) {
+/** Both taps land at the original button, with a little finger movement if requested. A mouse in desktop Firefox. */
+async function doubleTap(button: Locator, touch: boolean, drift = 0) {
   const page = button.page();
   await button.click({ trial: true });
   const b = await button.boundingBox();
   if (!b) throw new Error("no button to tap");
   const x = b.x + b.width / 2;
   const y = b.y + b.height / 2;
-  const tap = () => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  const tap = (y: number) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
   return async () => {
     // Measure between finger downs. On a busy phone the first click may be delivered much later.
-    await Promise.all([tap(), page.waitForTimeout(150).then(tap)]);
+    await Promise.all([tap(y), page.waitForTimeout(150).then(() => tap(y + drift))]);
   };
 }
 
@@ -32,7 +32,7 @@ test("a double tap opens the avatar picker without wearing the animal under the 
   page.on("request", (r) => {
     if (r.method() === "PATCH" && r.url().endsWith("/api/me/look")) writes++;
   });
-  const twice = await doubleTap(page.getByRole("button", { name: "Смени аватара" }), hasTouch);
+  const twice = await doubleTap(page.getByRole("button", { name: "Смени аватара" }), hasTouch, 5);
   await twice();
   const picker = page.locator(".avatar-sheet[open]");
   await expect(picker).toBeVisible();
