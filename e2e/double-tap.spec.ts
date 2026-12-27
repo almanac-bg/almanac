@@ -90,7 +90,7 @@ test("a double tap in practice neither reveals the next answer nor skips a solut
   await page.getByRole("button", { name: "Прегледай въпросите" }).click();
   await page.getByRole("button", { name: "Упражни 2 въпроса" }).click();
   await page.locator(".practice-show").click();
-  const go = page.locator(".practice-solution .btn");
+  const go = page.getByRole("dialog", { name: "Упражнение" }).getByRole("button", { name: /^(Напред|Завърши)$/ });
   const twice = await doubleTap(go, hasTouch);
   await twice();
   await expect(page.locator(".practice-ask .practice-at")).toContainText("2 от 2");

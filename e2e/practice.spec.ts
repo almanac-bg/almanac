@@ -26,8 +26,9 @@ test("Back from practice goes through the same review and result, one sheet at a
   release();
   const launch = page.getByRole("button", { name: "Упражни 10 въпроса" });
   await launch.press("Enter");
-  await page.locator(".practice-show").click();
-  await page.locator(".practice-solution .btn").click();
+  const practice = page.getByRole("dialog", { name: "Упражнение" });
+  await practice.getByRole("button", { name: "Покажи отговора" }).click();
+  await practice.getByRole("button", { name: "Напред", exact: true }).click();
   await expect(page.locator(".practice-at")).toContainText("2 от 10");
   await page.goBack();
   await expect(launch).toBeFocused();
