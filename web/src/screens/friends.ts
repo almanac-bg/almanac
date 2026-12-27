@@ -10,7 +10,7 @@ import { shareWordsOut } from "../game/share.ts";
 import { type ApiError, api, errorText, lastOf, setIfNew } from "../lib/api.ts";
 import { type Child, h, lifetime, onCleanup, type Signal, signal, when } from "../lib/dom.ts";
 import { onResize } from "../lib/prefs.ts";
-import { go, title } from "../lib/router.ts";
+import { go, refreshRows, title } from "../lib/router.ts";
 import { withWord } from "../lib/words.ts";
 import { checkNews, look, player, sawFriends, user } from "../state.ts";
 import {
@@ -28,7 +28,6 @@ import {
   record,
   sheet,
   switchText,
-  who,
 } from "../ui.ts";
 import { type Accepted, acceptedLine, type Duels, type DuelView, startDuel } from "./duel.ts";
 import { duelGroup } from "./duelcards.ts";
@@ -187,9 +186,11 @@ function page(wide: () => boolean): Child {
       failed.set(null);
       // Drawn anew only when something changed: a look every quarter minute that found the same would otherwise
       // rebuild the lists under the pointer (a tooltip showing, a row hovered, gone).
-      setIfNew(data, f);
-      setIfNew(duels, d);
-      if (f.accepted && !yes.peek()) yes.set(acceptedLine(f.accepted));
+      refreshRows(() => {
+        setIfNew(data, f);
+        setIfNew(duels, d);
+        if (f.accepted && !yes.peek()) yes.set(acceptedLine(f.accepted));
+      });
     } catch (err) {
       // A look again that failed, with the list on the screen, waits for the next one quietly.
       if (!life.aborted && request === latest && !data.peek()) failed.set(err);
@@ -313,7 +314,12 @@ function page(wide: () => boolean): Child {
           h(
             "div",
             { class: "invitation-who" },
-            who(r.name ?? "", r.look ?? {}, null, r.name ?? "", r.tag ?? ""),
+            h(
+              r.tag ? "a" : "span",
+              { class: "who", href: r.tag ? profileHref(r.tag) : undefined },
+              avatar(r.look?.avatar, { size: "s", name: r.name ?? "" }),
+              nameWords(r.name ?? ""),
+            ),
             h(
               "p",
               { class: "invitation-line" },

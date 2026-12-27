@@ -348,9 +348,11 @@ test("the whole book finds words across chapters and returns to a marked fact an
   await expect(hits.first().locator("mark").first()).toHaveText(/дунав/i);
   const here = page.url();
   const id = await hits.first().getAttribute("data-fact");
-  await hits.first().locator(".entry-chapter").click();
+  await hits.first().locator(".entry-chapter").press("Enter");
   await expect(page.locator(".entry.lit")).toHaveAttribute("data-fact", id ?? "");
   await expect(page.locator(".entry.lit")).toBeFocused();
+  // The chapter already marks this fact. Avoid a second ring around it on keyboard entry.
+  await expect(page.locator(".entry.lit")).toHaveCSS("outline-style", "none");
   await page.getByRole("link", { name: "Към търсенето" }).click();
   await expect(page).toHaveURL(here);
   await expect(field).toHaveValue("Дунав");

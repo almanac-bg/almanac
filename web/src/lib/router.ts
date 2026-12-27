@@ -33,8 +33,8 @@ export interface Entry {
   game?: boolean;
   /** How far down the page was scrolled. */
   y?: number;
-  /** A row opened here and its position in the viewport. The list can change before Back. */
-  row?: { key: string; top: number };
+  /** A row opened here, its position in the viewport and whether the keyboard should resume there. */
+  row?: { key: string; top: number; focus: boolean };
   /** The chosen list on this day's result and, if it needed extra room to keep its place, at what width. */
   board?: { run: number; tab: "all" | "friends"; heldWidth?: number };
   /** A game finished on this page: its result shows again here (a reload, back to it). */
@@ -108,7 +108,15 @@ export function start(target: Element, list: Route[], notFound: () => Child): vo
     e.preventDefault();
     const to = a.pathname + a.search + a.hash;
     const row = a.closest<HTMLElement>("[data-row]");
-    if (row?.dataset.row) mark({ row: { key: row.dataset.row, top: row.getBoundingClientRect().top / innerHeight } });
+    if (row?.dataset.row)
+      mark({
+        row: {
+          key: row.dataset.row,
+          top: row.getBoundingClientRect().top / innerHeight,
+          // Keyboard clicks carry no pointer type. In Firefox they can still have a click count of one.
+          focus: e.pointerType === "" || e.detail === 0,
+        },
+      });
     // A way back (back(), a game's arrow) goes back to where it points if that's the page before; any other link opens
     // its page.
     const way = a.hasAttribute("data-back") ? () => leave(to) : () => go(to);
@@ -438,6 +446,24 @@ let stopRestoring = () => {};
  * anywhere (a click may open another screen, or open something on this one). */
 const playerMoves = ["wheel", "touchstart", "pointerdown", "mousedown", "keydown"];
 
+const playerRow = (key: string) => root.querySelector(`[data-row="${CSS.escape(key)}"]`);
+
+/** Keep the current control and its position when a list grows. The player may already have
+ * tabbed on to another name, its duel or the next control in the form under the list. */
+export function refreshRows(update: () => void): void {
+  const at = root.querySelector<HTMLElement>("[data-row] :focus, form :focus");
+  if (!at) {
+    update();
+    return;
+  }
+  const key = at.closest<HTMLElement>("[data-row]")?.dataset.row;
+  const top = at.getBoundingClientRect().top;
+  update();
+  const next = key ? playerRow(key)?.querySelector<HTMLElement>(at.localName) : at;
+  if (next && document.activeElement === document.body) next.focus({ preventScroll: true });
+  if (next && next === document.activeElement) scrollBy(0, next.getBoundingClientRect().top - top);
+}
+
 /** Puts the page back where it was scrolled to (`y`), once it's tall enough, and keeps it there while the screen draws
  * what it loads after it opens: tall enough already, what loads above would otherwise move it (the browser's scroll
  * anchoring). A move of the player's (playerMoves), another screen drawn (render), or five seconds end the wait. */
@@ -448,8 +474,13 @@ function restore(y = 0): void {
   const { row } = entry();
   if (row) mark({ row: undefined });
   const putBack = () => {
-    const target = row && root.querySelector(`[data-row="${CSS.escape(row.key)}"]`);
+    const target = row && playerRow(row.key);
     scrollTo(0, target ? scrollY + target.getBoundingClientRect().top - row.top * innerHeight : y);
+    // The row may come back twice, first from the last visit and then at its new rank. Only take
+    // focus from the heading (settle) or the body left focused when the previous row went away.
+    const active = document.activeElement;
+    if (row?.focus && target && (active === document.body || active === root.querySelector("h1")))
+      target.querySelector<HTMLAnchorElement>("a[href]")?.focus({ preventScroll: true });
   };
   putBack();
   if (y <= 0 && !row) return;
