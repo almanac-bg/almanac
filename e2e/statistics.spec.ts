@@ -531,6 +531,45 @@ test("a month that's over promises nothing", async ({ page }) => {
   await expect(page.locator(".stat-animal")).toHaveCount(0);
 });
 
+test("Forward cannot put an earlier period's numbers over the month now chosen", async ({ page }) => {
+  await withNumbers(page);
+  await page.goto("/stats");
+  const petal = page.getByRole("button", { name: /^История:/ }).first();
+  const topic = page.getByRole("dialog", { name: "История" });
+  await petal.press("Enter");
+  await expect(topic).toBeVisible();
+  await page.goBack();
+  await expect(petal).toBeFocused();
+  const june = page.getByRole("button", { name: "Юни", exact: true });
+  await june.click();
+  await expect(page.locator(".statistics")).toHaveAttribute("aria-busy", "false");
+  await page.goForward();
+  await expect(page).toHaveURL(/\/stats\?period=2027-06$/);
+  await expect(june).toHaveAttribute("aria-pressed", "true");
+  await expect(topic).toHaveCount(0);
+  await petal.press("Enter");
+  await expect(topic).toBeVisible();
+});
+
+test("Back from a topic stays on statistics, and a link out leaves no extra step", async ({ page }) => {
+  await withNumbers(page);
+  await page.goto("/stats");
+  const petal = page.getByRole("button", { name: /^История:/ }).first();
+  await petal.press("Enter");
+  const topic = page.getByRole("dialog", { name: "История" });
+  await expect(topic).toBeVisible();
+  await page.goBack();
+  await expect(petal).toBeFocused();
+  await expect(topic).toHaveCount(0);
+  await petal.press("Enter");
+  await topic.getByRole("link", { name: "Отвори в Алманаха" }).click();
+  await expect(page).toHaveURL(/\/almanac\/history$/);
+  await page.goBack();
+  await expect(petal).toBeVisible();
+  await expect(topic).toHaveCount(0);
+  expect(await page.evaluate(() => history.state.i)).toBe(0);
+});
+
 test("a petal opens its topic, by keyboard too, and a chart is read with the arrows", async ({ page }) => {
   await withNumbers(page);
   await page.goto("/stats");
@@ -671,6 +710,12 @@ test("a picture to share: chosen, seen, and saved; the name on it only when aske
   await page.keyboard.press("Escape");
   await expect(thumb).toBeVisible();
   await expect(zoom).toBeFocused();
+  await zoom.press("Enter");
+  await expect(large).toBeVisible();
+  await page.goBack();
+  await expect(zoom).toBeFocused();
+  await expect(thumb).toBeVisible();
+  await expect(box.getByRole("tab", { name: "Стори" })).toHaveAttribute("aria-selected", "true");
   await thumb.click();
   await large.click();
   await expect(thumb).toBeVisible();

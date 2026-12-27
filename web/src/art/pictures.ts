@@ -14,12 +14,12 @@ import { facet, petal, petals } from "./mark.ts";
 type Layer = [ink: string, d: string, attrs?: string];
 
 const n = (v: number) => Math.round(v * 100) / 100;
-/** A circle as a path. */
-const C = (x: number, y: number, r: number) =>
-  `M${n(x - r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0Z`;
-/** An ellipse as a path. */
-const E = (x: number, y: number, rx: number, ry: number) =>
-  `M${n(x - rx)} ${n(y)}a${rx} ${ry} 0 1 0 ${n(2 * rx)} 0a${rx} ${ry} 0 1 0 ${n(-2 * rx)} 0Z`;
+/** Two arcs make an ellipse, or a circle with equal radii. */
+const E = (x: number, y: number, rx: number, ry: number) => {
+  const arc = `a${n(rx)} ${n(ry)} 0 1 0 `;
+  return `M${n(x - rx)} ${n(y)}${arc}${n(2 * rx)} 0${arc}${n(-2 * rx)} 0Z`;
+};
+const C = (x: number, y: number, r: number) => E(x, y, r, r);
 /** Both sides of a symmetric part: `f` draws one, with x(dx) measured from the middle; it's drawn again mirrored. */
 const both = (f: (x: (dx: number) => number) => string) => f((dx) => n(32 + dx)) + f((dx) => n(32 - dx));
 const at = (cx: number, cy: number, r: number, deg: number) => {

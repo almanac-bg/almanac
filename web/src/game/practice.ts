@@ -2,9 +2,10 @@
 // are already here. A fresh exercise is local to this dialog and never touches a run, the book or the board.
 import { statementCards, sticker } from "../art/picture.ts";
 import { type Child, h, signal, slot } from "../lib/dom.ts";
+import { dismissSheet } from "../lib/router.ts";
 import { play, playAnswer } from "../lib/sound.ts";
 import { chip, fact, leaf, pictureCredit, sheet, verdict } from "../ui.ts";
-import { answered, ask, picture, spokenAnswer, wholeWords } from "./questions.ts";
+import { answered, arriving, ask, picture, spokenAnswer, wholeWords } from "./questions.ts";
 import { practiceDeal, recalled } from "./recall.ts";
 import type { Answer, Reviewed } from "./types.ts";
 
@@ -40,7 +41,7 @@ function open(missed: Reviewed[]): void {
   let again: Reviewed[] = [];
   let batch = missed;
   let at = 0;
-  const box = sheet({ class: "practice", title: "Упражнение" }, () => stage);
+  const box = sheet({ class: "practice", title: "Упражнение", reopen: () => open(missed) }, () => stage);
   const show = (build: () => Child) => {
     stage.show(build);
     queueMicrotask(() => {
@@ -55,7 +56,7 @@ function open(missed: Reviewed[]): void {
       show(() =>
         h(
           "div",
-          { class: "practice-end" },
+          { class: "practice-end", ref: arriving },
           h(
             "div",
             { class: "practice-topics", "aria-hidden": "true" },
@@ -81,7 +82,7 @@ function open(missed: Reviewed[]): void {
             : null,
           h(
             "button",
-            { class: again.length ? "btn" : "btn primary", type: "button", onclick: () => box.close() },
+            { class: again.length ? "btn" : "btn primary", type: "button", onclick: () => dismissSheet(box) },
             "Към прегледа",
           ),
         ),
@@ -103,7 +104,7 @@ function open(missed: Reviewed[]): void {
       show(() =>
         h(
           "article",
-          { class: `question practice-solution ch-${chapter}` },
+          { class: `question practice-solution ch-${chapter}`, ref: arriving },
           progress(),
           h(
             "div",
@@ -136,7 +137,7 @@ function open(missed: Reviewed[]): void {
     show(() =>
       h(
         "article",
-        { class: `question practice-ask ch-${chapter}` },
+        { class: `question practice-ask ch-${chapter}`, ref: arriving },
         leaf(
           chapter,
           [

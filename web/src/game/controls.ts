@@ -1,5 +1,5 @@
 // The controls a player can reach before the very first sound, with or without a profile.
-import { type Child, h } from "../lib/dom.ts";
+import { type Child, h, svg } from "../lib/dom.ts";
 import { autoNext, setAutoNext, setTick, tickOn } from "../lib/prefs.ts";
 import { quietWhenSilent, setSound, soundOn } from "../lib/sound.ts";
 import { inkRule, sheet } from "../ui.ts";
@@ -68,14 +68,7 @@ export function gameSettings(): Child {
 
 /** A small line drawing in the text colour, including with forced colours. */
 export function controlIcon(path: string): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  const line = document.createElementNS(ns, "path");
-  line.setAttribute("d", path);
-  svg.append(line);
-  return svg;
+  return svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("path", { d: path }));
 }
 
 const speaker = "M3 9h4l5-4v14l-5-4H3z";
@@ -119,7 +112,7 @@ export function gameTools(): Child {
 
 /** Short rules first, the point values only for someone who asks. Opening this never starts a run. */
 function guide(): void {
-  sheet({ class: "guide", title: "Как се играе" }, () => [
+  sheet({ class: "guide", title: "Как се играе", reopen: guide }, () => [
     h(
       "div",
       { class: "guide-intro" },

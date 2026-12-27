@@ -3,11 +3,11 @@
 // it's first seen, and grow or shrink in place as the period changes. A topic with too few answers for a share shows
 // them one by one, a dot each. Each petal is a button (its topic from near).
 
+import { svg } from "../lib/dom.ts";
 import { calm } from "../lib/prefs.ts";
 import { enough, everyone, percent, type Tally } from "../lib/statwords.ts";
 import { sticker } from "./picture.ts";
 
-const svgNS = "http://www.w3.org/2000/svg";
 const size = 400;
 const mid = size / 2;
 const inner = 45;
@@ -16,13 +16,6 @@ const gap = 7;
 const corner = 7;
 /** Where the petals' numbers stand. */
 const numbers = 73;
-
-export function svg(tag: string, attrs: Record<string, string | number> = {}, ...children: (Node | string)[]) {
-  const el = document.createElementNS(svgNS, tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
-  el.append(...children);
-  return el;
-}
 
 const at = (r: number, a: number): string =>
   `${(mid + r * Math.cos(a)).toFixed(2)} ${(mid + r * Math.sin(a)).toFixed(2)}`;

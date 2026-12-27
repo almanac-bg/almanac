@@ -244,6 +244,18 @@ function setAttr(el: HTMLElement, key: string, value: Value): void {
   else el.setAttribute(key, value === true ? "" : String(value));
 }
 
+/** A drawing's elements use the SVG namespace and case-sensitive attributes such as viewBox. */
+export function svg<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string | number>,
+  ...children: (Node | string)[]
+): SVGElementTagNameMap[K] {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  el.append(...children);
+  return el;
+}
+
 const urlAttributes = new Set(["href", "src", "srcset", "action", "formaction", "poster", "xlink:href"]);
 
 /** A link to this site (or this page: #…), or to http(s) and mail: never javascript: or data: (srcset: each of its
@@ -352,11 +364,16 @@ export function mount(root: Element, view: () => Child): () => void {
   return dispose;
 }
 
+/** A second tap within this long can still belong to the control just replaced under the finger. */
+export const doubleTapMs = 350;
+
+type Events<T> = T extends Document ? DocumentEventMap : T extends Window ? WindowEventMap : HTMLElementEventMap;
+
 /** Listens on a target for as long as the current scope lasts. */
-export function listen<K extends keyof WindowEventMap>(
-  target: Window | Document | HTMLElement,
+export function listen<T extends Window | Document | HTMLElement, K extends keyof Events<T> & string>(
+  target: T,
   type: K,
-  fn: (e: WindowEventMap[K]) => void,
+  fn: (e: Events<T>[K]) => void,
   options?: AddEventListenerOptions,
 ): void {
   target.addEventListener(type, fn as EventListener, options);

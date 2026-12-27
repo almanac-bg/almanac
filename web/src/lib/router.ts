@@ -16,7 +16,7 @@
 // over the page (a <dialog> on the body, outside any screen: a game's news, the name asked for) goes with the screen
 // it was over.
 
-import { type Child, mount, signal } from "./dom.ts";
+import { type Child, doubleTapMs, mount, signal } from "./dom.ts";
 
 export interface Route {
   path: RegExp;
@@ -31,6 +31,8 @@ export interface Entry {
   from?: string;
   /** An entry of a game's own, over the same page (hold): back from it is back to that page. */
   game?: boolean;
+  /** Number of sheets over the page. Their contents never go into the browser's history. */
+  sheets?: number;
   /** How far down the page was scrolled. */
   y?: number;
   /** A row opened here, its position in the viewport and whether the keyboard should resume there. */
@@ -89,6 +91,31 @@ export function start(target: Element, list: Route[], notFound: () => Child): vo
     history.replaceState({ ...entry(), tap: undefined }, "");
   }
   addEventListener("popstate", popped);
+  // Capture before the target opens or closes a sheet. At the same spot the next tap
+  // could wear an avatar or dismiss a second sheet. Some controls are a natural
+  // continuation of the first tap even at the same spot (share then copy, zoom in and out).
+  let last: { depth: number; time: number; x: number; y: number } | undefined;
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (!e.detail || e.pointerType === "" || !(e.target instanceof Element)) return;
+      const { timeStamp: time, clientX: x, clientY: y } = e;
+      const depth = entry().sheets ?? 0;
+      if (
+        last &&
+        last.depth !== depth &&
+        time - last.time < doubleTapMs &&
+        Math.hypot(x - last.x, y - last.y) < 8 &&
+        !e.target.hasAttribute("data-quick")
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      last = { depth, time, x, y };
+    },
+    true,
+  );
   document.addEventListener("click", (e) => {
     const a = (e.target as Element).closest?.("a");
     if (
@@ -137,6 +164,7 @@ export function start(target: Element, list: Route[], notFound: () => Child): vo
   );
   render(false, true);
   restore(entry().y);
+  dismissSheet();
 }
 
 /** Whether a path is a screen of the app's (else a page of the server's own: /privacy, /mail/off). */
@@ -181,6 +209,49 @@ export function beforeLeaving(fn: (proceed: () => void) => boolean): () => void 
   };
 }
 
+// A sheet opened by the player has one step, at the same address. Back closes it over the live
+// screen below. Forward can open it again while that screen is here. Never keep a closed dialog:
+// each has its own timers and listeners and the answers to an exercise belong to that opening only.
+const sheets = () => [...document.querySelectorAll<HTMLDialogElement>("dialog[open][data-back]")];
+const reopen: (() => void)[] = [];
+
+/** A different page, month or search must not open the last one's details on Forward. */
+export function forgetSheets(): void {
+  reopen.length = 0;
+}
+
+export function backCloses(box: HTMLDialogElement, show: () => void): void {
+  box.dataset.back = "";
+  settled(() => {
+    if (!box.open) return;
+    const depth = sheets().length;
+    if (depth > (entry().sheets ?? 0)) {
+      if (depth === 1) mark({ y: Math.round(scrollY) });
+      history.pushState({ ...entry(), i: at + 1, sheets: depth }, "", here());
+      at++;
+      reopen.length = depth;
+    }
+    reopen[depth - 1] = show;
+    box.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      dismissSheet(box);
+    });
+  });
+}
+
+/** Return the step before closing the sheet. A reload immediately after a save must never
+ * race a delayed history.back(). With no sheet, drop steps no longer in use after a reload or jump. */
+export function dismissSheet(box?: HTMLDialogElement): void {
+  settled(() => {
+    const open = sheets();
+    if (box && box === open.at(-1)) open.pop();
+    const extra = (entry().sheets ?? 0) - open.length;
+    const close = () => box?.close();
+    if (extra > 0) travel(-extra, close);
+    else close();
+  });
+}
+
 /** Back or forward in the tab's history (a browser's button, a phone's): a game that asks first is asked, its entry
  * put back meanwhile, and „Излез“ goes on to where it was going. */
 function popped(): void {
@@ -193,6 +264,18 @@ function popped(): void {
     return;
   }
   const by = to - at;
+  const open = sheets();
+  if (by < 0 && -by <= open.length) {
+    at = to;
+    for (const box of open.slice(by).reverse()) box.close();
+    return;
+  }
+  if (by > 0 && s.sheets && by <= s.sheets) {
+    at = to;
+    for (const show of reopen.slice(open.length, s.sheets)) show();
+    dismissSheet();
+    return;
+  }
   if (by && leaving?.(() => travel(by, arrive))) {
     // Put back the entry of the screen that asks, without drawing it again.
     travel(-by, () => {});
@@ -204,6 +287,9 @@ function popped(): void {
 
 /** A page come to by back or forward: drawn again where it was scrolled to. */
 function arrive(): void {
+  // A jump in the history menu can cross pages and land on a sheet whose screen is gone.
+  // Return to that screen's own entry before drawing it or starting a game on it.
+  if (waitForPage(arrive)) return;
   tapped = false;
   render(false);
   restore(entry().y);
@@ -213,6 +299,16 @@ function arrive(): void {
 function travel(by: number, then: () => void): void {
   moves.push(then);
   history.go(by);
+}
+
+/** A link or a game starts from the page itself. Finish a pending move and give back
+ * the sheets' steps first, so that Back later returns directly to this page. */
+function waitForPage(again: () => void): boolean {
+  const depth = entry().sheets;
+  if (moves.length) settled(again);
+  else if (depth) travel(-depth, again);
+  else return false;
+  return true;
 }
 
 /** Does `fn` now, or, while a move through the history is under way (a game's end going back from its own entry:
@@ -237,12 +333,8 @@ function settled(fn: () => void): void {
  * gives the page under it that address. */
 export function rename(to: string): void {
   settled(() => {
-    try {
-      history.replaceState(entry(), "", to);
-    } catch {
-      // too many writes for a moment: the entry keeps the address it had
-    }
-    path.set(location.pathname);
+    forgetSheets();
+    mark({}, to);
   });
 }
 
@@ -250,22 +342,18 @@ export function rename(to: string): void {
  * under way has arrived (settled), if `still` says it's still wanted then. */
 export function fragment(hash: string, still: () => boolean = () => true): void {
   settled(() => {
-    if (!still()) return; // its screen gone meanwhile
-    try {
-      history.replaceState(history.state, "", location.pathname + location.search + hash);
-    } catch {
-      // too many writes for a moment: the address keeps the fragment it had
-    }
+    if (still()) mark({}, location.pathname + location.search + hash);
   });
 }
 
-/** Keeps this in the entry shown. */
-export function mark(patch: Partial<Entry>): void {
+/** Keeps this in the entry shown, optionally giving it a new address. */
+export function mark(patch: Partial<Entry>, to?: string): void {
   try {
-    history.replaceState({ ...entry(), ...patch }, "");
+    history.replaceState({ ...entry(), ...patch }, "", to);
   } catch {
-    // too many writes for a moment: kept with the next
+    // Too many writes for a moment: the entry keeps its previous state and address.
   }
+  if (to) path.set(location.pathname);
 }
 
 /** Opens a path in the app; the one already open opens afresh (Днес, tapped in the middle of the day's ten, is
@@ -286,10 +374,7 @@ function open(to: string, replace: boolean, tap: boolean, under = false): void {
   }
   // Asked while a move through the history is under way (a game's end going back from its own entry: release): from
   // where it arrives, or the entry it leaves (still the game's) would be gone back from twice, a step too far.
-  if (moves.length) {
-    settled(() => open(to, replace, tap, under));
-    return;
-  }
+  if (waitForPage(() => open(to, replace, tap, under))) return;
   const s = entry();
   if (s.game) {
     travel(-1, () => (!replace && s.from === to ? arrive() : open(to, replace, tap, true)));
@@ -345,6 +430,7 @@ export const canGoBack = (): boolean => entry().from !== undefined;
  * comes to the game's guard, then to the page under it. A game opened from outside the app (nothing of the app's
  * before its page) has Днес under it: back and „Излез“ come there, out of the game, and back again leaves. */
 export function hold(always = false): void {
+  if (waitForPage(() => hold(always))) return;
   const s = entry();
   if (s.game || (!always && s.from !== undefined)) return;
   const page = here();
@@ -363,14 +449,7 @@ export function release(keep: Partial<Entry> = {}): void {
     return;
   }
   const page = here();
-  travel(-1, () => {
-    try {
-      history.replaceState({ ...entry(), ...keep }, "", page);
-    } catch {
-      // too many writes for a moment: the page under keeps its own address
-    }
-    path.set(location.pathname);
-  });
+  travel(-1, () => mark(keep, page));
 }
 
 /** Whether a screen is being drawn now (render). */
@@ -378,6 +457,7 @@ let drawing = false;
 
 /** Draws the screen of the page shown (`first`: as the page loads). */
 function render(scrollTop: boolean, first = false): void {
+  forgetSheets();
   stopRestoring(); // the place the screen before was put back at isn't this one's
   if (!first && anew()) {
     // The page fallen behind: this screen comes with the page loaded anew, as it was come to.

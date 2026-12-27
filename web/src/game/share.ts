@@ -104,10 +104,14 @@ export async function cardFile(issue: number, marks: Mark[], points: number, sto
   return new File([await r.blob()], `almanah-${issue}${story ? "-story" : ""}.png`, { type: "image/png" });
 }
 
+/** Both the day's and the statistics' sheets offer the same handoff for a PNG. */
+export const canShareCard = (card: File) =>
+  typeof navigator.share === "function" && !!navigator.canShare?.({ files: [card] });
+
 /** Shares the day's card on its own (cardFile: almanac.bg on it), where the device's share sheet takes a picture:
  * "cancelled" where it was closed without a choice, or it couldn't. */
 export async function shareCard(card: File): Promise<"shared" | "cancelled"> {
-  if (typeof navigator.share !== "function" || !navigator.canShare?.({ files: [card] })) return "cancelled";
+  if (!canShareCard(card)) return "cancelled";
   try {
     await navigator.share({ files: [card] });
     return "shared";

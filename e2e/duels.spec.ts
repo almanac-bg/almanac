@@ -615,9 +615,14 @@ test("every duel played, beyond the ten listed, in a dialog a page at a time", a
   await expect(box.locator(".pages-at")).toHaveText("Страница 2\u00a0от\u00a03");
   // A card there as in the list: the whole of it its questions, no name a link.
   await expect(box.locator(".duel-card").first().getByRole("link")).toHaveCount(0);
-  await expect(box.locator(".duel-card").first().locator(".duel-card-open")).toHaveAccessibleName(
-    "Въпросите от дуела с Мария 13",
-  );
+  const review = box.locator(".duel-card").first().locator(".duel-card-open");
+  await expect(review).toHaveAccessibleName("Въпросите от дуела с Мария 13");
+  await page.route("**/api/runs/13/review", (r) => r.fulfill({ json: { questions: [] } }));
+  await review.press("Enter");
+  await expect(page.locator(".review-sheet .review-of")).toContainText("Мария 13");
+  await page.goBack();
+  await expect(review).toBeFocused();
+  await expect(box.locator(".pages-at")).toHaveText("Страница 2\u00a0от\u00a03");
   await box.locator(".sheet-head").getByRole("button", { name: "Затвори" }).click();
   await expect(box).toHaveCount(0);
 });
