@@ -17,6 +17,12 @@ export function own(name: string): string {
 export const readText = (l: Locator): Promise<string> =>
   l.evaluate((e) => (e.textContent ?? "").replaceAll("\u00ad", "").replace(/\s+/g, " ").trim());
 
+/** On macOS WebKit visits links and buttons with Option+Tab. */
+export function tabForward(page: Page) {
+  const option = process.platform === "darwin" && page.context().browser()?.browserType().name() === "webkit";
+  return page.keyboard.press(option ? "Alt+Tab" : "Tab");
+}
+
 /** Where the group and each choice are under the pointer, after the browser has adjusted the scroll. */
 export const tabBoxes = (tabs: Locator) =>
   tabs.evaluate(async (group) => {

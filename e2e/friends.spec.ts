@@ -12,11 +12,9 @@ import {
   showTag,
   startDay,
   tabBoxes,
+  tabForward,
 } from "./play.ts";
 import { expect, type Locator, test } from "./test.ts";
-
-// On macOS WebKit visits links and buttons with Option+Tab.
-const nextKey = (browser: string) => (browser === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
 
 test("a direct invitation shares only my tag and the game, and works without a share sheet or a clipboard", async ({
   page,
@@ -367,7 +365,7 @@ test("friends by tag: a name and a tag of one's own, a request, a yes", async ({
   await expect(b.locator(".me-tag")).toHaveText(`@${tag}`);
   await b.goBack();
   await expect(friend.getByRole("link")).toBeFocused();
-  await b.keyboard.press(nextKey(info.project.name));
+  await tabForward(b);
   await expect(friend.getByRole("button", { name: /Дуел/ })).toBeFocused();
   // Her name takes him to the same page, by her tag, dot and all; the address works on a reload too.
   await friend.locator(".name-words").click();
@@ -440,13 +438,13 @@ test("a friend just accepted is on the day's board at once", async ({ browser })
   await expect(board.locator(".rank-row")).toHaveCount(2);
 });
 
-test("back from a player returns to the chosen board and the row opened there", async ({ page, browserName }) => {
+test("back from a player returns to the chosen board and the row opened there", async ({ page }) => {
   await page.request.post("/api/guest", { data: {} });
   const run = await (await page.request.post("/api/day", { data: {} })).json();
   await givenUp(page, run.id);
   const player = { name: "Лисица", avatar: "fox", tag: "reader", points: 880 };
   const top = Array.from({ length: 20 }, (_, i) =>
-    i === 12 ? player : { name: `Кит ${i + 1}`, points: 1000 - 10 * i, tag: `whale${i + 1}` },
+    i === 12 ? player : { name: `Таралеж ${i + 1}`, points: 1000 - 10 * i, tag: `hedgehog${i + 1}` },
   );
   const me = { name: "Бухал", points: 0, me: true };
   await dayAs(page, (day) => {
@@ -478,10 +476,11 @@ test("back from a player returns to the chosen board and the row opened there", 
   await backAt(before);
   await expect(row.getByRole("link")).toBeFocused();
   // The keyboard has already moved on when the new standings arrive.
-  await page.keyboard.press(nextKey(browserName));
-  const next = board.getByRole("link", { name: "Кит 14" });
+  await tabForward(page);
+  const next = board.getByRole("link", { name: "Таралеж 14" });
   await expect(next).toBeFocused();
   await expect(next).toHaveCSS("text-decoration-line", "underline");
+  await expect(next.locator(".whole-word")).toHaveCSS("text-decoration-line", "underline");
   await expect(next).toHaveCSS("outline-style", "none");
   release();
   await expect(row.locator(".rank-place")).toHaveText("14");

@@ -616,27 +616,6 @@ export function emailWords(email: string): Child[] {
   return email.split(/(?<=@)|(?=\.)/).flatMap((part, i) => (i ? [h("wbr"), part] : [part]));
 }
 
-/** A player on a board or a list: their avatar and their name; with their tag, a link to their profile. */
-export function who(name: Child, look: Look = {}, extra: Child = null, plainName = "", tag = ""): Child {
-  return h(
-    tag ? "a" : "span",
-    tag ? { class: "who", href: profileHref(tag) } : { class: "who" },
-    avatar(look.avatar, { size: "s", name: plainName }),
-    h(
-      "span",
-      { class: "who-text" },
-      // The name whole, never cut: what's beside it („ти“) after its last word.
-      h(
-        "span",
-        { class: "who-name" },
-        typeof name === "string"
-          ? h("span", { class: "who-label" }, nameWords(name, extra))
-          : [h("span", { class: "who-label" }, name), extra],
-      ),
-    ),
-  );
-}
-
 /** A player's row, a friend's or a board's (Приятели's lists, Днес's friends): what comes before the avatar (a board's
  * place), the avatar, the name across the row (a way to their profile; on a second line rather than
  * cut), their day on a line under it, and what comes after (a friend's duel). */

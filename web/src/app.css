@@ -247,11 +247,6 @@
     text-wrap: balance;
   }
 
-  /* Reading targets include the fact already marked by .lit when a chapter opens. */
-  :is(h1, h3, [role="status"], [data-focus], .entry.lit):focus {
-    outline: none;
-  }
-
   h2 {
     font: 900 calc(11px + 0.6875rem) / 1.15 var(--font-sans);
     letter-spacing: -0.005em;
@@ -272,6 +267,31 @@
     border-radius: var(--r-1);
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+
+  /* Reading targets include the fact already marked by .lit when a chapter opens. */
+  :is(h1, h3, [role="status"], [data-focus], .entry.lit):focus {
+    outline: none;
+  }
+
+  /* Use the control's edge unless it already shows a choice or verdict. Duels clip the outer edge. */
+  :is(
+    .btn:not(.primary),
+    .more,
+    .key,
+    .duel-card-open,
+    .option:not(.chosen, .joined, [aria-disabled="true"])
+  ):focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* Mark the words, including the ones held whole on a line, without framing the entire tap area. */
+  :is(a.friend-name, a:has(> .name-words), .link.tap:not(.danger, .result-share-link)):focus-visible,
+  a:focus-visible .name-words .whole-word {
+    outline: none;
+    color: var(--focus);
+    text-decoration: underline 3px;
+    text-underline-offset: 3px;
   }
 
   .muted {
@@ -4247,11 +4267,6 @@
     }
   }
 
-  /* Use the existing edge of outlined buttons. A duel clips its outside edge too. */
-  :is(.btn:not(.primary), .more, .duel-card-open):focus-visible {
-    outline-offset: -2px;
-  }
-
   /* A card on a sheet, the sheet's white around it: on the page's ground, as on the page. */
   .duels-all .duel-card {
     background: var(--bg);
@@ -4947,22 +4962,11 @@
     min-width: 0;
   }
 
-  .who-text {
-    display: grid;
-    min-width: 0;
-  }
-
-  /* The name whole, never cut: on a second line rather than an ellipsis, „ти“ after its last word. */
-  .who-name {
-    display: block;
+  .who > .name-words {
     min-width: 0;
     font-size: 1rem;
     line-height: 1.375rem;
     font-weight: 600;
-  }
-
-  .who-label {
-    min-width: 0;
     overflow-wrap: break-word;
   }
 
@@ -4983,7 +4987,6 @@
      span): one rule for all, never underlined at rest, where its place says it's a player's; under a pointer, the
      whole name, its words held whole too (an inline block takes no line from its link: „Таралеж 840“ was underlined
      only under „840“). */
-  a.who,
   a.friend-name,
   a:has(> .name-words) {
     color: inherit;
@@ -4991,10 +4994,9 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    a.who:hover .who-name,
     a.friend-name:hover,
     a:hover > .name-words,
-    :is(a.who, a.friend-name, a:has(> .name-words)):hover .whole-word {
+    a:hover .name-words .whole-word {
       text-decoration: underline;
     }
   }
@@ -9872,14 +9874,6 @@
     font-weight: 800;
     text-decoration: none;
     overflow-wrap: break-word;
-  }
-
-  /* Mark the words, not the entire width reserved for a long name or the height of a tap. */
-  :is(a.friend-name, .link.tap:not(.danger, .result-share-link)):focus-visible {
-    outline: none;
-    color: var(--focus);
-    text-decoration: underline 3px;
-    text-underline-offset: 3px;
   }
 
   /* The @username only where two friends share a name (`.same`): elsewhere it's on their profile. */

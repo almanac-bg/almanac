@@ -448,10 +448,10 @@ const playerMoves = ["wheel", "touchstart", "pointerdown", "mousedown", "keydown
 
 const playerRow = (key: string) => root.querySelector(`[data-row="${CSS.escape(key)}"]`);
 
-/** A list refreshed in place. The player may already have tabbed on to another name or its duel,
- * or be typing under the list. Keep that control and its position, even when the list grows. */
+/** Keep the current control and its position when a list grows. The player may already have
+ * tabbed on to another name, its duel or the next control in the form under the list. */
 export function refreshRows(update: () => void): void {
-  const at = root.querySelector<HTMLElement>("[data-row] :focus, input:focus");
+  const at = root.querySelector<HTMLElement>("[data-row] :focus, form :focus");
   if (!at) {
     update();
     return;

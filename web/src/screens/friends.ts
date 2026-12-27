@@ -28,7 +28,6 @@ import {
   record,
   sheet,
   switchText,
-  who,
 } from "../ui.ts";
 import { type Accepted, acceptedLine, type Duels, type DuelView, startDuel } from "./duel.ts";
 import { duelGroup } from "./duelcards.ts";
@@ -315,7 +314,12 @@ function page(wide: () => boolean): Child {
           h(
             "div",
             { class: "invitation-who" },
-            who(r.name ?? "", r.look ?? {}, null, r.name ?? "", r.tag ?? ""),
+            h(
+              r.tag ? "a" : "span",
+              { class: "who", href: r.tag ? profileHref(r.tag) : undefined },
+              avatar(r.look?.avatar, { size: "s", name: r.name ?? "" }),
+              nameWords(r.name ?? ""),
+            ),
             h(
               "p",
               { class: "invitation-line" },
