@@ -92,27 +92,27 @@ export function start(target: Element, list: Route[], notFound: () => Child): vo
   }
   addEventListener("popstate", popped);
   // Capture before the target opens or closes a sheet. At the same spot the next tap
-  // could wear an avatar or dismiss a second sheet. The same control moving between
-  // sheets (a card enlarged and put back) stays responsive. Don't keep its DOM alive.
-  let last: { depth: number; time: number; x: number; y: number; target: WeakRef<EventTarget> } | undefined;
+  // could wear an avatar or dismiss a second sheet. Some controls are a natural
+  // continuation of the first tap even at the same spot (share then copy, zoom in and out).
+  let last: { depth: number; time: number; x: number; y: number } | undefined;
   document.addEventListener(
     "click",
     (e) => {
-      if (!e.detail || e.pointerType === "" || !e.target) return;
+      if (!e.detail || e.pointerType === "" || !(e.target instanceof Element)) return;
       const { timeStamp: time, clientX: x, clientY: y } = e;
-      const depth = sheets().length;
+      const depth = entry().sheets ?? 0;
       if (
         last &&
         last.depth !== depth &&
-        last.target.deref() !== e.target &&
         time - last.time < doubleTapMs &&
-        Math.hypot(x - last.x, y - last.y) < 8
+        Math.hypot(x - last.x, y - last.y) < 8 &&
+        !e.target.hasAttribute("data-quick")
       ) {
         e.preventDefault();
         e.stopPropagation();
         return;
       }
-      last = { depth, time, x, y, target: new WeakRef(e.target) };
+      last = { depth, time, x, y };
     },
     true,
   );
@@ -214,6 +214,11 @@ export function beforeLeaving(fn: (proceed: () => void) => boolean): () => void 
 // each has its own timers and listeners and the answers to an exercise belong to that opening only.
 const sheets = () => [...document.querySelectorAll<HTMLDialogElement>("dialog[open][data-back]")];
 const reopen: (() => void)[] = [];
+
+/** A different page, month or search must not open the last one's details on Forward. */
+export function forgetSheets(): void {
+  reopen.length = 0;
+}
 
 export function backCloses(box: HTMLDialogElement, show: () => void): void {
   box.dataset.back = "";
@@ -328,12 +333,8 @@ function settled(fn: () => void): void {
  * gives the page under it that address. */
 export function rename(to: string): void {
   settled(() => {
-    try {
-      history.replaceState(entry(), "", to);
-    } catch {
-      // too many writes for a moment: the entry keeps the address it had
-    }
-    path.set(location.pathname);
+    forgetSheets();
+    mark({}, to);
   });
 }
 
@@ -341,22 +342,18 @@ export function rename(to: string): void {
  * under way has arrived (settled), if `still` says it's still wanted then. */
 export function fragment(hash: string, still: () => boolean = () => true): void {
   settled(() => {
-    if (!still()) return; // its screen gone meanwhile
-    try {
-      history.replaceState(history.state, "", location.pathname + location.search + hash);
-    } catch {
-      // too many writes for a moment: the address keeps the fragment it had
-    }
+    if (still()) mark({}, location.pathname + location.search + hash);
   });
 }
 
-/** Keeps this in the entry shown. */
-export function mark(patch: Partial<Entry>): void {
+/** Keeps this in the entry shown, optionally giving it a new address. */
+export function mark(patch: Partial<Entry>, to?: string): void {
   try {
-    history.replaceState({ ...entry(), ...patch }, "");
+    history.replaceState({ ...entry(), ...patch }, "", to);
   } catch {
-    // too many writes for a moment: kept with the next
+    // Too many writes for a moment: the entry keeps its previous state and address.
   }
+  if (to) path.set(location.pathname);
 }
 
 /** Opens a path in the app; the one already open opens afresh (Днес, tapped in the middle of the day's ten, is
@@ -452,14 +449,7 @@ export function release(keep: Partial<Entry> = {}): void {
     return;
   }
   const page = here();
-  travel(-1, () => {
-    try {
-      history.replaceState({ ...entry(), ...keep }, "", page);
-    } catch {
-      // too many writes for a moment: the page under keeps its own address
-    }
-    path.set(location.pathname);
-  });
+  travel(-1, () => mark(keep, page));
 }
 
 /** Whether a screen is being drawn now (render). */
@@ -467,7 +457,7 @@ let drawing = false;
 
 /** Draws the screen of the page shown (`first`: as the page loads). */
 function render(scrollTop: boolean, first = false): void {
-  reopen.length = 0;
+  forgetSheets();
   stopRestoring(); // the place the screen before was put back at isn't this one's
   if (!first && anew()) {
     // The page fallen behind: this screen comes with the page loaded anew, as it was come to.

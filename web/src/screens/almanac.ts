@@ -10,7 +10,7 @@ import type { Credit, Picture } from "../game/types.ts";
 import { api, lastOf, setIfNew } from "../lib/api.ts";
 import { dayInBulgaria } from "../lib/day.ts";
 import { type Child, h, lifetime, onCleanup, signal, when } from "../lib/dom.ts";
-import { entry as pageEntry, rename, title } from "../lib/router.ts";
+import { forgetSheets, entry as pageEntry, rename, title } from "../lib/router.ts";
 import { dateWords, searchWords } from "../lib/words.ts";
 import { chapters, user } from "../state.ts";
 import {
@@ -328,6 +328,7 @@ function facts(id: string): Child {
     clearTimeout(typing);
     submitted = false;
     // Invalidate immediately, even while typing. The same set of facts may need different highlights.
+    forgetSheets(); // the pictures go now, before the address changes with the request
     asked++;
     data.set(null);
     failed.set(null);

@@ -1292,7 +1292,11 @@ function shareSheet(run: State, t: Today): void {
       }
       return [
         canShare ? h("button", { class: "btn primary", type: "button", onclick: send }, "Сподели") : null,
-        h("button", { class: canShare ? "btn" : "btn primary", type: "button", onclick: copy }, "Копирай текста"),
+        h(
+          "button",
+          { class: canShare ? "btn" : "btn primary", type: "button", "data-quick": "", onclick: copy },
+          "Копирай текста",
+        ),
         () => {
           const file = card();
           return file === null ? null : pictureAction(file, false);

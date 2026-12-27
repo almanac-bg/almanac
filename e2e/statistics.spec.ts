@@ -531,6 +531,26 @@ test("a month that's over promises nothing", async ({ page }) => {
   await expect(page.locator(".stat-animal")).toHaveCount(0);
 });
 
+test("Forward cannot put an earlier period's numbers over the month now chosen", async ({ page }) => {
+  await withNumbers(page);
+  await page.goto("/stats");
+  const petal = page.getByRole("button", { name: /^История:/ }).first();
+  const topic = page.getByRole("dialog", { name: "История" });
+  await petal.press("Enter");
+  await expect(topic).toBeVisible();
+  await page.goBack();
+  await expect(petal).toBeFocused();
+  const june = page.getByRole("button", { name: "Юни", exact: true });
+  await june.click();
+  await expect(page.locator(".statistics")).toHaveAttribute("aria-busy", "false");
+  await page.goForward();
+  await expect(page).toHaveURL(/\/stats\?period=2027-06$/);
+  await expect(june).toHaveAttribute("aria-pressed", "true");
+  await expect(topic).toHaveCount(0);
+  await petal.press("Enter");
+  await expect(topic).toBeVisible();
+});
+
 test("Back from a topic stays on statistics, and a link out leaves no extra step", async ({ page }) => {
   await withNumbers(page);
   await page.goto("/stats");

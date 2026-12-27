@@ -507,6 +507,25 @@ test("a picture question's entry shows its picture, credited; a choice of pictur
   await expect(page.locator(".entry img, .entry .credit")).toHaveCount(0);
 });
 
+test("Forward cannot reopen the last search's picture while typing a new one", async ({ page }) => {
+  await page.goto("/");
+  await knows(page, sampleFacts("geography"));
+  await page.goto("/almanac/geography");
+  const thumb = page.locator(".entry-zoom").first();
+  const picture = page.getByRole("dialog");
+  await thumb.press("Enter");
+  await expect(picture).toBeVisible();
+  await page.goBack();
+  await expect(thumb).toBeFocused();
+  const field = page.getByRole("searchbox");
+  await field.fill("луостр");
+  await page.goForward();
+  await expect(page.locator(".entry mark").first()).toBeVisible();
+  await expect(page).toHaveURL(/\/geography\?q=/);
+  await expect(field).toBeFocused();
+  await expect(picture).toHaveCount(0);
+});
+
 test("an entry's picture opens large, whole and credited, its headword the title, and goes again", async ({ page }) => {
   await page.goto("/");
   await knows(page, ["geo-901"]);

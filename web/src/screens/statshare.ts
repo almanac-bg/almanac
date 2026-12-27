@@ -46,6 +46,7 @@ async function preview(card: CardFile, label: string): Promise<Made> {
   try {
     const shown = h("canvas", {
       class: "stat-card",
+      "data-quick": "",
       role: "img",
       "aria-label": label,
       width: bits.width,
