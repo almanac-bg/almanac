@@ -49,7 +49,7 @@ import { reportProblem } from "../lib/errors.ts";
 import { type RemindAsks, remindAnswered, remindAsks } from "../lib/keep.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { pushable, pushOn, turnOn } from "../lib/push.ts";
-import { go, goBack, hold, release, title } from "../lib/router.ts";
+import { entry, go, goBack, hold, mark, release, restoring, title } from "../lib/router.ts";
 import { dateWords, issueOf, pointsWords, weekday } from "../lib/words.ts";
 import { cover, notice, player, playing, user } from "../state.ts";
 import {
@@ -649,8 +649,6 @@ function result(
   // Come by that day's link, someone else's: on the board's Приятели while the player has no friends, the one way to
   // whoever sent it (askSharer).
   const sharer = shared && !shared.mine ? askSharer(shared.link, sharerAsked) : null;
-  // The day's board's tab, as the player chose it (none yet: dayBoard opens it).
-  const among = signal<Among | null>(null);
   // The day's questions in their dialog, at one of them (`at`: a tile's); asked again if they failed (reviewFor keeps
   // only a review that came). With them, how the friends who finished the day did with each, asked each time it opens
   // (a friend may have played since); not asked of a player without friends.
@@ -777,7 +775,7 @@ function result(
       () => {
         if (t.late || !known()) return null;
         const state = boardState();
-        if (!state) return dayBoard(fresh(), run, among, sharer);
+        if (!state) return dayBoard(fresh(), run, sharer);
         if (state === "waiting") return loading("Зареждане на класацията…");
         return h(
           "section",
@@ -914,17 +912,18 @@ function tenthLine(questions: () => Reviewed[] | null): Child {
   };
 }
 
-/** Where the day's board looks: among the player and their friends, or at all of България. */
-type Among = "friends" | "all";
-
 /** The day's board, one card on the result: „Класация“ and two tabs, Всички first, then
- * Приятели. It opens among friends all the same, or on all България for a player with none yet (`among` keeps the
- * tab chosen while the result is open). Nothing until the day as it stands with the game played is here: before,
+ * Приятели. It opens among friends, or on all България for a player with none yet.
+ * Nothing until the day as it stands with the game played is here: before,
  * the board doesn't name its players to the player, nor show anyone's squares (play.FriendsBoard). */
-function dayBoard(t: Today, run: State, among: Signal<Among | null>, sharer: (() => Child) | null): Child {
+function dayBoard(t: Today, run: State, sharer: (() => Child) | null): Child {
   if (!t.run?.done) return null;
-  const opens: Among = t.friends?.length || t.befriended ? "friends" : "all";
-  const now = () => among() ?? opens;
+  // Back from a profile restores this visit's list before the router restores its scroll position.
+  // A fresh visit or a new day's result in the same history entry gets its own default.
+  const { board, y } = entry();
+  const saved = board?.run === run.id ? board : null;
+  const opens = t.friends?.length || t.befriended ? "friends" : "all";
+  const now = signal<typeof opens>(saved?.tab ?? opens);
   // A shorter list can pull the tabs away from the finger as the browser
   // clamps the scroll position. Keep just the visible part of the page, giving it back as we scroll up.
   const app = document.getElementById("app");
@@ -934,11 +933,13 @@ function dayBoard(t: Today, run: State, among: Signal<Among | null>, sharer: (()
     held = Math.max(0, y);
     if (app) app.style.minHeight = held ? `calc(100dvh + ${held}px)` : "";
   };
+  // Keep the short list's extra room on Back, unless the screen was turned while the profile was open.
+  if (saved?.heldWidth === width && y) holdAt(y);
   listen(
     window,
     "scroll",
     () => {
-      if (held && scrollY < held) holdAt(scrollY);
+      if (held && !restoring && scrollY < held) holdAt(scrollY);
     },
     { passive: true },
   );
@@ -952,7 +953,7 @@ function dayBoard(t: Today, run: State, among: Signal<Among | null>, sharer: (()
     "section",
     { class: "sect day-board" },
     h("div", { class: "sect-head" }, h("h2", null, "Класация")),
-    segmented<Among>(
+    segmented<typeof opens>(
       "Класация сред",
       [
         ["all", "Всички"],
@@ -962,9 +963,10 @@ function dayBoard(t: Today, run: State, among: Signal<Among | null>, sharer: (()
       (v) => {
         if (v === now()) return;
         holdAt(scrollY);
-        among.set(v);
+        now.set(v);
         // A longer list needs no help. Leave its scrolling entirely to the browser.
         if (held && document.documentElement.scrollHeight > innerHeight + Math.ceil(held)) holdAt(0);
+        mark({ board: { run: run.id, tab: v, heldWidth: held ? width : undefined } });
       },
     ),
     () => (now() === "all" ? everyone(t, run) : ofFriends(t, sharer)),
