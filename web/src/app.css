@@ -3828,8 +3828,9 @@
     }
   }
 
-  /* A question just come: a tap meant for „Напред“, where its answers are now, answers nothing (run.ts, arrivingMs). */
-  .run-question.arriving > .answering {
+  /* In practice „Напред“ and „Покажи отговора“ can replace one another under a finger (questions.ts, arriving). */
+  .arriving > .answering,
+  .practice .arriving > :is(.practice-show, .btn) {
     pointer-events: none;
   }
 
@@ -3845,24 +3846,6 @@
     cursor: progress;
     opacity: 0.7;
     transform: scale(0.985);
-  }
-
-  /* „Напред“ is the one action of an answer: the primary's look, whatever its class says (run.ts makes it a .btn). */
-  .up-next-go {
-    min-height: 3.75rem;
-    border: 0;
-    background: var(--action);
-    box-shadow: var(--lift);
-    color: var(--on-action);
-    font-size: 1.1875rem;
-    font-weight: 900;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .btn.up-next-go:hover:not(:disabled) {
-      background: var(--action);
-      opacity: 0.9;
-    }
   }
 
   .unit {
@@ -6265,7 +6248,7 @@
   .tell mark {
     padding: 0.02em 0.24em 0.06em;
     border-radius: 0.26em;
-    background: var(--tv, var(--hl, var(--t-general)));
+    background: var(--tv, var(--t-general));
     color: var(--ink);
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
@@ -6284,47 +6267,6 @@
   .tight .tell mark {
     padding-inline: 0.2em;
     white-space: normal;
-  }
-
-  .st-general {
-    --hl: var(--t-general);
-    --deep: var(--d-general);
-  }
-  .st-science {
-    --hl: var(--t-science);
-    --deep: var(--d-science);
-  }
-  .st-history {
-    --hl: var(--t-history);
-    --deep: var(--d-history);
-  }
-  .st-geography {
-    --hl: var(--t-geography);
-    --deep: var(--d-geography);
-  }
-  .st-movies {
-    --hl: var(--t-movies);
-    --deep: var(--d-movies);
-  }
-  .st-music {
-    --hl: var(--t-music);
-    --deep: var(--d-music);
-  }
-  .st-sports {
-    --hl: var(--t-sports);
-    --deep: var(--d-sports);
-  }
-  .st-technology {
-    --hl: var(--t-technology);
-    --deep: var(--d-technology);
-  }
-  .st-literature {
-    --hl: var(--t-literature);
-    --deep: var(--d-literature);
-  }
-  .st-nature {
-    --hl: var(--t-nature);
-    --deep: var(--d-nature);
   }
 
   .stat-say {
@@ -6515,7 +6457,7 @@
     inset: 0 auto 0 0;
     min-width: 6px;
     border-radius: inherit;
-    background: var(--tv, var(--hl, var(--ink)));
+    background: var(--tv, var(--ink));
   }
 
   .stat-bar > em {
@@ -6588,7 +6530,7 @@
   .stat-col i {
     width: 100%;
     border-radius: inherit;
-    background: var(--tv, var(--hl));
+    background: var(--tv);
   }
 
   .stat-col em {
@@ -6645,7 +6587,7 @@
     width: calc(100% - 2px);
     max-width: 28px;
     border-radius: 4px 4px 0 0;
-    background: var(--hl);
+    background: var(--tv);
     transition: background-color var(--motion-change);
   }
 
@@ -6654,11 +6596,11 @@
   }
 
   .stat-days .under i {
-    background: color-mix(in srgb, var(--hl) 42%, #fff);
+    background: color-mix(in srgb, var(--tv) 42%, #fff);
   }
 
   .stat-days .waiting i {
-    background: repeating-linear-gradient(135deg, var(--hl) 0 4px, var(--line) 4px 7px);
+    background: repeating-linear-gradient(135deg, var(--tv) 0 4px, var(--line) 4px 7px);
   }
 
   .stat-days em {
@@ -6674,11 +6616,11 @@
   }
 
   .stat-hours i {
-    background: color-mix(in srgb, var(--hl) 42%, #fff);
+    background: color-mix(in srgb, var(--tv) 42%, #fff);
   }
 
   .stat-hours .mine i {
-    background: var(--deep);
+    background: var(--td);
   }
 
   /* The one picked: a dot under it. */
@@ -6719,7 +6661,6 @@
     padding: var(--space-5) var(--space-4);
     border-radius: var(--r-3);
     background: var(--tone);
-    --hl: var(--ink);
   }
 
   .stat + .stat-animal,
@@ -12009,9 +11950,8 @@
     --ground: Canvas;
     --line: Canvas;
     --line-2: GrayText;
-    --hl: CanvasText;
-    --deep: Highlight;
     --tv: CanvasText;
+    --td: Highlight;
   }
 
   .stat-bar,
@@ -12151,8 +12091,7 @@
     stroke: CanvasText;
   }
 
-  .btn.primary,
-  .up-next-go {
+  .btn.primary {
     border: 2px solid ButtonText;
   }
 

@@ -267,7 +267,7 @@ function allPlayed(): void {
     const p = page.peek();
     if (p) void load(p.page + step);
   };
-  const box = sheet({ class: "duels-all", title: "Завършени дуели" }, () => () => {
+  const box = sheet({ class: "duels-all", title: "Завършени дуели", reopen: allPlayed }, () => () => {
     const p = page();
     const failed = error();
     const retry = failed && failure(failed.err, () => load(failed.n), null);

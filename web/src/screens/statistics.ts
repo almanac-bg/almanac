@@ -412,6 +412,7 @@ const shareButton = (s: Statistics, kind: CardKind, withLabel = false) =>
       class: withLabel ? "stat-share-go labeled" : "stat-share-go",
       type: "button",
       "aria-label": `Сподели: ${cardNames[kind]}`,
+      "aria-haspopup": "dialog",
       title: "Сподели",
       onclick: () => shareStatistics(cardsOf(s), kind, s.period),
     },
@@ -427,7 +428,7 @@ const hl = (words: string) => h("mark", null, words);
 interface Told {
   /** What it's of, small over the sentence. */
   name: string;
-  /** Its colour (.st-<tone>). */
+  /** Its chapter colour, also used by the marks and charts within it. */
   tone: string;
   tell: Child;
   share?: HTMLElement | false | null;
@@ -436,7 +437,7 @@ interface Told {
 function section(o: Told, ...inside: Child[]): HTMLElement {
   return h(
     "section",
-    { class: `stat st-${o.tone}`, ref: arrive },
+    { class: `stat ch-${o.tone}`, ref: arrive },
     h("div", { class: "stat-head" }, h("p", { class: "stat-name" }, o.name), o.share || null),
     h("h2", { class: "tell" }, o.tell),
     inside,
@@ -1154,7 +1155,7 @@ function answers(s: Statistics): Child {
   const way = signal(first);
   return h(
     "section",
-    { class: "stat st-technology", ref: arrive },
+    { class: "stat ch-technology", ref: arrive },
     h("div", { class: "stat-head" }, h("p", { class: "stat-name" }, "Как отговаряш")),
     ways.length > 1
       ? segmented<string>(
@@ -1531,7 +1532,8 @@ function topicSheet(t: Topic, fromGames = false): void {
   const months = (t.months ?? []).filter((m) => m.asked >= enough);
   const off = pair?.by ?? 0;
   const g = t.games;
-  sheet({ class: `stat-topic ch-${t.id}`, title: [glyph(t.id, 40), chapterName(t.id)] }, () => [
+  const reopen = () => topicSheet(t, fromGames);
+  sheet({ class: `stat-topic ch-${t.id}`, title: [glyph(t.id, 40), chapterName(t.id)], reopen }, () => [
     fromGames && g
       ? [
           h(

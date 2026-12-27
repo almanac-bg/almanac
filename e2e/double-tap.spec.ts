@@ -1,13 +1,77 @@
 // A double tap on „Напред“ on a phone: its second tap falls where „Напред“ was, on an answer of the next question.
-import { kinds } from "./kinds.ts";
-import { answer, dealt, startDay } from "./play.ts";
-import { expect, test } from "./test.ts";
+import { answerAs, kinds } from "./kinds.ts";
+import { answer, dealt, givenUp, moveOn, startDay } from "./play.ts";
+import { expect, type Locator, test } from "./test.ts";
 
 const named = (name: string) => {
   const q = kinds().find((k) => k.name === name)?.q;
   if (!q) throw new Error(`the sample needs a ${name}`);
   return q;
 };
+
+/** Both taps land at the same spot even if the first replaces the button. A mouse in desktop Firefox. */
+async function doubleTap(button: Locator, touch: boolean) {
+  const page = button.page();
+  await button.click({ trial: true });
+  const b = await button.boundingBox();
+  if (!b) throw new Error("no button to tap");
+  const x = b.x + b.width / 2;
+  const y = b.y + b.height / 2;
+  const tap = () => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  return async () => {
+    await tap();
+    await page.waitForTimeout(150);
+    await tap();
+  };
+}
+
+test("a double tap on a stacked close button puts away only the top dialog", async ({ page, hasTouch }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.request.post("/api/guest", { data: {} });
+  const run = await (await page.request.post("/api/day", { data: {} })).json();
+  await givenUp(page, run.id);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Прегледай въпросите" }).click();
+  await page.locator(".practice-start").click();
+  const close = page.getByRole("button", { name: "Затвори", exact: true });
+  await expect(page.locator(".practice-ask")).toBeVisible();
+  const twice = await doubleTap(close, hasTouch);
+  await twice();
+  await expect(page.locator(".practice")).toHaveCount(0);
+  await expect(page.locator(".review-sheet[open]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".review-sheet")).toHaveCount(0);
+});
+
+test("a double tap in practice neither reveals the next answer nor skips a solution", async ({ page, hasTouch }) => {
+  const pair = [named("choice"), named("truefalse")];
+  await page.goto("/");
+  await dealt(
+    page,
+    "history",
+    pair.map((q) => q.id),
+  );
+  await page.goto("/play/history");
+  await startDay(page, "Продължи");
+  for (const [i, q] of pair.entries()) {
+    await expect(page.locator(".question-head")).toContainText(`${i + 1} от 2`);
+    await answerAs(page, q, "wrong");
+    await moveOn(page);
+  }
+  await page.getByRole("button", { name: "Прегледай въпросите" }).click();
+  await page.getByRole("button", { name: "Упражни 2 въпроса" }).click();
+  await page.locator(".practice-show").click();
+  const go = page.locator(".practice-solution .btn");
+  const twice = await doubleTap(go, hasTouch);
+  await twice();
+  await expect(page.locator(".practice-ask .practice-at")).toContainText("2 от 2");
+  // This same spot now shows the answer. A deliberate tap works, its echo must not finish the exercise.
+  await page.locator(".practice-show").click({ trial: true });
+  await twice();
+  await expect(go).toHaveText("Завърши");
+  await go.click();
+  await expect(page.locator(".practice-end")).toBeVisible();
+});
 
 for (const name of ["choice", "truefalse", "order", "clues"])
   test(`a double tap on „Напред“ never answers the next question: ${name}`, async ({ page, hasTouch }) => {

@@ -3,7 +3,7 @@
 // of the statistics goes anywhere, and no link opens them.
 
 import { switchRow } from "../game/controls.ts";
-import { shareCard } from "../game/share.ts";
+import { canShareCard, shareCard } from "../game/share.ts";
 import { type Child, effect, h, lifetime, onCleanup, signal } from "../lib/dom.ts";
 import { segmented, sheet } from "../ui.ts";
 
@@ -72,10 +72,11 @@ export function shareStatistics(kinds: CardKind[], first: CardKind, period: stri
   const enlarge = () => {
     const canvas = made.peek()?.shown;
     const slot = canvas?.parentElement;
-    if (!canvas || !slot || large) return;
+    if (!canvas || !slot?.isConnected || large) return;
     large = sheet(
       {
         class: "stat-full",
+        reopen: enlarge,
         title: cardNames[kind.peek()],
         closed: () => {
           large = undefined;
@@ -93,7 +94,8 @@ export function shareStatistics(kinds: CardKind[], first: CardKind, period: stri
   };
   // Each picture is drawn once while the sheet is open, whichever way it's come back to.
   const had = new Map<string, Promise<CardFile>>();
-  const box = sheet({ class: "share-sheet stat-share", title: "Сподели" }, () => {
+  const reopen = () => shareStatistics(kinds, first, period);
+  const box = sheet({ class: "share-sheet stat-share", title: "Сподели", reopen }, () => {
     const open = lifetime();
     effect(() => {
       again();
@@ -199,7 +201,7 @@ export function shareStatistics(kinds: CardKind[], first: CardKind, period: stri
     if (m === null)
       return h("button", { class: "btn", type: "button", onclick: () => again.update((n) => n + 1) }, "Опитай пак");
     if (!m) return h("button", { class: "btn primary", type: "button", disabled: true }, "Сподели картинката");
-    const native = typeof navigator.share === "function" && navigator.canShare?.({ files: [m.file] });
+    const native = canShareCard(m.file);
     // This URL is made here from the PNG just previewed, never read from a string supplied to h(). A second GET
     // could save a different player's picture after a session change, or fail offline.
     const save = h("a", { class: native ? "link" : "btn primary", download: m.file.name }, "Свали картинката");

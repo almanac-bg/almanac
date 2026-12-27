@@ -591,7 +591,7 @@ function entry(f: Learned, find: string[], across: boolean): Child {
  * picture: no zoom, no gallery. Esc, „Затвори“ or a tap beside it puts it away. */
 function showPicture(f: Learned, im: Picture): void {
   const biggest = im.srcset.split(",").at(-1)?.trim().split(" ")[0] || im.src;
-  sheet({ class: "picture-sheet", title: textWords(f.answer) }, () => [
+  sheet({ class: "picture-sheet", title: textWords(f.answer), reopen: () => showPicture(f, im) }, () => [
     h("img", {
       class: "picture-large",
       src: biggest,

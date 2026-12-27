@@ -1,7 +1,7 @@
 // Each question type's screen: how it's asked, how it's answered, and how its answer is shown. One renderer per type,
 // as the server has one Go file per type (internal/bank).
 
-import { append, type Child, effect, h, listen, onCleanup, type Signal, signal } from "../lib/dom.ts";
+import { append, type Child, effect, h, listen, onCleanup, type Signal, signal, svg } from "../lib/dom.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { onResize } from "../lib/prefs.ts";
 import { play } from "../lib/sound.ts";
@@ -35,6 +35,14 @@ const atOnce: Stage = (_ms, step) => step();
 /** The beats of an answer's showing, from the moment the player's own answer is judged: the right answer (when it
  * wasn't theirs) with the verdict; how everyone else answered; the fact. */
 export const beats = { right: 300, crowd: 550, fact: 700 };
+
+/** When a new question or solution takes the previous button's place, the rest of a double tap
+ * belongs to that button. Only the pointer waits (app.css), never the drawing or the keyboard. */
+export function arriving(page: HTMLElement): void {
+  page.classList.add("arriving");
+  const timer = window.setTimeout(() => page.classList.remove("arriving"), 350);
+  onCleanup(() => clearTimeout(timer));
+}
 
 export interface Asked {
   /** The answering part, under the question. */
@@ -1073,9 +1081,7 @@ function match(view: MatchView, submit: (a: Answer) => void, locked: Signal<bool
   };
   const lefts = view.left.map((t, i) => cell("left", i, t));
   const rights = view.right.map((t, j) => cell("right", j, t));
-  const lines = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  lines.setAttribute("class", "match-lines");
-  lines.setAttribute("aria-hidden", "true");
+  const lines = svg("svg", { class: "match-lines", "aria-hidden": "true" });
   const grid = h(
     "div",
     { class: "match" },
@@ -1092,12 +1098,14 @@ function match(view: MatchView, submit: (a: Answer) => void, locked: Signal<bool
         const a = lefts[i]?.getBoundingClientRect();
         const b = j >= 0 ? rights[j]?.getBoundingClientRect() : undefined;
         if (!a || !b) return [];
-        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-        line.setAttribute("x1", String(a.right - box.left));
-        line.setAttribute("y1", String(a.top + a.height / 2 - box.top));
-        line.setAttribute("x2", String(b.left - box.left));
-        line.setAttribute("y2", String(b.top + b.height / 2 - box.top));
-        return [line];
+        return [
+          svg("line", {
+            x1: a.right - box.left,
+            y1: a.top + a.height / 2 - box.top,
+            x2: b.left - box.left,
+            y2: b.top + b.height / 2 - box.top,
+          }),
+        ];
       }),
     );
   };

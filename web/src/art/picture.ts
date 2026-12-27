@@ -1,15 +1,11 @@
 // A picture from the game's illustrations (art/pictures.ts): an <svg> of one of them.
 
+import { svg } from "../lib/dom.ts";
 import { pictures, smallPictures } from "./pictures.ts";
-
-const svgNS = "http://www.w3.org/2000/svg";
 
 /** Two cards for a statement. Equal weight for both answers, and no illustration that could suggest one. */
 export function statementCards(): SVGSVGElement {
-  const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("class", "statement-cards");
-  svg.setAttribute("viewBox", "0 0 144 106");
-  svg.setAttribute("aria-hidden", "true");
+  const cards = svg("svg", { class: "statement-cards", viewBox: "0 0 144 106", "aria-hidden": "true" });
   const card = (x: number, tilt: number, mark: string) => `
     <g transform="translate(${x} 12) rotate(${tilt} 30 40)">
       <rect x="-2" y="1" width="64" height="86" rx="12" stroke="white" stroke-width="5"/>
@@ -19,31 +15,25 @@ export function statementCards(): SVGSVGElement {
       <path d="M11 12h6M43 66h6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
       <path d="${mark}" stroke="currentColor" stroke-width="8" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
     </g>`;
-  svg.innerHTML = card(13, -12, "M14 39l11 11 21-23") + card(71, 12, "M18 27l24 24m0-24L18 51");
-  return svg;
+  cards.innerHTML = card(13, -12, "M14 39l11 11 21-23") + card(71, 12, "M18 27l24 24m0-24L18 51");
+  return cards;
 }
 
 /** A seal knows the width of its art. On a responsive tile, let CSS choose as the tile changes size. */
 export function picture(id: string, cls = "", width?: number): SVGSVGElement {
-  const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("viewBox", "0 0 64 64");
-  svg.setAttribute("class", cls ? `pic ${cls}` : "pic");
-  svg.setAttribute("aria-hidden", "true");
+  const art = svg("svg", { viewBox: "0 0 64 64", class: cls ? `pic ${cls}` : "pic", "aria-hidden": "true" });
   const full = pictures[id] ?? "";
   const small = smallPictures[id];
-  if (!small) svg.innerHTML = full;
-  else if (width !== undefined) svg.innerHTML = width < 23 ? small : full;
-  else svg.innerHTML = `<g class="pic-full">${full}</g><g class="pic-small">${small}</g>`;
-  return svg;
+  if (!small) art.innerHTML = full;
+  else if (width !== undefined) art.innerHTML = width < 23 ? small : full;
+  else art.innerHTML = `<g class="pic-full">${full}</g><g class="pic-small">${small}</g>`;
+  return art;
 }
 
 /** Cut a drawing out with a white edge, `extra` of the 64 wide on both sides together. Stroke a copy of the silhouette
  * underneath so the glints, markings and seams inside keep their original widths. */
 function cutOut(art: SVGElement, extra: number): void {
-  const rim = document.createElementNS(svgNS, "g");
-  rim.setAttribute("stroke", "white");
-  rim.setAttribute("stroke-linejoin", "round");
-  rim.setAttribute("stroke-linecap", "round");
+  const rim = svg("g", { stroke: "white", "stroke-linejoin": "round", "stroke-linecap": "round" });
   for (const path of art.querySelectorAll("path:not(.kh, .ks)")) {
     const edge = path.cloneNode() as SVGPathElement;
     const line = path.classList[0]?.startsWith("l");

@@ -11,7 +11,7 @@
 // is asked for at all (signIn).
 
 import { api, errorText } from "../lib/api.ts";
-import { type Child, computed, h, onCleanup, signal, slot, when } from "../lib/dom.ts";
+import { type Child, computed, h, listen, onCleanup, signal, slot, when } from "../lib/dom.ts";
 import { embedded, handMark, handToken, outsideLink } from "../lib/embedded.ts";
 import { askToKeep } from "../lib/keep.ts";
 import { fragment } from "../lib/router.ts";
@@ -263,11 +263,10 @@ export function exitWay(stake: () => string | null): Child {
   const back = () => {
     if (!document.hidden) hold().catch(() => {});
   };
-  document.addEventListener("visibilitychange", back);
+  listen(document, "visibilitychange", back);
   const every = setInterval(back, handFresh);
   onCleanup(() => {
     gone = true;
-    document.removeEventListener("visibilitychange", back);
     clearInterval(every);
     if (handToken(location.hash)) history.replaceState(history.state, "", `${location.pathname}${location.search}`);
   });

@@ -13,7 +13,7 @@ import { avatar, inSight, shapeNames, sheet } from "../ui.ts";
  * the sheet says why. Esc, „Затвори“ or a tap beside it puts it away. */
 export function pickAvatar(): void {
   const worn = (s: string) => s === (look() || "fox");
-  const box = sheet({ class: "avatar-sheet", title: "Аватар" }, (close) => {
+  const box = sheet({ class: "avatar-sheet", title: "Аватар", reopen: pickAvatar }, (close) => {
     const error = signal("");
     const busy = signal(false);
     const wear = async (id: string) => {

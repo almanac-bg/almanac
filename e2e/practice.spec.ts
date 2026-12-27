@@ -1,8 +1,53 @@
 // A missed question can be tried locally, after the official result. The same interactions work in a review.
 import AxeBuilder from "@axe-core/playwright";
 import { answerAs, closeable, kinds } from "./kinds.ts";
-import { dealt, moveOn, startDay } from "./play.ts";
+import { dealt, givenUp, moveOn, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
+
+test("Back from practice goes through the same review and result, one sheet at a time", async ({ page }) => {
+  await page.request.post("/api/guest", { data: {} });
+  const run = await (await page.request.post("/api/day", { data: {} })).json();
+  await givenUp(page, run.id);
+  let release = () => {};
+  const pending = new Promise<void>((ready) => {
+    release = ready;
+  });
+  await page.route("**/api/runs/*/review", async (r) => {
+    await pending;
+    await r.continue();
+  });
+  await page.goto("/almanac");
+  await page.getByRole("navigation", { name: "Основна навигация" }).getByRole("link", { name: "Днес" }).click();
+  const start = page.getByRole("button", { name: "Прегледай въпросите" });
+  await start.focus();
+  const top = await start.evaluate((el) => el.getBoundingClientRect().top);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".review-sheet")).toBeVisible();
+  release();
+  const launch = page.getByRole("button", { name: "Упражни 10 въпроса" });
+  await launch.press("Enter");
+  await page.locator(".practice-show").click();
+  await page.locator(".practice-solution .btn").click();
+  await expect(page.locator(".practice-at")).toContainText("2 от 10");
+  await page.goBack();
+  await expect(launch).toBeFocused();
+  await expect(page.locator(".practice")).toHaveCount(0);
+  await page.goForward();
+  await expect(page.locator(".practice-at")).toContainText("1 от 10");
+  await page.goBack();
+  await expect(launch).toBeFocused();
+  await page.goBack();
+  await expect(start).toBeFocused();
+  expect(await start.evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(top, 0);
+  await page.goBack();
+  await expect(page.locator(".chapter-card").first()).toBeVisible();
+  // Picking the later entry in the history menu crosses a page. Its old dialogs are gone.
+  await page.evaluate(() => history.go(3));
+  await expect(start).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goBack();
+  await expect(page.locator(".chapter-card").first()).toBeVisible();
+});
 
 test("a number left blank is marked once in the review, alongside the right answer", async ({ page }) => {
   const number = kinds().find(({ name }) => name === "number");

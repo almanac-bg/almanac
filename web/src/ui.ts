@@ -4,8 +4,9 @@
 import { picture, tileSticker } from "./art/picture.ts";
 import type { Credit, Score } from "./game/types.ts";
 import { errorText, passing } from "./lib/api.ts";
-import { append, type Child, h, listen, scope } from "./lib/dom.ts";
+import { append, type Child, h, listen, scope, svg } from "./lib/dom.ts";
 import { calm } from "./lib/prefs.ts";
+import { backCloses } from "./lib/router.ts";
 import { tabKey } from "./lib/tabs.ts";
 import { count, formatNumber, formatValue, found, hyphenate, keepNumbers, keepShort } from "./lib/words.ts";
 import { glyphBox, rankName, rankNames, sealParts } from "./seal.ts";
@@ -202,24 +203,24 @@ export function mini(marks: { right: boolean; close?: boolean; void?: boolean }[
   );
 }
 
-const svgNS = "http://www.w3.org/2000/svg";
-
 /** A chapter's seal (seal.ts): its rank as its silhouette, the chapter's glyph in its middle, `size` across (24 at the
  * least; from 32, Летопис's number past the first). Named for a screen reader: „История: Тетрадка“. */
 export function seal(chapter: string, rank: number, size = 32, cls = ""): SVGSVGElement {
-  const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("viewBox", "0 0 48 48");
-  svg.setAttribute("width", String(size));
-  svg.setAttribute("height", String(size));
-  svg.setAttribute("class", ["seal", `ch-${chapter}`, cls].filter(Boolean).join(" "));
-  svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", `${chapterName(chapter)}: ${rankName(rank)}`);
+  const badge = svg("svg", {
+    viewBox: "0 0 48 48",
+    width: size,
+    height: size,
+    class: ["seal", `ch-${chapter}`, cls].filter(Boolean).join(" "),
+    role: "img",
+    "aria-label": `${chapterName(chapter)}: ${rankName(rank)}`,
+  });
   for (const p of sealParts(rank)) {
-    const path = document.createElementNS(svgNS, "path");
-    path.setAttribute("d", p.d);
-    path.setAttribute("class", [p.fill && `f-${p.fill}`, p.stroke && `s-${p.stroke}`].filter(Boolean).join(" "));
+    const path = svg("path", {
+      d: p.d,
+      class: [p.fill && `f-${p.fill}`, p.stroke && `s-${p.stroke}`].filter(Boolean).join(" "),
+    });
     if (p.width) path.setAttribute("stroke-width", String(p.width));
-    svg.append(path);
+    badge.append(path);
   }
   const box = glyphBox(rank);
   const art = picture(`chapter-${chapter}`, `ch-${chapter}`, (size * box.size) / 48);
@@ -227,19 +228,15 @@ export function seal(chapter: string, rank: number, size = 32, cls = ""): SVGSVG
   art.setAttribute("y", String(box.y));
   art.setAttribute("width", String(box.size));
   art.setAttribute("height", String(box.size));
-  svg.append(art);
+  badge.append(art);
   // Летопис · 2 and on: its number on a tab at the corner, where it can be read.
   if (rank >= 7 && size >= 32) {
-    const tab = document.createElementNS(svgNS, "rect");
-    for (const [k, v] of Object.entries({ x: 29, y: 32, width: 18, height: 15, rx: 4, class: "seal-tab" }))
-      tab.setAttribute(k, String(v));
-    const n = document.createElementNS(svgNS, "text");
-    for (const [k, v] of Object.entries({ x: 38, y: 44, "text-anchor": "middle", class: "seal-n" }))
-      n.setAttribute(k, String(v));
-    n.textContent = String(rank - 5);
-    svg.append(tab, n);
+    badge.append(
+      svg("rect", { x: 29, y: 32, width: 18, height: 15, rx: 4, class: "seal-tab" }),
+      svg("text", { x: 38, y: 44, "text-anchor": "middle", class: "seal-n" }, String(rank - 5)),
+    );
   }
-  return svg;
+  return badge;
 }
 
 /** Where a chapter stands between two ranks (play.ChapterRank; play.Step): its rank (0 before any), its ink, the ink
@@ -691,6 +688,9 @@ export function inSight(el: Element): void {
 }
 
 let sheets = 0; // the sheets opened, for their headings' ids
+let closedAt = -Infinity;
+let closedX = 0;
+let closedY = 0;
 
 /** A sheet over the page (a <dialog> on the body: from the foot on a phone, centred on a big screen), built in a scope
  * of its own: what it sets up (effects, timers) goes with it. With a `title`, its panel is made here, its head the
@@ -699,11 +699,22 @@ let sheets = 0; // the sheets opened, for their headings' ids
  * Esc, a tap beside it or `close` puts it away; put away (by the router too, with its screen), it goes, and `closed`
  * is told. */
 export function sheet(
-  o: { class?: string; title?: Child; closed?: () => void },
+  o: { class?: string; title?: Child; closed?: () => void; reopen?: () => void },
   build: (close: () => void) => Child,
 ): HTMLDialogElement {
   const box = h("dialog", { class: o.class ? `sheet ${o.class}` : "sheet" }) as HTMLDialogElement;
   const close = () => box.close();
+  // On a short screen the next „Затвори“ can be under the same finger. Two separate
+  // taps elsewhere, the keyboard and the browser's Back are always immediate.
+  const dismiss = ({ detail, timeStamp, clientX, clientY }: MouseEvent) => {
+    if (detail) {
+      if (timeStamp - closedAt < 350 && Math.hypot(clientX - closedX, clientY - closedY) < 24) return;
+      closedAt = timeStamp;
+      closedX = clientX;
+      closedY = clientY;
+    }
+    close();
+  };
   const [inside, dispose] = scope(() =>
     o.title === undefined
       ? build(close)
@@ -714,7 +725,7 @@ export function sheet(
             "div",
             { class: "sheet-head" },
             h("h2", { id: "sheet-title" }, o.title),
-            h("button", { class: "link", type: "button", onclick: close }, "Затвори"),
+            h("button", { class: "link", type: "button", onclick: dismiss }, "Затвори"),
           ),
           build(close),
         ),
@@ -732,7 +743,7 @@ export function sheet(
     beganInside = e.target !== box;
   });
   box.addEventListener("click", (e) => {
-    if (e.target === box && !beganInside) close();
+    if (e.target === box && !beganInside) dismiss(e);
     beganInside = false;
   });
   box.addEventListener("close", () => {
@@ -742,6 +753,8 @@ export function sheet(
   });
   document.body.append(box);
   box.showModal();
+  // Only for views the player can open again. Back must never answer a prompt and start a duel.
+  if (o.reopen) backCloses(box, o.reopen);
   return box;
 }
 

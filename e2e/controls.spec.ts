@@ -44,6 +44,25 @@ test("muting and hiding the game both disconnect even the notes already schedule
   expect(await audio()).toEqual({ connected: 2, disconnected: 2 });
 });
 
+test("Back closes the guide on the first page, and a reload over it leaves the next game guarded", async ({ page }) => {
+  await page.goto("/");
+  const help = page.getByRole("button", { name: "Как се играе" });
+  await help.press("Enter");
+  await expect(page.locator(".guide")).toBeVisible();
+  await page.goBack();
+  await expect(help).toBeFocused();
+  await page.goForward();
+  await expect(page.locator(".guide")).toBeVisible();
+  await page.reload();
+  await expect(help).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await startDay(page);
+  await expect(page.locator(".question-head")).toContainText("1 от 10");
+  await page.goBack();
+  await page.getByRole("button", { name: "Остани" }).click();
+  await expect(page.locator(".question-head")).toContainText("1 от 10");
+});
+
 test("the guide costs no attempt, and sound and reading preferences follow a guest into the game", async ({ page }) => {
   await page.clock.install();
   const writes: string[] = [];

@@ -5,7 +5,7 @@
 import { perfect } from "../art/mark.ts";
 import * as feel from "../feel.ts";
 import { api } from "../lib/api.ts";
-import { type Child, h, signal, when } from "../lib/dom.ts";
+import { type Child, h, signal, svg, when } from "../lib/dom.ts";
 import { calm } from "../lib/prefs.ts";
 import { play } from "../lib/sound.ts";
 import { listWords, pointsWords } from "../lib/words.ts";
@@ -208,13 +208,9 @@ export function perfectHead(): HTMLElement {
 
 /** The logo's rosette: four petals, the gold one last, on the sheet in its ink. */
 function perfectMark(): SVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "-18 -18 136 136");
-  svg.setAttribute("class", "perfect-mark");
-  svg.setAttribute("aria-hidden", "true");
-  svg.innerHTML = perfect;
-  return svg;
+  const mark = svg("svg", { viewBox: "-18 -18 136 136", class: "perfect-mark", "aria-hidden": "true" });
+  mark.innerHTML = perfect;
+  return mark;
 }
 
 /** The ways on after a game's one action, as quiet links in a line (a button among them drawn as a link). */
@@ -254,7 +250,7 @@ export function reviewSheet(o: ReviewOf): void {
   const all = signal<Reviewed[] | null>(null);
   const friends = signal<FriendDay[]>([]);
   const error = signal<unknown>(null);
-  const box = sheet({ class: "review-sheet", title: "Въпросите" }, () => [
+  const box = sheet({ class: "review-sheet", title: "Въпросите", reopen: () => reviewSheet(o) }, () => [
     h("p", { class: "muted review-of" }, o.of),
     () => {
       const list = all();

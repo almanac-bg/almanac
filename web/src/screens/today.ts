@@ -30,6 +30,7 @@ import {
 } from "../game/results.ts";
 import { getReady, leftLine, playRun, shownHere, starting } from "../game/run.ts";
 import {
+  canShareCard,
   cardFile,
   cardPath,
   type SharedDay,
@@ -331,12 +332,9 @@ export function today() {
     const now = dayInBulgaria(new Date(serverNow()));
     if (day && !document.hidden && !playing.peek() && !counting && now !== day) load();
   };
-  document.addEventListener("visibilitychange", newDay);
+  listen(document, "visibilitychange", newDay);
   const every = setInterval(newDay, 60_000);
-  onCleanup(() => {
-    document.removeEventListener("visibilitychange", newDay);
-    clearInterval(every);
-  });
+  onCleanup(() => clearInterval(every));
   if (hand && !app)
     screen.show(() =>
       takeHand(hand, () => {
@@ -599,7 +597,6 @@ function result(
   const questions = signal<Reviewed[] | null>(null);
   const load = reviewFor(run.id);
   const review = load();
-  review.then(questions.set, () => {});
   // The board can be asked for again on its own. A late reply (or a retry across midnight) belongs only to
   // the issue it names. The score, questions and what the game wrote never have to be asked for again with it.
   const boardState = signal<"waiting" | { error: unknown } | null>(null);
@@ -642,9 +639,6 @@ function result(
   const perfect = of > 0 && run.rights === of; // every one right, whatever the points
   // None right: the questions missed and their facts, open right under the score, the rest a tap away.
   const zero = of > 0 && run.rights === 0;
-  // None right: the questions missed, under the score, once they're here (none, while the review hasn't come: the
-  // button „Прегледай въпросите“ stays, to ask for them again).
-  const missedList = () => (zero ? questions() : null);
   // Come by that day's link, someone else's: on the board's Приятели while the player has no friends, the one way to
   // whoever sent it (askSharer).
   const sharer = shared && !shared.mine ? askSharer(shared.link, sharerAsked) : null;
@@ -672,21 +666,48 @@ function result(
   const ask = away || t.late ? null : remindAsk(t.day, stake, reload, askFirst);
   // While the first reminder is offered, the questions take priority and sharing stays beside the tiles.
   const highlightReview = () => askFirst && !!(ask?.deciding() || ask?.showing());
-  const shareQuiet = () => (away || highlightReview() ? shareLink(run, t, known) : null);
-  const reviewButton = () =>
+  // Beside the tiles when the review or handoff has priority, otherwise the main action.
+  const shareButton = (quiet: boolean) =>
     h(
       "button",
       {
-        class: () => (highlightReview() ? "btn primary" : "more"),
+        class: quiet ? "link tap result-share-link" : "btn primary result-share-go",
         type: "button",
         "aria-haspopup": "dialog",
-        onclick: () => openReview(),
+        disabled: () => !known(),
+        onclick: () => shareSheet(run, t),
       },
-      "Прегледай въпросите",
-      () => (highlightReview() ? null : h("span", { class: "i i-right", "aria-hidden": "true" })),
+      h("span", { class: "i i-share", "aria-hidden": "true" }),
+      quiet ? "Сподели резултата" : "Сподели",
     );
-  // At zero, the preview already includes this button as soon as its questions arrive.
-  const reviewLink = () => (missedList()?.length ? null : reviewButton());
+  const shareQuiet = () => (away || highlightReview() ? shareButton(true) : null);
+  let opened = false;
+  const reviewButton = h(
+    "button",
+    {
+      class: () => (highlightReview() ? "btn primary" : "more"),
+      type: "button",
+      "aria-haspopup": "dialog",
+      onclick: () => {
+        opened = true;
+        openReview();
+      },
+    },
+    "Прегледай въпросите",
+    () => (highlightReview() ? null : h("span", { class: "i i-right", "aria-hidden": "true" })),
+  );
+  // At zero the preview can arrive after this button was focused or opened. Keep the same button
+  // in the same place under the sheet, so closing it gives both the keyboard and the eye a way back.
+  const reviewLink = zero ? null : reviewButton;
+  review.then(
+    (list) => {
+      const keep = zero && reviewButton.isConnected && (opened || document.activeElement === reviewButton);
+      const top = keep ? reviewButton.getBoundingClientRect().top : 0;
+      questions.set(list);
+      if (keep) scrollBy(0, Math.round(reviewButton.getBoundingClientRect().top - top));
+    },
+    () => {},
+  );
   // 1. The score, the cover's heavy numeral on the sheet of the issue's first chapter.
   const score = h(
     "h1",
@@ -741,7 +762,7 @@ function result(
   const best = signal<Child>(null);
   // Asked for now, drawn with the rest under the score.
   const told = news(run.id, { bestTo: best.set, head: "Днес в Алманаха", settled: newsIn });
-  const action = () => h("div", { class: "result-share" }, away ? exitWay(stake) : shareButton(run, t, known));
+  const action = () => h("div", { class: "result-share" }, away ? exitWay(stake) : shareButton(false));
   // The board precedes the reminder in the DOM too. On a wide screen the two are side by side,
   // with the reminder under the player's own result. Keep the form mounted across tab changes.
   const page = h(
@@ -758,7 +779,7 @@ function result(
       ),
       when(known, () => [
         best,
-        zero ? missed(missedList, reviewButton) : null,
+        zero ? h("section", { class: "sect missed-day" }, missed(questions), reviewButton) : null,
         // 2. What the day wrote in the book. The count comes back on every visit, the first ink and a rank risen once
         // (play.NewsOf).
         told,
@@ -811,14 +832,12 @@ const missedShown = 4;
 /** None right: the first questions, each its chapter's tile, the question, the right answer and the fact, right under
  * the score; „Прегледай въпросите“ under them opens them all in their dialog. Never a word of praise: only
  * what the questions were. */
-function missed(all: () => Reviewed[] | null, reviewButton: () => Child): Child {
+function missed(all: () => Reviewed[] | null): Child {
   return () => {
     const list = all();
     if (!list?.length) return null;
     const shown = list.slice(0, missedShown);
-    return h(
-      "section",
-      { class: "sect missed-day" },
+    return [
       h(
         "div",
         { class: "sect-head" },
@@ -847,8 +866,7 @@ function missed(all: () => Reviewed[] | null, reviewButton: () => Child): Child 
           ),
         ),
       ),
-      reviewButton(),
-    );
+    ];
   };
 }
 
@@ -1121,34 +1139,6 @@ function spreadChart(b: Board, run: State): Child {
   );
 }
 
-/** „Сподели резултата“: the sheet with the day's card and its text (game/share.ts), „Сподели“ (the device's share
- * sheet, where there is one), „Копирай текста“ and the card on its own. Held until the day is `known`. */
-/** Sharing as a quiet link beside the tiles, where the result's action is another (the first results): the same sheet
- * as „Сподели“. */
-function shareLink(run: State, t: Today, known: () => boolean): Child {
-  return h(
-    "button",
-    {
-      class: "link tap result-share-link",
-      type: "button",
-      disabled: () => !known(),
-      onclick: () => shareSheet(run, t),
-    },
-    h("span", { class: "i i-share", "aria-hidden": "true" }),
-    "Сподели резултата",
-  );
-}
-
-function shareButton(run: State, t: Today, known: () => boolean): Child {
-  const open = () => shareSheet(run, t);
-  return h(
-    "button",
-    { class: "btn primary result-share-go", type: "button", disabled: () => !known(), onclick: open },
-    h("span", { class: "i i-share", "aria-hidden": "true" }),
-    "Сподели",
-  );
-}
-
 /** Share either a message with the day's link or a portrait for a story. Each picture is sent
  * on its own or downloaded if the device has no file sharing. */
 function shareSheet(run: State, t: Today): void {
@@ -1209,13 +1199,12 @@ function shareSheet(run: State, t: Today): void {
       said.set(errorText(err));
     }
   };
-  const takes = (file: File) => typeof navigator.share === "function" && !!navigator.canShare?.({ files: [file] });
   // The card on its own, where the device's share sheet takes a picture: the text with its link goes by „Сподели“
   // (an app that takes both keeps only the picture: WhatsApp on an iPhone). Off while the card is on its way, in the
   // place it will have: come only with it, it pushed the others up from under the finger, itself where „Копирай
   // текста“ had been. What it will do is guessed by an empty picture till then; the card itself decides.
   function pictureAction(file: File | undefined, vertical: boolean): Child {
-    const shares = takes(file ?? new File([], "almanah.png", { type: "image/png" }));
+    const shares = canShareCard(file ?? new File([], "almanah.png", { type: "image/png" }));
     if (!file || shares) {
       return h(
         "button",
@@ -1260,7 +1249,7 @@ function shareSheet(run: State, t: Today): void {
     }
   }
   const canShare = typeof navigator.share === "function";
-  const box = sheet({ class: "share-sheet", title: "Сподели резултата" }, () => [
+  const box = sheet({ class: "share-sheet", title: "Сподели резултата", reopen: () => shareSheet(run, t) }, () => [
     formats(),
     () => {
       const vertical = story();

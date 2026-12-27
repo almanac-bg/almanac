@@ -13,7 +13,19 @@
 
 import { statementCards, sticker } from "../art/picture.ts";
 import { type ApiError, api, tries } from "../lib/api.ts";
-import { append, type Child, computed, effect, h, listen, onCleanup, type Signal, signal, slot } from "../lib/dom.ts";
+import {
+  append,
+  type Child,
+  computed,
+  effect,
+  h,
+  listen,
+  onCleanup,
+  type Signal,
+  signal,
+  slot,
+  svg,
+} from "../lib/dom.ts";
 import { autoNext, calm, onResize, tickOn } from "../lib/prefs.ts";
 import { beforeLeaving, hold, release } from "../lib/router.ts";
 import { play, playAnswer, playCount } from "../lib/sound.ts";
@@ -39,6 +51,7 @@ import { controlIcon, soundButton } from "./controls.ts";
 import {
   answered,
   answerWords,
+  arriving,
   beats,
   creditsWords,
   crowdLine,
@@ -322,11 +335,10 @@ export function getReady(what: string, start: () => void, cancel: () => void): C
     } else if (!gone && !tick) schedule();
   };
   playingWhile();
-  document.addEventListener("visibilitychange", visibility);
+  listen(document, "visibilitychange", visibility);
   onCleanup(() => {
     gone = true;
     clearTimeout(tick);
-    document.removeEventListener("visibilitychange", visibility);
   });
   visibility();
   if (!document.hidden) playCount(seconds);
@@ -417,12 +429,6 @@ function readyClock(ms: number, left: () => number): HTMLElement {
     ring,
     () => h("b", { class: "ready-n" }, String(Math.max(1, left()))),
   );
-}
-
-function svg(name: string, attrs: Record<string, string | number>): SVGElement {
-  const e = document.createElementNS("http://www.w3.org/2000/svg", name);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  return e;
 }
 
 /** A run that couldn't take its next step: in its own frame (the head with its arrow out, the pips), what went wrong
@@ -783,8 +789,7 @@ function question(
   const hidden = () => {
     if (document.hidden) advance?.hold();
   };
-  document.addEventListener("visibilitychange", hidden);
-  onCleanup(() => document.removeEventListener("visibilitychange", hidden));
+  listen(document, "visibilitychange", hidden);
   effect(() => {
     // Switched off in another tab. Switching back on can wait for the next answer.
     if (!autoNext()) advance?.hold();
@@ -911,7 +916,7 @@ function question(
           "div",
           { class: "after-foot" },
           advance.toggle,
-          h("button", { class: "btn up-next-go", type: "button", onclick: moveOn }, button),
+          h("button", { class: "btn primary up-next-go", type: "button", onclick: moveOn }, button),
         ),
       ].map(waiting);
       // The verdict is said once, in plain words, through the run's live region (not its own, made already full, nor
@@ -1034,7 +1039,7 @@ function question(
   );
   const page = h(
     "article",
-    { class: `question run-question arriving ch-${q.chapter}`, "data-kind": q.view.type },
+    { class: `question run-question ch-${q.chapter}`, "data-kind": q.view.type, ref: arriving },
     head.node,
     leaf(
       q.chapter,
@@ -1060,11 +1065,6 @@ function question(
     after,
     leaveAsk,
   );
-  // A second tap on „Напред“ (a double tap), or one a moment after the game went on by itself, was never meant for the
-  // question that has just come in its place: a finger answers nothing till it could have been seen (app.css,
-  // .arriving). The keys do: none is where „Напред“ was.
-  const arrived = window.setTimeout(() => page.classList.remove("arriving"), arrivingMs);
-  onCleanup(() => clearTimeout(arrived));
   page.addEventListener(
     "pointerdown",
     (e) => {
@@ -1119,9 +1119,6 @@ function inkable(part: Child, day: boolean, ink: boolean): Child {
   if (day && part instanceof HTMLElement) part.classList.add(ink ? "ink" : "grey");
   return part;
 }
-
-/** How long a question just come takes no finger or mouse: less than it takes to see it. */
-const arrivingMs = 350;
 
 /** How long „Излез“ waits at most for the question given up to reach the server. */
 const leaveMs = 3000;
