@@ -100,6 +100,7 @@
     --d-literature: #c42d6c;
     --d-nature: #0f8148;
     --d-mix: #4a4766;
+    --focus: var(--d-music);
 
     --space-1: 4px;
     --space-2: 8px;
@@ -246,8 +247,8 @@
     text-wrap: balance;
   }
 
-  /* The router moves focus to a screen's title for screen readers; no ring for that. */
-  h1:focus {
+  /* Reading targets include the fact already marked by .lit when a chapter opens. */
+  :is(h1, h3, [role="status"], [data-focus], .entry.lit):focus {
     outline: none;
   }
 
@@ -266,9 +267,10 @@
     color: var(--ink);
   }
 
-  /* Focus: one outline for everything, outside any shadow a component draws. */
-  :focus-visible {
-    outline: 3px solid var(--ink);
+  /* Follow the shape of the control. Plain links and icon buttons have no corners of their own. */
+  :where(:focus-visible) {
+    border-radius: var(--r-1);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 
@@ -305,7 +307,6 @@
 
   /* A kicker: small capitals over what it heads (the issue, a chapter, a group of rows). */
   .kicker,
-  .board h2,
   .settings h2 {
     color: var(--ink-3);
     font: 800 0.75rem / 1.2 var(--font-sans);
@@ -679,7 +680,7 @@
     }
 
     .bar-me:hover .avatar {
-      outline: 2px solid var(--ink);
+      outline: 2px solid var(--line-2);
       outline-offset: 2px;
     }
   }
@@ -1026,7 +1027,7 @@
     }
 
     .tile-tap:hover {
-      outline: 2px solid var(--ink);
+      outline: 2px solid var(--focus);
       outline-offset: 2px;
     }
   }
@@ -1182,12 +1183,7 @@
 
   input:focus,
   textarea:focus {
-    border-color: var(--ink);
-    outline: none;
-  }
-
-  input:focus-visible,
-  textarea:focus-visible {
+    border-color: var(--focus);
     outline: none;
   }
 
@@ -2025,6 +2021,8 @@
 
   .leaf {
     --fold: 54px;
+    /* A deeper shade on the vivid chapter colours. */
+    --focus: color-mix(in srgb, var(--d-music) 55%, var(--ink));
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -2394,7 +2392,6 @@
   /* „ти“, one look wherever it marks the player: after their own wrong answer's words, their name on a board or a
      duel's result. */
   .yours,
-  .you,
   .rank-you {
     color: var(--ink-3);
     font: 800 0.75rem / 1 var(--font-sans);
@@ -4250,10 +4247,9 @@
     }
   }
 
-  /* Reached by the keyboard, the house's ring (3px of ink), drawn inside the card, which would clip it outside. */
-  .duel-card-open:focus-visible {
-    outline: none;
-    box-shadow: inset 0 0 0 3px var(--ink);
+  /* Use the existing edge of outlined buttons. A duel clips its outside edge too. */
+  :is(.btn:not(.primary), .more, .duel-card-open):focus-visible {
+    outline-offset: -2px;
   }
 
   /* A card on a sheet, the sheet's white around it: on the page's ground, as on the page. */
@@ -4776,8 +4772,8 @@
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    outline: 3px solid color-mix(in srgb, var(--tv, var(--ink)) 75%, var(--ink));
-    outline-offset: -3px;
+    outline: 2px solid var(--td, var(--focus));
+    outline-offset: -2px;
     opacity: 0;
     pointer-events: none;
     animation: lit 1.8s ease-out;
@@ -4944,54 +4940,6 @@
 
   /* ---- Results ---- */
 
-  .board {
-    display: grid;
-    overflow: hidden;
-    padding: 0;
-    border-radius: var(--r-1);
-    background: var(--bg);
-    box-shadow: none;
-  }
-
-  /* The title 16 in, as in any card; the rows run to the card's edges. */
-  .board h2 {
-    padding: var(--space-4) var(--space-4) var(--space-2);
-  }
-
-  .board ol {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .row {
-    display: grid;
-    grid-template-columns: 32px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-3);
-    padding: 10px var(--space-4);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .row + .row {
-    border-top: 1px solid var(--line);
-  }
-
-  .row.gap {
-    margin-top: var(--space-3);
-  }
-
-  .place {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-full);
-    background: var(--surface-2);
-    color: var(--ink-3);
-    font: 800 1.125rem / 1 var(--font-numeral);
-  }
-
   .who {
     display: flex;
     align-items: center;
@@ -5013,11 +4961,6 @@
     font-weight: 600;
   }
 
-  /* A name keeps its own figures: only the numbers of a row line up in columns. */
-  .row .who-name {
-    font-variant-numeric: normal;
-  }
-
   .who-label {
     min-width: 0;
     overflow-wrap: break-word;
@@ -5034,33 +4977,6 @@
 
   .name-end {
     white-space: nowrap;
-  }
-
-  .you {
-    flex: none;
-    margin-left: 6px;
-  }
-
-  .rights {
-    font: 800 1.375rem / 1 var(--font-numeral);
-    white-space: nowrap;
-  }
-
-  /* What goes with a board's number („от 10“, „7/10 ·“): in words' type, small and muted. */
-  .sub {
-    color: var(--ink-3);
-    font: 700 0.8125rem / 1 var(--font-sans);
-  }
-
-  .row.me {
-    background: color-mix(in srgb, var(--ink) 14%, transparent);
-  }
-
-  /* Under a name: a friend's ten (the friends' day on Днес). */
-  .row > .trail {
-    grid-column: 2 / -1;
-    max-width: 12rem;
-    gap: 3px;
   }
 
   /* A player's name as a link (a row of players, a board's, a request sent, a duel's faces: ui.ts, nameWords' one
@@ -5081,12 +4997,6 @@
     :is(a.who, a.friend-name, a:has(> .name-words)):hover .whole-word {
       text-decoration: underline;
     }
-  }
-
-  /* On a board's row, the row's height to tap (44px), the row not the taller for it. */
-  .row a.who {
-    padding-block: 8px;
-    margin-block: -8px;
   }
 
   /* A question gone over: a card of its own, a band in its verdict's colour on top; its number, chapter and how it went
@@ -9964,6 +9874,14 @@
     overflow-wrap: break-word;
   }
 
+  /* Mark the words, not the entire width reserved for a long name or the height of a tap. */
+  :is(a.friend-name, .link.tap:not(.danger, .result-share-link)):focus-visible {
+    outline: none;
+    color: var(--focus);
+    text-decoration: underline 3px;
+    text-underline-offset: 3px;
+  }
+
   /* The @username only where two friends share a name (`.same`): elsewhere it's on their profile. */
   .friend-tag {
     display: none;
@@ -10614,13 +10532,8 @@
     }
   }
 
-  /* A narrow phone: a chapter's longest word still fits its tile whole. */
+  /* A narrow phone leaves more room for the name. */
   @media (max-width: 22.5rem) {
-    /* A board's row gives its gaps to the name. */
-    .row {
-      gap: var(--space-2);
-    }
-
     .who {
       gap: var(--space-2);
     }
@@ -11706,17 +11619,6 @@
     min-height: 0;
     padding-block: 6px;
     line-height: 1.375rem;
-  }
-
-  /* A board's row: the place and the player, the score under the name. */
-  .tight .row {
-    grid-template-columns: 32px minmax(0, 1fr);
-    row-gap: var(--space-1);
-  }
-
-  .tight .row > :nth-child(n + 3) {
-    grid-column: 2;
-    justify-self: end;
   }
 
   /* Choices in a switch go on to a second line rather than out of the screen. */

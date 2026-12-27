@@ -9,27 +9,14 @@ import { type Child, h, signal, when } from "../lib/dom.ts";
 import { calm } from "../lib/prefs.ts";
 import { play } from "../lib/sound.ts";
 import { listWords, pointsWords } from "../lib/words.ts";
-import {
-  avatar,
-  chapterName,
-  chip,
-  fact,
-  failure,
-  type Look,
-  leaf,
-  loading,
-  pictureCredit,
-  sheet,
-  tiles,
-  who,
-} from "../ui.ts";
+import { avatar, chapterName, chip, fact, failure, leaf, loading, pictureCredit, sheet, tiles } from "../ui.ts";
 import { type FriendDay, fewFriends, friendsLine, groupWords, markAt, shortName } from "./knew.ts";
 import { practice } from "./practice.ts";
 import { answered, crowdLine, picture, spokenAnswer } from "./questions.ts";
 import { recalled } from "./recall.ts";
 import { report } from "./report.ts";
 import { trail } from "./run.ts";
-import type { Answer, Reviewed, Score, State, TheirMark, View } from "./types.ts";
+import type { Answer, Reviewed, State, TheirMark, View } from "./types.ts";
 
 /** Share one request among the result and its dialogs. A failed request can be retried, and a return visit
  * gets fresh answers (a question may have been corrected in the meantime). */
@@ -517,50 +504,6 @@ function friendsGroup(list: FriendDay[], knew: boolean, n: number): Child {
           );
         }),
       ),
-    ),
-  );
-}
-
-/** One row of a board: the place (gold, silver, bronze for the first three), the player with their look, the
- * score. */
-export function boardRow(
-  place: number,
-  name: string,
-  score: Child,
-  opts: { me?: boolean; gap?: boolean; look?: Look; tag?: string } = {},
-) {
-  const cls = ["row", place <= 3 && `p${place}`, opts.me && "me", opts.gap && "gap"].filter(Boolean).join(" ");
-  return h(
-    "li",
-    { class: cls },
-    h("span", { class: "place" }, String(place)),
-    who(name, opts.look, opts.me ? h("span", { class: "you" }, "ти") : null, name, opts.tag),
-    h("span", { class: "rights" }, score),
-  );
-}
-
-/** A row's score, as its place is decided: its points (play/board.go). */
-const scoreOf = (s: Score) => [String(s.points), h("small", { class: "sub" }, ` ${pointsNoun(s.points)}`)];
-
-/** A board of results: the best, and the viewer among them. */
-export function board(title: string, scores: Score[], place?: number, mine?: Score): Child {
-  const rows = [...scores];
-  return h(
-    "section",
-    { class: "board" },
-    h("h2", null, title),
-    h(
-      "ol",
-      null,
-      rows.map((s, i) => boardRow(i + 1, s.name, scoreOf(s), { me: s.me, look: s, tag: s.tag })),
-      place && mine && !rows.some((s) => s.me)
-        ? boardRow(place, mine.name, scoreOf(mine), {
-            me: true,
-            gap: place > rows.length + 1,
-            look: mine,
-            tag: mine.tag,
-          })
-        : null,
     ),
   );
 }

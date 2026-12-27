@@ -455,6 +455,14 @@ test("refreshing friends keeps the selected duel in place and focused when its d
   await expect(page.locator(".friend-name")).toContainText(friend.name);
   await expect(open).toBeFocused();
   expect(await card.boundingBox()).toEqual(before);
+
+  // The friend's row itself is replaced. Keep its action, even if the player changed their name.
+  const challenge = page.locator(".friend .friend-act");
+  await challenge.focus();
+  friend.name = "Мечка 54";
+  await page.clock.fastForward(15_000);
+  await expect(page.locator(".friend-name")).toContainText(friend.name);
+  await expect(challenge).toBeFocused();
 });
 
 test("a perfect draw leaves room for both names even in a narrow column", async ({ page }) => {

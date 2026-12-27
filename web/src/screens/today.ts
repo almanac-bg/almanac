@@ -49,7 +49,7 @@ import { reportProblem } from "../lib/errors.ts";
 import { type RemindAsks, remindAnswered, remindAsks } from "../lib/keep.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { pushable, pushOn, turnOn } from "../lib/push.ts";
-import { entry, go, goBack, hold, mark, release, restoring, title } from "../lib/router.ts";
+import { entry, go, goBack, hold, mark, refreshRows, release, restoring, title } from "../lib/router.ts";
 import { dateWords, issueOf, pointsWords, weekday } from "../lib/words.ts";
 import { cover, notice, player, playing, user } from "../state.ts";
 import {
@@ -147,9 +147,6 @@ export function today() {
   const via = shared?.link ?? "";
   // Whoever shared it asked to be friends from here (askSharer): for the page's life, over every redraw of the result.
   const sharerAsked = signal(false);
-  // The last known result may be drawn before the new board comes in. Both drawings and all their
-  // dialogs share one review for this visit, even if the board changed in between.
-  let reviewed: { id: number; load: ReturnType<typeof reviewFor> } | undefined;
   // A profile just deleted, or a game just brought here, is said once, over the day.
   let bye = notice.peek();
   notice.set("");
@@ -170,9 +167,6 @@ export function today() {
   // sets no timer again.
   const life = lifetime();
   onCleanup(() => clearTimeout(lateEnds));
-  // Днес drawn from what it showed last (come back to it: api.ts, lastOf), until the day comes: then drawn anew only
-  // where it has changed, and only while the player hasn't moved on from it (a count, a game).
-  let before: Today | null = null;
   // Днес drawn from the day the server gave (not only from what it showed last).
   let drawn = false;
   const load = async () => {
@@ -180,10 +174,11 @@ export function today() {
     // yesterday's offered, or a question with its time running (its seconds as they were).
     const was = inPage || drawn || bye || notice.peek() ? undefined : lastOf<Today>("/api/day");
     const now = dayInBulgaria(new Date(serverNow()));
+    let before: Signal<Today> | undefined;
     if (was && was.day === now && !was.yesterday && !(was.run && !was.run.done && was.run.question)) {
-      before = was;
+      before = signal(was);
       day = was.day;
-      screen.show(() => home(was, was.run, false));
+      screen.show(() => home(was, was.run, false, before));
     }
     try {
       const t = inPage ?? (await api<Today>("GET", "/api/day"));
@@ -191,10 +186,15 @@ export function today() {
       if (inPage) keepAnswer("/api/day", inPage);
       inPage = undefined;
       if (life.aborted) return;
-      const was = before;
-      before = null;
       drawn = true;
-      if (was && (JSON.stringify(t) === JSON.stringify(was) || counting || playing.peek())) return;
+      if (before && was) {
+        if (counting || playing.peek() || JSON.stringify(t) === JSON.stringify(was)) return;
+        // Same result, new standings. Keep the actual reminder form, even partway through entering a code.
+        if (was.run?.done && t.day === was.day && !t.yesterday && JSON.stringify(t.run) === JSON.stringify(was.run)) {
+          refreshRows(() => before.set(t));
+          return;
+        }
+      }
       day = t.day;
       // Yesterday's issue left half-way just before midnight, while the game lets it be finished: offered first.
       const view = lateView(t) ?? t;
@@ -349,7 +349,7 @@ export function today() {
 
   /** The screen itself: the issue, or (`run` done) its result; `just`: played this moment, so it lands and what it
    * brought is told, once. */
-  function home(t: Today, run: State | null, just: boolean): Child {
+  function home(t: Today, run: State | null, just: boolean, fresh?: Signal<Today>): Child {
     // A new visitor (no game begun yet) has the issue alone: the cover (the frame's places step aside).
     cover.set(!user.peek());
     onCleanup(() => cover.set(false));
@@ -369,8 +369,7 @@ export function today() {
     // Come by that day's shared link, the score shared stays on the result, beside the player's own (played just now,
     // or before the link was opened), for the page's life: nothing is kept of it.
     if (run?.done) {
-      if (reviewed?.id !== run.id) reviewed = { id: run.id, load: reviewFor(run.id) };
-      return result(t, run, just, notices, load, reviewed.load, shared?.day === t.day ? shared : null, sharerAsked);
+      return result(fresh ?? signal(t), run, just, notices, load, shared?.day === t.day ? shared : null, sharerAsked);
     }
     const first = !user.peek();
     const marks = run?.trail ?? [];
@@ -586,19 +585,19 @@ function contents(t: Today, at: number) {
  * played (`just`), it lands (feel.ts) and what it brought is told; on a later visit it is as it is. A wrong game is
  * never celebrated; ten of ten is a big moment. */
 function result(
-  t: Today,
+  fresh: Signal<Today>,
   run: State,
   just: boolean,
   notices: Child[],
   reload: () => void,
-  load: ReturnType<typeof reviewFor>,
-  shared: Shared | null = null,
-  sharerAsked = signal(false),
+  shared: Shared | null,
+  sharerAsked: Signal<boolean>,
 ): Child {
-  const fresh = signal<Today>(t);
+  const t = fresh.peek();
   // The day's questions, once they're here (the tenth's line; none right, those missed): set before what waits for
   // them is drawn (known, below), so it's drawn with them.
   const questions = signal<Reviewed[] | null>(null);
+  const load = reviewFor(run.id);
   const review = load();
   review.then(questions.set, () => {});
   // The board can be asked for again on its own. A late reply (or a retry across midnight) belongs only to
@@ -713,7 +712,7 @@ function result(
         tenthLine(questions),
         () => {
           // A late average still appears on the board. Never insert a new line over a button already on screen.
-          const current = fresh.peek();
+          const current = just ? fresh.peek() : fresh();
           if (!current.run?.done) return null;
           const board = current.board;
           // A zero average is omitted from the response even when the distribution is available.
@@ -775,7 +774,7 @@ function result(
       () => {
         if (t.late || !known()) return null;
         const state = boardState();
-        if (!state) return dayBoard(fresh(), run, sharer);
+        if (!state) return dayBoard(fresh, run, sharer);
         if (state === "waiting") return loading("Зареждане на класацията…");
         return h(
           "section",
@@ -916,7 +915,8 @@ function tenthLine(questions: () => Reviewed[] | null): Child {
  * Приятели. It opens among friends, or on all България for a player with none yet.
  * Nothing until the day as it stands with the game played is here: before,
  * the board doesn't name its players to the player, nor show anyone's squares (play.FriendsBoard). */
-function dayBoard(t: Today, run: State, sharer: (() => Child) | null): Child {
+function dayBoard(fresh: Signal<Today>, run: State, sharer: (() => Child) | null): Child {
+  const t = fresh.peek();
   if (!t.run?.done) return null;
   // Back from a profile restores this visit's list before the router restores its scroll position.
   // A fresh visit or a new day's result in the same history entry gets its own default.
@@ -969,7 +969,7 @@ function dayBoard(t: Today, run: State, sharer: (() => Child) | null): Child {
         mark({ board: { run: run.id, tab: v, heldWidth: held ? width : undefined } });
       },
     ),
-    () => (now() === "all" ? everyone(t, run) : ofFriends(t, sharer)),
+    () => (now() === "all" ? everyone(fresh(), run) : ofFriends(fresh(), sharer)),
   );
 }
 

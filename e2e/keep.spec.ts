@@ -3,8 +3,44 @@
 // test server has no keys for them), by the reminder by mail, which asks for the email from the first day; on
 // Профил from the first game; and the way in for a player with a profile elsewhere.
 
-import { daysPlayed, mailedCode, own, playRun, startDay } from "./play.ts";
+import { dayAs, daysPlayed, givenUp, holdDay, mailedCode, own, playRun, startDay } from "./play.ts";
 import { expect, test } from "./test.ts";
+
+test("a late change to the standings keeps the reminder field, its cursor and its place on screen", async ({
+  page,
+}) => {
+  await page.request.post("/api/guest", { data: {} });
+  const run = await (await page.request.post("/api/day", { data: {} })).json();
+  await givenUp(page, run.id);
+  const top = [{ name: "Бухал", points: 0, me: true }];
+  await dayAs(page, (day) => {
+    day.board = { players: top.length, top };
+  });
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Основна навигация" });
+  const email = page.locator(".result-first").getByLabel("Имейл");
+  await expect(email).toBeVisible();
+  await nav.getByRole("link", { name: "Алманах" }).click();
+  await expect(page.locator(".chapter-card").first()).toBeVisible();
+
+  // Back on Днес, the player can start writing before the new standings arrive.
+  const release = await holdDay(page);
+  await nav.getByRole("link", { name: "Днес" }).click();
+  const rows = page.locator(".day-board .rank-row");
+  await expect(rows).toHaveCount(1);
+  await email.fill("test");
+  await page.keyboard.press("ArrowLeft");
+  await email.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const position = () => email.evaluate((el) => el.getBoundingClientRect().top);
+  const before = await position();
+  top.unshift({ name: "Лисица", points: 900, me: false });
+  release();
+  await expect(rows).toHaveCount(2);
+  await expect(email).toBeFocused();
+  expect(Math.abs((await position()) - before)).toBeLessThanOrEqual(1);
+  await page.keyboard.type("X");
+  await expect(email).toHaveValue("tesXt");
+});
 
 test("from the second day, where no notification comes, the reminder by mail asks for the email and keeps the game", async ({
   page,

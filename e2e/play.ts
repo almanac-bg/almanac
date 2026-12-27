@@ -346,6 +346,23 @@ export async function dayAs(page: Page, change: (day: Record<string, unknown>) =
   });
 }
 
+/** Let the player act on the last known standings before the next refresh (dayAs) comes in. */
+export async function holdDay(page: Page): Promise<() => void> {
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route(
+    "**/api/day",
+    async (route) => {
+      await held;
+      await route.fallback();
+    },
+    { times: 1 },
+  );
+  return release;
+}
+
 /** The national calendar's longest name (bank/calendar.go): the one that takes the most of Днес's cover. */
 export const longestNational = [
   ...readFileSync(resolve(import.meta.dirname, "../internal/bank/calendar.go"), "utf8").matchAll(
