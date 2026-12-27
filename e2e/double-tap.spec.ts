@@ -37,9 +37,21 @@ test("a double tap opens the avatar picker without wearing the animal under the 
   const picker = page.locator(".avatar-sheet[open]");
   await expect(picker).toBeVisible();
   expect(writes).toBe(0);
+  // Reload can come as soon as the picker disappears. At that instant it must have given
+  // back its history step already, or a late history.back() can cancel the reload.
+  const hidden = await picker.evaluateHandle((box) => {
+    const state = { depth: -1 };
+    const watch = new MutationObserver(() => {
+      state.depth = history.state.sheets ?? 0;
+      watch.disconnect();
+    });
+    watch.observe(box, { attributes: true, attributeFilter: ["open"] });
+    return state;
+  });
   await picker.locator('.pick[aria-pressed="false"]').nth(2).click();
   await expect(picker).toHaveCount(0);
   expect(writes).toBe(1);
+  expect(await hidden.evaluate((state) => state.depth)).toBe(0);
 });
 
 test("a double tap on a stacked close button puts away only the top dialog", async ({ page, hasTouch }) => {

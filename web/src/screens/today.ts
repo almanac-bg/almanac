@@ -50,7 +50,7 @@ import { reportProblem } from "../lib/errors.ts";
 import { type RemindAsks, remindAnswered, remindAsks } from "../lib/keep.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { pushable, pushOn, turnOn } from "../lib/push.ts";
-import { entry, go, goBack, hold, mark, refreshRows, release, restoring, title } from "../lib/router.ts";
+import { dismissSheet, entry, go, goBack, hold, mark, refreshRows, release, restoring, title } from "../lib/router.ts";
 import { dateWords, issueOf, pointsWords, weekday } from "../lib/words.ts";
 import { cover, notice, player, playing, user } from "../state.ts";
 import {
@@ -1151,7 +1151,7 @@ function shareSheet(run: State, t: Today): void {
   const story = signal(false);
   const card = signal<File | null | undefined>(undefined);
   const portrait = signal<File | null | undefined>(undefined);
-  const close = () => box.close();
+  const close = () => dismissSheet(box);
   shareText(run.id, day).then(text.set, (err) => said.set(errorText(err)));
   // Have the file ready before a native share tap. Only ask for a story when selected.
   function load(vertical: boolean) {

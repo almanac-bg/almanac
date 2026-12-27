@@ -5,6 +5,7 @@
 import { switchRow } from "../game/controls.ts";
 import { canShareCard, shareCard } from "../game/share.ts";
 import { type Child, effect, h, lifetime, onCleanup, signal } from "../lib/dom.ts";
+import { dismissSheet } from "../lib/router.ts";
 import { segmented, sheet } from "../ui.ts";
 
 export type CardKind = "rose" | "points" | "animal" | "rare" | "days";
@@ -218,7 +219,7 @@ export function shareStatistics(kinds: CardKind[], first: CardKind, period: stri
           onclick: async () => {
             if (m !== made.peek()) return;
             const result = await shareCard(m.file);
-            if (result === "shared" && m === made.peek()) box.close();
+            if (result === "shared" && m === made.peek()) dismissSheet(box);
           },
         },
         h("span", { class: "i i-share", "aria-hidden": "true" }),

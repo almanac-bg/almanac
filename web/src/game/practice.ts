@@ -2,6 +2,7 @@
 // are already here. A fresh exercise is local to this dialog and never touches a run, the book or the board.
 import { statementCards, sticker } from "../art/picture.ts";
 import { type Child, h, signal, slot } from "../lib/dom.ts";
+import { dismissSheet } from "../lib/router.ts";
 import { play, playAnswer } from "../lib/sound.ts";
 import { chip, fact, leaf, pictureCredit, sheet, verdict } from "../ui.ts";
 import { answered, arriving, ask, picture, spokenAnswer, wholeWords } from "./questions.ts";
@@ -81,7 +82,7 @@ function open(missed: Reviewed[]): void {
             : null,
           h(
             "button",
-            { class: again.length ? "btn" : "btn primary", type: "button", onclick: () => box.close() },
+            { class: again.length ? "btn" : "btn primary", type: "button", onclick: () => dismissSheet(box) },
             "Към прегледа",
           ),
         ),

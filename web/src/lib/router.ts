@@ -164,7 +164,7 @@ export function start(target: Element, list: Route[], notFound: () => Child): vo
   );
   render(false, true);
   restore(entry().y);
-  trimSheets();
+  dismissSheet();
 }
 
 /** Whether a path is a screen of the app's (else a page of the server's own: /privacy, /mail/off). */
@@ -227,15 +227,23 @@ export function backCloses(box: HTMLDialogElement, show: () => void): void {
       reopen.length = depth;
     }
     reopen[depth - 1] = show;
-    box.addEventListener("close", trimSheets);
+    box.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      dismissSheet(box);
+    });
   });
 }
 
-/** Esc, a close button, a reload: give back only steps that Back itself hasn't already taken. */
-function trimSheets(): void {
+/** Return the step before closing the sheet. A reload immediately after a save must never
+ * race a delayed history.back(). With no sheet, drop steps no longer in use after a reload or jump. */
+export function dismissSheet(box?: HTMLDialogElement): void {
   settled(() => {
-    const extra = (entry().sheets ?? 0) - sheets().length;
-    if (extra > 0) travel(-extra, () => {});
+    const open = sheets();
+    if (box && box === open.at(-1)) open.pop();
+    const extra = (entry().sheets ?? 0) - open.length;
+    const close = () => box?.close();
+    if (extra > 0) travel(-extra, close);
+    else close();
   });
 }
 
@@ -260,7 +268,7 @@ function popped(): void {
   if (by > 0 && s.sheets && by <= s.sheets) {
     at = to;
     for (const show of reopen.slice(open.length, s.sheets)) show();
-    trimSheets();
+    dismissSheet();
     return;
   }
   if (by && leaving?.(() => travel(by, arrive))) {
@@ -276,11 +284,7 @@ function popped(): void {
 function arrive(): void {
   // A jump in the history menu can cross pages and land on a sheet whose screen is gone.
   // Return to that screen's own entry before drawing it or starting a game on it.
-  const depth = entry().sheets;
-  if (depth) {
-    travel(-depth, arrive);
-    return;
-  }
+  if (waitForPage(arrive)) return;
   tapped = false;
   render(false);
   restore(entry().y);
@@ -290,6 +294,16 @@ function arrive(): void {
 function travel(by: number, then: () => void): void {
   moves.push(then);
   history.go(by);
+}
+
+/** A link or a game starts from the page itself. Finish a pending move and give back
+ * the sheets' steps first, so that Back later returns directly to this page. */
+function waitForPage(again: () => void): boolean {
+  const depth = entry().sheets;
+  if (moves.length) settled(again);
+  else if (depth) travel(-depth, again);
+  else return false;
+  return true;
 }
 
 /** Does `fn` now, or, while a move through the history is under way (a game's end going back from its own entry:
@@ -363,15 +377,8 @@ function open(to: string, replace: boolean, tap: boolean, under = false): void {
   }
   // Asked while a move through the history is under way (a game's end going back from its own entry: release): from
   // where it arrives, or the entry it leaves (still the game's) would be gone back from twice, a step too far.
-  if (moves.length) {
-    settled(() => open(to, replace, tap, under));
-    return;
-  }
+  if (waitForPage(() => open(to, replace, tap, under))) return;
   const s = entry();
-  if (s.sheets) {
-    travel(-s.sheets, () => open(to, replace, tap, under));
-    return;
-  }
   if (s.game) {
     travel(-1, () => (!replace && s.from === to ? arrive() : open(to, replace, tap, true)));
     return;
@@ -426,15 +433,8 @@ export const canGoBack = (): boolean => entry().from !== undefined;
  * comes to the game's guard, then to the page under it. A game opened from outside the app (nothing of the app's
  * before its page) has Днес under it: back and „Излез“ come there, out of the game, and back again leaves. */
 export function hold(always = false): void {
-  if (moves.length) {
-    settled(() => hold(always));
-    return;
-  }
+  if (waitForPage(() => hold(always))) return;
   const s = entry();
-  if (s.sheets) {
-    travel(-s.sheets, () => hold(always));
-    return;
-  }
   if (s.game || (!always && s.from !== undefined)) return;
   const page = here();
   const under = s.from === undefined ? "/" : page;

@@ -6,7 +6,7 @@ import type { Credit, Score } from "./game/types.ts";
 import { errorText, passing } from "./lib/api.ts";
 import { append, type Child, h, listen, scope, svg } from "./lib/dom.ts";
 import { calm } from "./lib/prefs.ts";
-import { backCloses } from "./lib/router.ts";
+import { backCloses, dismissSheet } from "./lib/router.ts";
 import { tabKey } from "./lib/tabs.ts";
 import { count, formatNumber, formatValue, found, hyphenate, keepNumbers, keepShort } from "./lib/words.ts";
 import { glyphBox, rankName, rankNames, sealParts } from "./seal.ts";
@@ -700,7 +700,7 @@ export function sheet(
   build: (close: () => void) => Child,
 ): HTMLDialogElement {
   const box = h("dialog", { class: o.class ? `sheet ${o.class}` : "sheet" }) as HTMLDialogElement;
-  const close = () => box.close();
+  const close = () => (o.reopen ? dismissSheet(box) : box.close());
   const [inside, dispose] = scope(() =>
     o.title === undefined
       ? build(close)

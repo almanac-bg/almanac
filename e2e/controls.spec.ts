@@ -47,12 +47,13 @@ test("muting and hiding the game both disconnect even the notes already schedule
 test("Back closes the guide on the first page, and a reload over it leaves the next game guarded", async ({ page }) => {
   await page.goto("/");
   const help = page.getByRole("button", { name: "Как се играе" });
+  const guide = page.getByRole("dialog", { name: "Как се играе" });
   await help.press("Enter");
-  await expect(page.locator(".guide")).toBeVisible();
+  await expect(guide).toBeVisible();
   await page.goBack();
   await expect(help).toBeFocused();
   await page.goForward();
-  await expect(page.locator(".guide")).toBeVisible();
+  await expect(guide).toBeVisible();
   await page.reload();
   await expect(help).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
