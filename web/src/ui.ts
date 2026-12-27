@@ -688,9 +688,6 @@ export function inSight(el: Element): void {
 }
 
 let sheets = 0; // the sheets opened, for their headings' ids
-let closedAt = -Infinity;
-let closedX = 0;
-let closedY = 0;
 
 /** A sheet over the page (a <dialog> on the body: from the foot on a phone, centred on a big screen), built in a scope
  * of its own: what it sets up (effects, timers) goes with it. With a `title`, its panel is made here, its head the
@@ -704,17 +701,6 @@ export function sheet(
 ): HTMLDialogElement {
   const box = h("dialog", { class: o.class ? `sheet ${o.class}` : "sheet" }) as HTMLDialogElement;
   const close = () => box.close();
-  // On a short screen the next „Затвори“ can be under the same finger. Two separate
-  // taps elsewhere, the keyboard and the browser's Back are always immediate.
-  const dismiss = ({ detail, timeStamp, clientX, clientY }: MouseEvent) => {
-    if (detail) {
-      if (timeStamp - closedAt < 350 && Math.hypot(clientX - closedX, clientY - closedY) < 24) return;
-      closedAt = timeStamp;
-      closedX = clientX;
-      closedY = clientY;
-    }
-    close();
-  };
   const [inside, dispose] = scope(() =>
     o.title === undefined
       ? build(close)
@@ -725,7 +711,7 @@ export function sheet(
             "div",
             { class: "sheet-head" },
             h("h2", { id: "sheet-title" }, o.title),
-            h("button", { class: "link", type: "button", onclick: dismiss }, "Затвори"),
+            h("button", { class: "link", type: "button", onclick: close }, "Затвори"),
           ),
           build(close),
         ),
@@ -743,7 +729,7 @@ export function sheet(
     beganInside = e.target !== box;
   });
   box.addEventListener("click", (e) => {
-    if (e.target === box && !beganInside) dismiss(e);
+    if (e.target === box && !beganInside) close();
     beganInside = false;
   });
   box.addEventListener("close", () => {

@@ -16,7 +16,7 @@
 // over the page (a <dialog> on the body, outside any screen: a game's news, the name asked for) goes with the screen
 // it was over.
 
-import { type Child, mount, signal } from "./dom.ts";
+import { type Child, doubleTapMs, mount, signal } from "./dom.ts";
 
 export interface Route {
   path: RegExp;
@@ -91,6 +91,31 @@ export function start(target: Element, list: Route[], notFound: () => Child): vo
     history.replaceState({ ...entry(), tap: undefined }, "");
   }
   addEventListener("popstate", popped);
+  // Capture before the target opens or closes a sheet. At the same spot the next tap
+  // could wear an avatar or dismiss a second sheet. The same control moving between
+  // sheets (a card enlarged and put back) stays responsive. Don't keep its DOM alive.
+  let last: { depth: number; time: number; x: number; y: number; target: WeakRef<EventTarget> } | undefined;
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (!e.detail || e.pointerType === "" || !e.target) return;
+      const { timeStamp: time, clientX: x, clientY: y } = e;
+      const depth = sheets().length;
+      if (
+        last &&
+        last.depth !== depth &&
+        last.target.deref() !== e.target &&
+        time - last.time < doubleTapMs &&
+        Math.hypot(x - last.x, y - last.y) < 24
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      last = { depth, time, x, y, target: new WeakRef(e.target) };
+    },
+    true,
+  );
   document.addEventListener("click", (e) => {
     const a = (e.target as Element).closest?.("a");
     if (

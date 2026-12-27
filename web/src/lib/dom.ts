@@ -364,6 +364,9 @@ export function mount(root: Element, view: () => Child): () => void {
   return dispose;
 }
 
+/** A second tap within this long can still belong to the control just replaced under the finger. */
+export const doubleTapMs = 350;
+
 type Events<T> = T extends Document ? DocumentEventMap : T extends Window ? WindowEventMap : HTMLElementEventMap;
 
 /** Listens on a target for as long as the current scope lasts. */

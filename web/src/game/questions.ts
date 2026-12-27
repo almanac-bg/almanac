@@ -1,7 +1,7 @@
 // Each question type's screen: how it's asked, how it's answered, and how its answer is shown. One renderer per type,
 // as the server has one Go file per type (internal/bank).
 
-import { append, type Child, effect, h, listen, onCleanup, type Signal, signal, svg } from "../lib/dom.ts";
+import { append, type Child, doubleTapMs, effect, h, listen, onCleanup, type Signal, signal, svg } from "../lib/dom.ts";
 import { ordinal } from "../lib/ordinal.ts";
 import { onResize } from "../lib/prefs.ts";
 import { play } from "../lib/sound.ts";
@@ -40,7 +40,7 @@ export const beats = { right: 300, crowd: 550, fact: 700 };
  * belongs to that button. Only the pointer waits (app.css), never the drawing or the keyboard. */
 export function arriving(page: HTMLElement): void {
   page.classList.add("arriving");
-  const timer = window.setTimeout(() => page.classList.remove("arriving"), 350);
+  const timer = window.setTimeout(() => page.classList.remove("arriving"), doubleTapMs);
   onCleanup(() => clearTimeout(timer));
 }
 

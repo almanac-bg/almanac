@@ -19,11 +19,28 @@ async function doubleTap(button: Locator, touch: boolean) {
   const y = b.y + b.height / 2;
   const tap = () => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
   return async () => {
-    await tap();
-    await page.waitForTimeout(150);
-    await tap();
+    // Measure between finger downs. On a busy phone the first click may be delivered much later.
+    await Promise.all([tap(), page.waitForTimeout(150).then(tap)]);
   };
 }
+
+test("a double tap opens the avatar picker without wearing the animal under the finger", async ({ page, hasTouch }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.request.post("/api/guest", { data: {} });
+  await page.goto("/me");
+  let writes = 0;
+  page.on("request", (r) => {
+    if (r.method() === "PATCH" && r.url().endsWith("/api/me/look")) writes++;
+  });
+  const twice = await doubleTap(page.getByRole("button", { name: "Смени аватара" }), hasTouch);
+  await twice();
+  const picker = page.locator(".avatar-sheet[open]");
+  await expect(picker).toBeVisible();
+  expect(writes).toBe(0);
+  await picker.locator('.pick[aria-pressed="false"]').nth(2).click();
+  await expect(picker).toHaveCount(0);
+  expect(writes).toBe(1);
+});
 
 test("a double tap on a stacked close button puts away only the top dialog", async ({ page, hasTouch }) => {
   await page.setViewportSize({ width: 844, height: 390 });

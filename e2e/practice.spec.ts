@@ -38,7 +38,9 @@ test("Back from practice goes through the same review and result, one sheet at a
   await expect(launch).toBeFocused();
   await page.goBack();
   await expect(start).toBeFocused();
-  expect(await start.evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(top, 0);
+  // The preview can add a half pixel of height. Browsers can round the scroll to either nearest pixel.
+  const after = await start.evaluate((el) => el.getBoundingClientRect().top);
+  expect(Math.abs(after - top)).toBeLessThanOrEqual(0.5);
   await page.goBack();
   await expect(page.locator(".chapter-card").first()).toBeVisible();
   // Picking the later entry in the history menu crosses a page. Its old dialogs are gone.
