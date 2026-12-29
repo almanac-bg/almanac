@@ -21,7 +21,9 @@ jobs:
           TITLE: ${{ github.event.pull_request.title }}
           BODY: ${{ github.event.pull_request.body }}
         run: |
-          if printf '%s\n%s\n' "$TITLE" "$BODY" | grep -qiE '\[(skip ci|ci skip|no ci|skip actions|actions skip)\]'; then
+          # GitHub also accepts a skip-checks trailer. A squash takes the description, including its last line.
+          skip='\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|^[[:blank:]]*skip-checks:[[:blank:]]*true[[:space:]]*$'
+          if grep -qiE "$skip" <<< "$TITLE" || grep -qiE "$skip" <<< "$BODY"; then
             echo "::error::The title or description holds [skip ci] or the like."
             exit 1
           fi

@@ -111,9 +111,13 @@ unhealthy=$marks/unhealthy-$tag
 
 # The running server, from the machine itself.
 api() { curl -fsSk --max-time 5 --resolve almanac.bg:443:127.0.0.1 -X "$1" "https://almanac.bg/api/$2"; }
-answers() { api GET health 2>/dev/null | grep -q "\"version\":\"$1\""; }
-# A program's migrations, as `almanac migrations` lists them (nothing from one too old to say).
-migrations() { setpriv --reuid=almanac --regid=almanac --clear-groups "$1" migrations 2>/dev/null || true; }
+# A broken transfer can still have delivered the version. Require curl itself to have succeeded.
+answers() {
+	body=$(api GET health 2>/dev/null) || return 1
+	case $body in *"\"version\":\"$1\""*) return 0 ;; *) return 1 ;; esac
+}
+# A program's migrations. Never take a partial list from a program that failed.
+migrations() { timeout 30 setpriv --reuid=almanac --regid=almanac --clear-groups "$1" migrations 2>/dev/null; }
 
 previous=$(readlink "$link" || true)
 if [ "$previous" = "$program" ] && answers "$tag"; then
@@ -138,6 +142,7 @@ fi
 incoming=
 work=
 stopped=
+# shellcheck disable=SC2329 # called by the EXIT trap
 finish() {
 	# The game stopped for going back, and this cut off midway: started again, whatever it starts on.
 	if [ -n "$stopped" ]; then systemctl start almanac.socket almanac || true; fi
@@ -160,8 +165,10 @@ else
 	incoming=$(mktemp -d "$dir/.incoming.XXXXXX")
 	chmod 755 "$incoming" # the game's user runs it, below
 	url=https://github.com/almanac-bg/almanac/releases/download/$tag/almanac-linux-arm64
-	curl -fsSL --proto '=https' -o "$incoming/almanac" "$url"
-	if ! curl -fsSL --proto '=https' -o "$incoming/almanac.sig" "$url.sig" 2>/dev/null; then
+	# A stalled download holds the bank reload's lock too, even after the job that asked for it is gone.
+	download() { curl -fsSL --proto '=https' --connect-timeout 10 --max-time 180 --retry 2 -o "$1" "$2"; }
+	download "$incoming/almanac" "$url"
+	if ! download "$incoming/almanac.sig" "$url.sig"; then
 		echo "not taken: $tag has no signature (one from before signatures can't be deployed, unless it's kept in $dir)" >&2
 		exit 1
 	fi
@@ -176,8 +183,14 @@ else
 fi
 
 # Its migrations, and CI's check of them against those that failed before.
-migrations "$program" >"$work/brings"
-if [ "$mode" = ci ] && [ -s "$work/brings" ]; then
+if ! migrations "$program" >"$work/brings"; then
+	: >"$work/brings" # an old release by hand may predate the command
+fi
+if [ "$mode" = ci ]; then
+	if [ ! -s "$work/brings" ]; then
+		echo "not taken from CI: $tag couldn't list its migrations, so they can't be checked against those that failed" >&2
+		exit 1
+	fi
 	for mark in "$marks"/unhealthy-v*; do
 		[ -f "$mark" ] || continue
 		sed -n 's/^migration //p' "$mark" >"$work/failed"
@@ -194,21 +207,37 @@ fi
 # The bank the game plays, read by this program before the restart (above). `almanac bank check` says „the server
 # would not play this bank“ of one it can't load (cmd/almanac/bank.go; deploy_test.go holds the two together); what
 # else it fails on (a category's size, a national day, the bank's rules: bank lint's, which the server never runs) is
-# the bank's keeper's, not a reason to hold a release. A program too old to check a bank says nothing of the kind, and
-# is taken as before.
+# the bank's keeper's, not a reason to hold a release. An old release by hand may predate the check.
 if [ -f "$bank/categories.json" ]; then
-	reads=$(timeout 300 setpriv --reuid=almanac --regid=almanac --clear-groups "$program" bank check "$bank" 2>&1) || true
+	status=0
+	reads=$(timeout 300 setpriv --reuid=almanac --regid=almanac --clear-groups "$program" bank check "$bank" 2>&1) || status=$?
 	case $reads in *"the server would not play this bank"*)
 		printf '%s\n' "$reads" | grep -v ': warning: ' | head -n 20 >&2
 		echo "not deployed: $tag doesn't read the bank the game plays ($bank), so nothing restarted: an older program than the bank goes no further back (deploy one that reads it), a newer one waits for the bank's fix (almanac-bank)" >&2
 		exit 1
 		;;
 	esac
+	# The bank's own rules return 1 with a tally (bank.Count.String). An error without one, a crash or a
+	# timeout tells CI nothing about whether the server can read the bank.
+	if [ "$status" -gt 1 ] || { [ "$status" -eq 1 ] && [ "$mode" = ci ] &&
+		! printf '%s\n' "$reads" | grep -E ' [0-9]+ errors, [0-9]+ warnings' >/dev/null; }; then
+		echo "not deployed: $tag bank check didn't finish (exit $status), so nothing restarted" >&2
+		exit 1
+	fi
 fi
 
 # Room for a copy of the database and its migrations: refused here, before the restart.
-size=$(($(stat -c %s "$db" 2>/dev/null || echo 0) + $(stat -c %s "$db-wal" 2>/dev/null || echo 0)))
-room=$(df --output=avail -B1 "$data" | tail -n 1)
+size=0
+for file in "$db" "$db-wal"; do
+	[ -e "$file" ] || continue
+	bytes=$(stat -c %s "$file")
+	size=$((size + bytes))
+done
+if ! space=$(df --output=avail -B1 "$data") ||
+	! room=$(printf '%s\n' "$space" | awk 'END { if (NF != 1 || $1 !~ /^[0-9]+$/) exit 1; print $1 }'); then
+	echo "not deployed: couldn't measure free space in $data" >&2
+	exit 1
+fi
 if [ "$room" -lt $((2 * size)) ]; then
 	echo "not deployed: $((room >> 20)) MB free in $data, and a copy of the database with its migrations may take $((2 * size >> 20)) MB" >&2
 	exit 1
@@ -216,19 +245,21 @@ fi
 
 restarted=$(date +%s)
 ln -sfn "$program" "$link"
-systemctl restart almanac
-
 healthy=
 answered=
-why="it didn't answer as $tag within three minutes"
-until=$((restarted + 180))
-while [ "$(date +%s)" -lt "$until" ]; do
-	sleep 1
-	if answers "$tag"; then
-		healthy=1 answered=1
-		break
-	fi
-done
+if systemctl restart almanac; then
+	why="it didn't answer as $tag within three minutes"
+	until=$((restarted + 180))
+	while [ "$(date +%s)" -lt "$until" ]; do
+		sleep 1
+		if answers "$tag"; then
+			healthy=1 answered=1
+			break
+		fi
+	done
+else
+	why="systemctl restart failed"
+fi
 if [ -n "$healthy" ]; then
 	echo "answering: $tag; watching it for two minutes"
 	pid=$(systemctl show -p MainPID --value almanac)
@@ -237,12 +268,12 @@ if [ -n "$healthy" ]; then
 	while [ "$(date +%s)" -lt "$until" ]; do
 		sleep 15 # not less than half of the health probe's probeEvery (above)
 		if [ "$(systemctl show -p MainPID --value almanac)" != "$pid" ]; then
-			healthy= why="it stopped after it started"
+			healthy='' why="it stopped after it started"
 			break
 		fi
 		if answers "$tag"; then missed=0; else missed=$((missed + 1)); fi
 		if [ "$missed" -ge 3 ]; then
-			healthy= why="it stopped answering"
+			healthy='' why="it stopped answering"
 			break
 		fi
 	done
@@ -277,8 +308,7 @@ mkdir -p "$marks"
 	echo "$tag went back at $(date -u '+%Y-%m-%d %H:%M UTC'): $why"
 	# It never came up, and had begun to migrate: its migrations are the likely cause, and the next patch brings them.
 	if [ -n "$migrated" ] && [ -z "$answered" ] && [ -n "$previous" ]; then
-		migrations "$previous" >"$work/had"
-		if [ -s "$work/had" ]; then
+		if migrations "$previous" >"$work/had" && [ -s "$work/had" ]; then
 			grep -vxFf "$work/had" "$work/brings" | sed 's/^/migration /' || true
 		else
 			echo "(the version before can't list its migrations: this one alone is marked)"
@@ -291,8 +321,10 @@ if [ -z "$previous" ] || [ "$previous" = "$program" ]; then
 fi
 # The socket too, while the database is put back: a connection to it would start the server midway.
 stopped=1
-systemctl stop almanac.socket 2>/dev/null || true
-systemctl stop almanac
+if ! systemctl stop almanac.socket almanac; then
+	echo "cannot stop both the socket and the service: leaving the program and database together; recovery needs attention" >&2
+	exit 1
+fi
 ln -sfn "$previous" "$link"
 restored=" (on the database as it is: $tag didn't migrate it)"
 if [ -n "$migrated" ]; then

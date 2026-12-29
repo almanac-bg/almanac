@@ -52,6 +52,7 @@ case "$1 $2" in
 esac
 case $1 in
 stop)
+	case " $* " in *" almanac.socket "*) [ ! -f "$W/fail-stop-socket" ] || exit 1 ;; esac
 	case " $* " in *" almanac "*)
 		if [ -f "$W/fail-stop" ]; then exit 1; fi
 		: >"$W/running"
@@ -60,6 +61,10 @@ stop)
 	;;
 restart | start)
 	case " $* " in *" almanac "*) ;; *) exit 0 ;; esac
+	if [ "$1" = restart ] && [ -f "$W/fail-restart" ]; then
+		: >"$W/running"
+		exit 1
+	fi
 	v=$("$LINK" version)
 	echo "$v" >"$W/running"
 	echo $(($(cat "$W/pid") + 1)) >"$W/pid"
@@ -80,7 +85,7 @@ while [ $# -gt 0 ]; do
 	case $1 in
 	-o) out=$2; shift ;;
 	-X) shift ;;
-	-w | --max-time | --resolve | --proto) shift ;;
+	-w | --max-time | --connect-timeout | --retry | --resolve | --proto) shift ;;
 	https://*) url=$1 ;;
 	esac
 	shift
@@ -93,9 +98,10 @@ case $url in
 	[ "$behave" != never ] || exit 7
 	# From some seconds after its start (from-<tag>): one write that takes the probe's 5 s and fails, its 503 then held
 	# 30 s from the probe's start, as /api/health holds it (probeEvery); or every answer 5 s late and none (a hang).
-	case $behave in stall | hang)
+	case $behave in stall | hang | partial)
 		now=$(cat "$W/clock")
 		if [ $((now - $(cat "$W/started"))) -ge "$(cat "$W/from-$r")" ]; then
+			if [ "$behave" = partial ]; then printf '{"version":"%s"' "$r"; exit 18; fi
 			if [ "$behave" = hang ]; then echo $((now + 5)) >"$W/clock"; exit 28; fi
 			if [ ! -f "$W/probed" ]; then echo "$now" >"$W/probed"; echo $((now + 5)) >"$W/clock"; exit 22; fi
 			[ "$now" -ge $(($(cat "$W/probed") + 30)) ] || exit 22
@@ -125,7 +131,7 @@ type release struct {
 	badSig     bool
 	// behave is how it runs: healthy (""), never (doesn't come up), crash (comes up, stops after 30 s), stall (one
 	// write stalls from `from` seconds after its start, and health answers 503 for 30 s), hang (from `from` on, health
-	// never answers).
+	// never answers), partial (the connection breaks after the version).
 	behave string
 	from   int
 	// reads says how it takes the bank the game plays (`almanac bank check`): "" for a program too old to check one
@@ -140,12 +146,24 @@ func (r release) program() string {
 	if says == "" {
 		says = r.tag
 	}
-	list := "printf '%s\\n' " + shellQuote(r.migrations...)
+	if r.migrations == nil {
+		r.migrations = healthy.migrations
+	}
+	list := ":"
+	if len(r.migrations) > 0 {
+		list = "printf '%s\\n' " + shellQuote(r.migrations...)
+	}
 	if r.old {
 		list = "exit 1"
 	}
 	check := "exit 1"
 	switch r.reads {
+	case "timeout":
+		check = "exit 124"
+	case "crash":
+		check = "exit 2"
+	case "unknown":
+		check = "echo 'unexpected failure' >&2; exit 1"
 	case "yes":
 		check = `echo "$3: 0 errors, 0 warnings"`
 	case "no":
@@ -404,7 +422,12 @@ func TestRefused(t *testing.T) {
 		"no key": {r: healthy, setup: func(m *machine) {
 			m.write(filepath.Join(m.root, "etc", "release-signers"), "# none yet\n", 0o644)
 		}, says: "names no key"},
-		"another version": {r: release{tag: "v1.0.1", says: "v6.6.6"}, says: "says it is v6.6.6"},
+		"another version":      {r: release{tag: "v1.0.1", says: "v6.6.6"}, says: "says it is v6.6.6"},
+		"no migration command": {r: release{tag: "v1.0.1", old: true}, says: "couldn't list its migrations", arrives: true},
+		"empty migration list": {r: release{tag: "v1.0.1", migrations: []string{}}, says: "couldn't list its migrations", arrives: true},
+		"unknown disk space": {r: healthy, setup: func(m *machine) {
+			m.write(filepath.Join(m.world, "free"), "-", 0o644)
+		}, says: "free space", arrives: true},
 		"no room": {r: healthy, setup: func(m *machine) {
 			m.write(filepath.Join(m.world, "free"), "10", 0o644)
 		}, says: "MB free", arrives: true},
@@ -551,7 +574,7 @@ func TestWatch(t *testing.T) {
 		live   bool
 	}{
 		{"stall", 5, true}, {"stall", 20, true}, {"stall", 60, true}, {"stall", 100, true},
-		{"hang", 20, false}, {"hang", 60, false},
+		{"hang", 20, false}, {"hang", 60, false}, {"partial", 20, false},
 	} {
 		t.Run(fmt.Sprintf("%s from +%ds", c.behave, c.from), func(t *testing.T) {
 			t.Parallel()
@@ -592,6 +615,57 @@ func TestBackCutOff(t *testing.T) {
 	l := m.log()
 	if !strings.HasPrefix(l[len(l)-1], "systemctl start almanac.socket almanac") {
 		t.Fatalf("not started again: %v\n%s", l, out)
+	}
+}
+
+// systemctl can fail the restart itself, before there is a process for the health check to ask.
+func TestRestartFailed(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	m.publish(healthy)
+	m.write(filepath.Join(m.world, "fail-restart"), "", 0o644)
+	out, code := m.deploy(healthy.tag, "ci")
+	expect(t, out, code, 1, "restart failed", "back to almanac-v1.0.0")
+	if m.live() != "v1.0.0" || strings.TrimSpace(m.read(filepath.Join(m.world, "running"))) != "v1.0.0" {
+		t.Fatalf("not back: %s, %v", m.live(), m.log())
+	}
+}
+
+// The socket can restart the game while its database is being replaced. A failed stop must leave the database
+// and its log together, and the copy ready for recovery.
+func TestRollbackNeedsStoppedSocket(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	m.publish(release{tag: "v1.1.0", behave: "never", migrates: true})
+	m.write(filepath.Join(m.world, "fail-stop-socket"), "", 0o644)
+	out, code := m.deploy("v1.1.0")
+	expect(t, out, code, 1)
+	if m.live() != "v1.1.0" || m.read(filepath.Join(m.data, "almanac.db")) != "migrated by v1.1.0\n" ||
+		m.read(filepath.Join(m.data, "almanac.db-wal")) != "log of v1.1.0\n" ||
+		m.read(filepath.Join(m.data, "before-v1.1.0.db")) != "the game\n" {
+		t.Fatalf("changed the game while its socket could start it: %s\n%s", m.live(), out)
+	}
+}
+
+func TestInterruptedBankCheck(t *testing.T) {
+	t.Parallel()
+	for _, why := range []string{"timeout", "crash", "unknown"} {
+		t.Run(why, func(t *testing.T) {
+			t.Parallel()
+			m := newMachine(t)
+			if err := os.MkdirAll(m.bank, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			m.write(filepath.Join(m.bank, "categories.json"), "[]", 0o644)
+			r := healthy
+			r.reads = why
+			m.publish(r)
+			out, code := m.deploy(r.tag, "ci")
+			expect(t, out, code, 1, "bank check")
+			if m.restarted() || m.live() != "v1.0.0" {
+				t.Fatalf("changed the game after %s: %v", why, m.log())
+			}
+		})
 	}
 }
 
