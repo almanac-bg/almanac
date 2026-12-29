@@ -438,15 +438,17 @@ func (s *Server) message(ctx context.Context, j queued, now time.Time) (push.Mes
 	return s.reminder(ctx, j.day, j.user), true, nil
 }
 
-// stillNews is whether another player's word is still of use as it's sent, the night since perhaps: a duel sent to the
-// player that they haven't begun and can still play (or one of theirs played back); the particular friend request
-// while it waits for them. Anything else always is.
+// stillNews checks again at send time, perhaps after a night. A duel's result is news until the sender looks
+// at Приятели (play.FriendsNews). An invitation waits until the friend starts the duel or it ends, and a
+// friend request while that particular request still waits for them.
 func (s *Server) stillNews(ctx context.Context, j queued) (bool, error) {
 	still := true
 	var err error
 	if id, ok := strings.CutPrefix(j.URL, "/duel/"); ok {
-		err = s.db.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM duels WHERE id = CAST(?1 AS INTEGER)
-			AND (a_id = ?2 OR b_id = ?2 AND b_run IS NULL AND ended_at IS NULL))`, id, j.user).Scan(&still)
+		err = s.db.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM duels d JOIN users u ON u.id = ?2
+			WHERE d.id = CAST(?1 AS INTEGER) AND (
+				(d.a_id = u.id AND d.ended_at > u.friends_seen_at)
+				OR (d.b_id = u.id AND d.b_run IS NULL AND d.ended_at IS NULL)))`, id, j.user).Scan(&still)
 	} else if j.kind == pushFriends && j.URL == "/friends" {
 		// Only a row queued before the requester was kept (?2 = 0) may stand for any request.
 		err = s.db.Read.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM friend_requests
