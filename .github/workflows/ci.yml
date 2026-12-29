@@ -110,15 +110,15 @@ jobs:
       - run: npm run check
       - run: npm test
 
-  # Each engine in shards, side by side, each a part of the tests with a server of its own: one job per engine took
-  # 15 minutes (WebKit 25, against its 30), all three in one job was cut off before it said anything. Some 8 to 10
-  # minutes each: WebKit, the slowest, in four, the others in two. Playwright shards by the number of tests, not their
-  # time: layout.spec's slow ones fall in WebKit's middle shards (in three, 5, 11 and 11 minutes).
+  # Each shard plays its share of the tests on a server of its own. Playwright divides them by count, so their
+  # times vary. WebKit runs in four shards, Chromium and Firefox in two apiece.
   browsers:
     name: Browsers (${{ matrix.engine }} ${{ matrix.shard }}/${{ matrix.shards }})
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # On a slow Ubuntu mirror, installing Firefox's dependencies and audio took 16 minutes. The tests can take
+    # another 14. Allow for setup and keep the tests themselves to 20 minutes below.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -158,6 +158,7 @@ jobs:
           pactl load-module module-null-sink sink_name=silent
           pactl set-default-sink silent
       - name: The game, played in it
+        timeout-minutes: 20
         env:
           ENGINE: ${{ matrix.engine }}
           SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
