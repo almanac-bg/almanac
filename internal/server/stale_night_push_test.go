@@ -6,11 +6,18 @@ import (
 	"time"
 )
 
-// A duel sent at night and played back before the morning: at 08:00 the friend isn't called to a duel they've played.
+// At 08:00 Bo isn't called to a duel he played at night. Ana hears the result only if she hasn't
+// looked at Приятели since he played it back.
 func TestNightDuelPlayedBeforeMorning(t *testing.T) {
+	t.Run("result seen", func(t *testing.T) { nightDuel(t, true) })
+	t.Run("result still news", func(t *testing.T) { nightDuel(t, false) })
+}
+
+func nightDuel(t *testing.T, seen bool) {
 	s, g, fake, subscribe := pushWorld(t)
 	ana, anaID := g.guest()
 	bo, boID := g.guest()
+	subscribe(ana, "/ana")
 	subscribe(bo, "/bo")
 	if _, err := g.db.Write.Exec(`INSERT INTO friends (user_id, friend_id, since, asked) VALUES (?1, ?2, 0, 1), (?2, ?1, 0, 0)`,
 		anaID, boID); err != nil {
@@ -21,12 +28,27 @@ func TestNightDuelPlayedBeforeMorning(t *testing.T) {
 	_, out := ana.call("POST", "/api/duels", map[string]any{"friend": boID})
 	duel := out["duel"].(map[string]any)
 	playRun(ana, map[string]any{"id": duel["runId"]})
+	look := func() {
+		t.Helper()
+		if status, out := ana.call("POST", "/api/friends/seen", map[string]any{}); status != 200 {
+			t.Fatalf("opening Приятели: %d %v", status, out)
+		}
+	}
+	look() // Ana sees the duel waiting for Bo.
+	clock = clock.Add(time.Minute)
 	_, out = bo.call("POST", fmt.Sprintf("/api/duels/%v/play", duel["id"]), map[string]any{})
 	playRun(bo, map[string]any{"id": out["duel"].(map[string]any)["runId"]})
-	_, out = bo.call("GET", fmt.Sprintf("/api/duels/%v", duel["id"]), nil)
-	t.Logf("before the morning the duel is %v", out["duel"].(map[string]any)["state"])
+	want := 1
+	if seen {
+		clock = clock.Add(time.Minute)
+		look()
+		want = 0
+	}
 	clock = time.Date(2030, 1, 8, 8, 0, 0, 0, bulgaria())
 	s.sendQueued(t.Context())
+	if n := fake.count("/ana"); n != want {
+		t.Errorf("result pushes at 08:00: %d, want %d", n, want)
+	}
 	if n := fake.count("/bo"); n != 0 {
 		t.Fatalf("called at 08:00 to a duel played at night: %d pushes", n)
 	}

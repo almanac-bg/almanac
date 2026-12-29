@@ -143,11 +143,10 @@ function page(wide: () => boolean): Child {
   // lastOf).
   const data = signal<Friends | null>(lastOf<Friends>("/api/friends") ?? null);
   const duels = signal<Duels | null>(lastOf<Duels>("/api/duels") ?? null);
+  const findNamed = (d: Duels) => [...d.yours, ...d.theirs, ...d.played].find((o) => o.id === named);
   const had = duels.peek();
-  const top = signal<DuelView | null>(
-    (named && had && [...had.yours, ...had.theirs, ...had.played].find((o) => o.id === named)) || null,
-  );
-  const landing = top.peek();
+  const landing = (named && had && findNamed(had)) || null;
+  const top = signal<DuelView | null>(landing);
   let brought: Child = landing?.runId && landing.state !== "yours" ? news(landing.runId) : null;
   // Brought into sight once this visit, as the page opens (duelcards.ts).
   const sight = { done: false };
@@ -171,7 +170,7 @@ function page(wide: () => boolean): Child {
       if (life.aborted || request !== latest) return;
       if (named) {
         const first =
-          [...d.yours, ...d.theirs, ...d.played].find((o) => o.id === named) ??
+          findNamed(d) ??
           top.peek() ??
           (await api<{ duel: DuelView }>("GET", `/api/duels/${named}`).then(
             (r) => r.duel,
@@ -184,6 +183,10 @@ function page(wide: () => boolean): Child {
         setIfNew(top, first);
       }
       failed.set(null);
+      // The newest result comes first. Check for news now so it pings and counts as seen
+      // while the player is still here, even if the next check for the dot is minutes away.
+      const newest = d.played[0];
+      if (request > 1 && newest && newest.id !== duels.peek()?.played[0]?.id) checkNews();
       // Drawn anew only when something changed: a look every quarter minute that found the same would otherwise
       // rebuild the lists under the pointer (a tooltip showing, a row hovered, gone).
       refreshRows(() => {

@@ -74,6 +74,7 @@ test("a duel with a friend: played first and sent, played back when they can, it
   await a.goto(`/duel/${sentId}`);
   await expect(a).toHaveURL(new RegExp(`/friends\\?duel=${sentId}$`));
   await expect(a.locator(".duel-row.landed")).toHaveClass(/s-theirs/);
+  await a.goto("/"); // Away from Приятели when Bo finishes, so his result will be news.
 
   // Bo: a number on Приятели (nothing over the day: Днес is the issue), the duel his to play there, a tap away.
   // Opened, the number stays (it counts what waits, not what's new), and no dot with it.
@@ -431,6 +432,38 @@ function playedDuels(from: number, n: number) {
   });
   return Array.from({ length: n }, (_, i) => duel(from - i));
 }
+
+test("a result arriving while Приятели is open is seen as soon as the list refreshes", async ({ page }) => {
+  await page.clock.install();
+  await page.request.post("/api/guest", { data: {} });
+  let seen = 0;
+  let news = false;
+  await page.route("**/api/friends/news", (r) => r.fulfill({ json: { news, waiting: 0 } }));
+  await page.route("**/api/friends/seen", (r) => {
+    seen++;
+    news = false;
+    return r.fulfill({ json: { ok: true } });
+  });
+  const played = playedDuels(1, 1);
+  await page.route("**/api/duels", (r) =>
+    r.fulfill({ json: { yours: [], theirs: [], played, playedAll: played.length } }),
+  );
+  await page.goto("/friends");
+  await expect(page.locator(".duel-card")).toHaveCount(1);
+  await expect.poll(() => seen).toBe(1);
+
+  // A new name on the same result shouldn't mark it again.
+  for (const duel of played) duel.opponent.name = "Сова 101";
+  await page.clock.fastForward(15_000);
+  await expect(page.locator(".duel-card")).toContainText("Сова 101");
+  expect(seen).toBe(1);
+  // The list refreshes before the next check for the dot on Приятели.
+  news = true;
+  played.unshift(...playedDuels(2, 1));
+  await page.clock.fastForward(15_000);
+  await expect(page.locator(".duel-card")).toHaveCount(2);
+  await expect.poll(() => seen).toBe(2);
+});
 
 test("refreshing friends keeps the selected duel in place and focused when its data is unchanged", async ({ page }) => {
   await page.clock.install();
