@@ -260,8 +260,15 @@ func checkSize(out string) error {
 			first += n
 		}
 	}
-	fmt.Printf("%-38s %s as sent (budget %d kB)\n", "the first screen", kb(first), firstScreen>>10)
-	fmt.Printf("%-38s %s (ceiling %d kB)\n", "fonts for Bulgarian", kb(fonts), fontCeiling>>10)
+	// A rounded size can read the same just below the budget and just over it.
+	margin := func(used, limit int) string {
+		if used > limit {
+			return fmt.Sprintf("%d B over", used-limit)
+		}
+		return fmt.Sprintf("%d B left", limit-used)
+	}
+	fmt.Printf("%-38s %s as sent (budget %d kB, %s)\n", "the first screen", kb(first), firstScreen>>10, margin(first, firstScreen))
+	fmt.Printf("%-38s %s (ceiling %d kB, %s)\n", "fonts for Bulgarian", kb(fonts), fontCeiling>>10, margin(fonts, fontCeiling))
 	for _, f := range assets.FirstFonts {
 		if manifest[f] == "" {
 			return fmt.Errorf("the page preloads %s (assets.FirstFonts), but no style uses it", f)
@@ -274,9 +281,9 @@ func checkSize(out string) error {
 	}
 	switch {
 	case first > firstScreen:
-		return fmt.Errorf("the first screen is %d kB as sent, past its budget of %d kB: find what grew, and what it's worth to every player", first>>10, firstScreen>>10)
+		return fmt.Errorf("the first screen is %s its budget of %d kB: find what grew, and what it's worth to every player", margin(first, firstScreen), firstScreen>>10)
 	case fonts > fontCeiling:
-		return fmt.Errorf("the fonts for Bulgarian are %d kB, past their ceiling of %d kB: cut them to what the texts use (web/src/fonts/subset.sh)", fonts>>10, fontCeiling>>10)
+		return fmt.Errorf("the fonts for Bulgarian are %s their ceiling of %d kB: cut them to what the texts use (web/src/fonts/subset.sh)", margin(fonts, fontCeiling), fontCeiling>>10)
 	}
 	return nil
 }

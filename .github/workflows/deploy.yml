@@ -33,7 +33,8 @@
 # doesn't stop it, and it goes back by itself if the new version isn't healthy. Last, the run compares the server's
 # deploy files (its units, scripts and host settings, installed by deploy/setup.sh, by hand; the firewall's and ssh's
 # only while in force) with the repository's, and fails on a difference, so a change to deploy/ that hasn't reached
-# the server can't pass for shipped; and it compares Cloudflare's addresses with the ones the firewall lets in.
+# the server can't pass for shipped. It also checks the version through Cloudflare and compares Cloudflare's
+# addresses with the ones the firewall lets in.
 name: Deploy
 
 on:
@@ -79,7 +80,8 @@ jobs:
         run: |
           go run ./cmd/build
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=program" -o program ./cmd/almanac
-          echo "hash=$(sha256sum program | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          sum=$(sha256sum program)
+          echo "hash=${sum%% *}" >> "$GITHUB_OUTPUT"
       - name: The next version
         id: version
         env:
@@ -87,23 +89,54 @@ jobs:
           MAJOR: ${{ inputs.major }}
           PROGRAM: ${{ steps.program.outputs.hash }}
         run: |
-          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || echo v0.0.0)
-          before=$(gh release download "$last" -p program.sha256 -O - 2>/dev/null || true)
+          # Only a successful, empty list means the first release. A failed download says nothing about whether
+          # the program changed. A rerun from before the latest release must never publish over it.
+          last=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          version='^v(0|[1-9][0-9]{0,5})(\.(0|[1-9][0-9]{0,5})){2}$'
+          before='' added=''
+          if ! [[ $PROGRAM =~ ^[0-9a-f]{64}$ ]]; then echo "::error::Missing program hash"; exit 1; fi
+          if [ -z "$last" ]; then
+            tags=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*')
+            if [ -n "$tags" ]; then echo "::error::No published release found despite existing versions."; exit 1; fi
+            last=v0.0.0
+          else
+            if ! [[ $last =~ $version ]]; then
+              echo "::error::The last release doesn't have a version the server accepts."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "refs/tags/$last" HEAD; then
+              echo "::error::This run doesn't include the latest release ($last). Run Deploy on current main."
+              exit 1
+            fi
+            before=$(gh release download "$last" -p program.sha256 -O -)
+            if ! [[ $before =~ ^[0-9a-f]{64}$ ]]; then echo "::error::Invalid program.sha256 for $last"; exit 1; fi
+            added=$(git diff --name-only --no-renames --diff-filter=A "refs/tags/$last" HEAD -- 'internal/store/migrations/*.sql')
+          fi
           IFS=. read -r major minor patch <<< "${last#v}"
+          # A new attempt of the same run after publishing a major retries the deploy, not the version bump.
+          if [[ $MAJOR == true && ${GITHUB_RUN_ATTEMPT:-1} -gt 1 && $last == *.0.0 && $before == "$PROGRAM" ]]; then
+            published=$(git rev-list -1 "refs/tags/$last")
+            if [ "$published" = "$GITHUB_SHA" ]; then MAJOR=false; fi
+          fi
           if [ "$MAJOR" = true ]; then
             major=$((major + 1)) minor=0 patch=0 why="the owner's new major"
           elif [ "$before" = "$PROGRAM" ]; then
             echo "The program is the same as $last's: nothing to release; $last is deployed if it isn't live." >> "$GITHUB_STEP_SUMMARY"
             echo "deploy=$last" >> "$GITHUB_OUTPUT"
             exit 0
-          elif git diff --name-only --diff-filter=A "$last" HEAD -- internal/store/migrations | grep -q .; then
+          elif [ -n "$added" ]; then
             minor=$((minor + 1)) patch=0 why="a new migration since $last"
           else
             patch=$((patch + 1)) why="the program changed since $last, its schema didn't"
           fi
-          echo "release=v$major.$minor.$patch" >> "$GITHUB_OUTPUT"
-          echo "deploy=v$major.$minor.$patch" >> "$GITHUB_OUTPUT"
-          echo "Releasing v$major.$minor.$patch: $why." >> "$GITHUB_STEP_SUMMARY"
+          next=v$major.$minor.$patch
+          if ! [[ $next =~ $version ]]; then echo "::error::Version out of range: $next"; exit 1; fi
+          # gh release create --target only chooses the commit when the tag doesn't already exist.
+          existing=$(git tag --list "$next")
+          if [ -n "$existing" ]; then echo "::error::Tag $next already exists without the expected release."; exit 1; fi
+          echo "release=$next" >> "$GITHUB_OUTPUT"
+          echo "deploy=$next" >> "$GITHUB_OUTPUT"
+          echo "Releasing $next: $why." >> "$GITHUB_STEP_SUMMARY"
 
   test:
     name: Tested (the server)
@@ -208,9 +241,9 @@ jobs:
             exit 1
           fi
           key="$RUNNER_TEMP/signing"
+          trap 'rm -f "$key"' EXIT
           (umask 077 && printf '%s\n' "$SIGNING_KEY" > "$key")
           ssh-keygen -q -Y sign -f "$key" -n almanac-release almanac-linux-arm64
-          rm -f "$key"
       - name: Published
         env:
           GH_TOKEN: ${{ github.token }}
@@ -249,37 +282,63 @@ jobs:
           install -d -m 700 ~/.ssh
           (umask 077 && printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy)
           echo '2.31.121.12 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDrM9ez1+VTDgt97hh9na9P4y9EX4TXuI/abhp5YP8q/' > ~/.ssh/known_hosts
-          printf 'Host almanac\n  HostName 2.31.121.12\n  User root\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n  BatchMode yes\n  ServerAliveInterval 30\n' > ~/.ssh/config
+          printf 'Host almanac\n  HostName 2.31.121.12\n  User root\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n  BatchMode yes\n  StrictHostKeyChecking yes\n  ConnectTimeout 15\n  ServerAliveInterval 30\n' > ~/.ssh/config
           echo "ready=1" >> "$GITHUB_OUTPUT"
       - name: Live
+        id: live
         if: steps.key.outputs.ready
         env:
           TAG: ${{ needs.plan.outputs.deploy }}
         run: |
           if ! [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::not a version: $TAG"; exit 1; fi
+          # shellcheck disable=SC2029 # the validated version is the entire command accepted by the server
           ssh almanac "$TAG"
-          echo "$TAG is live." >> "$GITHUB_STEP_SUMMARY"
       - name: The server's deploy files are the repository's
         if: ${{ !cancelled() && steps.key.outputs.ready }}
         run: |
-          ssh almanac check > installed.sha256
-          if ! sha256sum -c installed.sha256; then
+          ssh almanac check > "$RUNNER_TEMP/installed.sha256"
+          if ! sha256sum --strict -c "$RUNNER_TEMP/installed.sha256"; then
             echo "::error::The server's deploy files differ from deploy/, or the firewall and ssh's settings aren't in force (above): install them as deploy/setup.sh does, and confirm (almanac-harden confirm) from a new login."
             exit 1
           fi
+      - name: The key, gone
+        if: always()
+        run: rm -f ~/.ssh/deploy
+      # The local probe drives rollback. A problem between the player and a healthy server fails the run without
+      # rolling the database back. Retry a transient error or an old response through the edge.
+      - name: Live through Cloudflare
+        if: ${{ !cancelled() && steps.live.outcome == 'success' }}
+        env:
+          TAG: ${{ needs.plan.outputs.deploy }}
+        run: |
+          cd "$RUNNER_TEMP"
+          for delay in 0 3 6 12; do
+            sleep "$delay"
+            if status=$(curl -fsS --connect-timeout 5 --max-time 10 -o health.json -w '%{http_code}' https://almanac.bg/api/health) &&
+              [ "$status" = 200 ] &&
+              jq -se --arg tag "$TAG" 'length == 1 and (.[0] |
+                .ok == true and .writes == true and .version == $tag and .bank.refused == null and
+                (.bank.questions | type == "number" and . > 0) and
+                (.bank.commit | type == "string" and test("^[0-9a-f]{40}$")))' health.json >/dev/null; then
+              echo "$TAG is live at https://almanac.bg." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "::error::The public health check didn't confirm $TAG, a writable database and an active bank."
+          exit 1
       # The firewall lets the game be reached only from Cloudflare's addresses (deploy/nftables.conf; the server trusts
       # the same, internal/server/address.go): one Cloudflare adds would leave the players it carries outside.
       - name: Cloudflare's addresses are the firewall's
         if: ${{ !cancelled() }}
         run: |
           set -o pipefail
-          { curl -fsS --retry 3 https://www.cloudflare.com/ips-v4; echo; curl -fsS --retry 3 https://www.cloudflare.com/ips-v6; echo; } |
-            grep . | sort > cloudflare.txt
-          sed -n '/set cloudflare[46] {/,/}/p' deploy/nftables.conf | grep -oE '[0-9a-f.:]+/[0-9]+' | sort > firewall.txt
+          cd "$RUNNER_TEMP"
+          for family in v4 v6; do
+            curl -fsS --connect-timeout 5 --max-time 20 --retry 3 "https://www.cloudflare.com/ips-$family" -o "ips-$family"
+          done
+          grep -h . ips-v4 ips-v6 | sort > cloudflare.txt
+          sed -n '/set cloudflare[46] {/,/}/p' "$GITHUB_WORKSPACE/deploy/nftables.conf" | grep -oE '[0-9a-f.:]+/[0-9]+' | sort > firewall.txt
           if ! diff firewall.txt cloudflare.txt; then
             echo "::error::Cloudflare's addresses (>) differ from deploy/nftables.conf's (<): change them there, in internal/server/address.go and deploy/hetzner-firewall.json, and install them."
             exit 1
           fi
-      - name: The key, gone
-        if: always()
-        run: rm -f ~/.ssh/deploy
